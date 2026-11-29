@@ -100,11 +100,13 @@ static void x16gs_end(int main_idx) {
         };
         int ti;
 
-        /* Pop 16-bit signed return value from $0200,X */
+        /* Pop 16-bit signed return value from $0200,X and store exit code at $00:044E */
         cb_emit8(M816_LDA_ABSX);
         cb_emit16(M816_STACK_BASE);
         cb_emit8(M816_INX);
         cb_emit8(M816_INX);
+        cb_emit8(M816_STA_LONG);
+        cb_emit24(0x00044EUL);
         cb_emit8(M816_PHA);
 
         /* Write 10-byte Bank-0 CHROUT trampoline at $00:0450..$00:0459 */

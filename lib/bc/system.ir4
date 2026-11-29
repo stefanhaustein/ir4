@@ -1,0 +1,5 @@
+\ lib/bc/system.ir4 - Bytecode VM system hooks
+
+fn __heap_end ( -> :a )
+  0xFF00 i>a
+end

@@ -1,0 +1,5 @@
+\ lib/6502/system.ir4 - Bare 6502 system hooks
+
+fn __heap_end ( -> :a )
+  0xFE00 i>a
+end

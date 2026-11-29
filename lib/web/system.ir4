@@ -10,3 +10,5 @@ fn syscwd ( buf :a max :i -> :i ) buf drop max drop -1 end
 fn sysmillis ( -> :i32 ) web_sysmillis end
 fn syssleep ( ms :i ) ms web_syssleep end
 fn sysexit ( code :i ) code web_sysexit end
+
+fn __heap_end ( -> :a ) 0xFF00 i>a end

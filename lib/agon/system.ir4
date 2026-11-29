@@ -116,6 +116,6 @@ code agon sysexit ( code :i )
   0xC3 :i8 0x30 :i8 0x00 :i8 0x0B :i8  \\   JP 0x0B0030
 end \\ 6d89
 
-fn sysramtop ( -> :a )
+fn __heap_end ( -> :a )
   & __agon_scan_args a>i 0x0B0000 >= if 0x0BA000 else 0x0AF000 then i>a
 end

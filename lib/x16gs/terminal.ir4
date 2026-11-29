@@ -136,8 +136,28 @@ fn termcleareos ( )
   termx termy 1 __x16gs_clr_span
 end
 
-\ No-op on X16GS (no single KERNAL cursor visibility toggle)
-fn termcursor ( visible :i ) visible drop end
+\ Toggle VERA Layer 1 text cursor cell attribute nibbles at current KERNAL (x, y).
+fn __x16gs_cur_blink ( )
+  termx -> var x :i
+  termy -> var y :i
+  0x009F35 i>a u8@ 1 << y + -> var mid :i
+  0 0x009F25 i>a i8!
+  x 1 << 1 + 0x009F20 i>a i8!
+  mid 255 and 0x009F21 i>a i8!
+  mid 8 u>> 1 and 0x009F22 i>a i8!
+  0x009F23 i>a u8@ -> var attr :i
+  attr 4 << attr 4 u>> or 255 and 0x009F23 i>a i8!
+end
+
+\ Enable (*visible* <> 0) or disable (*visible* = 0) cursor blinking during xkey.
+fn termcursor ( visible :i )
+  visible 0 <> if
+    1 -> __x16_cur_vis
+    & __x16gs_cur_blink -> __x16_cur_hook
+  else
+    0 -> __x16_cur_vis
+  then
+end
 
 \ ANSI 0..7 -> PETSCII color control bytes (black, red, green, yellow, blue, purple, cyan, white)
 data __x16gs_fg_codes

@@ -20,3 +20,13 @@ end
 default fn i32mod ( a :i32 b :i32 -> :i32 )
   a b i32/mod drop
 end
+
+\ Add 32-bit signed byte offset to address (fallback for non-65816 targets)
+default fn a32+ ( ptr :a off :i32 -> :a )
+  ptr off i32>i a+
+end
+
+\ Subtract two addresses yielding a 32-bit signed byte difference (fallback for non-65816 targets)
+default fn adiff32 ( a :a b :a -> :i32 )
+  a b adiff i>i32
+end

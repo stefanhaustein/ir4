@@ -1,9 +1,9 @@
 /* ir_emit.c - Reachability DCE and Pass 2 IR-to-backend lowering */
 #include "internal.h"
-#if IR4_ENABLE_65816
+#if IR4_TARGET_65816
 #include "backend/65816.h"
 #endif
-#if IR4_ENABLE_ARM64 || IR4_ENABLE_RV32
+#if IR4_TARGET_ARM64 || IR4_TARGET_RV32
 #include "backend/reg_lower.h"
 #endif
 #include "codebuf.h"
@@ -154,7 +154,7 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
         if (rel->kind == CODE_REL_SELF) {
             cb_patch_locally16(pc, (u16)(base_addr + rel->addend));
         } else if (rel->kind == CODE_REL_STACK) {
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
             if (be == &be_6502 && be_6502_stack_zp_base() != 0) {
                 cb_patch_locally16(pc, (u16)(be_6502_stack_zp_base() + rel->addend));
             } else
@@ -320,7 +320,7 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
     }
     if (FN_FLAG(fn_sigs.data[target], FN_FL_HAS_ADDR) && be->tail_call && ir_can_fuse(w, i, 1) &&
         w->ir.data[i + 1].kind == IR_FN_END) {
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
         if (be == &be_6502) {
             be_6502_set_call_bank(fn_sigs.data[target]->bank);
         }
@@ -334,7 +334,7 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
     {
         size_t call_addr = be->cur_addr();
         size_t call_pc = cb_pc();
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
         if (be == &be_6502) {
             be_6502_set_call_bank(fn_sigs.data[target]->bank);
         }
@@ -392,14 +392,14 @@ static void emit_fn(size_t fidx) {
 
     fn_ir_ensure(w);
 
-#if IR4_ENABLE_ARM64 || IR4_ENABLE_RV32
+#if IR4_TARGET_ARM64 || IR4_TARGET_RV32
     {
         const RegBackend *rbe = NULL;
-#if IR4_ENABLE_ARM64
+#if IR4_TARGET_ARM64
         if (strcmp(be->name, "arm64") == 0)
             rbe = &reg_be_arm64;
 #endif
-#if IR4_ENABLE_RV32
+#if IR4_TARGET_RV32
         if (strcmp(be->name, "rv32") == 0)
             rbe = &reg_be_rv32;
 #endif
@@ -444,7 +444,7 @@ static void emit_fn(size_t fidx) {
     {
         int retried = 0;
         int is_816 = (strcmp(be->name, "65816") == 0);
-#if IR4_ENABLE_65816
+#if IR4_TARGET_65816
         if (is_816) {
             (void)be_65816_rstack_off();
             be_65816_relax_reset();
@@ -515,10 +515,10 @@ static void emit_fn(size_t fidx) {
                 break;
             case IR_PUSH_HEAP_START: {
                 size_t off = CB_HEAP_START_OFF;
-#if IR4_ENABLE_ARM64
+#if IR4_TARGET_ARM64
                 if (be == &be_arm64) off = heap_start_off;
 #endif
-#if IR4_ENABLE_RV32
+#if IR4_TARGET_RV32
                 if (be == &be_rv32) off = heap_start_off;
 #endif
                 be->push_data(off);
@@ -605,7 +605,7 @@ static void emit_fn(size_t fidx) {
             }
         }
     }
-#if IR4_ENABLE_65816
+#if IR4_TARGET_65816
             if (is_816 && be_65816_need_relax()) {
                 cb_restore(cp);
                 be_65816_invalidate_from(start_addr);
@@ -619,7 +619,7 @@ static void emit_fn(size_t fidx) {
                 ((start_addr >> 16) != (be->cur_addr() >> 16))) {
                 size_t pad = 0x10000UL - (start_addr & 0xFFFFUL);
                 cb_restore(cp);
-#if IR4_ENABLE_65816
+#if IR4_TARGET_65816
                 be_65816_invalidate_from(start_addr);
 #endif
                 fwd_calls.len = fc_len;
@@ -632,10 +632,10 @@ static void emit_fn(size_t fidx) {
             }
             if (is_816 && be->cur_addr() > start_addr &&
                 ((start_addr >> 16) != (be->cur_addr() >> 16))) {
-                ir4_status_clear();
-                fprintf(stderr, "ir4c: function '%s' (%lu bytes) exceeds 64 KB 65816 bank limit\n",
+                char buf[300];
+                sprintf(buf, "function '%.200s' (%lu bytes) exceeds 64 KB 65816 bank limit",
                         sig->name, (unsigned long)(be->cur_addr() - start_addr));
-                exit(1);
+                ir4_die(buf);
             }
         }
     }
@@ -782,13 +782,13 @@ static u16 assign_code_banks(void) {
     return max_bank;
 }
 
-#if IR4_ENABLE_6502 || IR4_ENABLE_EZ80
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
 static int get_be_compact(void) {
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
     if (be == &be_6502)
         return be_6502_get_compact();
 #endif
-#if IR4_ENABLE_EZ80
+#if IR4_TARGET_EZ80
     if (be == &be_ez80)
         return be_ez80_get_compact();
 #endif
@@ -796,11 +796,11 @@ static int get_be_compact(void) {
 }
 
 static void set_be_compact(int c) {
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
     if (be == &be_6502)
         be_6502_set_compact(c);
 #endif
-#if IR4_ENABLE_EZ80
+#if IR4_TARGET_EZ80
     if (be == &be_ez80)
         be_ez80_set_compact(c);
 #endif
@@ -816,7 +816,7 @@ static Bool *select_compact_fns(void) {
     size_t max_ir = 1;
     size_t f;
 
-#if IR4_ENABLE_EZ80
+#if IR4_TARGET_EZ80
     if (be == &be_ez80 && (cb_cur_addr() - cb_pc()) < 0x0B0000UL) {
         free(est);
         free(heat);
@@ -916,7 +916,7 @@ static Bool *select_compact_fns(void) {
 #endif
 
 void emit_program(void) {
-#if IR4_ENABLE_6502 || IR4_ENABLE_EZ80
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
     int saved_compact = get_be_compact();
 #endif
     Bool *fn_compact = NULL;
@@ -924,7 +924,7 @@ void emit_program(void) {
     size_t f;
     size_t c;
 
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
     if (be == &be_6502)
         (void)be_6502_stack_data_off();
 #endif
@@ -933,7 +933,7 @@ void emit_program(void) {
     if (cb_is_banked() && fn_sigs.len > 0) {
         max_bank = assign_code_banks();
     }
-#if IR4_ENABLE_6502 || IR4_ENABLE_EZ80
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
     else if (saved_compact == 2 && fn_sigs.len > 0) {
         fn_compact = select_compact_fns();
     }
@@ -941,7 +941,7 @@ void emit_program(void) {
 
     if (cb_is_banked()) {
         u16 b;
-#if IR4_ENABLE_6502 || IR4_ENABLE_EZ80
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
         set_be_compact(0);
 #endif
         for (b = 0; b <= max_bank; b++) {
@@ -954,7 +954,7 @@ void emit_program(void) {
                     cb_flush();
                 }
             }
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
             if (b == 0 && max_bank > 0 && be == &be_6502) {
                 int need_mul = 0, need_div = 0, need_icall = 0, need_fp = 0;
                 for (f = 0; f < fn_sigs.len; f++) {
@@ -999,7 +999,7 @@ void emit_program(void) {
         ir4_status_prog("Generating code", 0, reach_total);
         for (f = 0; f < fn_sigs.len; f++) {
             if (!FN_FLAG(fn_sigs.data[f], FN_FL_EXTERN) && fn_irs.data[f]->reachable) {
-#if IR4_ENABLE_6502 || IR4_ENABLE_EZ80
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
                 if (FN_FLAG(fn_sigs.data[f], FN_FL_HOT))
                     set_be_compact(0);
                 else if (fn_compact)
@@ -1015,7 +1015,7 @@ void emit_program(void) {
             }
         }
     }
-#if IR4_ENABLE_6502 || IR4_ENABLE_EZ80
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
     set_be_compact(saved_compact);
 #endif
     free(fn_compact);

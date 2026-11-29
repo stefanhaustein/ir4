@@ -1,6 +1,7 @@
 \ heap.ir4 - First-fit dynamic memory allocator starting at __heap_start
 
 require "system.ir4"
+require "i32.ir4"
 
 var __heap_ptr :a
 var __heap_free :a
@@ -11,25 +12,33 @@ default fn heapreset ( )
   0 i>a -> __heap_free
 end
 
-\ Allocate at least *bytes* bytes on the heap; returns block address
-default fn heapalloc ( bytes :i -> :a )
+\ Return unallocated bytes between __heap_ptr and __heap_end (O(1) watermark)
+default fn heaptail ( -> :i32 )
+  __heap_ptr 0 i>a a= if __heap_start else __heap_ptr then -> var cur :a
+  __heap_end -> var ceil :a
+  ceil cur a> 0 = if 0 i>i32 return then
+  ceil cur adiff32
+end
+
+\ Allocate at least *bytes* bytes on the heap; returns block address or 0 on OOM
+default fn heapalloc ( bytes :i32 -> :a )
   __heap_ptr 0 i>a a= if __heap_start -> __heap_ptr then
-  bytes 8 < if 8 -> bytes then
-  bytes 7 + -8 and 8 + -> var need :i
+  bytes 8 i>i32 i32< if 8 i>i32 -> bytes then
+  bytes 7 i>i32 i32+ -8 i>i32 i32and 8 i>i32 i32+ -> var need :i32
   0 i>a -> var prev :a
   __heap_free -> var cur :a
   begin
     cur 0 i>a a<>
   while
-    cur @ -> var bsz :i
-    bsz need >= if
+    cur i32@ -> var bsz :i32
+    bsz need i32>= if
       cur 8 a+ a@ -> var nxt :a
-      bsz need - -> var rem :i
-      rem 16 >= if
-        cur need a+ -> var split :a
-        rem split !
+      bsz need i32- -> var rem :i32
+      rem 16 i>i32 i32>= if
+        cur need a32+ -> var split :a
+        rem split i32!
         nxt split 8 a+ a!
-        need cur !
+        need cur i32!
         split -> nxt
       then
       prev 0 i>a a= if nxt -> __heap_free else nxt prev 8 a+ a! then
@@ -38,9 +47,10 @@ default fn heapalloc ( bytes :i -> :a )
     cur -> prev
     cur 8 a+ a@ -> cur
   repeat
+  heaptail need i32< if 0 i>a return then
   __heap_ptr -> cur
-  need cur !
-  cur need a+ -> __heap_ptr
+  need cur i32!
+  cur need a32+ -> __heap_ptr
   cur 8 a+
 end
 
@@ -61,63 +71,41 @@ default fn heapfree ( p :a )
   cur blk 8 a+ a!
   prev 0 i>a a= if blk -> __heap_free else blk prev 8 a+ a! then
   cur 0 i>a a<> if
-    blk blk @ a+ cur a= if
-      blk @ cur @ + blk !
+    blk blk i32@ a32+ cur a= if
+      blk i32@ cur i32@ i32+ blk i32!
       cur 8 a+ a@ blk 8 a+ a!
     then
   then
   prev 0 i>a a<> if
-    prev prev @ a+ blk a= if
-      prev @ blk @ + prev !
+    prev prev i32@ a32+ blk a= if
+      prev i32@ blk i32@ i32+ prev i32!
       blk 8 a+ a@ prev 8 a+ a!
       prev -> blk
       pprev -> prev
     then
   then
-  blk blk @ a+ __heap_ptr a= if
+  blk blk i32@ a32+ __heap_ptr a= if
     blk 8 a+ a@ -> var nxt :a
     prev 0 i>a a= if nxt -> __heap_free else nxt prev 8 a+ a! then
     blk -> __heap_ptr
   then
 end
 
-fn __heap_tail ( -> :i )
-  __heap_ptr 0 i>a a= if __heap_start else __heap_ptr then -> var cur :a
-  sysramtop -> var ceil :a
-  ceil 0 i>a a= if __heap_start 32767 a+ -> ceil then
-  ceil cur a> 0 = if 0 return then
-  ceil cur adiff -> var d :i
-  d 0 < if 32767 else d then
-end
-
-\ Return total free heap bytes (unallocated tail + free-list blocks; clamped to 32767 on 16-bit)
-default fn heapavail ( -> :i )
-  __heap_tail -> var avail :i
+\ Return ( total_free max_block ) in bytes by walking __heap_free once
+default fn heapinfo ( -> :i32 :i32 )
+  heaptail -> var avail :i32
+  avail 8 i>i32 i32- -> var best :i32
+  best 0 i>i32 i32< if 0 i>i32 -> best then
   __heap_free -> var cur :a
   begin
     cur 0 i>a a<>
   while
-    cur @ 8 - -> var u :i
-    u 0 > if
-      avail u + -> var sum :i
-      sum 0 < sum avail < or if 32767 -> avail else sum -> avail then
+    cur i32@ 8 i>i32 i32- -> var u :i32
+    u 0 i>i32 i32> if
+      avail u i32+ -> avail
+      u best i32> if u -> best then
     then
     cur 8 a+ a@ -> cur
   repeat
-  avail
-end
-
-\ Return largest contiguous allocatable block in bytes (clamped to 32767 on 16-bit)
-default fn heapmax ( -> :i )
-  __heap_tail 8 - -> var best :i
-  best 0 < if 0 -> best then
-  __heap_free -> var cur :a
-  begin
-    cur 0 i>a a<>
-  while
-    cur @ 8 - -> var u :i
-    u best > if u -> best then
-    cur 8 a+ a@ -> cur
-  repeat
-  best
+  avail best
 end

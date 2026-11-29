@@ -59,3 +59,7 @@ fn syssleep ( ms :i )
     ms 1000 * usleep drop
   then
 end
+
+fn __heap_end ( -> :a )
+  __heap_start 1048576 a+
+end

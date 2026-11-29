@@ -1,0 +1,5 @@
+\ lib/zx81/system.ir4 - ZX81 system hooks (RAMTOP at $4004)
+
+fn __heap_end ( -> :a )
+  0x4004 i>a @ i>a
+end

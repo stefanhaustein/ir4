@@ -66,6 +66,6 @@ fn syscwd ( buf :a max :i -> :i )
   max 2 < if max else 2 then
 end
 
-fn sysramtop ( -> :a )
+fn __heap_end ( -> :a )
   0x0006 i>a u16@ 512 - i>a
 end

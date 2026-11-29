@@ -2,42 +2,42 @@
 #include "codebuf.h"
 #include "frontend.h"
 #include "path.h"
-#if IR4_ENABLE_BC
+#if IR4_TARGET_BC
 #include "backend/bc.h"
 #endif
 
 static const Platform *const platforms[] = {
-#if IR4_ENABLE_CPM
+#if IR4_TARGET_CPM
     &plat_z80_cpm,
 #endif
-#if IR4_ENABLE_ZX81
+#if IR4_TARGET_ZX81
     &plat_z80_zx81,
 #endif
-#if IR4_ENABLE_AGON
+#if IR4_TARGET_AGON
     &plat_ez80_agon,
 #endif
-#if IR4_ENABLE_SIM65
+#if IR4_TARGET_SIM65
     &plat_6502_sim,
 #endif
-#if IR4_ENABLE_SIM65816
+#if IR4_TARGET_SIM65816
     &plat_65816_sim,
 #endif
-#if IR4_ENABLE_X16GS
+#if IR4_TARGET_X16GS
     &plat_65816_x16gs,
 #endif
-#if IR4_ENABLE_C64
+#if IR4_TARGET_C64
     &plat_6502_c64,
 #endif
-#if IR4_ENABLE_X16
+#if IR4_TARGET_X16
     &plat_6502_x16, &plat_6502_x16_cart,
 #endif
-#if IR4_ENABLE_JIT
+#if IR4_TARGET_JIT
     &plat_arm64_jit,
 #endif
-#if IR4_ENABLE_ELF
+#if IR4_TARGET_ELF
     &plat_rv32_virt, &plat_rv32_obj,
 #endif
-#if IR4_ENABLE_BC
+#if IR4_TARGET_BC
     &plat_bc32, &plat_web, &plat_web_js,
 #endif
     NULL};
@@ -48,7 +48,7 @@ static void print_usage(void) {
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--run] <input.ir4> [-- <args...>]\n");
 }
 
-#ifdef IR4_INTERACTIVE_ARGS
+#ifdef IR4_HOST_X16GS
 int main(void) {
     int argc = 1;
     char *argv_buf[2];
@@ -56,29 +56,29 @@ int main(void) {
 #else
 int main(int argc, char **argv) {
 #endif
-#if IR4_ENABLE_Z80
+#if IR4_TARGET_Z80
     const Backend *be = &be_z80;
     size_t base = 0x0100;
-#elif IR4_ENABLE_EZ80
+#elif IR4_TARGET_EZ80
     const Backend *be = &be_ez80;
     size_t base = 0x040000UL;
-#elif IR4_ENABLE_6502
+#elif IR4_TARGET_6502
     const Backend *be = &be_6502;
     size_t base = 0x0801;
-#elif IR4_ENABLE_65816
+#elif IR4_TARGET_65816
     const Backend *be = &be_65816;
     size_t base = 0x010000UL;
-#elif IR4_ENABLE_ARM64
+#elif IR4_TARGET_ARM64
     const Backend *be = &be_arm64;
     size_t base = 0x0000;
-#elif IR4_ENABLE_RV32
+#elif IR4_TARGET_RV32
     const Backend *be = &be_rv32;
     size_t base = 0x0000;
-#elif IR4_ENABLE_BC
+#elif IR4_TARGET_BC
     const Backend *be = &be_bc;
     size_t base = 0x0100;
 #else
-#error "At least one IR4_ENABLE_* backend must be enabled"
+#error "At least one IR4_TARGET_* backend must be enabled"
 #endif
     const Platform *plat = NULL;
     const char *in_path = NULL;
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     FILE *in_fp;
     FILE *out_fp;
 
-#ifdef IR4_INTERACTIVE_ARGS
+#ifdef IR4_HOST_X16GS
     if (argc <= 1) {
         volatile unsigned int ir4a_addr = 0x0500;
         const unsigned char *ir4a = (const unsigned char *)ir4a_addr;
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     }
 #endif
 
-#ifdef IR4_INTERACTIVE_ARGS
+#ifdef IR4_HOST_X16GS
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
 #endif
@@ -128,43 +128,43 @@ int main(int argc, char **argv) {
             i++;
             target_set = 1;
             if (0) {
-#if IR4_ENABLE_Z80
+#if IR4_TARGET_Z80
             } else if (strcmp(argv[i], "z80") == 0) {
                 be = &be_z80;
                 if (!base_set)
                     base = 0x0100;
 #endif
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
             } else if (strcmp(argv[i], "6502") == 0) {
                 be = &be_6502;
                 if (!base_set)
                     base = 0x0801;
 #endif
-#if IR4_ENABLE_65816
+#if IR4_TARGET_65816
             } else if (strcmp(argv[i], "65816") == 0) {
                 be = &be_65816;
                 if (!base_set)
                     base = 0x010000UL;
 #endif
-#if IR4_ENABLE_ARM64
+#if IR4_TARGET_ARM64
             } else if (strcmp(argv[i], "arm64") == 0) {
                 be = &be_arm64;
                 if (!base_set)
                     base = 0x0000;
 #endif
-#if IR4_ENABLE_EZ80
+#if IR4_TARGET_EZ80
             } else if (strcmp(argv[i], "ez80") == 0) {
                 be = &be_ez80;
                 if (!base_set)
                     base = 0x040000UL;
 #endif
-#if IR4_ENABLE_RV32
+#if IR4_TARGET_RV32
             } else if (strcmp(argv[i], "rv32") == 0) {
                 be = &be_rv32;
                 if (!base_set)
                     base = 0x0000;
 #endif
-#if IR4_ENABLE_BC
+#if IR4_TARGET_BC
             } else if (strcmp(argv[i], "bc") == 0) {
                 be = &be_bc;
                 if (!base_set)
@@ -215,7 +215,7 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--platform") == 0 && i + 1 < argc) {
             i++;
             platform = argv[i];
-#if IR4_ENABLE_6502
+#if IR4_TARGET_6502
         } else if (strcmp(argv[i], "--zp") == 0 && i + 1 < argc) {
             i++;
             be_6502_set_zp((u8)strtoul(argv[i], NULL, 0));
@@ -260,6 +260,13 @@ int main(int argc, char **argv) {
             if (!platform && plat->req_platform) {
                 platform = plat->req_platform;
             }
+        } else if (strcmp(argv[i], "--no-spill") == 0) {
+            ir4_set_spill(0);
+        } else if (strcmp(argv[i], "--verbose") == 0) {
+            ir4_set_verbose(1);
+        } else if (strcmp(argv[i], "--errfile") == 0 && i + 1 < argc) {
+            i++;
+            ir4_set_errfile(argv[i]);
         } else if (strcmp(argv[i], "--") == 0) {
             run_argc = argc - (i + 1);
             run_argv = argv + (i + 1);
@@ -272,7 +279,7 @@ int main(int argc, char **argv) {
         }
     }
 
-#ifdef IR4_INTERACTIVE_ARGS
+#ifdef IR4_HOST_X16GS
     if (!plat && !target_set && platforms[0] != NULL) {
         plat = platforms[0];
         be = plat->be;
@@ -284,7 +291,7 @@ int main(int argc, char **argv) {
 #endif
 
     if (plat) {
-#if IR4_ENABLE_JIT && IR4_ENABLE_BC
+#if IR4_TARGET_JIT && IR4_TARGET_BC
         if (plat == &plat_arm64_jit && target_set && be == &be_bc) {
             plat = &plat_bc_run;
             if (!platform && plat->req_platform)
@@ -309,7 +316,7 @@ int main(int argc, char **argv) {
     }
 
     if (!in_path) {
-#ifdef IR4_INTERACTIVE_ARGS
+#ifdef IR4_HOST_X16GS
         static char in_buf[128];
         static char out_buf[128];
         size_t len;
@@ -338,7 +345,7 @@ int main(int argc, char **argv) {
 #endif
     }
 
-#if IR4_ENABLE_JIT
+#if IR4_TARGET_JIT
     ir4_jit_set_args(in_path, run_argc, run_argv);
 #else
     (void)run_argc;
@@ -347,6 +354,9 @@ int main(int argc, char **argv) {
 
     in_fp = fopen(in_path, "r");
     if (!in_fp) {
+        char buf[300];
+        sprintf(buf, "cannot open input %.240s", in_path);
+        ir4_write_errfile(buf);
         fprintf(stderr, "ir4c: cannot open input %s\n", in_path);
         return 1;
     }
@@ -362,7 +372,7 @@ int main(int argc, char **argv) {
         }
         cb_set_spill_file(out_fp);
     }
-#if IR4_ENABLE_ELF
+#if IR4_TARGET_ELF
     be_rv32_set_obj(plat == &plat_rv32_obj);
 #endif
     if (plat && plat->begin) {
@@ -385,10 +395,10 @@ int main(int argc, char **argv) {
     }
 
     /* Place data segment right after code on 16/24-bit targets */
-#if IR4_ENABLE_ARM64
+#if IR4_TARGET_ARM64
     if (be != &be_arm64)
 #endif
-#if IR4_ENABLE_RV32
+#if IR4_TARGET_RV32
     if (be != &be_rv32)
 #endif
     {
@@ -410,7 +420,7 @@ int main(int argc, char **argv) {
     }
 
     if (plat && plat->write) {
-#if IR4_ENABLE_X16GS
+#if IR4_TARGET_X16GS
         x16gs_set_out_path(out_path);
 #endif
         if (!plat->write(out_fp, base)) {
@@ -421,7 +431,7 @@ int main(int argc, char **argv) {
         }
     } else {
         int pad_align = 1;
-#if IR4_ENABLE_ARM64
+#if IR4_TARGET_ARM64
         pad_align = (be != &be_arm64);
 #endif
         if (!cb_write_raw(out_fp, pad_align)) {

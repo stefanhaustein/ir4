@@ -53,11 +53,11 @@ default fn gfxmode ( mode :i )
   __gfx_fb 0 i>a a<> if __gfx_fb heapfree then
   __gfx_w termheight * -> var cells :i
   __gfx_depth 8 = if
-    cells 1 << heapalloc -> __gfx_fb
+    cells 1 << i>i32 heapalloc -> __gfx_fb
     __gfx_fb cells 1 << 16 memfill
     231 -> __gfx_col
   else
-    cells heapalloc -> __gfx_fb
+    cells i>i32 heapalloc -> __gfx_fb
     __gfx_fb cells 0 memfill
     15 -> __gfx_col
   then
@@ -365,7 +365,7 @@ default fn gfxfill ( x :i y :i )
   x y gfxgetpx -> var paint :i
   paint 0 < paint target = or if return then
   256 -> var cap :i
-  cap 2 << heapalloc -> var stk :a
+  cap 2 << i>i32 heapalloc -> var stk :a
   x -> var lx :i
   begin lx 0 > if lx 1 - y gfxgetpx target = else 0 then while
     -1 +-> lx

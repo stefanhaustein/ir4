@@ -1,0 +1,5 @@
+\ lib/virt/system.ir4 - RISC-V virt system hooks
+
+fn __heap_end ( -> :a )
+  0x803F0000 i>a
+end

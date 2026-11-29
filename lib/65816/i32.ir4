@@ -214,3 +214,23 @@ code 65816 a32+ ( ptr :a off :i32 -> :a )
   0xE8 :i8                      \\   INX
   0xE8 :i8                      \\   INX
 end \\ d202
+
+\ Subtract two 24-bit addresses yielding a 32-bit signed byte difference
+code 65816 adiff32 ( a :a b :a -> :i32 )
+  0x38 :i8                      \\   SEC
+  0xBD :i8 0x03 :i8 0x02 :i8    \\   LDA $0203,X
+  0xFD :i8 0x00 :i8 0x02 :i8    \\   SBC $0200,X
+  0x48 :i8                      \\   PHA
+  0xE2 :i8 0x20 :i8             \\   SEP #$20
+  0xBD :i8 0x05 :i8 0x02 :i8    \\   LDA $0205,X
+  0xFD :i8 0x02 :i8 0x02 :i8    \\   SBC $0202,X
+  0x9D :i8 0x04 :i8 0x02 :i8    \\   STA $0204,X
+  0xA9 :i8 0x00 :i8             \\   LDA #$00
+  0xE9 :i8 0x00 :i8             \\   SBC #$00
+  0x9D :i8 0x05 :i8 0x02 :i8    \\   STA $0205,X
+  0xC2 :i8 0x20 :i8             \\   REP #$20
+  0x68 :i8                      \\   PLA
+  0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+end \\ 2d55

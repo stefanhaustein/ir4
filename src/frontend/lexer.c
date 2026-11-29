@@ -47,10 +47,13 @@ void ir4_add_lib_root(const char *path) {
     VEC_PUSH(extra_lib_roots, path);
 }
 
-/* Live terminal progress (\r status lines) for slow on-device builds (agon, x16gs);
- * disabled on host builds so test logs and --run stdout stay clean. */
-#ifdef IR4_STATUS
+/* Live terminal progress (\r status lines) enabled via --verbose. */
+static int ir4_verbose = 0;
 static int status_len = 0;
+
+void ir4_set_verbose(int enable) {
+    ir4_verbose = enable;
+}
 
 static const char *short_path(const char *path) {
     const char *p = path;
@@ -66,8 +69,11 @@ static const char *short_path(const char *path) {
 }
 
 void ir4_status(const char *msg) {
-    int n = (int)strlen(msg) + 2;
+    int n;
     int i;
+    if (!ir4_verbose)
+        return;
+    n = (int)strlen(msg) + 2;
     fprintf(stdout, "\r  %s", msg);
     for (i = n; i < status_len; i++)
         fputc(' ', stdout);
@@ -77,7 +83,10 @@ void ir4_status(const char *msg) {
 
 void ir4_status_file(const char *prefix, const char *path, u32 line_num) {
     char buf[72];
-    const char *sp = short_path(path);
+    const char *sp;
+    if (!ir4_verbose)
+        return;
+    sp = short_path(path);
     if (line_num > 0)
         sprintf(buf, "%s %.40s:%lu", prefix, sp, (unsigned long)line_num);
     else
@@ -87,6 +96,8 @@ void ir4_status_file(const char *prefix, const char *path, u32 line_num) {
 
 void ir4_status_prog(const char *prefix, int done, int total) {
     char buf[72];
+    if (!ir4_verbose)
+        return;
     sprintf(buf, "%s (%d/%d)...", prefix, done, total);
     ir4_status(buf);
 }
@@ -102,20 +113,6 @@ void ir4_status_clear(void) {
         status_len = 0;
     }
 }
-#else
-void ir4_status(const char *msg) { (void)msg; }
-void ir4_status_file(const char *prefix, const char *path, u32 line_num) {
-    (void)prefix;
-    (void)path;
-    (void)line_num;
-}
-void ir4_status_prog(const char *prefix, int done, int total) {
-    (void)prefix;
-    (void)done;
-    (void)total;
-}
-void ir4_status_clear(void) {}
-#endif
 
 static void bump_line(void) {
     cur_src.line_num++;
@@ -139,8 +136,31 @@ static void free_src_stack(void) {
     }
 }
 
+static const char *errfile_path = NULL;
+
+void ir4_set_errfile(const char *path) {
+    errfile_path = path;
+}
+
+void ir4_write_errfile(const char *msg) {
+    FILE *ef;
+    if (!errfile_path || !errfile_path[0])
+        return;
+    ef = fopen(errfile_path, "w");
+    if (!ef)
+        return;
+    if (cur_src.path != NULL) {
+        fprintf(ef, "*** Error at %s(%lu,1): %s\n", cur_src.path,
+                (unsigned long)cur_src.line_num, msg);
+    } else {
+        fprintf(ef, "*** Error: %s\n", msg);
+    }
+    fclose(ef);
+}
+
 void ir4_die(const char *msg) {
     ir4_status_clear();
+    ir4_write_errfile(msg);
     if (cur_src.path != NULL) {
         fprintf(stderr, "%s:%lu: error: ir4c: %s\n", cur_src.path,
                 (unsigned long)cur_src.line_num, msg);
@@ -626,10 +646,11 @@ void push_require_ex(const char *name, int lib_only) {
     if (seen_cnt > 0)
         return;
 
-    ir4_status_clear();
-    fprintf(stderr, "%s:%lu: error: ir4c: cannot open required file '%s'\n", cur_src.path,
-            (unsigned long)cur_src.line_num, name);
-    exit(1);
+    {
+        char buf[300];
+        sprintf(buf, "cannot open required file '%.240s'", name);
+        ir4_die(buf);
+    }
 }
 
 const char *read_require_path(void) {

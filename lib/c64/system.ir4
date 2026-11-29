@@ -40,6 +40,6 @@ fn syssleep ( ms :i )
   while repeat
 end
 
-fn sysramtop ( -> :a )
+fn __heap_end ( -> :a )
   0xCC00 i>a
 end

@@ -31,65 +31,45 @@ typedef unsigned long u32;
 typedef signed long i32;
 #endif
 
-/* Optional target/platform subsetting: define IR4_MINIMAL to default all to 0,
- * then enable only desired backends/platforms (e.g. -DIR4_ENABLE_EZ80=1 -DIR4_ENABLE_AGON=1). */
-#ifdef IR4_MINIMAL
-#define IR4_DEF_OPT 0
-#else
-#define IR4_DEF_OPT 1
+/* Optional target/platform subsetting: define IR4_TARGETED to enable only
+ * explicitly selected platforms/backends (e.g. -DIR4_TARGETED -DIR4_TARGET_X16GS=1). */
+#ifndef IR4_TARGETED
+#define IR4_TARGET_Z80      1
+#define IR4_TARGET_EZ80     1
+#define IR4_TARGET_6502     1
+#define IR4_TARGET_65816    1
+#define IR4_TARGET_ARM64    1
+#define IR4_TARGET_RV32     1
+#define IR4_TARGET_BC       1
+#define IR4_TARGET_CPM      1
+#define IR4_TARGET_ZX81     1
+#define IR4_TARGET_AGON     1
+#define IR4_TARGET_SIM65    1
+#define IR4_TARGET_SIM65816 1
+#define IR4_TARGET_X16GS    1
+#define IR4_TARGET_C64      1
+#define IR4_TARGET_X16      1
+#define IR4_TARGET_JIT      1
+#define IR4_TARGET_ELF      1
 #endif
 
-#ifndef IR4_ENABLE_Z80
-#define IR4_ENABLE_Z80 IR4_DEF_OPT
+#if (IR4_TARGET_CPM || IR4_TARGET_ZX81) && !IR4_TARGET_Z80
+#define IR4_TARGET_Z80 1
 #endif
-#ifndef IR4_ENABLE_EZ80
-#define IR4_ENABLE_EZ80 IR4_DEF_OPT
+#if IR4_TARGET_AGON && !IR4_TARGET_EZ80
+#define IR4_TARGET_EZ80 1
 #endif
-#ifndef IR4_ENABLE_6502
-#define IR4_ENABLE_6502 IR4_DEF_OPT
+#if (IR4_TARGET_SIM65 || IR4_TARGET_C64 || IR4_TARGET_X16) && !IR4_TARGET_6502
+#define IR4_TARGET_6502 1
 #endif
-#ifndef IR4_ENABLE_65816
-#define IR4_ENABLE_65816 IR4_DEF_OPT
+#if (IR4_TARGET_SIM65816 || IR4_TARGET_X16GS) && !IR4_TARGET_65816
+#define IR4_TARGET_65816 1
 #endif
-#ifndef IR4_ENABLE_ARM64
-#define IR4_ENABLE_ARM64 IR4_DEF_OPT
+#if IR4_TARGET_JIT && !IR4_TARGET_ARM64
+#define IR4_TARGET_ARM64 1
 #endif
-#ifndef IR4_ENABLE_RV32
-#define IR4_ENABLE_RV32 IR4_DEF_OPT
-#endif
-#ifndef IR4_ENABLE_BC
-#define IR4_ENABLE_BC IR4_DEF_OPT
-#endif
-
-#ifndef IR4_ENABLE_CPM
-#define IR4_ENABLE_CPM IR4_ENABLE_Z80
-#endif
-#ifndef IR4_ENABLE_ZX81
-#define IR4_ENABLE_ZX81 IR4_ENABLE_Z80
-#endif
-#ifndef IR4_ENABLE_AGON
-#define IR4_ENABLE_AGON IR4_ENABLE_EZ80
-#endif
-#ifndef IR4_ENABLE_SIM65
-#define IR4_ENABLE_SIM65 IR4_ENABLE_6502
-#endif
-#ifndef IR4_ENABLE_SIM65816
-#define IR4_ENABLE_SIM65816 IR4_ENABLE_65816
-#endif
-#ifndef IR4_ENABLE_X16GS
-#define IR4_ENABLE_X16GS IR4_ENABLE_65816
-#endif
-#ifndef IR4_ENABLE_C64
-#define IR4_ENABLE_C64 IR4_ENABLE_6502
-#endif
-#ifndef IR4_ENABLE_X16
-#define IR4_ENABLE_X16 IR4_ENABLE_6502
-#endif
-#ifndef IR4_ENABLE_JIT
-#define IR4_ENABLE_JIT IR4_ENABLE_ARM64
-#endif
-#ifndef IR4_ENABLE_ELF
-#define IR4_ENABLE_ELF IR4_ENABLE_RV32
+#if IR4_TARGET_ELF && !IR4_TARGET_RV32
+#define IR4_TARGET_RV32 1
 #endif
 
 /* Stack types (v0.3) */
@@ -312,8 +292,11 @@ typedef struct {
 /* Maximum number of locals per function (including parameters and :bytes copies). */
 #define IR4_MAX_LOCALS 128
 
-/* Error reporting & optional live progress (no-op unless -DIR4_STATUS; lexer.c) */
+/* Error reporting & optional live progress (enabled by --verbose; lexer.c) */
+void ir4_set_errfile(const char *path);
+void ir4_write_errfile(const char *msg);
 void ir4_die(const char *msg);
+void ir4_set_verbose(int enable);
 void ir4_status(const char *msg);
 void ir4_status_file(const char *prefix, const char *path, u32 line_num);
 void ir4_status_prog(const char *prefix, int done, int total);
@@ -323,6 +306,7 @@ void ir4_status_clear(void);
 void ir4_set_opt_level(int level);
 int ir4_get_opt_level(void);
 void ir4_set_asm_check(int enable);
+void ir4_set_spill(int enable);
 
 /* Platform / output-format hooks (startup stub, epilogue, file writer, runner). */
 typedef struct {
@@ -351,7 +335,7 @@ extern const Platform plat_ez80_agon;
 extern const Platform plat_6502_sim;
 extern const Platform plat_65816_sim;
 extern const Platform plat_65816_x16gs;
-#if IR4_ENABLE_X16GS
+#if IR4_TARGET_X16GS
 void x16gs_set_out_path(const char *path);
 #endif
 extern const Platform plat_6502_c64;

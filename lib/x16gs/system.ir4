@@ -302,3 +302,27 @@ fn sysargv ( idx :i buf :a max :i -> :i )
   n max < if 0 buf n a+ i8! then
   n
 end
+
+\ Terminate program immediately with exit status code, returning to loader/MCP via $00:044E.
+code x16gs __x16gs_sysexit ( code :i )
+  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X
+  0x8F :i8 0x4E :i8 0x04 :i8 0x00 :i8  \\   STA f:$00044E
+  0xAF :i8 0x40 :i8 0x04 :i8 0x00 :i8  \\   LDA f:$000440
+  0x1B :i8                             \\   TCS
+  0xE2 :i8 0x20 :i8                    \\   SEP #$20
+  0xA9 :i8 0x00 :i8                    \\   LDA #$00
+  0x48 :i8                             \\   PHA
+  0xAB :i8                             \\   PLB
+  0xC2 :i8 0x20 :i8                    \\   REP #$20
+  0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
+  0x5B :i8                             \\   TCD
+  0x6B :i8                             \\   RTL
+end \\ f5e0
+
+fn sysexit ( code :i )
+  code __x16gs_sysexit
+end
+
+fn __heap_end ( -> :a )
+  0 i>a 0xF0 i>i32 16 i32<< a32+
+end

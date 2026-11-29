@@ -130,10 +130,9 @@ static StackType tpop(void) {
 static void tpop_expect(StackType expected) {
     StackType got = tpop();
     if (got != expected) {
-        ir4_status_clear();
-        fprintf(stderr, "%s:%lu: error: ir4c: expected %s, got %s\n", cur_src.path,
-                (unsigned long)cur_src.line_num, type_name(expected), type_name(got));
-        exit(1);
+        char buf[128];
+        sprintf(buf, "expected %.40s, got %.40s", type_name(expected), type_name(got));
+        ir4_die(buf);
     }
 }
 
@@ -245,7 +244,12 @@ static IrVec cur_ir = {NULL, 0, 0};
 
 static FILE *ir_spill_fp = NULL;
 static long ir_spill_end = 0;
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_MINIMAL)
+static int ir_spill_enabled = 1;
+
+void ir4_set_spill(int enable) {
+    ir_spill_enabled = enable;
+}
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS)
 static const char *ir_spill_path = "ir4c_ir.tmp";
 #endif
 
@@ -253,7 +257,7 @@ void fn_ir_cleanup(void) {
     if (ir_spill_fp) {
         fclose(ir_spill_fp);
         ir_spill_fp = NULL;
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_MINIMAL)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS)
         remove(ir_spill_path);
 #endif
     }
@@ -291,8 +295,18 @@ static void fn_ir_spill(FnIR *w, const IrInstr *data, size_t len) {
     long off;
     if (len == 0)
         return;
+    if (!ir_spill_enabled) {
+        w->ir.data = (IrInstr *)malloc(len * sizeof(IrInstr));
+        if (w->ir.data) {
+            memcpy(w->ir.data, data, len * sizeof(IrInstr));
+            w->ir.len = len;
+            w->ir.cap = len;
+            w->spill_off = -1;
+            return;
+        }
+    }
     if (!ir_spill_fp) {
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_MINIMAL)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS)
         ir_spill_fp = fopen(ir_spill_path, "w+b");
 #else
         ir_spill_fp = tmpfile();
@@ -2248,10 +2262,11 @@ static void compile_body(FnIR *w) {
             }
         }
 
-        ir4_status_clear();
-        fprintf(stderr, "%s:%lu: error: ir4c: unknown word '%s'\n", cur_src.path,
-                (unsigned long)cur_src.line_num, tok);
-        exit(1);
+        {
+            char buf[256];
+            sprintf(buf, "unknown word '%.200s'", tok);
+            ir4_die(buf);
+        }
     }
 
     ir4_die("unexpected EOF inside word definition (missing 'end')");

@@ -1,0 +1,5 @@
+\ lib/sim65816/system.ir4 - sim65816 simulator system hooks
+
+fn __heap_end ( -> :a )
+  0 i>a 0x20 i>i32 16 i32<< a32+
+end

@@ -90,32 +90,72 @@ fn key ( -> :i )
 end
 
 var __x16_charset :i
+var __x16_charset_init :i
+var __x16_cur_vis :i
+var __x16_cur_hook :a
+
+\ Detect active VERA text charset (`0` = PETSCII, `1` = ISO) by inspecting tiles $41 ('A') and $61 ('a') in L1_TILEBASE.
+fn __x16_detect_charset ( -> :i )
+  0x9F34 i>a u8@ 4 and 0 <> if 0 return then
+  0x9F36 i>a u8@ -> var tb :i
+  0 0x9F25 i>a i8!
+  tb 7 >> 1 and 0x9F22 i>a i8!
+  tb 1 << 0xF8 and -> var base_m :i
+  base_m 2 + 0x9F21 i>a i8!
+  8 0x9F20 i>a i8!
+  0x9F23 i>a u8@ 0x18 <> if 0 return then
+  base_m 3 + 0x9F21 i>a i8!
+  8 0x9F20 i>a i8!
+  0x9F23 i>a u8@ 0 <> if 0 return then
+  1
+end
+
+fn getcharset ( -> :i )
+  __x16_charset_init 0 = if
+    __x16_detect_charset -> __x16_charset
+    1 -> __x16_charset_init
+  then
+  __x16_charset
+end
 
 \ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`).
 fn xinkey ( -> :i )
   inkey -> var c :i
   c 0 = if 0 return then
   c 20 = if 8 return then
-  __x16_charset 1 = if c return then
+  getcharset 1 = if c return then
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
   c
 end
 
-\ Blocking read using xinkey.
+\ Blocking read using xinkey, blinking the text cursor when enabled by termcursor.
 fn xkey ( -> :i )
   0 -> var c :i
+  0 -> var drawn :i
+  0 -> var tick :i
   begin
     xinkey -> c
     c 0 =
   while
+    __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
+      tick 15 and 0 = if
+        __x16_cur_hook ( )
+        drawn 1 xor -> drawn
+      then
+      1 +-> tick
+    then
     __x16gs_wai
   repeat
+  drawn 0 <> if
+    __x16_cur_hook ( )
+  then
   c
 end
 
 \ Switch between `charset_native` (`0`, `143 emit 142 emit`) and `charset_text` (`1`, `15 emit` ISO-8859-15).
 fn setcharset ( mode :i )
+  1 -> __x16_charset_init
   mode 1 = if
     1 -> __x16_charset
     15 emit
@@ -123,10 +163,6 @@ fn setcharset ( mode :i )
     0 -> __x16_charset
     143 emit 142 emit
   then
-end
-
-fn getcharset ( -> :i )
-  __x16_charset
 end
 
 \ Map normalized ASCII to PETSCII (Lowercase/Uppercase mode: A-Z, a-z, _, |).
@@ -145,7 +181,7 @@ fn xemit ( c :i )
   c 8 = if 20 emit return then
   c 34 = if 128 emit 34 emit return then
   c 32 < c 126 > or if return then
-  __x16_charset 1 = if
+  getcharset 1 = if
     c emit
     return
   then
