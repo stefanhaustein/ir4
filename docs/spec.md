@@ -1,6 +1,6 @@
 # IR4(th) Language Specification
 
-**IR4(th)** (*Typed Forth as an Intermediate Representation*) is a minimal, statically typed, monomorphic concatenative intermediate language designed for retro-computing CPUs (such as the Z80 and 6502) and constrained embedded systems.
+**IR4(th)** is a minimal, statically typed, monomorphic concatenative intermediate language designed for retro-computing CPUs (such as the Z80 and 6502) and constrained embedded systems.
 
 IR4(th) compiles via direct 2-pass machine-code generation (with dead-code elimination) to native Z80, eZ80, 6502, W65C816, RISC-V (RV32), and ARM64 binaries, as well as portable 64-bit and 32-bit bytecode for the built-in and Web VMs.
 
