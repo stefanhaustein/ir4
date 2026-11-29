@@ -2,6 +2,8 @@
 
 This guide covers running the self-hosted Pascal edit-compile-run loop directly on Agon Light / Console8 or in fab-agon-emulator.
 
+"Preview" Video: https://www.youtube.com/watch?v=LHqlATYfPNA&list=PLQKhMXcXxjVY
+
 ## Basic Setup
 
 Before setting up the on-device IDE, follow [README.md](README.md) to build the host tools and verify cross-compilation for Agon with hello.pas:
