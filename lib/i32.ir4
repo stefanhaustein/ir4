@@ -26,7 +26,22 @@ default fn a32+ ( ptr :a off :i32 -> :a )
   ptr off i32>i a+
 end
 
-\ Subtract two addresses yielding a 32-bit signed byte difference (fallback for non-65816 targets)
+\ Subtract two addresses yielding a 32-bit signed byte difference (fallback for non-65816 targets).
+\ `adiff` wraps modulo the native word width, so the magnitude is zero-extended after an unsigned compare.
 default fn adiff32 ( a :a b :a -> :i32 )
-  a b adiff i>i32
+  a b a< -> var neg :i
+  neg if b a adiff else a b adiff then i>i32 -> var d :i32
+  d 0 i>i32 i32< if
+    1 i>i32 -> var span :i32
+    size_i -> var n :i
+    begin
+      n 0 >
+    while
+      span 256 i>i32 i32* -> span
+      n 1 - -> n
+    repeat
+    d span i32+ -> d
+  then
+  neg if 0 i>i32 d i32- -> d then
+  d
 end

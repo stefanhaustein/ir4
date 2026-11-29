@@ -61,13 +61,15 @@ mcp hello.pas
 
 mcp stays resident in $B0000 MOSlet space and launches pano at $40000. Inside pano:
 
-- **^B** — Save and compile (Pascal, IR4th, or assembly by file extension)
+- **^B** — Save and compile (Pascal or IR4th, by file extension)
 - **^R** — Save, compile, and run the resulting binary at $40000
 - **^O** — WriteOut (save file)
 - **^K / ^U** — Cut / uncut line
 - **^X** — Exit pano back to MOS
 
-If compilation fails, mcp captures the error message from the screen into PANO.ERR and re-opens pano with the cursor positioned at the error.
+mcp passes `--errfile PANO.ERR` to both pasta84 and ir4c. If compilation fails, the compiler writes the error location and message to PANO.ERR, and mcp re-opens pano with the cursor positioned at the error and the message in the status bar. When a file is loaded, the status bar also shows the free heap memory.
+
+`mcp --wait hello.pas` pauses after each build (successful or not) until a key is pressed, so the compiler output can be read before returning to pano.
 
 Note that this is still pretty slow at the moment -- we might be able to squeeze a few seconds,
 but please don't expect too much.
