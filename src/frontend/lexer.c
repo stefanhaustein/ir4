@@ -642,11 +642,67 @@ const char *read_require_path(void) {
 
 void push_require(const char *name) { push_require_ex(name, 0); }
 
+static int parse_u32_digits(const char *p, unsigned int base, u32 *out) {
+    u32 uv = 0;
+
+    if (*p == '\0')
+        return 0;
+
+    if (base == 16) {
+        while (*p != '\0') {
+            unsigned char c = (unsigned char)*p++;
+            u32 d;
+            if ((unsigned int)(c - '0') <= 9U)
+                d = (u32)(c - '0');
+            else if ((unsigned int)(c - 'a') <= 5U)
+                d = (u32)(c - 'a' + 10);
+            else if ((unsigned int)(c - 'A') <= 5U)
+                d = (u32)(c - 'A' + 10);
+            else
+                return 0;
+            if (uv > 0x0FFFFFFFUL)
+                return 0;
+            uv = (uv << 4) | d;
+        }
+    } else if (base == 2) {
+        while (*p != '\0') {
+            unsigned char c = (unsigned char)*p++;
+            if (c != '0' && c != '1')
+                return 0;
+            if (uv > 0x7FFFFFFFUL)
+                return 0;
+            uv = (uv << 1) | (u32)(c - '0');
+        }
+    } else if (base == 8) {
+        while (*p != '\0') {
+            unsigned char c = (unsigned char)*p++;
+            if ((unsigned int)(c - '0') > 7U)
+                return 0;
+            if (uv > 0x1FFFFFFFUL)
+                return 0;
+            uv = (uv << 3) | (u32)(c - '0');
+        }
+    } else {
+        while (*p != '\0') {
+            unsigned char c = (unsigned char)*p++;
+            u32 d;
+            if ((unsigned int)(c - '0') > 9U)
+                return 0;
+            d = (u32)(c - '0');
+            if (uv > 429496729UL || (uv == 429496729UL && d > 5U))
+                return 0;
+            uv = (((uv << 2) + uv) << 1) + d;
+        }
+    }
+
+    *out = uv;
+    return 1;
+}
+
 int parse_int(const char *s, i32 *val) {
-    char *endp;
-    int base = 0;
+    unsigned int base;
     int neg = 0;
-    unsigned long uv;
+    u32 uv;
     const char *p = s;
 
     if (*p == '-' || *p == '+') {
@@ -656,28 +712,31 @@ int parse_int(const char *s, i32 *val) {
     if (*p == '$') {
         base = 16;
         p++;
-        if (!isxdigit((unsigned char)*p))
-            return 0;
     } else if (*p == '%') {
         base = 2;
         p++;
-        if (*p != '0' && *p != '1')
-            return 0;
-    } else if (!isdigit((unsigned char)*p)) {
+    } else if (*p == '0') {
+        if (p[1] == 'x' || p[1] == 'X') {
+            base = 16;
+            p += 2;
+        } else {
+            base = 8;
+        }
+    } else if ((unsigned int)((unsigned char)*p - '0') <= 9U) {
+        base = 10;
+    } else {
         return 0;
     }
 
-    uv = strtoul(p, &endp, base);
-    if (*endp != '\0')
+    if (!parse_u32_digits(p, base, &uv))
         return 0;
-    *val = neg ? (i32)(0UL - uv) : (i32)uv;
+    *val = neg ? (i32)(0UL - (unsigned long)uv) : (i32)uv;
     return 1;
 }
 
 int parse_addr(const char *s, u32 *val) {
-    unsigned long uv = 0;
-    const char *p = s;
     unsigned int base = 10;
+    const char *p = s;
 
     if (!s || *s == '\0' || *s == '-')
         return 0;
@@ -693,27 +752,7 @@ int parse_addr(const char *s, u32 *val) {
         base = 2;
         p++;
     }
-    if (*p == '\0')
-        return 0;
-    while (*p) {
-        unsigned int d;
-        if (*p >= '0' && *p <= '9')
-            d = (unsigned int)(*p - '0');
-        else if (base == 16 && *p >= 'a' && *p <= 'f')
-            d = (unsigned int)(*p - 'a' + 10);
-        else if (base == 16 && *p >= 'A' && *p <= 'F')
-            d = (unsigned int)(*p - 'A' + 10);
-        else
-            return 0;
-        if (d >= base)
-            return 0;
-        if (uv > (0xFFFFFFFFUL - d) / base)
-            return 0;
-        uv = uv * base + d;
-        p++;
-    }
-    *val = (u32)uv;
-    return 1;
+    return parse_u32_digits(p, base, val);
 }
 
 int parse_float(const char *s, double *val) {
