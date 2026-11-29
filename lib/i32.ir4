@@ -20,12 +20,3 @@ end
 default fn i32mod ( a :i32 b :i32 -> :i32 )
   a b i32/mod drop
 end
-
-\ Add 32-bit byte offset *off* to pointer *ptr*
-default fn a32+ ( ptr :a off :i32 -> :a )
-  var buf :bytes 4
-  0 i>i32 buf i32!
-  ptr buf a!
-  buf i32@ off i32+ buf i32!
-  buf a@
-end

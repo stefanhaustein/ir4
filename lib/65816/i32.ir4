@@ -85,13 +85,30 @@ code 65816 i32* ( a :i32 b :i32 -> :i32 )
   0xE8 :i8                      \\   INX
   0x64 :i8 0x08 :i8             \\   STZ $08
   0x64 :i8 0x0A :i8             \\   STZ $0A
+  0xA5 :i8 0x06 :i8             \\   LDA $06
+  0xC5 :i8 0x02 :i8             \\   CMP $02
+  0x90 :i8 0x08 :i8             \\   BCC swap
+  0xD0 :i8 0x16 :i8             \\   BNE no_swap
+  0xA5 :i8 0x04 :i8             \\   LDA $04
+  0xC5 :i8 0x00 :i8             \\   CMP $00
+  0xB0 :i8 0x10 :i8             \\   BCS no_swap
+                                \\ swap:
+  0xA4 :i8 0x00 :i8             \\   LDY $00
+  0xA5 :i8 0x04 :i8             \\   LDA $04
+  0x85 :i8 0x00 :i8             \\   STA $00
+  0x84 :i8 0x04 :i8             \\   STY $04
+  0xA4 :i8 0x02 :i8             \\   LDY $02
+  0xA5 :i8 0x06 :i8             \\   LDA $06
+  0x85 :i8 0x02 :i8             \\   STA $02
+  0x84 :i8 0x06 :i8             \\   STY $06
+                                \\ no_swap:
+  0xA5 :i8 0x02 :i8             \\   LDA $02
+  0xD0 :i8 0x1F :i8             \\   BNE loop32
   0xA5 :i8 0x00 :i8             \\   LDA $00
-  0x05 :i8 0x02 :i8             \\   ORA $02
-  0xF0 :i8 0x1D :i8             \\   BEQ done
-                                \\ loop:
-  0x46 :i8 0x02 :i8             \\   LSR $02
-  0x66 :i8 0x00 :i8             \\   ROR $00
-  0x90 :i8 0x0D :i8             \\   BCC skip
+  0xF0 :i8 0x38 :i8             \\   BEQ done
+                                \\ loop16:
+  0x46 :i8 0x00 :i8             \\   LSR $00
+  0x90 :i8 0x0D :i8             \\   BCC skip16
   0x18 :i8                      \\   CLC
   0xA5 :i8 0x08 :i8             \\   LDA $08
   0x65 :i8 0x04 :i8             \\   ADC $04
@@ -99,18 +116,35 @@ code 65816 i32* ( a :i32 b :i32 -> :i32 )
   0xA5 :i8 0x0A :i8             \\   LDA $0A
   0x65 :i8 0x06 :i8             \\   ADC $06
   0x85 :i8 0x0A :i8             \\   STA $0A
-                                \\ skip:
+                                \\ skip16:
+  0x06 :i8 0x04 :i8             \\   ASL $04
+  0x26 :i8 0x06 :i8             \\   ROL $06
+  0xA5 :i8 0x00 :i8             \\   LDA $00
+  0xD0 :i8 0xE7 :i8             \\   BNE loop16
+  0x80 :i8 0x1D :i8             \\   BRA done
+                                \\ loop32:
+  0x46 :i8 0x02 :i8             \\   LSR $02
+  0x66 :i8 0x00 :i8             \\   ROR $00
+  0x90 :i8 0x0D :i8             \\   BCC skip32
+  0x18 :i8                      \\   CLC
+  0xA5 :i8 0x08 :i8             \\   LDA $08
+  0x65 :i8 0x04 :i8             \\   ADC $04
+  0x85 :i8 0x08 :i8             \\   STA $08
+  0xA5 :i8 0x0A :i8             \\   LDA $0A
+  0x65 :i8 0x06 :i8             \\   ADC $06
+  0x85 :i8 0x0A :i8             \\   STA $0A
+                                \\ skip32:
   0x06 :i8 0x04 :i8             \\   ASL $04
   0x26 :i8 0x06 :i8             \\   ROL $06
   0xA5 :i8 0x00 :i8             \\   LDA $00
   0x05 :i8 0x02 :i8             \\   ORA $02
-  0xD0 :i8 0xE3 :i8             \\   BNE loop
+  0xD0 :i8 0xE3 :i8             \\   BNE loop32
                                 \\ done:
   0xA5 :i8 0x08 :i8             \\   LDA $08
   0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
   0xA5 :i8 0x0A :i8             \\   LDA $0A
   0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
-end \\ 3fc1
+end \\ 94ad
 
 code 65816 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
   0xBD :i8 0x04 :i8 0x02 :i8    \\   LDA $0204,X
@@ -180,20 +214,3 @@ code 65816 a32+ ( ptr :a off :i32 -> :a )
   0xE8 :i8                      \\   INX
   0xE8 :i8                      \\   INX
 end \\ d202
-
-\ Add 32-bit byte offset *off* to 24-bit pointer *ptr*
-code 65816 a32+ ( ptr :a off :i32 -> :a )
-  \\   CLC
-  \\   LDA $0204,X
-  \\   ADC $0200,X
-  \\   STA $0204,X
-  \\   SEP #$20
-  \\   LDA $0206,X
-  \\   ADC $0202,X
-  \\   STA $0206,X
-  \\   REP #$20
-  \\   INX
-  \\   INX
-  \\   INX
-  \\   INX
-end
