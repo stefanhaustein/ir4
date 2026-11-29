@@ -117,6 +117,8 @@ extern SizeVec jtab_targets;
 extern ByteVec raw_code_buf;
 extern CodeRelocVec code_relocs;
 extern SizeVec init_fns;
+extern SizeVec cleanup_fns;
+extern size_t cleanup_dispatch_idx;
 
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out);
 void free_sig_vecs(FnSig *s);

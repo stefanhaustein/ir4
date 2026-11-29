@@ -552,3 +552,14 @@ fn fsrmdir ( path :a len :i -> :i )
   __agon_path path len __agon_copy_path 0 <> if -1 return then
   __agon_path __mos_del 0 <> if -1 else 0 then
 end
+
+\ Flush and close all files still open when the program exits
+cleanup
+  0 -> var fd :i
+  begin
+    fd 8 <
+  while
+    fd fsclose drop
+    1 +-> fd
+  repeat
+end

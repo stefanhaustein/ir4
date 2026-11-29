@@ -319,7 +319,9 @@ code x16gs __x16gs_sysexit ( code :i )
   0x6B :i8                             \\   RTL
 end \\ f5e0
 
+\ Run `cleanup` blocks, then terminate with exit status code
 fn sysexit ( code :i )
+  __cleanup
   code __x16gs_sysexit
 end
 

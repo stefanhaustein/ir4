@@ -43,6 +43,17 @@ init
   g_init @ 5 + g_init !
 end
 
+\ `cleanup` blocks run in reverse source order: g_clean = (0 * 10 + 2) * 10 + 1 = 21
+var g_clean :i
+
+cleanup
+  g_clean 10 * 1 + -> g_clean
+end
+
+cleanup
+  g_clean 10 * 2 + -> g_clean
+end
+
 fn word_bytes ( -> :i )
   1 16 << 0 = if 2 return then
   1 24 << 0 = if 3 return then
@@ -96,5 +107,9 @@ fn main ( -> :i )
   g_word 789 <> if 21 return then
   g_ptr scratch a<> if 22 return then
   g_flt 1.5 f<> if 23 return then
+  \ Run the `cleanup` dispatcher explicitly (it runs again after main returns)
+  0 -> g_clean
+  __cleanup
+  g_clean 21 <> if 24 return then
   0
 end

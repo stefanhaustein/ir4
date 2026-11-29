@@ -29,6 +29,8 @@ System, CLI arguments, environment, CWD, and clock API
 - **sysexit** ( code :i )
 
   Terminate program immediately with exit status code (default: no-op)
+  - *agon:* Run `cleanup` blocks, then terminate with exit status code
+  - *x16gs:* Run `cleanup` blocks, then terminate with exit status code
 
 - **sysmillis** ( -> :i32 )
 

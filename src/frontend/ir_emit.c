@@ -649,7 +649,19 @@ void run_reachability_dce(void) {
     size_t f;
     Bool *visited;
 
-    if (main_idx >= 0 && init_fns.len > 0) {
+    /* Synthesize the `__cleanup` dispatcher body: run `cleanup` blocks in reverse source order */
+    {
+        FnIR *cw = fn_irs.data[cleanup_dispatch_idx];
+        IrInstr *cins;
+        size_t k;
+        for (k = cleanup_fns.len; k > 0; k--) {
+            cins = emit_ir(IR_CALL, cw);
+            cins->u.fn_idx = cleanup_fns.data[k - 1];
+        }
+        emit_ir(IR_FN_END, cw);
+    }
+
+    if (main_idx >= 0 && (init_fns.len > 0 || cleanup_fns.len > 0)) {
         size_t wrap_idx;
         FnSig *wsig;
         FnIR *ww;
@@ -673,6 +685,10 @@ void run_reachability_dce(void) {
         }
         ins = emit_ir(IR_CALL, ww);
         ins->u.fn_idx = (size_t)main_idx;
+        if (cleanup_fns.len > 0) {
+            ins = emit_ir(IR_CALL, ww);
+            ins->u.fn_idx = cleanup_dispatch_idx;
+        }
         emit_ir(IR_FN_END, ww);
         main_idx = (int)wrap_idx;
     }

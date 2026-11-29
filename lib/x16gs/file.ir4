@@ -860,3 +860,14 @@ fn fsrmdir ( path :a len :i -> :i )
   __x16_name 3 a+ path len __x16_copy_name
   __x16_name len 3 + __x16_dos_cmd
 end
+
+\ Flush and close all files still open when the program exits
+cleanup
+  0 -> var fd :i
+  begin
+    fd 8 <
+  while
+    fd fsclose drop
+    1 +-> fd
+  repeat
+end

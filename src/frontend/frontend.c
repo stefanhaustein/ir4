@@ -34,6 +34,9 @@ SizeVec jtab_targets;
 ByteVec raw_code_buf;
 CodeRelocVec code_relocs;
 SizeVec init_fns;
+SizeVec cleanup_fns;
+/* Index of the compiler-provided `__cleanup` dispatcher (body synthesized in run_reachability_dce) */
+size_t cleanup_dispatch_idx;
 
 static int ir4_opt_level = 1;
 static size_t fold_fence = 0;
@@ -1571,6 +1574,26 @@ static void compile_init(void) {
     compile_body(w);
 }
 
+static void compile_cleanup(void) {
+    FnSig *sig;
+    FnIR *w;
+    size_t fidx;
+    char cname[32];
+
+    fidx = alloc_fn(&sig, &w);
+    sprintf(cname, "__cleanup_%u", (unsigned)cleanup_fns.len);
+    sig->name = intern_str(cname);
+    FN_SET_FLAG(sig, FN_FL_DEFINED);
+    sym_ht_put(&fn_ht, sig->name, fidx);
+    VEC_PUSH(cleanup_fns, fidx);
+
+    tstack.len = 0;
+    blocks.len = 0;
+    cur_outs.len = 0;
+    locals.len = 0;
+    compile_body(w);
+}
+
 typedef struct {
     const char *name;
     size_t target_ir;
@@ -2603,6 +2626,14 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     code_relocs.len = 0;
     ir_emit_reset();
     init_fns.len = 0;
+    cleanup_fns.len = 0;
+    {
+        FnSig *csig;
+        cleanup_dispatch_idx = alloc_fn(&csig, NULL);
+        csig->name = intern_str("__cleanup");
+        FN_SET_FLAG(csig, FN_FL_DEFINED);
+        sym_ht_put(&fn_ht, csig->name, cleanup_dispatch_idx);
+    }
 
     if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 && strcmp(be->name, "ez80") != 0) {
         push_require_ex("i32.ir4", 1);
@@ -2651,6 +2682,8 @@ static void parse_toplevel(void) {
             compile_code(0);
         } else if (strcmp(tok, "init") == 0) {
             compile_init();
+        } else if (strcmp(tok, "cleanup") == 0) {
+            compile_cleanup();
         } else if (strcmp(tok, "fwd") == 0) {
             FnSig *sig;
             int existing;

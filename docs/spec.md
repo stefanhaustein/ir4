@@ -16,7 +16,7 @@ IR4(th) compiles via direct 2-pass machine-code generation (with dead-code elimi
 
 ### 1.2 Lexical Categories
 * **Type Tokens (`TYPE`):** Any token starting with a leading colon (`:`) is strictly a type specifier (`:i`, `:i32`, `:a`, `:f`).
-* **Keywords:** Reserved syntax and control-flow tokens (`fn`, `default`, `hot`, `const`, `fwd`, `init`, `code`, `end`, `require`, `extern`, `var`, `:bytes`, `data`, `:i8`, `:i16`, `:i32`, `align`, `->`, `+->`, `&`, `__heap_start`, `return`, `if`, `else`, `then`, `begin`, `while`, `repeat`, `::`, `jmp`, `jz`, `jtab`, `(`, `)`).
+* **Keywords:** Reserved syntax and control-flow tokens (`fn`, `default`, `hot`, `const`, `fwd`, `init`, `cleanup`, `code`, `end`, `require`, `extern`, `var`, `:bytes`, `data`, `:i8`, `:i16`, `:i32`, `align`, `->`, `+->`, `&`, `__heap_start`, `return`, `if`, `else`, `then`, `begin`, `while`, `repeat`, `::`, `jmp`, `jz`, `jtab`, `(`, `)`).
 * **Numeric Literals:** Decimal (`0`, `42`, `-10`), hexadecimal (`0xFF`, `$4000`), binary (`%10110000`, `-%101`), or floating-point (`3.14`, `-0.5`).
 * **Identifiers (`IDENT`):** Any non-numeric token without a leading colon that is not a keyword.
 
@@ -70,6 +70,10 @@ end
   * `fwd <name> ( <inputs> -> <outputs> )` declares a function signature before its `fn <name> ... end` definition (allowing mutual recursion); the later `fn` definition must match the declared input and output types. Forward declarations apply only to functions—`var` and `data` must be declared before use.
 * **Initialization Blocks (`init ... end`):**
   * One or more top-level `init ... end` blocks may be defined across the program and `require`d modules. Each behaves as an anonymous void function (`( )`) and runs once in source order before `main`.
+* **Cleanup Blocks (`cleanup ... end`):**
+  * One or more top-level `cleanup ... end` blocks may be defined across the program and `require`d modules (for example, to flush and close files or restore the terminal). Each behaves as an anonymous void function (`( )`).
+  * The compiler always provides a void word `__cleanup` that runs all `cleanup` blocks in reverse source order (so higher-level modules clean up before the modules they depend on). It is called automatically after `main` returns (`main`'s outputs are preserved), and platform `sysexit` implementations call it before terminating.
+  * Cleanup is best-effort: it does not run on reset, crashes, or hard breaks to the host, and `cleanup` blocks must not call `sysexit`.
 * **Machine-Code Words (`code ... end`):**
   * `code <target> <name> ( <inputs> -> <outputs> ) <bytes> end` (or `hot code ...`, which inlines short `<= 16`-byte blocks directly into callers) defines a raw machine-code word emitted into the executable code segment (subject to DCE) using `:i8`, `:i16`, `:i32`, `:ar` (16-bit address relative to the start of the `code` block), `:as` (16-bit address relative to the 6502 data stack buffer), and `& <ident>` (`size_a`-wide relocated address of a `var` or `data` symbol on 16-bit and 24-bit targets), following the target's `call` / `return` convention. `<target>` must be a valid architecture or platform name matching the active compilation target (`6502`, `65816`, `z80`, `ez80`, `rv32`, `arm64`, `bc32`, `c64`, `x16`, `x16gs`, `agon`, `cpm`, `zx81`, `sim65`, `sim65816`, `virt`, `web`, etc.; not supported on `-t bc`). On 6502, 65816, Z80/eZ80, and RV32, `end` implicitly emits `RTS` (`0x60`), `RTL` (`0x6B`), `RET` (`0xC9`), or `RET` (`0x00008067`) when the word is emitted out-of-line, and omits it when `hot code` is inlined into a caller. When `\\` assembly comments appear inside a `code ... end` block, `end` carries a 4-hex-digit sync hash (`end \\ <hex>`) verified by `ir4c` and maintained by `tools/sync_asm.py`. *(Note: `code` words are currently disabled on `arm64` and `rv32` while their register calling conventions are being aligned.)*
 

@@ -104,7 +104,7 @@ fn syssleep ( ms :i )
 end
 
 \ Terminate Agon MOS program immediately with exit status code in HL/BC
-code agon sysexit ( code :i )
+code agon __agon_sysexit ( code :i )
   0xD1 :i8                             \\   POP DE
   0xC1 :i8                             \\   POP BC
   0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
@@ -115,6 +115,12 @@ code agon sysexit ( code :i )
   0xDA :i8 0x30 :i8 0x00 :i8 0x04 :i8  \\   JP C, 0x040030
   0xC3 :i8 0x30 :i8 0x00 :i8 0x0B :i8  \\   JP 0x0B0030
 end \\ 6d89
+
+\ Run `cleanup` blocks, then terminate with exit status code
+fn sysexit ( code :i )
+  __cleanup
+  code __agon_sysexit
+end
 
 fn __heap_end ( -> :a )
   & __agon_scan_args a>i 0x0B0000 >= if 0x0BA000 else 0x0AF000 then i>a
