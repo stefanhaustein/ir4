@@ -161,38 +161,57 @@ void cb_flush(void) {
     flush_watermark = 0;
 }
 
+#define CB_RESERVE(p, n)                                                                           \
+    do {                                                                                           \
+        size_t _len = code_buf.len;                                                                \
+        (p) = VEC_ENSURE(code_buf, _len + (n)) + _len;                                             \
+        code_buf.len = _len + (n);                                                                 \
+    } while (0)
+
 void cb_emit8(u8 b) { VEC_PUSH(code_buf, b); }
 
 void cb_emit16(u16 w) {
-    cb_emit8((u8)(w & 0xFF));        /* Little-endian low byte */
-    cb_emit8((u8)((w >> 8) & 0xFF)); /* Little-endian high byte */
+    u8 *p;
+    CB_RESERVE(p, 2);
+    p[0] = (u8)(w & 0xFFU);        /* Little-endian low byte */
+    p[1] = (u8)((w >> 8) & 0xFFU); /* Little-endian high byte */
 }
 
 void cb_emit24(u32 w) {
-    cb_emit8((u8)(w & 0xFFU));
-    cb_emit8((u8)((w >> 8) & 0xFFU));
-    cb_emit8((u8)((w >> 16) & 0xFFU));
+    u8 *p;
+    CB_RESERVE(p, 3);
+    p[0] = (u8)(w & 0xFFU);
+    p[1] = (u8)((w >> 8) & 0xFFU);
+    p[2] = (u8)((w >> 16) & 0xFFU);
 }
 
 void cb_emit32(u32 w) {
-    cb_emit16((u16)(w & 0xFFFFU));
-    cb_emit16((u16)((w >> 16) & 0xFFFFU));
+    u8 *p;
+    CB_RESERVE(p, 4);
+    cb_put_le32(p, w);
 }
 
 void cb_emit8_8(u8 a, u8 b) {
-    cb_emit8(a);
-    cb_emit8(b);
+    u8 *p;
+    CB_RESERVE(p, 2);
+    p[0] = a;
+    p[1] = b;
 }
 
 void cb_emit8_16(u8 a, u16 w) {
-    cb_emit8(a);
-    cb_emit16(w);
+    u8 *p;
+    CB_RESERVE(p, 3);
+    p[0] = a;
+    p[1] = (u8)(w & 0xFFU);
+    p[2] = (u8)((w >> 8) & 0xFFU);
 }
 
 void cb_emit8_8_8(u8 a, u8 b, u8 c) {
-    cb_emit8(a);
-    cb_emit8(b);
-    cb_emit8(c);
+    u8 *p;
+    CB_RESERVE(p, 3);
+    p[0] = a;
+    p[1] = b;
+    p[2] = c;
 }
 
 void cb_rewind(size_t n) {
