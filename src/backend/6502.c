@@ -1863,6 +1863,24 @@ static void m6502_op(IrOp op) {
         cb_emit8_8(M6502_LDA_ZP, (u8)(zp_scratch + 1));
         m6502_sta_stk(1);
         break;
+    case OP_UDIVMOD:
+    case OP_DIVMOD:
+        if (op == OP_UDIVMOD) {
+            ensure_udivmod16();
+            cb_emit8_16(M6502_JSR, udivmod16_addr);
+        } else {
+            ensure_sdivmod16();
+            cb_emit8_16(M6502_JSR, sdivmod16_addr);
+        }
+        m6502_lda_stk(2);
+        m6502_sta_stk(0);
+        m6502_lda_stk(3);
+        m6502_sta_stk(1);
+        cb_emit8_8(M6502_LDA_ZP, zp_scratch);
+        m6502_sta_stk(2);
+        cb_emit8_8(M6502_LDA_ZP, (u8)(zp_scratch + 1));
+        m6502_sta_stk(3);
+        break;
     case OP_FADD:
     case OP_FSUB:
     case OP_FMUL:
@@ -1970,8 +1988,10 @@ static void m6502_op(IrOp op) {
     case OP_MUL32:
     case OP_DIV32:
     case OP_MOD32:
+    case OP_DIVMOD32:
     case OP_UDIV32:
     case OP_UMOD32:
+    case OP_UDIVMOD32:
     case OP_SHL32:
     case OP_RSHR32:
     case OP_ASHR32:
@@ -2398,7 +2418,7 @@ static void ensure_6502_vm(void) {
     u16 vm_restore_ip_addr;
     u16 vm_call_tmp_addr;
     u16 tbl_lo_pc, tbl_hi_pc, vm_tbl_pc, vm_tbl_addr, bmi_imm7_pc;
-    u16 handlers[BC_I322W + 1];
+    u16 handlers[BC_UDIVMOD + 1];
     size_t i;
 
     if (vm_enter_addr != 0)
@@ -2406,7 +2426,7 @@ static void ensure_6502_vm(void) {
 
     m6502_compact = 0;
     ensure_data_alloc();
-    for (i = 0; i <= BC_I322W; i++)
+    for (i = 0; i <= BC_UDIVMOD; i++)
         handlers[i] = 0;
 
     cb_emit8(M6502_JMP);
@@ -2467,7 +2487,7 @@ static void ensure_6502_vm(void) {
     /* Jump table */
     vm_tbl_pc = cb_pc();
     vm_tbl_addr = cb_cur_addr();
-    for (i = 0; i <= BC_I322W; i++)
+    for (i = 0; i <= BC_UDIVMOD; i++)
         cb_emit16(0x0000);
     cb_patch_locally16(tbl_lo_pc, vm_tbl_addr);
     cb_patch_locally16(tbl_hi_pc, (u16)(vm_tbl_addr + 1));
@@ -2870,6 +2890,8 @@ static void ensure_6502_vm(void) {
     VM_OP(BC_MOD, OP_MOD, 1);
     VM_OP(BC_UDIV, OP_UDIV, 1);
     VM_OP(BC_UMOD, OP_UMOD, 1);
+    VM_OP(BC_DIVMOD, OP_DIVMOD, 1);
+    VM_OP(BC_UDIVMOD, OP_UDIVMOD, 1);
     VM_OP(BC_AND, OP_AND, 0);
     VM_OP(BC_OR, OP_OR, 0);
     VM_OP(BC_XOR, OP_XOR, 0);
@@ -2935,7 +2957,7 @@ static void ensure_6502_vm(void) {
     VM_OP(BC_I322W, OP_I322W, 0);
 #undef VM_OP
 
-    for (i = 0; i <= BC_I322W; i++) {
+    for (i = 0; i <= BC_UDIVMOD; i++) {
         cb_patch_locally16((u16)(vm_tbl_pc + i * 2), handlers[i] ? handlers[i] : handlers[BC_RET]);
     }
     cb_patch_locally16(skip_vm, cb_cur_addr());

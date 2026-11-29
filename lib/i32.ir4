@@ -1,21 +1,22 @@
-\ i32.ir4 - 32-bit signed division and modulo fallbacks (auto-required when i32/ or i32mod is used)
+\ i32.ir4 - 32-bit signed division and modulo fallbacks
+
+\ Signed 32-bit truncating division and remainder: *a* /mod *b* -> ( rem quot )
+default fn i32/mod ( a :i32 b :i32 -> :i32 :i32 )
+  0 -> var neg_q :i
+  0 -> var neg_r :i
+  a 0 i>i32 i32< if 1 -> neg_q 1 -> neg_r 0 i>i32 a i32- else a then -> var ua :i32
+  b 0 i>i32 i32< if neg_q 1 xor -> neg_q 0 i>i32 b i32- else b then -> var ub :i32
+  ua ub u32/mod -> var q :i32 -> var r :i32
+  neg_r if 0 i>i32 r i32- else r then
+  neg_q if 0 i>i32 q i32- else q then
+end
 
 \ Signed 32-bit truncating division: *a* / *b*
 default fn i32/ ( a :i32 b :i32 -> :i32 )
-  0 -> var neg :i
-  a 0 i>i32 i32< if 0 i>i32 a i32- neg 1 xor -> neg else a then -> var ua :i32
-  b 0 i>i32 i32< if 0 i>i32 b i32- neg 1 xor -> neg else b then -> var ub :i32
-  ua ub u32/ -> var q :i32
-  neg if 0 i>i32 q i32- return then
-  q
+  a b i32/mod swap drop
 end
 
 \ Signed 32-bit remainder (sign matches dividend *a*): *a* mod *b*
 default fn i32mod ( a :i32 b :i32 -> :i32 )
-  0 -> var neg :i
-  a 0 i>i32 i32< if 1 -> neg 0 i>i32 a i32- else a then -> var ua :i32
-  b 0 i>i32 i32< if 0 i>i32 b i32- else b then -> var ub :i32
-  ua ub u32mod -> var r :i32
-  neg if 0 i>i32 r i32- return then
-  r
+  a b i32/mod drop
 end

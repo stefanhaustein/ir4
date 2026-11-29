@@ -896,6 +896,14 @@ static void z80_int_alu(IrOp op) {
         z80_emit_udivmod();
         cb_emit8(Z80_EX_DE_HL);
         break;
+    case OP_DIVMOD:
+        z80_emit_sdivmod();
+        cb_emit8(Z80_PUSH_DE);
+        break;
+    case OP_UDIVMOD:
+        z80_emit_udivmod();
+        cb_emit8(Z80_PUSH_DE);
+        break;
     case OP_AND:
         cb_emit8(Z80_LD_A_L);
         cb_emit8(Z80_AND_E);
@@ -1263,8 +1271,10 @@ static void z80_op(IrOp op) {
     case OP_MUL:
     case OP_DIV:
     case OP_MOD:
+    case OP_DIVMOD:
     case OP_UDIV:
     case OP_UMOD:
+    case OP_UDIVMOD:
     case OP_AND:
     case OP_OR:
     case OP_XOR:
@@ -1561,8 +1571,10 @@ static void z80_op(IrOp op) {
     case OP_MUL32:
     case OP_DIV32:
     case OP_MOD32:
+    case OP_DIVMOD32:
     case OP_UDIV32:
     case OP_UMOD32:
+    case OP_UDIVMOD32:
     case OP_SHL32:
     case OP_RSHR32:
     case OP_ASHR32:

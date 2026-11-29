@@ -66,6 +66,35 @@ fn main ( -> :i )
   0x80000000 i>i32 2 i>i32 u32/ 0x40000000 i>i32 25 check32 dup if return then drop
   0x80000003 i>i32 4 i>i32 u32mod 3 i>i32 26 check32 dup if return then drop
 
+  \ 5b. Combined division & remainder (i32/mod, u32/mod: a b -- rem quot)
+  1000000 i>i32 7 i>i32 i32/mod -> var q32 :i32 -> var r32 :i32
+  q32 142857 i>i32 57 check32 dup if return then drop
+  r32 1 i>i32 58 check32 dup if return then drop
+
+  -1000000 i>i32 7 i>i32 i32/mod -> q32 -> r32
+  q32 -142857 i>i32 59 check32 dup if return then drop
+  r32 -1 i>i32 60 check32 dup if return then drop
+
+  1000000 i>i32 -7 i>i32 i32/mod -> q32 -> r32
+  q32 -142857 i>i32 61 check32 dup if return then drop
+  r32 1 i>i32 62 check32 dup if return then drop
+
+  -1000000 i>i32 -7 i>i32 i32/mod -> q32 -> r32
+  q32 142857 i>i32 63 check32 dup if return then drop
+  r32 -1 i>i32 64 check32 dup if return then drop
+
+  q32 q32 i32/mod -> q32 -> r32
+  q32 1 i>i32 65 check32 dup if return then drop
+  r32 0 i>i32 66 check32 dup if return then drop
+
+  0x80000005 i>i32 16 i>i32 u32/mod -> q32 -> r32
+  q32 0x08000000 i>i32 67 check32 dup if return then drop
+  r32 5 i>i32 68 check32 dup if return then drop
+
+  -1 i>i32 10 i>i32 u32/mod -> q32 -> r32
+  q32 429496729 i>i32 69 check32 dup if return then drop
+  r32 5 i>i32 70 check32 dup if return then drop
+
   \ 6. Bitwise & shifts (i32and, i32or, i32xor, i32invert, i32<<, i32>>, u32>>)
   0x12345678 i>i32 0x0F0F0F0F i>i32 i32and 0x02040608 i>i32 27 check32 dup if return then drop
   0x12340000 i>i32 0x00005678 i>i32 i32or 0x12345678 i>i32 28 check32 dup if return then drop

@@ -1940,6 +1940,22 @@ static void m816_op(IrOp op) {
             cb_emit8_8(M816_LDA_DP, M816_DP_TMP2);
         emit_sta_tos_w();
         break;
+    case OP_DIVMOD:
+    case OP_UDIVMOD:
+        if (op == OP_DIVMOD)
+            ensure_sdivmod16();
+        else
+            ensure_udivmod16();
+        emit_load_tos_w_a();
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP1);
+        emit8_16(M816_LDA_ABSX, M816_STACK_BASE + 2);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        emit8_24(M816_JSL, (u32)(op == OP_DIVMOD ? m816_sdivmod16_addr : m816_udivmod16_addr));
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP2);
+        emit8_16(M816_STA_ABSX, M816_STACK_BASE + 2);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        emit_sta_tos_w();
+        break;
     case OP_LSHIFT:
     case OP_RSHIFT:
     case OP_ARSHIFT:

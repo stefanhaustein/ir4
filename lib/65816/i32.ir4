@@ -112,7 +112,7 @@ code 65816 i32* ( a :i32 b :i32 -> :i32 )
   0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
 end \\ 3fc1
 
-code 65816 __u32_divmod ( a :i32 b :i32 -> :i32 :i32 )
+code 65816 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
   0xBD :i8 0x04 :i8 0x02 :i8    \\   LDA $0204,X
   0x85 :i8 0x00 :i8             \\   STA $00
   0xBD :i8 0x06 :i8 0x02 :i8    \\   LDA $0206,X
@@ -146,38 +146,20 @@ code 65816 __u32_divmod ( a :i32 b :i32 -> :i32 :i32 )
                                 \\ next:
   0x88 :i8                      \\   DEY
   0xD0 :i8 0xDF :i8             \\   BNE loop
-  0xA5 :i8 0x00 :i8             \\   LDA $00
-  0x9D :i8 0x04 :i8 0x02 :i8    \\   STA $0204,X
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x9D :i8 0x06 :i8 0x02 :i8    \\   STA $0206,X
   0xA5 :i8 0x08 :i8             \\   LDA $08
-  0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
+  0x9D :i8 0x04 :i8 0x02 :i8    \\   STA $0204,X
   0xA5 :i8 0x0A :i8             \\   LDA $0A
+  0x9D :i8 0x06 :i8 0x02 :i8    \\   STA $0206,X
+  0xA5 :i8 0x00 :i8             \\   LDA $00
+  0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
+  0xA5 :i8 0x02 :i8             \\   LDA $02
   0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
-end \\ 56e0
+end \\ b210
 
 fn u32/ ( a :i32 b :i32 -> :i32 )
-  a b __u32_divmod drop
+  a b u32/mod swap drop
 end
 
 fn u32mod ( a :i32 b :i32 -> :i32 )
-  a b __u32_divmod swap drop
-end
-
-default fn i32/ ( a :i32 b :i32 -> :i32 )
-  0 -> var neg :i
-  a 0 i>i32 i32< if 0 i>i32 a i32- neg 1 xor -> neg else a then -> var ua :i32
-  b 0 i>i32 i32< if 0 i>i32 b i32- neg 1 xor -> neg else b then -> var ub :i32
-  ua ub u32/ -> var q :i32
-  neg if 0 i>i32 q i32- return then
-  q
-end
-
-default fn i32mod ( a :i32 b :i32 -> :i32 )
-  0 -> var neg :i
-  a 0 i>i32 i32< if 1 -> neg 0 i>i32 a i32- else a then -> var ua :i32
-  b 0 i>i32 i32< if 0 i>i32 b i32- else b then -> var ub :i32
-  ua ub u32mod -> var r :i32
-  neg if 0 i>i32 r i32- return then
-  r
+  a b u32/mod drop
 end

@@ -134,7 +134,12 @@ typedef enum {
     /* Explicit 16-bit sub-word memory ops (used when word_bytes > 2) */
     BC_U16FETCH,
     BC_I16FETCH,
-    BC_STORE16
+    BC_STORE16,
+
+    BC_DIVMOD,
+    BC_UDIVMOD,
+    BC_DIVMOD32,
+    BC_UDIVMOD32
 } BcOp;
 
 u16 bc_extern_count(void);

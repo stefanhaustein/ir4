@@ -57,7 +57,7 @@ static StackType alu_result_type(IrOp op) {
         return TY_F;
     if (op == OP_W2A || op == OP_AADD || op == OP_ASUB)
         return TY_A;
-    if (op == OP_W2I32 || op == OP_U2I32 || (op >= OP_ADD32 && op <= OP_ASHR32))
+    if (op == OP_W2I32 || op == OP_U2I32 || (op >= OP_ADD32 && op <= OP_RSHR32))
         return TY_I32;
     if (op == OP_AFETCH)
         return TY_A;
@@ -125,6 +125,10 @@ static int is_fp_alu(IrOp op) {
     return (op >= OP_FADD && op <= OP_FNEG) ||
            (op >= OP_FEQ && op <= OP_FGT) ||
            op == OP_W2F || op == OP_F2W;
+}
+
+static int is_divmod(IrOp op) {
+    return op == OP_DIVMOD || op == OP_UDIVMOD || op == OP_DIVMOD32 || op == OP_UDIVMOD32;
 }
 
 typedef struct {
@@ -398,6 +402,10 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                     depth -= 3;
                 } else if (is_mem_store(ins->u.op)) {
                     depth -= 2;
+                } else if (is_divmod(ins->u.op)) {
+                    StackType rty = alu_result_type(ins->u.op);
+                    types[depth - 2] = rty;
+                    types[depth - 1] = rty;
                 } else {
                     int ar = op_arity(ins->u.op);
                     depth -= (size_t)ar;
@@ -886,6 +894,25 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                         commit_dst(&st, st.depth - (size_t)ar, rty, dst);
                         st.depth -= (size_t)(ar - 1);
                     }
+                } else if (is_divmod(op)) {
+                    StackType rty = alu_result_type(op);
+                    IrOp div_op = (op == OP_DIVMOD)     ? OP_DIV
+                                  : (op == OP_UDIVMOD)  ? OP_UDIV
+                                  : (op == OP_DIVMOD32) ? OP_DIV32
+                                                        : OP_UDIV32;
+                    IrOp mul_op = (rty == TY_I32) ? OP_MUL32 : OP_MUL;
+                    IrOp sub_op = (rty == TY_I32) ? OP_SUB32 : OP_SUB;
+                    u8 lhs = read_slot_to_reg(&st, st.depth - 2, rbe->scratch0);
+                    u8 rhs = read_slot_to_reg(&st, st.depth - 1, rbe->scratch1);
+                    rbe->alu_reg(div_op, rbe->scratch2, lhs, rhs);
+                    rbe->alu_reg(mul_op, rbe->scratch1, rbe->scratch2, rhs);
+                    rbe->alu_reg(sub_op, rbe->scratch0, lhs, rbe->scratch1);
+                    store_to_slot(&st, st.depth - 1, rbe->scratch2, rty);
+                    store_to_slot(&st, st.depth - 2, rbe->scratch0, rty);
+                    st.stk[st.depth - 2].type = rty;
+                    st.stk[st.depth - 2].kind = VK_REG;
+                    st.stk[st.depth - 1].type = rty;
+                    st.stk[st.depth - 1].kind = VK_REG;
                 } else if (op_arity(op) == 1) {
                     u8 lhs = read_slot_to_reg(&st, st.depth - 1, rbe->scratch0);
                     StackType rty = alu_result_type(op);

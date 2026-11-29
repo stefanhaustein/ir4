@@ -649,24 +649,22 @@ int parse_int(const char *s, i32 *val) {
     unsigned long uv;
     const char *p = s;
 
+    if (*p == '-' || *p == '+') {
+        neg = (*p == '-');
+        p++;
+    }
     if (*p == '$') {
         base = 16;
         p++;
-        if (*p == '\0')
+        if (!isxdigit((unsigned char)*p))
             return 0;
-    } else {
-        if (*p == '-' || *p == '+') {
-            neg = (*p == '-');
-            p++;
-        }
-        if (p[0] == '0' && (p[1] == 'b' || p[1] == 'B')) {
-            base = 2;
-            p += 2;
-            if (*p == '\0')
-                return 0;
-        } else if (!isdigit((unsigned char)*p)) {
+    } else if (*p == '%') {
+        base = 2;
+        p++;
+        if (*p != '0' && *p != '1')
             return 0;
-        }
+    } else if (!isdigit((unsigned char)*p)) {
+        return 0;
     }
 
     uv = strtoul(p, &endp, base);
@@ -691,9 +689,9 @@ int parse_addr(const char *s, u32 *val) {
     } else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
         base = 16;
         p += 2;
-    } else if (p[0] == '0' && (p[1] == 'b' || p[1] == 'B')) {
+    } else if (*p == '%') {
         base = 2;
-        p += 2;
+        p++;
     }
     if (*p == '\0')
         return 0;

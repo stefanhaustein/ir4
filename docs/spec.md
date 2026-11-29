@@ -14,7 +14,7 @@ IR4(th) compiles via direct 2-pass machine-code generation (with dead-code elimi
 ### 1.2 Lexical Categories
 * **Type Tokens (`TYPE`):** Any token starting with a leading colon (`:`) is strictly a type specifier (`:i`, `:i32`, `:a`, `:f`).
 * **Keywords:** Reserved syntax and control-flow tokens (`fn`, `default`, `hot`, `const`, `fwd`, `init`, `code`, `end`, `require`, `extern`, `var`, `:bytes`, `data`, `:i8`, `:i16`, `:i32`, `align`, `->`, `+->`, `&`, `__heap_start`, `return`, `if`, `else`, `then`, `begin`, `while`, `repeat`, `::`, `jmp`, `jz`, `jtab`, `(`, `)`).
-* **Numeric Literals:** Decimal (`0`, `42`, `-10`), hexadecimal (`0xFF`, `$4000`), binary (`0b10110000`), or floating-point (`3.14`, `-0.5`).
+* **Numeric Literals:** Decimal (`0`, `42`, `-10`), hexadecimal (`0xFF`, `$4000`), binary (`%10110000`, `-%101`), or floating-point (`3.14`, `-0.5`).
 * **Identifiers (`IDENT`):** Any non-numeric token without a leading colon that is not a keyword.
 
 ## 2. Type System 
@@ -29,7 +29,7 @@ IR4(th) defines **four stack types** on a **single unified stack** with **explic
 | **`:f`** | Float | Target-native floating-point (`size_f` bytes) | **6 bytes** (Z80) / **4 bytes** (6502) | **4 bytes** (IEEE-754 `binary32`) | **4 bytes** (IEEE-754 `binary32`) | **4 bytes** (IEEE-754 `binary32`) | **8 bytes** (IEEE-754 `binary64`) |
 
 ### 2.1 Literal Typing Rules
-* **Bare Integer Literals** (`0`, `1`, `-42`, `0x10`, `$FF`, `0b1010`) implicitly default to **`:i`**.
+* **Bare Integer Literals** (`0`, `1`, `-42`, `0x10`, `$FF`, `%1010`) implicitly default to **`:i`**.
 * **Bare Floating-Point Literals** (`3.14`, `-0.5`, `1e-3` — containing `.` or `e`/`E`) implicitly default to **`:f`**.
 * **Built-in Boolean Constants:** `true` (`-1`) and `false` (`0`) are predefined `:i` constants.
 * **Literal Cast Folding:** Applying `i>i32`, `i>u32`, or `i>a` directly to an integer literal (e.g., `100000 i>i32`, `0x0400 i>a`) folds to a single `:i32` or `:a` push at compile time.
@@ -168,8 +168,10 @@ Native `:i` operators are unprefixed; `:i32` operators use an `i32` prefix (`u32
 | `*` | `( :i :i -- :i )` | `i32*` | `( :i32 :i32 -- :i32 )` | Multiplication |
 | `/` | `( :i :i -- :i )` | `i32/` | `( :i32 :i32 -- :i32 )` | Signed division (`a / b`, truncating toward 0) |
 | `mod` | `( :i :i -- :i )` | `i32mod` | `( :i32 :i32 -- :i32 )` | Signed remainder (`a mod b`) |
+| `/mod` | `( :i :i -- :i :i )` | `i32/mod` | `( :i32 :i32 -- :i32 :i32 )` | Signed division and remainder (`a b -- rem quot`, truncating toward 0) |
 | `u/` | `( :i :i -- :i )` | `u32/` | `( :i32 :i32 -- :i32 )` | Unsigned division |
 | `umod` | `( :i :i -- :i )` | `u32mod` | `( :i32 :i32 -- :i32 )` | Unsigned remainder |
+| `u/mod` | `( :i :i -- :i :i )` | `u32/mod` | `( :i32 :i32 -- :i32 :i32 )` | Unsigned division and remainder (`a b -- rem quot`) |
 | `and` | `( :i :i -- :i )` | `i32and` | `( :i32 :i32 -- :i32 )` | Bitwise AND |
 | `or` | `( :i :i -- :i )` | `i32or` | `( :i32 :i32 -- :i32 )` | Bitwise OR |
 | `xor` | `( :i :i -- :i )` | `i32xor` | `( :i32 :i32 -- :i32 )` | Bitwise XOR |

@@ -109,6 +109,10 @@
   var OP_U16FETCH = 110;
   var OP_I16FETCH = 111;
   var OP_STORE16 = 112;
+  var OP_DIVMOD = 113;
+  var OP_UDIVMOD = 114;
+  var OP_DIVMOD32 = 115;
+  var OP_UDIVMOD32 = 116;
 
   function parseIr4Bin(bytes) {
     var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -396,6 +400,20 @@
             case OP_UMOD32:
               b = dv.getUint32(sp, true); sp += 4;
               dv.setUint32(sp, (dv.getUint32(sp, true) % b) >>> 0, true);
+              break;
+            case OP_DIVMOD:
+            case OP_DIVMOD32:
+              b = dv.getInt32(sp, true);
+              a = dv.getInt32(sp + 4, true);
+              dv.setInt32(sp + 4, (a % b) | 0, true);
+              dv.setInt32(sp, (a / b) | 0, true);
+              break;
+            case OP_UDIVMOD:
+            case OP_UDIVMOD32:
+              b = dv.getUint32(sp, true);
+              a = dv.getUint32(sp + 4, true);
+              dv.setUint32(sp + 4, (a % b) >>> 0, true);
+              dv.setUint32(sp, (a / b) >>> 0, true);
               break;
             case OP_AND:
             case OP_AND32:

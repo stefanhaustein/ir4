@@ -299,6 +299,12 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
     case OP_UMOD:
         cb_emit8(BC_UMOD);
         break;
+    case OP_DIVMOD:
+        cb_emit8(BC_DIVMOD);
+        break;
+    case OP_UDIVMOD:
+        cb_emit8(BC_UDIVMOD);
+        break;
     case OP_AND:
         cb_emit8(BC_AND);
         break;
@@ -357,6 +363,12 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
         break;
     case OP_UMOD32:
         cb_emit8(BC_UMOD32);
+        break;
+    case OP_DIVMOD32:
+        cb_emit8(BC_DIVMOD32);
+        break;
+    case OP_UDIVMOD32:
+        cb_emit8(BC_UDIVMOD32);
         break;
     case OP_AND32:
         cb_emit8(BC_AND32);

@@ -148,7 +148,7 @@ static void ez_ensure_rt_data(void) {
     if (!ez_rt_inited) {
         ez_rstack_off = cb_alloc_data(256 * 3, 1);
         ez_rsp_off = cb_alloc_data(3, 1);
-        ez_tmp_off = cb_alloc_data(6, 1);
+        ez_tmp_off = cb_alloc_data(12, 1);
         ez_vm_ip_off = cb_alloc_data(3, 1);
         ez_vm_leave_off = cb_alloc_data(4, 1);
         ez_rt_inited = 1;
@@ -1003,6 +1003,24 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_EX_DE_HL);
         ez_push_hl();
         break;
+    case OP_UDIVMOD:
+        ez_ensure_udivmod24();
+        cb_emit8(EZ80_POP_BC); /* BC = divisor */
+        cb_emit8(EZ80_POP_DE); /* DE = dividend */
+        emit8_24(EZ80_CALL, (u32)ez_udivmod24_addr);
+        cb_emit8(EZ80_PUSH_HL); /* rem (deeper) */
+        cb_emit8(EZ80_EX_DE_HL);
+        ez_push_hl(); /* quot (top) */
+        break;
+    case OP_DIVMOD:
+        ez_ensure_sdivmod24();
+        ez_pop_de();
+        ez_pop_hl();
+        emit8_24(EZ80_CALL, (u32)ez_sdivmod24_addr);
+        cb_emit8(EZ80_PUSH_HL); /* rem (deeper) */
+        cb_emit8(EZ80_EX_DE_HL);
+        ez_push_hl(); /* quot (top) */
+        break;
     case OP_AND:
     case OP_OR:
     case OP_XOR: {
@@ -1701,6 +1719,42 @@ static void ez_op(IrOp op) {
         cb_emit8(EZ80_PUSH_HL);
         break;
     }
+    case OP_UDIVMOD32:
+    case OP_DIVMOD32: {
+        u16 rem_entry = (op == OP_UDIVMOD32) ? EZ80_RT_LREMU : EZ80_RT_LREMS;
+        u16 div_entry = (op == OP_UDIVMOD32) ? EZ80_RT_LDIVU : EZ80_RT_LDIVS;
+        u8 pass;
+        ez_ensure_rt();
+        ez_ensure_rt_data();
+        ez_pop_hl();
+        ez_ld_data_hl(ez_tmp_off); /* b_lo */
+        ez_pop_hl();
+        ez_ld_data_hl(ez_tmp_off + 3); /* b_hi */
+        ez_pop_hl();
+        ez_ld_data_hl(ez_tmp_off + 6); /* a_lo */
+        ez_pop_hl();
+        ez_ld_data_hl(ez_tmp_off + 9); /* a_hi */
+        for (pass = 0; pass < 2; pass++) {
+            u16 entry = (pass == 0) ? rem_entry : div_entry;
+            ez_ld_hl_ind_data(ez_tmp_off);
+            cb_emit8(EZ80_PUSH_HL);
+            cb_emit8(EZ80_POP_BC); /* BC = b_lo */
+            ez_ld_hl_ind_data(ez_tmp_off + 6);
+            cb_emit8(EZ80_EX_DE_HL); /* DE = a_lo */
+            ez_ld_hl_ind_data(ez_tmp_off + 9); /* L = a_hi */
+            cb_emit8(EZ80_EX_DE_HL); /* HL = a_lo, E = a_hi */
+            cb_emit8(EZ80_LD_A_NN);
+            cb_add_data_reloc24(cb_pc(), ez_tmp_off + 3);
+            cb_emit24(0); /* A = b_hi */
+            emit8_24(EZ80_CALL, (u32)(ez_rt_addr + entry));
+            cb_emit8(EZ80_LD_BC_N24);
+            cb_emit24(0);
+            cb_emit8(EZ80_LD_C_E);
+            cb_emit8(EZ80_PUSH_BC);
+            cb_emit8(EZ80_PUSH_HL);
+        }
+        break;
+    }
     case OP_SHL32:
     case OP_RSHR32:
     case OP_ASHR32: {
@@ -2086,7 +2140,7 @@ static void ez_ensure_bc_vm(void) {
     size_t rpush_addr, rpop_addr, read_u24_addr;
     size_t vm_next_addr, vm_restore_ip_addr, vm_call_tmp_addr;
     size_t bmi_imm7_pc;
-    size_t handlers[BC_STORE16 + 1];
+    size_t handlers[BC_UDIVMOD32 + 1];
     size_t i;
 
     if (ez_vm_enter_addr != 0)
@@ -2094,7 +2148,7 @@ static void ez_ensure_bc_vm(void) {
 
     ez_compact = 0;
     ez_ensure_rt_data();
-    for (i = 0; i <= BC_STORE16; i++)
+    for (i = 0; i <= BC_UDIVMOD32; i++)
         handlers[i] = 0;
 
     cb_emit8(EZ80_JP);
@@ -2190,7 +2244,7 @@ static void ez_ensure_bc_vm(void) {
         vm_tbl_pc = cb_pc();
         vm_tbl_addr = cb_cur_addr();
         cb_patch_locally24(tbl_ref_pc, (u32)vm_tbl_addr);
-        for (i = 0; i <= BC_STORE16; i++)
+        for (i = 0; i <= BC_UDIVMOD32; i++)
             cb_emit24(0);
     }
 
@@ -2518,13 +2572,15 @@ static void ez_ensure_bc_vm(void) {
     {
         static const struct { u8 bc; IrOp op; } map[] = {
             {BC_ADD, OP_ADD}, {BC_SUB, OP_SUB}, {BC_MUL, OP_MUL}, {BC_DIV, OP_DIV},
-            {BC_MOD, OP_MOD}, {BC_UDIV, OP_UDIV}, {BC_UMOD, OP_UMOD}, {BC_AND, OP_AND},
+            {BC_MOD, OP_MOD}, {BC_UDIV, OP_UDIV}, {BC_UMOD, OP_UMOD},
+            {BC_DIVMOD, OP_DIVMOD}, {BC_UDIVMOD, OP_UDIVMOD}, {BC_AND, OP_AND},
             {BC_OR, OP_OR}, {BC_XOR, OP_XOR}, {BC_INVERT, OP_INVERT}, {BC_LSHIFT, OP_LSHIFT},
             {BC_ARSHIFT, OP_ARSHIFT}, {BC_RSHIFT, OP_RSHIFT},
             {BC_FADD, OP_FADD}, {BC_FSUB, OP_FSUB}, {BC_FMUL, OP_FMUL}, {BC_FDIV, OP_FDIV},
             {BC_FNEG, OP_FNEG},
             {BC_ADD32, OP_ADD32}, {BC_SUB32, OP_SUB32}, {BC_MUL32, OP_MUL32}, {BC_DIV32, OP_DIV32},
             {BC_MOD32, OP_MOD32}, {BC_UDIV32, OP_UDIV32}, {BC_UMOD32, OP_UMOD32},
+            {BC_DIVMOD32, OP_DIVMOD32}, {BC_UDIVMOD32, OP_UDIVMOD32},
             {BC_AND32, OP_AND32}, {BC_OR32, OP_OR32}, {BC_XOR32, OP_XOR32}, {BC_INV32, OP_INV32},
             {BC_SHL32, OP_SHL32}, {BC_ASHR32, OP_ASHR32}, {BC_RSHR32, OP_RSHR32},
             {BC_EQ, OP_EQ}, {BC_NE, OP_NE}, {BC_LT, OP_LT}, {BC_GT, OP_GT},
@@ -2549,7 +2605,7 @@ static void ez_ensure_bc_vm(void) {
         }
     }
 
-    for (i = 0; i <= BC_STORE16; i++)
+    for (i = 0; i <= BC_UDIVMOD32; i++)
         cb_patch_locally24(vm_tbl_pc + i * 3, (u32)handlers[i]);
     cb_patch_locally24(skip_vm, (u32)cb_cur_addr());
     ez_compact = saved;

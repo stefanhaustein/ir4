@@ -371,6 +371,28 @@ static void bc_run_vm(int main_idx) {
             wr16(mem, sp, (u16)(rd16(mem, sp) % b));
             break;
         }
+        case BC_DIVMOD: {
+            i16 b = (i16)rd16(mem, sp);
+            i16 a = (i16)rd16(mem, (u16)(sp + 2));
+            i16 r, q;
+            if (a == (i16)0x8000U && b == -1) {
+                r = 0;
+                q = a;
+            } else {
+                r = (i16)(a % b);
+                q = (i16)(a / b);
+            }
+            wr16(mem, (u16)(sp + 2), (u16)r);
+            wr16(mem, sp, (u16)q);
+            break;
+        }
+        case BC_UDIVMOD: {
+            u16 b = rd16(mem, sp);
+            u16 a = rd16(mem, (u16)(sp + 2));
+            wr16(mem, (u16)(sp + 2), (u16)(a % b));
+            wr16(mem, sp, (u16)(a / b));
+            break;
+        }
         case BC_AND: {
             u16 b = rd16(mem, sp);
             sp += 2;
@@ -485,6 +507,28 @@ static void bc_run_vm(int main_idx) {
             u32 b = rd32(mem, sp);
             sp += 4;
             wr32(mem, sp, rd32(mem, sp) % b);
+            break;
+        }
+        case BC_DIVMOD32: {
+            i32 b = (i32)rd32(mem, sp);
+            i32 a = (i32)rd32(mem, (u16)(sp + 4));
+            i32 r, q;
+            if (a == (i32)0x80000000UL && b == -1) {
+                r = 0;
+                q = a;
+            } else {
+                r = a % b;
+                q = a / b;
+            }
+            wr32(mem, (u16)(sp + 4), (u32)r);
+            wr32(mem, sp, (u32)q);
+            break;
+        }
+        case BC_UDIVMOD32: {
+            u32 b = rd32(mem, sp);
+            u32 a = rd32(mem, (u16)(sp + 4));
+            wr32(mem, (u16)(sp + 4), a % b);
+            wr32(mem, sp, a / b);
             break;
         }
         case BC_AND32: {

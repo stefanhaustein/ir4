@@ -344,9 +344,9 @@ fn main ( -> :i )
   target_z80 target_6502 or target_65816 or target_arm64 or target_rv32 or target_ez80 or target_bc or target_bc32 or
   true 61 assert_eq
   dup 0 <> if return then drop
-  0b101010 42 62 assert_eq
+  %101010 42 62 assert_eq
   dup 0 <> if return then drop
-  -0b101 -5 63 assert_eq
+  -%101 -5 63 assert_eq
   dup 0 <> if return then drop
   CORE_ADDR a>i 0x1234 64 assert_eq
   dup 0 <> if return then drop

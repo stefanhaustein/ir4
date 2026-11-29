@@ -8,6 +8,13 @@ fn assert_eq ( got :i expected :i code :i -> :i )
   code
 end
 
+fn check_self_divmod ( x :i code :i -> :i )
+  x x /mod -> var q :i -> var r :i
+  q 1 <> if code return then
+  r 0 <> if code 1 + return then
+  0
+end
+
 fn main ( -> :i )
   6 7 * 42 1 assert_eq
   dup 0 <> if return then drop
@@ -37,4 +44,47 @@ fn main ( -> :i )
   1000 13 u/ 76 12 assert_eq
   dup 0 <> if return then drop
   1000 13 umod 12 13 assert_eq
+  dup 0 <> if return then drop
+
+  \ /mod: ( a b -- rem quot )
+  100 7 /mod 14 14 assert_eq
+  dup 0 <> if swap drop return then drop
+  2 15 assert_eq
+  dup 0 <> if return then drop
+
+  -7 3 /mod -2 16 assert_eq
+  dup 0 <> if swap drop return then drop
+  -1 17 assert_eq
+  dup 0 <> if return then drop
+
+  7 -3 /mod -2 18 assert_eq
+  dup 0 <> if swap drop return then drop
+  1 19 assert_eq
+  dup 0 <> if return then drop
+
+  -7 -3 /mod 2 20 assert_eq
+  dup 0 <> if swap drop return then drop
+  -1 21 assert_eq
+  dup 0 <> if return then drop
+
+  0 5 /mod 0 22 assert_eq
+  dup 0 <> if swap drop return then drop
+  0 23 assert_eq
+  dup 0 <> if return then drop
+
+  37 24 check_self_divmod
+  dup 0 <> if return then drop
+
+  \ u/mod: ( a b -- rem quot ), including MSB-set unsigned (-1)
+  1000 13 u/mod 76 26 assert_eq
+  dup 0 <> if swap drop return then drop
+  12 27 assert_eq
+  dup 0 <> if return then drop
+
+  -1 10 u/mod -> var uq :i -> var ur :i
+  ur 5 28 assert_eq
+  dup 0 <> if return then drop
+  uq 0 > -1 29 assert_eq
+  dup 0 <> if return then drop
+  uq 10 * ur + -1 30 assert_eq
 end

@@ -972,7 +972,8 @@ void emit_program(void) {
                             IrOp op = ins->u.op;
                             if (op == OP_MUL)
                                 need_mul = 1;
-                            else if (op == OP_DIV || op == OP_MOD || op == OP_UDIV || op == OP_UMOD)
+                            else if (op == OP_DIV || op == OP_MOD || op == OP_UDIV ||
+                                     op == OP_UMOD || op == OP_DIVMOD || op == OP_UDIVMOD)
                                 need_div = 1;
                             else if ((op >= OP_FADD && op <= OP_FDIV) ||
                                      (op >= OP_FEQ && op <= OP_FGT) || op == OP_W2F ||

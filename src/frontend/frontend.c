@@ -366,8 +366,10 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"*", OP_MUL, TY_W, TY_W, TY_W},
                                       {"/", OP_DIV, TY_W, TY_W, TY_W},
                                       {"mod", OP_MOD, TY_W, TY_W, TY_W},
+                                      {"/mod", OP_DIVMOD, TY_W, TY_W, TY_W},
                                       {"u/", OP_UDIV, TY_W, TY_W, TY_W},
                                       {"umod", OP_UMOD, TY_W, TY_W, TY_W},
+                                      {"u/mod", OP_UDIVMOD, TY_W, TY_W, TY_W},
                                       {"and", OP_AND, TY_W, TY_W, TY_W},
                                       {"or", OP_OR, TY_W, TY_W, TY_W},
                                       {"xor", OP_XOR, TY_W, TY_W, TY_W},
@@ -402,8 +404,10 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"i32*", OP_MUL32, TY_I32, TY_I32, TY_I32},
                                       {"i32/", OP_DIV32, TY_I32, TY_I32, TY_I32},
                                       {"i32mod", OP_MOD32, TY_I32, TY_I32, TY_I32},
+                                      {"i32/mod", OP_DIVMOD32, TY_I32, TY_I32, TY_I32},
                                       {"u32/", OP_UDIV32, TY_I32, TY_I32, TY_I32},
                                       {"u32mod", OP_UMOD32, TY_I32, TY_I32, TY_I32},
+                                      {"u32/mod", OP_UDIVMOD32, TY_I32, TY_I32, TY_I32},
                                       {"i32and", OP_AND32, TY_I32, TY_I32, TY_I32},
                                       {"i32or", OP_OR32, TY_I32, TY_I32, TY_I32},
                                       {"i32xor", OP_XOR32, TY_I32, TY_I32, TY_I32},
@@ -755,8 +759,9 @@ static int handle_builtin(const char *tok, FnIR *w) {
             if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 &&
                 strcmp(be->name, "ez80") != 0 &&
                 (builtins[i].op == OP_MUL32 || builtins[i].op == OP_DIV32 ||
-                 builtins[i].op == OP_MOD32 || builtins[i].op == OP_UDIV32 ||
-                 builtins[i].op == OP_UMOD32 || builtins[i].op == OP_SHL32 ||
+                 builtins[i].op == OP_MOD32 || builtins[i].op == OP_DIVMOD32 ||
+                 builtins[i].op == OP_UDIV32 || builtins[i].op == OP_UMOD32 ||
+                 builtins[i].op == OP_UDIVMOD32 || builtins[i].op == OP_SHL32 ||
                  builtins[i].op == OP_ASHR32 || builtins[i].op == OP_RSHR32)) {
                 int allow_816_imm = 0;
                 if (ir4_opt_level > 0 && strcmp(be->name, "65816") == 0 &&
@@ -781,8 +786,12 @@ static int handle_builtin(const char *tok, FnIR *w) {
                 continue;
 
             tstack.len -= need;
-            if (builtins[i].out != TY_NONE)
+            if (builtins[i].out != TY_NONE) {
                 tpush(builtins[i].out);
+                if (builtins[i].op == OP_DIVMOD || builtins[i].op == OP_UDIVMOD ||
+                    builtins[i].op == OP_DIVMOD32 || builtins[i].op == OP_UDIVMOD32)
+                    tpush(builtins[i].out);
+            }
             if (ir4_opt_level > 0) {
                 if (builtins[i].op == OP_INVERT && w->ir.len >= fold_fence + 1) {
                     IrInstr *p1 = &w->ir.data[w->ir.len - 1];
