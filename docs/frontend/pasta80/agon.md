@@ -72,7 +72,7 @@ but please don't expect too much.
 
 ## Test Results
 
-Via `mcp --selftest` (or `mcp --selftest <suite>`) in `fab-agon-emulator`:
+Via `mcp --selftest` (or `mcp --selftest <suite>`) in `fab-agon-emulator` at 18.432 MHz:
 
 ```text
 ======================================
@@ -83,17 +83,25 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Passed    Failed     Total  PASTA/80      ir4c       Run
 --------  --------  --------  --------  --------  --------  --------
-    core      1551        21      1572     24.2s      7.2s      0.7s
-    heap        26         0        26      2.9s      2.1s      0.3s
-   files       194         0       194      9.7s      3.5s      3.1s
-    more        45         4        49      3.6s      2.1s      0.2s
-  params         6         0         6      1.7s      1.9s      0.0s
-   sound         4         0         4      1.7s      1.9s      4.5s
-overlays        32         0        32      3.4s      2.2s      0.0s
+    core      1551        21      1572    156.4s     30.5s      5.2s
+    heap        26         0        26     11.0s      4.9s      1.9s
+   files       194         0       194     58.5s     14.8s     20.2s
+    more        45         4        49     17.6s      3.9s      1.2s
+  params         6         0         6      2.7s      3.5s      0.0s
+   sound         4         0         4      2.4s      3.8s      4.5s
+overlays        32         0        32     14.9s      4.4s      0.1s
 --------  --------  --------  --------  --------  --------  --------
-   Total      1858        25      1883     47.2s     20.9s      8.8s
+   Total      1858        25      1883    263.5s     65.8s     33.1s
 
                              [  FAIL  ]
 ```
 
-(`heap`, `files`, `params`, `sound`, and `overlays` pass 100%; `core` and `more` fail only the 24-bit `Integer` size/overflow assertions, matching host-compiled `Agon` results.)
+(`heap`, `files`, `params`, `sound`, and `overlays` pass 100%; `core` and `more` fail only the 24-bit `Integer` size/overflow assertions, matching host-compiled Agon results.)
+
+## Performance Progression
+
+| Date       | PASTA/80 |   ir4c |   Run |  Total | Notes |
+| ---        | ---      |   ---: |  ---: |   ---: | --- |
+| 2026-11-28 |   386.5s | 111.9s | 33.2s |        | |
+| 2026-11-29 |   263.5s |  65.8s | 33.1s | 362.4s | Dependency hack |
+

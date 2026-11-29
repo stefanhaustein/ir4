@@ -77,15 +77,23 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Passed    Failed     Total  PASTA/80      ir4c       Run
 --------  --------  --------  --------  --------  --------  --------
-    core      1572         0      1572     63.6s    141.0s      3.7s
-    heap        26         0        26      8.5s     38.1s      4.3s
-   files       194         0       194     24.1s     65.1s     10.7s
-    more        49         0        49      8.9s     38.2s      0.7s
-  params         6         0         6      5.2s     33.7s      0.0s
-   sound         4         0         4      5.1s     34.0s      4.6s
-overlays        32         0        32      8.7s     39.0s      0.1s
+    core      1572         0      1572     53.5s     65.3s      3.7s
+    heap        26         0        26      4.0s      9.5s      4.3s
+   files       194         0       194     17.7s     35.9s     10.6s
+    more        49         0        49      4.5s      7.9s      0.6s
+  params         6         0         6      1.1s      6.8s      0.0s
+   sound         4         0         4      1.0s      7.5s      4.6s
+overlays        32         0        32      4.3s      8.8s      0.0s
 --------  --------  --------  --------  --------  --------  --------
-   Total      1883         0      1883    124.1s    389.1s     24.1s
+   Total      1883         0      1883     86.1s    141.7s     23.8s
 
                              [  PASS  ]
 ```
+
+## Performance Progression
+
+| Date | PASTA/80 | ir4c | Run | Total | Notes |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 2026-11-28 | 124.1s | 389.1s | 24.1s | 537.3s | Initial full `MCP --selftest` |
+| 2026-11-29 |  123.9s | 211.6s | 23.8s | 359.3s | After `lexer.c` + `a32+` + `i32*` + `codebuf.c` + `/mod` |
+| 2026-11-29 | 86.1s | 141.7s | 23.8s | 251.6s | Pasta dependencies hack |
