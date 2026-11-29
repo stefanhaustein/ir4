@@ -8,12 +8,10 @@
 #define VIRT_TEST 0x00100000UL
 #define ELF_R_RISCV_HI20 26U
 #define ELF_R_RISCV_LO12_I 27U
-#define RV32_DSTACK_SIZE 4096U
 
 static u32 obj_main_off = 0;
 static u32 obj_main_size = 0;
 static int obj_has_main = 0;
-static u32 obj_s1_reloc = 0;
 static u32 obj_s2_reloc = 0;
 static int obj_has_s2_reloc = 0;
 
@@ -82,25 +80,20 @@ static void virt_end(int main_idx) {
 
     cb_patch_globally32(0, enc_j((i32)entry_off, 0));
 
-    /* sp = 0x80400000, s1 (data stack) = 0x80200000 */
+    /* sp = 0x80400000 */
     cb_emit32(enc_u(0x80400000UL, 2, 0x37UL)); /* LUI sp, 0x80400 */
-    cb_emit32(enc_u(0x80200000UL, 9, 0x37UL)); /* LUI s1, 0x80200 */
 
     /* s2 (x18) = data base address; patched after stub */
     db_patch_off = cb_pc();
     cb_emit32(enc_u(0, 18, 0x37UL));        /* LUI s2, 0 */
     cb_emit32(enc_i(0, 18, 0, 18, 0x13UL)); /* ADDI s2, s2, 0 */
 
-    /* JAL ra, main */
+    /* JAL ra, main (result returned in a0) */
     cb_emit32(enc_j((i32)sig->addr - (i32)cb_pc(), 1));
 
     if (sig->out_cnt == 1) {
         size_t div_loop;
         size_t print_loop;
-        if (ir4_get_opt_level() == 0) {
-            cb_emit32(enc_i(0, 9, 2, 10, 0x03UL)); /* LW a0, 0(s1) */
-            cb_emit32(enc_i(4, 9, 0, 9, 0x13UL));  /* ADDI s1, s1, 4 */
-        }
         cb_emit32(enc_u(VIRT_UART0, 7, 0x37UL)); /* LUI t2, 0x10000 */
 
         cb_emit32(enc_b(16, 0, 10, 5));               /* BGE a0, x0, +16 */
@@ -210,13 +203,7 @@ static void obj_end(int main_idx) {
 
         cb_emit32(enc_i(-16, 2, 0, 2, 0x13UL)); /* ADDI sp, sp, -16 */
         cb_emit32(enc_s(12, 1, 2, 2));          /* SW ra, 12(sp) */
-        cb_emit32(enc_s(8, 9, 2, 2));           /* SW s1, 8(sp) */
-        cb_emit32(enc_s(4, 18, 2, 2));          /* SW s2, 4(sp) */
-
-        /* s1 = .bss + 4096 */
-        obj_s1_reloc = cb_pc();
-        cb_emit32(enc_u(0, 9, 0x37UL));       /* LUI s1, 0 */
-        cb_emit32(enc_i(0, 9, 0, 9, 0x13UL)); /* ADDI s1, s1, 0 */
+        cb_emit32(enc_s(8, 18, 2, 2));          /* SW s2, 8(sp) */
 
         /* s2 = .data + 0 */
         if (cb_data_size() > 0) {
@@ -228,17 +215,11 @@ static void obj_end(int main_idx) {
 
         cb_emit32(enc_j((i32)sig->addr - (i32)cb_pc(), 1)); /* JAL ra, ir4 main */
 
-        if (sig->out_cnt == 1) {
-            if (ir4_get_opt_level() == 0) {
-                cb_emit32(enc_i(0, 9, 2, 10, 0x03UL)); /* LW a0, 0(s1) */
-                cb_emit32(enc_i(4, 9, 0, 9, 0x13UL));  /* ADDI s1, s1, 4 */
-            }
-        } else {
+        if (sig->out_cnt == 0) {
             cb_emit32(enc_i(0, 0, 0, 10, 0x13UL)); /* ADDI a0, x0, 0 */
         }
 
-        cb_emit32(enc_i(4, 2, 2, 18, 0x03UL)); /* LW s2, 4(sp) */
-        cb_emit32(enc_i(8, 2, 2, 9, 0x03UL));  /* LW s1, 8(sp) */
+        cb_emit32(enc_i(8, 2, 2, 18, 0x03UL));  /* LW s2, 8(sp) */
         cb_emit32(enc_i(12, 2, 2, 1, 0x03UL)); /* LW ra, 12(sp) */
         cb_emit32(enc_i(16, 2, 0, 2, 0x13UL)); /* ADDI sp, sp, 16 */
         cb_emit32(enc_i(0, 1, 0, 0, 0x67UL));  /* RET */
@@ -248,9 +229,9 @@ static void obj_end(int main_idx) {
 }
 
 static int obj_write(FILE *fp, size_t base) {
-    static const char shstrtab[] = "\0.text\0.data\0.bss\0.rela.text\0.symtab\0.strtab\0.shstrtab";
+    static const char shstrtab[] = "\0.text\0.data\0.rela.text\0.symtab\0.strtab\0.shstrtab";
     u8 ehdr[52];
-    u8 shdrs[8 * 40];
+    u8 shdrs[7 * 40];
     u8 symbuf[260 * 16];
     u8 relabuf[520 * 12];
     char strtab[4096];
@@ -275,10 +256,9 @@ static int obj_write(FILE *fp, size_t base) {
     memset(symbuf, 0, sizeof(symbuf));
     memset(relabuf, 0, sizeof(relabuf));
 
-    /* Local symbols: 0=UNDEF, 1=.data section, 2=.bss section */
+    /* Local symbols: 0=UNDEF, 1=.data section */
     add_sym(symbuf, &sym_cnt, 0, 0, 0, 0, 0, 0);
     add_sym(symbuf, &sym_cnt, 0, 0, 0, 0, 3, 2);
-    add_sym(symbuf, &sym_cnt, 0, 0, 0, 0, 3, 3);
 
     if (obj_has_main) {
         u32 name_off = str_len;
@@ -286,9 +266,6 @@ static int obj_write(FILE *fp, size_t base) {
         str_len += 5U;
         add_sym(symbuf, &sym_cnt, name_off, obj_main_off, obj_main_size, 1, 2, 1);
 
-        add_rela(relabuf, &rela_cnt, obj_s1_reloc, 2, ELF_R_RISCV_HI20, (i32)RV32_DSTACK_SIZE);
-        add_rela(relabuf, &rela_cnt, (u32)obj_s1_reloc + 4U, 2, ELF_R_RISCV_LO12_I,
-                 (i32)RV32_DSTACK_SIZE);
         if (obj_has_s2_reloc) {
             add_rela(relabuf, &rela_cnt, obj_s2_reloc, 1, ELF_R_RISCV_HI20, 0);
             add_rela(relabuf, &rela_cnt, (u32)obj_s2_reloc + 4U, 1, ELF_R_RISCV_LO12_I, 0);
@@ -339,17 +316,16 @@ static int obj_write(FILE *fp, size_t base) {
     init_elf32_hdr(ehdr, 1);       /* ET_REL */
     cb_put_le32(ehdr + 32, off_shdr); /* e_shoff */
     cb_put_le16(ehdr + 46, 40);       /* e_shentsize */
-    cb_put_le16(ehdr + 48, 8);        /* e_shnum */
-    cb_put_le16(ehdr + 50, 7);        /* e_shstrndx */
+    cb_put_le16(ehdr + 48, 7);        /* e_shnum */
+    cb_put_le16(ehdr + 50, 6);        /* e_shstrndx */
 
     memset(shdrs, 0, sizeof(shdrs));
-    write_shdr(shdrs + 1 * 40, 1, 1, 6, off_text, text_sz, 0, 0, 4, 0);            /* .text */
-    write_shdr(shdrs + 2 * 40, 7, 1, 3, off_data, data_sz, 0, 0, 4, 0);            /* .data */
-    write_shdr(shdrs + 3 * 40, 13, 8, 3, off_rela, RV32_DSTACK_SIZE, 0, 0, 16, 0); /* .bss */
-    write_shdr(shdrs + 4 * 40, 18, 4, 0x40U, off_rela, rela_sz, 5, 1, 4, 12);      /* .rela.text */
-    write_shdr(shdrs + 5 * 40, 29, 2, 0, off_sym, sym_sz, 6, 3, 4, 16);            /* .symtab */
-    write_shdr(shdrs + 6 * 40, 37, 3, 0, off_str, str_len, 0, 0, 1, 0);            /* .strtab */
-    write_shdr(shdrs + 7 * 40, 45, 3, 0, off_shstr, shstr_sz, 0, 0, 1, 0);         /* .shstrtab */
+    write_shdr(shdrs + 1 * 40, 1, 1, 6, off_text, text_sz, 0, 0, 4, 0);        /* .text */
+    write_shdr(shdrs + 2 * 40, 7, 1, 3, off_data, data_sz, 0, 0, 4, 0);        /* .data */
+    write_shdr(shdrs + 3 * 40, 13, 4, 0x40U, off_rela, rela_sz, 4, 1, 4, 12);  /* .rela.text */
+    write_shdr(shdrs + 4 * 40, 24, 2, 0, off_sym, sym_sz, 5, 2, 4, 16);        /* .symtab */
+    write_shdr(shdrs + 5 * 40, 32, 3, 0, off_str, str_len, 0, 0, 1, 0);        /* .strtab */
+    write_shdr(shdrs + 6 * 40, 40, 3, 0, off_shstr, shstr_sz, 0, 0, 1, 0);     /* .shstrtab */
 
     if (fwrite(ehdr, 1, sizeof(ehdr), fp) != sizeof(ehdr))
         return 0;

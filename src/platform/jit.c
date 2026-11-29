@@ -32,8 +32,7 @@ static const char *jit_get_argv(long idx) {
  *   STP X29, X30, [SP, #-16]!
  *   STR X28, [SP, #-16]!
  *   MOV X28, X0         (data_base passed as arg0)
- *   BL  <main_addr>
- *   LDR X0, [SP], #16   (or MOV X0, #0 if main returns void)
+ *   BL  <main_addr>     (result already in X0, or MOV X0, #0 if void)
  *   LDR X28, [SP], #16
  *   LDP X29, X30, [SP], #16
  *   RET
@@ -54,7 +53,7 @@ static void arm64_run_jit(int main_idx) {
         exit(1);
     }
 
-    /* Emit C-ABI trampoline calling IR4th 'main' and popping result into X0 */
+    /* Emit C-ABI trampoline calling IR4th 'main' */
     cb_emit16(0x7BFD);
     cb_emit16(0xA9BF); /* STP X29, X30, [SP, #-16]! */
     cb_emit16(0x0FFC);
@@ -65,12 +64,7 @@ static void arm64_run_jit(int main_idx) {
     imm26 = ((u32)(diff >> 2)) & 0x03FFFFFFUL;
     cb_emit16((u16)((0x94000000UL | imm26) & 0xFFFFU));
     cb_emit16((u16)(((0x94000000UL | imm26) >> 16) & 0xFFFFU));
-    if (sig->out_cnt == 1) {
-        if (ir4_get_opt_level() == 0) {
-            cb_emit16(0x07E0);
-            cb_emit16(0xF841); /* LDR X0, [SP], #16 */
-        }
-    } else {
+    if (sig->out_cnt == 0) {
         cb_emit16(0x0000);
         cb_emit16(0xD280); /* MOV X0, #0 */
     }

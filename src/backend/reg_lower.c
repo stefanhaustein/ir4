@@ -693,7 +693,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     flush_local_refs(&st, slot);
                     st.depth--;
                     if (loc_is_reg[slot]) {
-                        if (st.stk[st.depth].kind == VK_CONST &&
+                        if (ir4_get_opt_level() > 0 && st.stk[st.depth].kind == VK_CONST &&
                             rbe->alu_imm(OP_ADD, loc_reg[slot], loc_reg[slot],
                                          st.stk[st.depth].imm)) {
                             /* fused in place */
@@ -776,8 +776,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 IrOp op = ins->u.op;
 
                 /* Fused base + offset memory access: [base, off, AADD/ASUB, mem] */
-                if ((op == OP_AADD || op == OP_ASUB) && i + 1 < w->ir.len &&
-                    !is_br_target(w, i + 1, jtab_targets) &&
+                if (ir4_get_opt_level() > 0 && (op == OP_AADD || op == OP_ASUB) &&
+                    i + 1 < w->ir.len && !is_br_target(w, i + 1, jtab_targets) &&
                     w->ir.data[i + 1].kind == IR_ALU_OP &&
                     st.stk[st.depth - 1].kind == VK_CONST &&
                     (is_mem_load(w->ir.data[i + 1].u.op) ||
@@ -803,8 +803,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 }
 
                 /* Fused compare + conditional branch */
-                if (op >= OP_EQ && op <= OP_AGT && i + 1 < w->ir.len &&
-                    !is_br_target(w, i + 1, jtab_targets)) {
+                if (ir4_get_opt_level() > 0 && op >= OP_EQ && op <= OP_AGT &&
+                    i + 1 < w->ir.len && !is_br_target(w, i + 1, jtab_targets)) {
                     const IrInstr *bins = &w->ir.data[i + 1];
                     if ((bins->kind == IR_BR_FWD || bins->kind == IR_BR_BACK) &&
                         bins->u.br.cond == BR_JZ) {
@@ -897,7 +897,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     StackType rty = alu_result_type(op);
                     u8 lhs = read_slot_to_reg(&st, st.depth - 2, rbe->scratch0);
                     u8 dst = dst_reg_for(&st, st.depth - 2, rty);
-                    if (st.stk[st.depth - 1].kind == VK_CONST &&
+                    if (ir4_get_opt_level() > 0 && st.stk[st.depth - 1].kind == VK_CONST &&
                         rbe->alu_imm(op, dst, lhs, st.stk[st.depth - 1].imm)) {
                         commit_dst(&st, st.depth - 2, rty, dst);
                         st.depth--;

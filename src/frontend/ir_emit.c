@@ -403,7 +403,7 @@ static void emit_fn(size_t fidx) {
         if (strcmp(be->name, "rv32") == 0)
             rbe = &reg_be_rv32;
 #endif
-        if (rbe && ir4_get_opt_level() > 0) {
+        if (rbe) {
             RegFwdCallVec reg_fwd;
             size_t rf;
             reg_fwd.data = NULL;
