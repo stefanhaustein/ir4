@@ -1,9 +1,10 @@
 /* sim65816.c - Standalone W65C816 simulator platform (--sim65816 --run) */
 #include "backend/65816.h"
 #include "codebuf.h"
-#include "frontend.h"
+#include "frontend/internal.h"
 
 #define SIM816_PUTC_ADDR 0x00FFF0UL
+#define SIM816_FS_ADDR   0x00FFF2UL
 #define SIM816_MEM_SIZE  (2UL * 1024UL * 1024UL)
 
 static size_t sim816_base = 0x010000UL;
@@ -221,10 +222,62 @@ static u8 cpu_r8(Cpu816 *c, u32 addr) {
     return c->mem[addr];
 }
 
+static FILE *sim_fds[16];
+
+static u32 sim_r32(Cpu816 *c, u32 a) {
+    return (u32)c->mem[a] | ((u32)c->mem[a+1] << 8) | ((u32)c->mem[a+2] << 16) | ((u32)c->mem[a+3] << 24);
+}
+static void sim_w32(Cpu816 *c, u32 a, u32 v) {
+    c->mem[a] = (u8)v; c->mem[a+1] = (u8)(v>>8); c->mem[a+2] = (u8)(v>>16); c->mem[a+3] = (u8)(v>>24);
+}
+
+static void sim_fs_trap(Cpu816 *c, u8 op) {
+    u32 a0 = sim_r32(c, 0x00FF80UL);
+    u32 a1 = sim_r32(c, 0x00FF84UL);
+    u32 a2 = sim_r32(c, 0x00FF88UL);
+    i32 res = -1;
+    if (op == 1) {
+        char p[256];
+        size_t n = a1 < 255 ? a1 : 255;
+        int fd = 0;
+        const char *m = (a2 == 0) ? "rb" : (a2 == 1 ? "w+b" : (a2 == 2 ? "ab" : "r+b"));
+        memcpy(p, c->mem + (a0 & 0xFFFFFFUL), n); p[n] = '\0';
+        while (fd < 16 && sim_fds[fd]) fd++;
+        if (fd < 16 && (sim_fds[fd] = fopen(p, m)) != NULL) res = fd;
+    } else if (op == 2) {
+        if (a0 < 16 && sim_fds[a0]) { fclose(sim_fds[a0]); sim_fds[a0] = NULL; res = 0; }
+    } else if (op == 3) {
+        if (a0 < 16 && sim_fds[a0]) res = (i32)fread(c->mem + (a1 & 0xFFFFFFUL), 1, a2, sim_fds[a0]);
+    } else if (op == 4) {
+        if (a0 < 16 && sim_fds[a0]) res = (i32)fwrite(c->mem + (a1 & 0xFFFFFFUL), 1, a2, sim_fds[a0]);
+    } else if (op == 5) {
+        if (a0 < 16 && sim_fds[a0]) res = (fseek(sim_fds[a0], (long)a1, SEEK_SET) == 0) ? 0 : -1;
+    } else if (op == 6) {
+        if (a0 < 16 && sim_fds[a0]) res = (i32)ftell(sim_fds[a0]);
+    } else if (op == 7) {
+        if (a0 < 16 && sim_fds[a0]) {
+            long cur = ftell(sim_fds[a0]);
+            fseek(sim_fds[a0], 0, SEEK_END);
+            res = (i32)ftell(sim_fds[a0]);
+            fseek(sim_fds[a0], cur, SEEK_SET);
+        }
+    } else if (op == 8) {
+        char p[256];
+        size_t n = a1 < 255 ? a1 : 255;
+        memcpy(p, c->mem + (a0 & 0xFFFFFFUL), n); p[n] = '\0';
+        res = remove(p);
+    }
+    sim_w32(c, 0x00FF8CUL, (u32)res);
+}
+
 static void cpu_w8(Cpu816 *c, u32 addr, u8 v) {
     addr &= 0xFFFFFFUL;
     if (addr == SIM816_PUTC_ADDR) {
         putchar(v);
+        return;
+    }
+    if (addr == SIM816_FS_ADDR) {
+        sim_fs_trap(c, v);
         return;
     }
     if (addr < c->mem_sz)
@@ -574,6 +627,22 @@ static void sim816_step(Cpu816 *c) {
     }
 }
 
+typedef struct {
+    u32 addr;
+    const char *name;
+    unsigned long steps;
+    unsigned long calls;
+} ProfFn;
+
+static int prof_cmp_addr(const void *a, const void *b) {
+    const ProfFn *x = (const ProfFn *)a, *y = (const ProfFn *)b;
+    return (x->addr < y->addr) ? -1 : (x->addr > y->addr ? 1 : 0);
+}
+static int prof_cmp_steps(const void *a, const void *b) {
+    const ProfFn *x = (const ProfFn *)a, *y = (const ProfFn *)b;
+    return (y->steps < x->steps) ? -1 : (y->steps > x->steps ? 1 : 0);
+}
+
 static void sim816_run(int main_idx) {
     Cpu816 cpu;
     const u8 *idata = cb_init_data();
@@ -582,6 +651,10 @@ static void sim816_run(int main_idx) {
     u32 data_base = (u32)(sim816_base + code_sz);
     unsigned long steps = 0;
     int trace = getenv("SIM816_TRACE") != NULL;
+    int prof = getenv("SIM816_PROF") != NULL;
+    ProfFn *pfns = NULL;
+    size_t n_pfns = 0;
+    u16 *pc_fn = NULL;
 
     (void)main_idx;
     memset(&cpu, 0, sizeof(cpu));
@@ -597,6 +670,30 @@ static void sim816_run(int main_idx) {
     if (data_sz > 0)
         memcpy(cpu.mem + data_base, idata, data_sz);
 
+    if (prof) {
+        size_t i, j = 0;
+        pfns = (ProfFn *)calloc(fn_sigs.len + 1, sizeof(ProfFn));
+        pc_fn = (u16 *)calloc(SIM816_MEM_SIZE, sizeof(u16));
+        for (i = 0; i < fn_sigs.len; i++) {
+            if (FN_FLAG(fn_sigs.data[i], FN_FL_HAS_ADDR)) {
+                pfns[n_pfns].addr = (u32)fn_sigs.data[i]->addr;
+                pfns[n_pfns].name = fn_sigs.data[i]->name;
+                n_pfns++;
+            }
+        }
+        qsort(pfns, n_pfns, sizeof(ProfFn), prof_cmp_addr);
+        for (i = 0; i < SIM816_MEM_SIZE; i++) {
+            while (j + 1 < n_pfns && pfns[j + 1].addr <= (u32)i)
+                j++;
+            pc_fn[i] = (i >= pfns[0].addr) ? (u16)j : (u16)n_pfns;
+        }
+        {
+            static const char prof_args[] =
+                "IR4A\x07-t\0x16gs\0-I\0lib\0-o\0build/x16gs-prof/spheres.prg\0examples/spheres.ir4\0";
+            memcpy(cpu.mem + 0x0500, prof_args, sizeof(prof_args));
+        }
+    }
+
     cpu.e = 1;
     cpu.p = F_M | F_X | F_I;
     cpu.s = 0x01FF;
@@ -604,9 +701,20 @@ static void sim816_run(int main_idx) {
     cpu.pc = (u16)(sim816_base & 0xFFFF);
 
     while (!cpu.halted) {
+        u32 full_pc = ((u32)cpu.pbr << 16) | cpu.pc;
+        if (prof && full_pc < SIM816_MEM_SIZE) {
+            u16 fidx = pc_fn[full_pc];
+            pfns[fidx].steps++;
+            if (cpu.mem[full_pc] == 0x22 && full_pc + 3 < SIM816_MEM_SIZE) {
+                u32 tgt = (u32)cpu.mem[full_pc + 1] | ((u32)cpu.mem[full_pc + 2] << 8) |
+                          ((u32)cpu.mem[full_pc + 3] << 16);
+                if (tgt < SIM816_MEM_SIZE)
+                    pfns[pc_fn[tgt]].calls++;
+            }
+        }
         if (trace) {
             fprintf(stderr, "%02X:%04X op=%02X A=%04X X=%04X Y=%04X S=%04X P=%02X\n",
-                    cpu.pbr, cpu.pc, cpu_r8(&cpu, ((u32)cpu.pbr << 16) | cpu.pc),
+                    cpu.pbr, cpu.pc, cpu_r8(&cpu, full_pc),
                     cpu.a, cpu.x, cpu.y, cpu.s, cpu.p);
         }
         sim816_step(&cpu);
@@ -622,6 +730,18 @@ static void sim816_run(int main_idx) {
             free(cpu.mem);
             exit(1);
         }
+    }
+    if (prof) {
+        size_t i, top = n_pfns < 30 ? n_pfns : 30;
+        qsort(pfns, n_pfns, sizeof(ProfFn), prof_cmp_steps);
+        fprintf(stderr, "\n=== SIM65816 PROFILE (total steps: %lu) ===\n", steps);
+        for (i = 0; i < top; i++) {
+            fprintf(stderr, "%2u. %-28s %10lu (%5.1f%%)  calls=%lu\n",
+                    (unsigned)(i + 1), pfns[i].name ? pfns[i].name : "?",
+                    pfns[i].steps, (100.0 * pfns[i].steps) / (steps ? steps : 1), pfns[i].calls);
+        }
+        free(pfns);
+        free(pc_fn);
     }
     free(cpu.mem);
 }

@@ -2464,6 +2464,39 @@ static int m816_cmp_imm(IrOp op, i32 imm) {
 
 static int m816_shift_imm(IrOp op, u8 count) {
     u8 k;
+    if (op == OP_SHL32 || op == OP_RSHR32 || op == OP_ASHR32) {
+        if (count == 0)
+            return 1;
+        if (count == 16 && (op == OP_SHL32 || op == OP_RSHR32)) {
+            if (op == OP_SHL32) {
+                emit8_16(M816_LDA_ABSX, M816_STACK_BASE);
+                emit8_16(M816_STA_ABSX, M816_STACK_BASE + 2);
+                emit8_16(M816_STZ_ABSX, M816_STACK_BASE);
+            } else {
+                emit8_16(M816_LDA_ABSX, M816_STACK_BASE + 2);
+                emit8_16(M816_STA_ABSX, M816_STACK_BASE);
+                emit8_16(M816_STZ_ABSX, M816_STACK_BASE + 2);
+            }
+            return 1;
+        }
+        if (op == OP_ASHR32 ? (count > 1) : (count > 2))
+            return 0;
+        for (k = 0; k < count; k++) {
+            if (op == OP_SHL32) {
+                emit8_16(M816_ASL_ABSX, M816_STACK_BASE);
+                emit8_16(M816_ROL_ABSX, M816_STACK_BASE + 2);
+            } else if (op == OP_RSHR32) {
+                emit8_16(M816_LSR_ABSX, M816_STACK_BASE + 2);
+                emit8_16(M816_ROR_ABSX, M816_STACK_BASE);
+            } else {
+                emit8_16(M816_LDA_ABSX, M816_STACK_BASE + 2);
+                emit8_16(M816_CMP_IMM, 0x8000);
+                emit8_16(M816_ROR_ABSX, M816_STACK_BASE + 2);
+                emit8_16(M816_ROR_ABSX, M816_STACK_BASE);
+            }
+        }
+        return 1;
+    }
     if (op != OP_LSHIFT && op != OP_RSHIFT && op != OP_ARSHIFT)
         return 0;
     if (count == 0)

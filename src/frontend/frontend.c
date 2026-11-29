@@ -27,6 +27,7 @@ VEC_OF(BlockVec, BlockInfo *);
 
 const Backend *be;
 const char *platform_name = NULL;
+SrcFile cur_src;
 FnSigVec fn_sigs;
 FnIRVec fn_irs;
 SizeVec jtab_targets;
@@ -129,10 +130,9 @@ static StackType tpop(void) {
 static void tpop_expect(StackType expected) {
     StackType got = tpop();
     if (got != expected) {
-        const SrcFile *cur = lex_cur();
         ir4_status_clear();
-        fprintf(stderr, "%s:%lu: error: ir4c: expected %s, got %s\n", cur->path,
-                (unsigned long)cur->line_num, type_name(expected), type_name(got));
+        fprintf(stderr, "%s:%lu: error: ir4c: expected %s, got %s\n", cur_src.path,
+                (unsigned long)cur_src.line_num, type_name(expected), type_name(got));
         exit(1);
     }
 }
@@ -758,7 +758,18 @@ static int handle_builtin(const char *tok, FnIR *w) {
                  builtins[i].op == OP_MOD32 || builtins[i].op == OP_UDIV32 ||
                  builtins[i].op == OP_UMOD32 || builtins[i].op == OP_SHL32 ||
                  builtins[i].op == OP_ASHR32 || builtins[i].op == OP_RSHR32)) {
-                continue;
+                int allow_816_imm = 0;
+                if (ir4_opt_level > 0 && strcmp(be->name, "65816") == 0 &&
+                    (builtins[i].op == OP_SHL32 || builtins[i].op == OP_RSHR32 ||
+                     builtins[i].op == OP_ASHR32) &&
+                    w->ir.len >= fold_fence + 1 && w->ir.data[w->ir.len - 1].kind == IR_PUSH_W) {
+                    i32 sh = w->ir.data[w->ir.len - 1].u.w;
+                    if (sh == 0 || sh == 1 ||
+                        (builtins[i].op != OP_ASHR32 && (sh == 2 || sh == 16)))
+                        allow_816_imm = 1;
+                }
+                if (!allow_816_imm)
+                    continue;
             }
             matched_name = 1;
             need = (builtins[i].in2 != TY_NONE) ? 2 : 1;
@@ -1213,8 +1224,8 @@ static void compile_fn(int is_default, int is_hot) {
     size_t fidx;
     int existing;
     size_t param_cnt = 0;
-    u16 cur_grp = lex_cur()->req_group;
-    u8 cur_rank = lex_cur()->req_rank;
+    u16 cur_grp = cur_src.req_group;
+    u8 cur_rank = cur_src.req_rank;
 
     name = next_tok_intern();
     if (!name)
@@ -1461,8 +1472,8 @@ static void compile_code(int is_hot) {
     size_t fidx;
 
     int existing;
-    u16 cur_grp = lex_cur()->req_group;
-    u8 cur_rank = lex_cur()->req_rank;
+    u16 cur_grp = cur_src.req_group;
+    u8 cur_rank = cur_src.req_rank;
 
     expect_raw_target("code");
     name = next_tok_intern();
@@ -2228,12 +2239,9 @@ static void compile_body(FnIR *w) {
             }
         }
 
-        {
-            const SrcFile *cur = lex_cur();
-            ir4_status_clear();
-            fprintf(stderr, "%s:%lu: error: ir4c: unknown word '%s'\n", cur->path,
-                    (unsigned long)cur->line_num, tok);
-        }
+        ir4_status_clear();
+        fprintf(stderr, "%s:%lu: error: ir4c: unknown word '%s'\n", cur_src.path,
+                (unsigned long)cur_src.line_num, tok);
         exit(1);
     }
 
@@ -2251,15 +2259,14 @@ static void flush_vals_word(i32 val) {
 }
 
 static void emit_vals_string(void) {
-    SrcFile *cur = lex_cur();
     for (;;) {
-        int c = src_getc(cur);
+        int c = cur_src_getc();
         if (c == EOF || c == '\n')
             ir4_die("unterminated string literal in 'data'");
         if (c == '"')
             return;
         if (c == '\\') {
-            c = src_getc(cur);
+            c = cur_src_getc();
             if (c == EOF || c == '\n')
                 ir4_die("unterminated escape in string literal");
             switch (c) {
@@ -2321,7 +2328,7 @@ static void compile_data(void) {
             emit_vals_string();
             continue;
         }
-        src_ungetc(lex_cur(), ch);
+        src_ungetc(ch);
         tok = next_tok();
         if (!tok)
             break;
@@ -2408,8 +2415,8 @@ static void compile_const(int is_default) {
     i32 iv = 0;
     u32 av = 0;
     double fv = 0.0;
-    u16 cur_grp = lex_cur()->req_group;
-    u8 cur_rank = lex_cur()->req_rank;
+    u16 cur_grp = cur_src.req_group;
+    u8 cur_rank = cur_src.req_rank;
     int ex_fn;
     int ex_idx;
     ConstSym cs;
@@ -2652,8 +2659,8 @@ static void parse_toplevel(void) {
             FnSig ex_sig;
             const char *name;
             int existing;
-            u16 cur_grp = lex_cur()->req_group;
-            u8 cur_rank = lex_cur()->req_rank;
+            u16 cur_grp = cur_src.req_group;
+            u8 cur_rank = cur_src.req_rank;
             name = next_tok_intern();
             if (!name)
                 ir4_die("expected word name after 'extern'");

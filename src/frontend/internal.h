@@ -94,7 +94,8 @@ VEC_OF(CodeRelocVec, CodeReloc);
 
 #define IR4_MAX_TOK 256
 
-typedef struct {
+typedef struct SrcFile {
+    struct SrcFile *prev;
     FILE *fp;
     const char *path;
     u32 line_num;
@@ -105,7 +106,6 @@ typedef struct {
     u8 buf[512];
     int buf_pos;
     int buf_len;
-    int pushback;
 } SrcFile;
 
 /* Shared compiler state (defined in frontend.c) */
@@ -129,11 +129,11 @@ void fn_ir_drop(FnIR *w);
 void fn_ir_cleanup(void);
 
 /* Lexer & require loader (defined in lexer.c) */
+extern SrcFile cur_src;
 void lex_init(FILE *in, const char *path);
 void lex_cleanup(void);
-SrcFile *lex_cur(void);
-int src_getc(SrcFile *sf);
-void src_ungetc(SrcFile *sf, int c);
+int cur_src_getc(void);
+void src_ungetc(int c);
 int skip_ws_and_comments(void);
 const char *next_tok(void);
 const char *next_tok_intern(void);

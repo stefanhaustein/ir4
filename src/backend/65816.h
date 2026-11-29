@@ -91,6 +91,10 @@ enum {
     M816_CMP_ABSX = 0xDD,
     M816_STZ_ABS = 0x9C,
     M816_STZ_ABSX = 0x9E,
+    M816_ASL_ABSX = 0x1E,
+    M816_ROL_ABSX = 0x3E,
+    M816_LSR_ABSX = 0x5E,
+    M816_ROR_ABSX = 0x7E,
 
     /* 24-bit Long addressing */
     M816_LDA_LONG = 0xAF,
