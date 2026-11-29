@@ -103,7 +103,9 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
   - [cpm](docs/target/cpm/README.md) (-t cpm) — CP/M COM executables
   - [zx81](docs/target/zx81/README.md) (-t zx81) — Sinclair ZX81 `.p` snapshots
 
-If your favourite obscure platform is missing, please file an issue or send a PR! 
+If your favourite obscure platform is missing, please file an issue or send a PR
+(if the backend needs changes that are not isolate to the backend, please
+always file an issue first).
 
 `ir4c` enables `-O1` optimizations by default (toggleable with `-O0`), including reachability dead-code elimination, constant folding, power-of-2 strength reduction, immediate/compare-branch lowering, and on-demand runtime embedding. These reflect the current 2-pass stack-oriented compiler rather than a limit of IR4(th) itself — the typed, monomorphic IR leaves plenty of headroom for future backends (such as register-allocating emitters).
 

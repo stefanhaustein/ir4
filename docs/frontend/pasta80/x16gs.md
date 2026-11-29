@@ -58,15 +58,15 @@ lines = [":".join(f"POKE{0x0500+i+j},{b}" for j, b in enumerate(data[i:i+5])) fo
 lines += ["LOAD\"MCP.PRG\"", "RUN", "POWEROFF"]
 open("build/x16gs-fs/run_selftest.bas", "w").write("\n".join(lines) + "\n")
 '
-SDL_VIDEODRIVER=dummy ./x16-emulator/build/x16emu -gs -mhz 40 \
+SDL_VIDEODRIVER=dummy ./x16-emulator/build/x16emu -gs -mhz 12 \
   -rom "$HOME/opt/x16emu_macos_m1-r49/rom.bin" \
   -fsroot build/x16gs-fs -bas build/x16gs-fs/run_selftest.bas \
-  -warp -echo raw -sound none | LC_ALL=C tr '\r' '\n' | LC_ALL=C tr -cd '\12\40-\176'
+  -echo raw -sound none | LC_ALL=C tr '\r' '\n' | LC_ALL=C tr -cd '\12\40-\176'
 ```
 
 ## Test Results
 
-Via `MCP --selftest` in `x16emu -gs -mhz 40`:
+Via `MCP --selftest` in `x16emu -gs -mhz 12` (real time, no `-warp`):
 
 ```text
 ======================================
@@ -75,17 +75,17 @@ Results of PASTA/80 version 1.00 tests
 
                           X16GS ---> X16GS
 
-   Tests    Passed    Failed     Total  PASTA/80      ir4c       Run
---------  --------  --------  --------  --------  --------  --------
-    core      1572         0      1572     53.5s     65.3s      3.7s
-    heap        26         0        26      4.0s      9.5s      4.3s
-   files       194         0       194     17.7s     35.9s     10.6s
-    more        49         0        49      4.5s      7.9s      0.6s
-  params         6         0         6      1.1s      6.8s      0.0s
-   sound         4         0         4      1.0s      7.5s      4.6s
-overlays        32         0        32      4.3s      8.8s      0.0s
---------  --------  --------  --------  --------  --------  --------
-   Total      1883         0      1883     86.1s    141.7s     23.8s
+   Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
+--------  --------  --------  --------  --------  --------  --------  --------
+    core      1572      1572         0    179.9s    203.3s     12.6s    395.8s
+    heap        26        26         0     13.5s     31.6s     19.4s     64.5s
+   files       194       194         0     59.4s    100.0s     35.8s    195.2s
+    more        49        49         0     15.1s     25.8s      2.2s     43.1s
+  params         6         6         0      3.7s     22.8s      0.1s     26.6s
+   sound         4         4         0      3.4s     24.7s      4.7s     32.8s
+overlays        32        32         0     14.4s     27.3s      0.2s     41.9s
+--------  --------  --------  --------  --------  --------  --------  --------
+   Total      1883      1883         0    289.4s    435.5s     75.0s    799.9s
 
                              [  PASS  ]
 ```
@@ -94,6 +94,5 @@ overlays        32         0        32      4.3s      8.8s      0.0s
 
 | Date | PASTA/80 | ir4c | Run | Total | Notes |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 2026-11-28 | 124.1s | 389.1s | 24.1s | 537.3s | Initial full `MCP --selftest` |
-| 2026-11-29 |  123.9s | 211.6s | 23.8s | 359.3s | After `lexer.c` + `a32+` + `i32*` + `codebuf.c` + `/mod` |
-| 2026-11-29 | 86.1s | 141.7s | 23.8s | 251.6s | Pasta dependencies hack |
+| 2026-11-28 | 414.2s | 879.3s | 69.7s | 1363.2s |  |
+| 2026-11-29 | 289.4s | 435.5s | 75.0s | 799.9s | A ton of improvements |
