@@ -7,15 +7,15 @@ Automated results from running the PASTA/80 v1.00 test suites across IR4(th) tar
 |  | Target | core | heap | files | more | params | sound | overlays | Total | Time |
 | :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 |  | Expected | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 |  |
-| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 16.00s |
-| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.67s |
-| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 98.32s |
-| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 30.92s |
-| 🟦 | [RV32](#rv32) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.34s |
-| 🟦 | [Web](#web) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.97s |
-| 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 5.83s |
-| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 11.41s |
-| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 44.48s |
+| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 35.21s |
+| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.65s |
+| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | ⁴⁾??? | ³⁾n/a | 4 | 32 | 62 | 564.81s |
+| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 30.97s |
+| 🟥 | [RV32](#rv32) | ²⁾1550 | ⁴⁾??? | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1631 | 0.34s |
+| 🟥 | [Web](#web) | ²⁾1550 | ⁴⁾??? | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1631 | 0.96s |
+| 🟥 | [X16](#x16) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 85 | 33.33s |
+| 🟥 | [X16GS](#x16gs) | 1572 | ⁴⁾??? | 194 | 49 | 6 | 4 | 32 | 1857 | 56.72s |
+| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 271.45s |
 
 ## Notes
 
@@ -45,21 +45,21 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> Agon
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-    core      1551        21      1572
-    heap        26         0        26
-   files       194         0       194
-    more        45         4        49
-  params         6         0         6
-   sound         4         0         4
-overlays        32         0        32
+    core      1572      1551        21
+    heap        26        26         0
+   files       194       194         0
+    more        49        45         4
+  params         6         6         0
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total      1858        25      1883
+   Total      1883      1858        25
 
               [  FAIL  ]
 
-Tests finished (16.001s).
+Tests finished (35.209s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -100,21 +100,21 @@ Results of PASTA/80 version 1.00 tests
 
       Darwin (arm64) ---> ARM64
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-    core      1549        23      1572
-    heap        26         0        26
-   files       194         0       194
-    more        45         4        49
-  params         5         1         6
-   sound         4         0         4
-overlays        32         0        32
+    core      1572      1549        23
+    heap        26        26         0
+   files       194       194         0
+    more        49        45         4
+  params         6         5         1
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total      1855        28      1883
+   Total      1883      1855        28
 
               [  FAIL  ]
 
-Tests finished (4.674s).
+Tests finished (4.648s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -158,21 +158,21 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> C64
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core       n/a       n/a       n/a
-    heap        26         0        26
+    heap        26        26         0
    files       ???       ???       ???
-    more        49         0        49
+    more       ???       ???       ???
   params       n/a       n/a       n/a
-   sound         4         0         4
-overlays        32         0        32
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total       111         0       111
+   Total        62        62         0
 
               [  FAIL  ]
 
-Tests finished (98.320s).
+Tests finished (564.813s).
 ```
 
 ### CP/M
@@ -186,21 +186,21 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> CP/M
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core       n/a       n/a       n/a
     heap       ???       ???       ???
-   files       180        15       195
-    more        49         0        49
-  params         6         0         6
-   sound         4         0         4
-overlays        32         0        32
+   files       195       180        15
+    more        49        49         0
+  params         6         6         0
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total       271        15       286
+   Total       286       271        15
 
               [  FAIL  ]
 
-Tests finished (30.922s).
+Tests finished (30.972s).
 
 Failed assertions:
   files.pas:386 (TestTextWithStrings)
@@ -231,21 +231,21 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> RV32
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-    core      1550        22      1572
-    heap        26         0        26
+    core      1572      1550        22
+    heap       ???       ???       ???
    files       n/a       n/a       n/a
-    more        45         4        49
+    more        49        45         4
   params       n/a       n/a       n/a
-   sound         4         0         4
-overlays        32         0        32
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total      1657        26      1683
+   Total      1657      1631        26
 
               [  FAIL  ]
 
-Tests finished (0.342s).
+Tests finished (0.337s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -287,21 +287,21 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> Web
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-    core      1550        22      1572
-    heap        26         0        26
+    core      1572      1550        22
+    heap       ???       ???       ???
    files       n/a       n/a       n/a
-    more        45         4        49
+    more        49        45         4
   params       n/a       n/a       n/a
-   sound         4         0         4
-overlays        32         0        32
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total      1657        26      1683
+   Total      1657      1631        26
 
               [  FAIL  ]
 
-Tests finished (0.970s).
+Tests finished (0.955s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -343,21 +343,21 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> X16
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core       n/a       n/a       n/a
-    heap        26         0        26
+    heap       ???       ???       ???
    files       n/a       n/a       n/a
-    more        49         0        49
+    more        49        49         0
   params       n/a       n/a       n/a
-   sound         4         0         4
-overlays        32         0        32
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total       111         0       111
+   Total        85        85         0
 
-              [  PASS  ]
+              [  FAIL  ]
 
-Tests finished (5.831s).
+Tests finished (33.327s).
 ```
 
 ### X16GS
@@ -371,21 +371,21 @@ Results of PASTA/80 version 1.00 tests
 
       Darwin (arm64) ---> X16GS
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-    core      1572         0      1572
-    heap        26         0        26
-   files       194         0       194
-    more        49         0        49
-  params         6         0         6
-   sound         4         0         4
-overlays        32         0        32
+    core      1572      1572         0
+    heap       ???       ???       ???
+   files       194       194         0
+    more        49        49         0
+  params         6         6         0
+   sound         4         4         0
+overlays        32        32         0
 --------  --------  --------  --------
-   Total      1883         0      1883
+   Total      1857      1857         0
 
-              [  PASS  ]
+              [  FAIL  ]
 
-Tests finished (11.408s).
+Tests finished (56.720s).
 ```
 
 ### ZX81
@@ -399,19 +399,19 @@ Results of PASTA/80 version 1.00 tests
 
        Darwin (arm64) ---> ZX81
 
-   Tests    Passed    Failed     Total
+   Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core       n/a       n/a       n/a
     heap       ???       ???       ???
    files       n/a       n/a       n/a
     more       ???       ???       ???
   params       n/a       n/a       n/a
-   sound         4         0         4
+   sound         4         4         0
 overlays       ???       ???       ???
 --------  --------  --------  --------
-   Total         4         0         4
+   Total         4         4         0
 
               [  FAIL  ]
 
-Tests finished (44.477s).
+Tests finished (271.451s).
 ```
