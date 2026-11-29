@@ -163,3 +163,37 @@ end
 fn u32mod ( a :i32 b :i32 -> :i32 )
   a b u32/mod drop
 end
+
+\ Add 32-bit byte offset *off* to 24-bit pointer *ptr*
+code 65816 a32+ ( ptr :a off :i32 -> :a )
+  0x18 :i8                      \\   CLC
+  0xBD :i8 0x04 :i8 0x02 :i8    \\   LDA $0204,X
+  0x7D :i8 0x00 :i8 0x02 :i8    \\   ADC $0200,X
+  0x9D :i8 0x04 :i8 0x02 :i8    \\   STA $0204,X
+  0xE2 :i8 0x20 :i8             \\   SEP #$20
+  0xBD :i8 0x06 :i8 0x02 :i8    \\   LDA $0206,X
+  0x7D :i8 0x02 :i8 0x02 :i8    \\   ADC $0202,X
+  0x9D :i8 0x06 :i8 0x02 :i8    \\   STA $0206,X
+  0xC2 :i8 0x20 :i8             \\   REP #$20
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+end \\ d202
+
+\ Add 32-bit byte offset *off* to 24-bit pointer *ptr*
+code 65816 a32+ ( ptr :a off :i32 -> :a )
+  \\   CLC
+  \\   LDA $0204,X
+  \\   ADC $0200,X
+  \\   STA $0204,X
+  \\   SEP #$20
+  \\   LDA $0206,X
+  \\   ADC $0202,X
+  \\   STA $0206,X
+  \\   REP #$20
+  \\   INX
+  \\   INX
+  \\   INX
+  \\   INX
+end
