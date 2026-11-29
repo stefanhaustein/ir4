@@ -7,15 +7,15 @@ Automated results from running the PASTA/80 v1.00 test suites across IR4(th) tar
 |  | Target | core | heap | files | more | params | sound | overlays | Total | Time |
 | :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 |  | Expected | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 |  |
-| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 35.21s |
-| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.65s |
-| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | ⁴⁾??? | ³⁾n/a | 4 | 32 | 62 | 564.81s |
-| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 30.97s |
-| 🟥 | [RV32](#rv32) | ²⁾1550 | ⁴⁾??? | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1631 | 0.34s |
-| 🟥 | [Web](#web) | ²⁾1550 | ⁴⁾??? | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1631 | 0.96s |
-| 🟥 | [X16](#x16) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 85 | 33.33s |
-| 🟥 | [X16GS](#x16gs) | 1572 | ⁴⁾??? | 194 | 49 | 6 | 4 | 32 | 1857 | 56.72s |
-| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 271.45s |
+| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 35.64s |
+| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.69s |
+| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 998.94s |
+| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 0.95s |
+| 🟦 | [RV32](#rv32) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.42s |
+| 🟦 | [Web](#web) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 1.02s |
+| 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 57.46s |
+| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 76.31s |
+| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.50s |
 
 ## Notes
 
@@ -59,7 +59,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (35.209s).
+Tests finished (35.642s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -114,7 +114,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (4.648s).
+Tests finished (4.691s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -163,16 +163,16 @@ Results of PASTA/80 version 1.00 tests
     core       n/a       n/a       n/a
     heap        26        26         0
    files       ???       ???       ???
-    more       ???       ???       ???
+    more        49        49         0
   params       n/a       n/a       n/a
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total        62        62         0
+   Total       111       111         0
 
               [  FAIL  ]
 
-Tests finished (564.813s).
+Tests finished (998.940s).
 ```
 
 ### CP/M
@@ -200,7 +200,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (30.972s).
+Tests finished (0.950s).
 
 Failed assertions:
   files.pas:386 (TestTextWithStrings)
@@ -234,18 +234,18 @@ Results of PASTA/80 version 1.00 tests
    Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core      1572      1550        22
-    heap       ???       ???       ???
+    heap        26        26         0
    files       n/a       n/a       n/a
     more        49        45         4
   params       n/a       n/a       n/a
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total      1657      1631        26
+   Total      1683      1657        26
 
               [  FAIL  ]
 
-Tests finished (0.337s).
+Tests finished (0.419s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -290,18 +290,18 @@ Results of PASTA/80 version 1.00 tests
    Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core      1572      1550        22
-    heap       ???       ???       ???
+    heap        26        26         0
    files       n/a       n/a       n/a
     more        49        45         4
   params       n/a       n/a       n/a
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total      1657      1631        26
+   Total      1683      1657        26
 
               [  FAIL  ]
 
-Tests finished (0.955s).
+Tests finished (1.017s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -346,18 +346,18 @@ Results of PASTA/80 version 1.00 tests
    Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core       n/a       n/a       n/a
-    heap       ???       ???       ???
+    heap        26        26         0
    files       n/a       n/a       n/a
     more        49        49         0
   params       n/a       n/a       n/a
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total        85        85         0
+   Total       111       111         0
 
-              [  FAIL  ]
+              [  PASS  ]
 
-Tests finished (33.327s).
+Tests finished (57.464s).
 ```
 
 ### X16GS
@@ -374,18 +374,18 @@ Results of PASTA/80 version 1.00 tests
    Tests     Cases    Passed    Failed
 --------  --------  --------  --------
     core      1572      1572         0
-    heap       ???       ???       ???
+    heap        26        26         0
    files       194       194         0
     more        49        49         0
   params         6         6         0
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total      1857      1857         0
+   Total      1883      1883         0
 
-              [  FAIL  ]
+              [  PASS  ]
 
-Tests finished (56.720s).
+Tests finished (76.315s).
 ```
 
 ### ZX81
@@ -413,5 +413,5 @@ overlays       ???       ???       ???
 
               [  FAIL  ]
 
-Tests finished (271.451s).
+Tests finished (661.499s).
 ```
