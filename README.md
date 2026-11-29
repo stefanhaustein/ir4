@@ -139,8 +139,8 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 
 ## Demos, Videos and Screenshots 
 
-- [YT Playlist](https://www.youtube.com/watch?v=o5TX4K9Wk3c&list=PLQKhMXcXxjVY) (The [spheres.ir4](examples/spheres.ir4) demo works similarily on Agon and X16 and with a reduced number of spheres on C64.)
-- [Live Web Spheres Demo](https://stefanhaustein.github.io/ir4/web/spheres.html)
+- [YT Playlist](https://www.youtube.com/watch?v=o5TX4K9Wk3c&list=PLQKhMXcXxjVY) 
+- [Live Demos](https://stefanhaustein.github.io/ir4/)
 
 
 | Sysinfo ([sysinfo.ir4](examples/sysinfo.ir4)) | Julia Set ([julia.ir4](examples/julia.ir4)) | TV Test Card ([testcard.ir4](examples/testcard.ir4)) |
