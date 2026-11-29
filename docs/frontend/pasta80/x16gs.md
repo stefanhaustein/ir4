@@ -49,6 +49,21 @@ MCP stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Gol
 - All suites: `MCP --selftest`
 - Single suite: `MCP --selftest sound` (or `core`, `heap`, `files`, `more`, `params`, `overlays`)
 
+To run `MCP --selftest` in `x16emu` from the command line, write `"IR4A"` + `argc` + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
+
+```sh
+python3 -c '
+data = b"IR4A\x02MCP\x00--selftest\x00"
+lines = [":".join(f"POKE{0x0500+i+j},{b}" for j, b in enumerate(data[i:i+5])) for i in range(0, len(data), 5)]
+lines += ["LOAD\"MCP.PRG\"", "RUN", "POWEROFF"]
+open("build/x16gs-fs/run_selftest.bas", "w").write("\n".join(lines) + "\n")
+'
+SDL_VIDEODRIVER=dummy ./x16-emulator/build/x16emu -gs -mhz 40 \
+  -rom "$HOME/opt/x16emu_macos_m1-r49/rom.bin" \
+  -fsroot build/x16gs-fs -bas build/x16gs-fs/run_selftest.bas \
+  -warp -echo raw -sound none | LC_ALL=C tr '\r' '\n' | LC_ALL=C tr -cd '\12\40-\176'
+```
+
 ## Test Results
 
 Via `MCP --selftest` in `x16emu -gs -mhz 40`:

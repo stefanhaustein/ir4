@@ -140,7 +140,8 @@ end
 
 \ Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
 fn xemit ( c :i )
-  c 10 = c 13 = or if 13 emit return then
+  c 10 = if 13 emit return then
+  c 13 = if 13 emit 145 emit return then
   c 8 = if 20 emit return then
   c 34 = if 128 emit 34 emit return then
   c 32 < c 126 > or if return then
