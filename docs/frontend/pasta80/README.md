@@ -2,6 +2,8 @@
 
 [PASTA/84](https://github.com/stefanhaustein/pasta84/tree/pasta84) is a fork of [PASTA/80](https://github.com/pleumann/pasta80) that replaces the Z80/eZ80 code generator with an **IR4(th)** backend. Because `pasta80` emits target-independent `.ir4` source files, a single Pascal build can be compiled by `ir4c` for Commodore 64, Commander X16, Agon Light, CP/M, ZX81, ARM64, RISC-V, and the bytecode VM.
 
+Try the [Live Web Demos](https://stefanhaustein.github.io/ir4/index.html) compiled with PASTA/80 and IR4(th) directly in your browser.
+
 ## Prerequisites (Linux / macOS)
 
 - C89-capable C compiler (`clang` or `gcc`) and `make` (for `ir4c`)

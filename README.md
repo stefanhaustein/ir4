@@ -2,12 +2,13 @@
 
 **IR4(th)** is a minimal, statically typed, monomorphic concatenative intermediate language designed for retro-computing CPUs and constrained embedded systems.
 
-The architecture is structured around two tiers of retro targets:
+The architecture is structured around three tiers of:
 
 - **8-bit execution targets (Z80, 6502):** Code generation for classic 64 KB machines (CP/M, ZX81, Commodore 64, Commander X16).
 - **24-bit retro host & toolchain targets (eZ80, W65C816):** Flat 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
+- **32-bit RISC-V:** Flat 32-bit addressing for modern minimlaistic hardware.
 
-Furthermore, IR4(th) includes native ARM64 JIT (`--run`), RISC-V (`rv32`), and a built-in bytecode VM (`bc`) for fast host-side development and verification.
+Furthermore, IR4(th) includes native ARM64 JIT (`--run`) and a built-in bytecode VM (`bc`) for fast host-side development, web demos and verification.
 
 IR4(th) programs are compiled via a 2-pass direct machine-code compiler (`ir4c`, written in strict C89) with reachability dead-code elimination.
 
