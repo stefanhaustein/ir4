@@ -38,6 +38,10 @@ System, CLI arguments, environment, CWD, and clock API
 
 ## Platform Specifics
 
+### 6502
+
+Bare 6502 system hooks
+
 ### agon
 
 Agon Light MOS system, CLI args, CWD, and millisecond clock
@@ -46,6 +50,10 @@ Agon Light MOS system, CLI args, CWD, and millisecond clock
 
 macOS ARM64 JIT system, CLI args, environment, CWD, and clock
 
+### bc
+
+Bytecode VM system hooks
+
 ### c64
 
 Commodore 64 KERNAL system clock and sleep
@@ -53,6 +61,18 @@ Commodore 64 KERNAL system clock and sleep
 ### cpm
 
 CP/M BDOS CLI arguments and current drive letter
+
+### sim65
+
+sim65 simulator system hooks
+
+### sim65816
+
+sim65816 simulator system hooks
+
+### virt
+
+RISC-V virt system hooks
 
 ### web
 
@@ -65,3 +85,11 @@ Commander X16 KERNAL system clock, sleep, and CMDR-DOS CWD
 ### x16gs
 
 Commander X16GS KERNAL system clock and sleep
+
+### z80
+
+Bare Z80 system hooks
+
+### zx81
+
+ZX81 system hooks (RAMTOP at $4004)

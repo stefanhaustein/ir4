@@ -23,7 +23,7 @@ Text screen & cursor control (ANSI defaults)
   Show (*visible* <> 0) or hide (*visible* = 0) the text cursor (ANSI default)
   - *c64:* Set cursor flash flag via BLNSW ($00CC: 0 = enabled, 1 = disabled).
   - *x16:* No-op on X16 (no single KERNAL cursor visibility toggle)
-  - *x16gs:* No-op on X16GS (no single KERNAL cursor visibility toggle)
+  - *x16gs:* Enable (*visible* <> 0) or disable (*visible* = 0) cursor blinking during xkey.
 
 - **termfg** ( c :i )
 

@@ -14,7 +14,7 @@
 - [file](file.md) — Sequential file I/O (fallback stubs + convenience wrappers)
 - [graphics](graphics.md) — Pixel graphics (default: ANSI 16-color VGA / 256-color UTF-8 half-block backend)
 - [heap](heap.md) — First-fit dynamic memory allocator starting at __heap_start
-- [i32](i32.md) — 32-bit signed division and modulo fallbacks (auto-required when i32/ or i32mod is used)
+- [i32](i32.md) — 32-bit signed division and modulo fallbacks
 - [joystick](joystick.md) — Joystick and gamepad input
 - [math](math.md) — Floating-point math helpers
 - [memory](memory.md) — Byte-slice memory operations

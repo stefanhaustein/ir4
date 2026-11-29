@@ -56,6 +56,7 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
   - *c64:* Maps ASCII to PETSCII (`charset_text`: mixed case; `charset_native`: folds `a..z` to uppercase) and clears quote mode (`$D4`) after `"`.
   - *x16:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
   - *x16gs:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
+  - *zx81:* Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
 
 - **xinkey** ( -> :i )
 
@@ -72,7 +73,7 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
   - *agon:* Blocking read using xinkey.
   - *c64:* Blocking read using xinkey.
   - *x16:* Blocking read using xinkey.
-  - *x16gs:* Blocking read using xinkey.
+  - *x16gs:* Blocking read using xinkey, blinking the text cursor when enabled by termcursor.
   - *zx81:* Blocking read using xinkey.
 
 ## Platform Specifics
