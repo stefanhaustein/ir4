@@ -1,4 +1,4 @@
-# A typed Forth Dialect as an Intermediate Representation
+# IR4(th) -- Portable Assembly for the Rest of Us
 
 **IR4(th)** is a minimal, statically typed, monomorphic concatenative intermediate language designed for retro-computing CPUs and constrained embedded systems.
 
