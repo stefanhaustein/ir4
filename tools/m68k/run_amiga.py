@@ -17,6 +17,7 @@ DEFAULT_TESTS = [
     ("terminal", "build/terminal_amiga", "<NIL:", "term_out.txt", None),
     ("system", "build/system_amiga", "ALPHA BETA", None, None),
     ("system_noargs", "build/system_amiga", "", None, None),
+    ("file", "build/file_amiga", "", None, None),
 ]
 
 

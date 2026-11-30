@@ -365,14 +365,15 @@ test-m68k: $(TARGET) tests/test_*.ir4
 		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
-test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4
+test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/hello_amiga examples/hello.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/fnptr_amiga tests/test_fnptr.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/float_amiga tests/test_float.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/stdio_amiga tests/test_stdio.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/terminal_amiga tests/test_terminal.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/system_amiga tests/test_system.ir4
-	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga
+	./$(TARGET) -t amiga -o $(BUILD)/file_amiga tests/test_file.ir4
+	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga
 
 test-amiga-emu: test-amiga
 	@if command -v fs-uae >/dev/null 2>&1; then \

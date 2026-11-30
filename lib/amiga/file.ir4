@@ -1,0 +1,316 @@
+\ AmigaOS dos.library file and directory I/O for IR4th
+
+require "i32.ir4"
+
+extern __ami_f_openlib    0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
+extern __ami_f_closelib   0xFE62 ( A6 :a A1 :a )
+extern __ami_f_open       0xFFE2 ( A6 :a D1 :i D2 :i -> D0 :i )
+extern __ami_f_close      0xFFDC ( A6 :a D1 :i -> D0 :i )
+extern __ami_f_read       0xFFD6 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_f_write      0xFFD0 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_f_seek       0xFFBE ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_f_flush      0xFE98 ( A6 :a D1 :i -> D0 :i )
+extern __ami_f_delete     0xFFB8 ( A6 :a D1 :i -> D0 :i )
+extern __ami_f_rename     0xFFB2 ( A6 :a D1 :i D2 :i -> D0 :i )
+extern __ami_f_lock       0xFFAC ( A6 :a D1 :i D2 :i -> D0 :i )
+extern __ami_f_unlock     0xFFA6 ( A6 :a D1 :i )
+extern __ami_f_examine    0xFF9A ( A6 :a D1 :i D2 :i -> D0 :i )
+extern __ami_f_exnext     0xFF94 ( A6 :a D1 :i D2 :i -> D0 :i )
+extern __ami_f_createdir  0xFF88 ( A6 :a D1 :i -> D0 :i )
+extern __ami_f_ioerr      0xFF7C ( A6 :a -> D0 :i )
+
+data __ami_f_dos_name
+  "dos.library" 0 :i8
+end
+
+var __ami_f_dos   :a
+var __ami_fds     :bytes 64
+var __ami_dlocks  :bytes 32
+var __ami_pbuf1   :bytes 256
+var __ami_pbuf2   :bytes 256
+var __ami_fib_raw :bytes 264
+
+fn __ami_ensure_f_dos ( -> :a )
+  __ami_f_dos 0 i>a a= if
+    4 i>a a@ __ami_f_dos_name 0 __ami_f_openlib -> __ami_f_dos
+  then
+  __ami_f_dos
+end
+
+fn __ami_fib_ptr ( -> :a )
+  __ami_fib_raw a>i 3 + -4 and i>a
+end
+
+cleanup
+  var i :i
+  var h :i
+  __ami_f_dos 0 i>a a<> if
+    0 -> i
+    begin i 16 < while
+      __ami_fds i 4 * a+ @ -> h
+      h 0 <> if
+        __ami_f_dos h __ami_f_close drop
+        0 __ami_fds i 4 * a+ !
+      then
+      1 +-> i
+    repeat
+    0 -> i
+    begin i 8 < while
+      __ami_dlocks i 4 * a+ @ -> h
+      h 0 <> if
+        __ami_f_dos h __ami_f_unlock
+        0 __ami_dlocks i 4 * a+ !
+      then
+      1 +-> i
+    repeat
+    4 i>a a@ __ami_f_dos __ami_f_closelib
+    0 i>a -> __ami_f_dos
+  then
+end
+
+fn __ami_copy_path ( path :a len :i dst :a -> :i )
+  var i :i
+  len 0 < len 255 > or if -1 return then
+  0 -> i
+  begin i len < while
+    path i a+ u8@ dst i a+ i8!
+    1 +-> i
+  repeat
+  0 dst len a+ i8!
+  0
+end
+
+fn __ami_get_fh ( fd :i -> :i )
+  fd 0 < fd 15 > or if 0 return then
+  __ami_fds fd 4 * a+ @
+end
+
+fn fsopen ( path :a len :i mode :i -> :i )
+  var dos :a
+  var amode :i
+  var fh :i
+  var i :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  1005 -> amode
+  mode 1 = if 1006 -> amode then
+  mode 2 = mode 3 = or if 1004 -> amode then
+  dos __ami_pbuf1 a>i amode __ami_f_open -> fh
+  fh 0 = if -1 return then
+  mode 2 = if
+    dos fh 0 1 __ami_f_seek 0 < if
+      dos fh __ami_f_close drop
+      -1 return
+    then
+  then
+  0 -> i
+  begin i 16 < while
+    __ami_fds i 4 * a+ @ 0 = if
+      fh __ami_fds i 4 * a+ !
+      i return
+    then
+    1 +-> i
+  repeat
+  dos fh __ami_f_close drop
+  -1
+end
+
+fn fsclose ( fd :i -> :i )
+  var dos :a
+  var fh :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  fd __ami_get_fh -> fh
+  fh 0 = if -1 return then
+  0 __ami_fds fd 4 * a+ !
+  dos fh __ami_f_close drop
+  0
+end
+
+fn fsread ( fd :i buf :a len :i -> :i )
+  var dos :a
+  var fh :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  fd __ami_get_fh -> fh
+  fh 0 = len 0 < or if -1 return then
+  len 0 = if 0 return then
+  dos fh buf a>i len __ami_f_read
+end
+
+fn fswrite ( fd :i buf :a len :i -> :i )
+  var dos :a
+  var fh :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  fd __ami_get_fh -> fh
+  fh 0 = len 0 < or if -1 return then
+  len 0 = if 0 return then
+  dos fh buf a>i len __ami_f_write
+end
+
+fn fsseek ( fd :i pos :i32 -> :i )
+  var dos :a
+  var fh :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  fd __ami_get_fh -> fh
+  fh 0 = pos 0 i>i32 i32< or if -1 return then
+  dos fh pos i32>i -1 __ami_f_seek 0 < if -1 else 0 then
+end
+
+fn fspos ( fd :i -> :i32 )
+  var dos :a
+  var fh :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 i>i32 return then
+  fd __ami_get_fh -> fh
+  fh 0 = if -1 i>i32 return then
+  dos fh 0 0 __ami_f_seek i>i32
+end
+
+fn fssize ( fd :i -> :i32 )
+  var dos :a
+  var fh :i
+  var cur :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 i>i32 return then
+  fd __ami_get_fh -> fh
+  fh 0 = if -1 i>i32 return then
+  dos fh 0 0 __ami_f_seek -> cur
+  cur 0 < if -1 i>i32 return then
+  dos fh 0 1 __ami_f_seek 0 < if -1 i>i32 return then
+  dos fh cur -1 __ami_f_seek i>i32
+end
+
+fn fsflush ( fd :i -> :i )
+  var dos :a
+  var fh :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  fd __ami_get_fh -> fh
+  fh 0 = if -1 return then
+  dos 20 a+ u16@ 36 >= if
+    dos fh __ami_f_flush drop
+  then
+  0
+end
+
+fn fsdelete ( path :a len :i -> :i )
+  var dos :a
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  dos __ami_pbuf1 a>i __ami_f_delete 0 = if -1 else 0 then
+end
+
+fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
+  var dos :a
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  oldp oldlen __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  newp newlen __ami_pbuf2 __ami_copy_path 0 <> if -1 return then
+  dos __ami_pbuf1 a>i __ami_pbuf2 a>i __ami_f_rename 0 = if -1 else 0 then
+end
+
+fn fsmkdir ( path :a len :i -> :i )
+  var dos :a
+  var lk :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  dos __ami_pbuf1 a>i __ami_f_createdir -> lk
+  lk 0 = if -1 return then
+  dos lk __ami_f_unlock
+  0
+end
+
+fn fsrmdir ( path :a len :i -> :i )
+  path len fsdelete
+end
+
+fn fsdiropen ( path :a len :i -> :i )
+  var dos :a
+  var lk :i
+  var fib :a
+  var i :i
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  dos __ami_pbuf1 a>i -2 __ami_f_lock -> lk
+  lk 0 = if -1 return then
+  __ami_fib_ptr -> fib
+  dos lk fib a>i __ami_f_examine 0 = if
+    dos lk __ami_f_unlock
+    -1 return
+  then
+  fib 4 a+ @ 0 <= if
+    dos lk __ami_f_unlock
+    -1 return
+  then
+  0 -> i
+  begin i 8 < while
+    __ami_dlocks i 4 * a+ @ 0 = if
+      lk __ami_dlocks i 4 * a+ !
+      i return
+    then
+    1 +-> i
+  repeat
+  dos lk __ami_f_unlock
+  -1
+end
+
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+  var dos :a
+  var lk :i
+  var fib :a
+  var n :i
+  var i :i
+  var fl :i
+  var sz :i32
+  dd 0 < dd 7 > or max 0 < or if -1 0 0 i>i32 return then
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 0 0 i>i32 return then
+  __ami_dlocks dd 4 * a+ @ -> lk
+  lk 0 = if -1 0 0 i>i32 return then
+  __ami_fib_ptr -> fib
+  dos lk fib a>i __ami_f_exnext 0 = if
+    dos __ami_f_ioerr 232 = if 0 else -1 then 0 0 i>i32 return
+  then
+  0 -> n
+  begin n 107 < fib 8 n + a+ u8@ 0 <> and while
+    1 +-> n
+  repeat
+  n max > if -1 0 0 i>i32 return then
+  0 -> i
+  begin i n < while
+    fib 8 i + a+ u8@ buf i a+ i8!
+    1 +-> i
+  repeat
+  n max < if 0 buf n a+ i8! then
+  0 -> fl
+  fib 4 a+ @ 0 > if
+    fl 1 or -> fl
+    0 i>i32 -> sz
+  else
+    fib 124 a+ @ i>i32 -> sz
+  then
+  fib 116 a+ @ 8 and 0 <> if
+    fl 2 or -> fl
+  then
+  n fl sz
+end
+
+fn fsdirclose ( dd :i -> :i )
+  var dos :a
+  var lk :i
+  dd 0 < dd 7 > or if -1 return then
+  __ami_ensure_f_dos -> dos
+  dos 0 i>a a= if -1 return then
+  __ami_dlocks dd 4 * a+ @ -> lk
+  lk 0 = if -1 return then
+  0 __ami_dlocks dd 4 * a+ !
+  dos lk __ami_f_unlock
+  0
+end
