@@ -40,6 +40,9 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_VIRT_M68K
     &plat_m68k_virt,
 #endif
+#if IR4_TARGET_AMIGA
+    &plat_m68k_amiga,
+#endif
 #if IR4_TARGET_BC
     &plat_bc32, &plat_web, &plat_web_js,
 #endif

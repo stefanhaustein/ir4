@@ -90,6 +90,10 @@ void cb_add_extern_reloc(size_t patch_offset, const char *name);
 size_t cb_extern_reloc_count(void);
 const char *cb_extern_reloc_name(size_t idx, size_t *patch_offset);
 
+void cb_add_code_reloc32(size_t patch_offset, u8 target_hunk);
+size_t cb_code_reloc_count(void);
+void cb_get_code_reloc(size_t idx, size_t *patch_offset, u8 *target_hunk);
+
 typedef struct {
     size_t base;
     size_t start_pc;

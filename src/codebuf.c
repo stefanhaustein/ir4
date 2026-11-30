@@ -15,6 +15,11 @@ typedef struct {
 } ExternReloc;
 
 typedef struct {
+    size_t patch_offset;
+    u8 target_hunk;
+} CodeReloc;
+
+typedef struct {
     size_t patch_data_off;
     size_t target_val;
     u8 addr_bytes;
@@ -25,6 +30,7 @@ VEC_OF(ByteVec, u8);
 VEC_OF(DataRelocVec, DataReloc);
 VEC_OF(DataInitRelocVec, DataInitReloc);
 VEC_OF(ExternRelocVec, ExternReloc);
+VEC_OF(CodeRelocVec, CodeReloc);
 VEC_OF(BankDescVec, BankDesc);
 
 static ByteVec code_buf;
@@ -38,6 +44,7 @@ static size_t data_init_size = 0;
 static DataRelocVec relocs;
 static DataInitRelocVec data_init_relocs;
 static ExternRelocVec ext_relocs;
+static CodeRelocVec code_relocs;
 static BankDescVec banks;
 static size_t cfg_bank_base = 0;
 static size_t cfg_bank_size = 0;
@@ -67,6 +74,7 @@ void cb_reset(size_t base, Bool big_endian) {
     relocs.len = 0;
     data_init_relocs.len = 0;
     ext_relocs.len = 0;
+    code_relocs.len = 0;
     banks.len = 0;
     cfg_bank_base = 0;
     cfg_bank_size = 0;
@@ -640,6 +648,19 @@ size_t cb_extern_reloc_count(void) { return ext_relocs.len; }
 const char *cb_extern_reloc_name(size_t idx, size_t *patch_offset) {
     *patch_offset = ext_relocs.data[idx].patch_offset;
     return ext_relocs.data[idx].name;
+}
+
+void cb_add_code_reloc32(size_t patch_offset, u8 target_hunk) {
+    CodeReloc *r = VEC_ADD(code_relocs);
+    r->patch_offset = patch_offset;
+    r->target_hunk = target_hunk;
+}
+
+size_t cb_code_reloc_count(void) { return code_relocs.len; }
+
+void cb_get_code_reloc(size_t idx, size_t *patch_offset, u8 *target_hunk) {
+    *patch_offset = code_relocs.data[idx].patch_offset;
+    *target_hunk = code_relocs.data[idx].target_hunk;
 }
 
 /* Banked code */

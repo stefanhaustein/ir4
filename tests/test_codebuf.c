@@ -200,11 +200,40 @@ static void test_code_align(void) {
     expect_bytes("cb_align", code, want, sizeof(want));
 }
 
+static void test_code_relocs(void) {
+    size_t off;
+    u8 hunk;
+
+    cb_reset(0, true);
+    cb_add_code_reloc32(0x10, 0);
+    cb_add_code_reloc32(0x24, 1);
+    if (cb_code_reloc_count() != 2) {
+        fprintf(stderr, "FAIL code_reloc_count=%lu\n", (unsigned long)cb_code_reloc_count());
+        exit(1);
+    }
+    cb_get_code_reloc(0, &off, &hunk);
+    if (off != 0x10 || hunk != 0) {
+        fprintf(stderr, "FAIL code_reloc[0]\n");
+        exit(1);
+    }
+    cb_get_code_reloc(1, &off, &hunk);
+    if (off != 0x24 || hunk != 1) {
+        fprintf(stderr, "FAIL code_reloc[1]\n");
+        exit(1);
+    }
+    cb_reset(0, false);
+    if (cb_code_reloc_count() != 0) {
+        fprintf(stderr, "FAIL code_reloc reset\n");
+        exit(1);
+    }
+}
+
 int main(void) {
     test_put_helpers();
     test_big_endian_mode();
     test_little_endian_reset_and_spill_patch();
     test_code_align();
+    test_code_relocs();
     printf("OK: test_codebuf\n");
     return 0;
 }

@@ -53,6 +53,7 @@ typedef signed long i32;
 #define IR4_TARGET_JIT      1
 #define IR4_TARGET_ELF      1
 #define IR4_TARGET_VIRT_M68K 1
+#define IR4_TARGET_AMIGA     1
 #endif
 
 #if (IR4_TARGET_CPM || IR4_TARGET_ZX81) && !IR4_TARGET_Z80
@@ -350,6 +351,7 @@ extern const Platform plat_arm64_jit;
 extern const Platform plat_rv32_virt;
 extern const Platform plat_rv32_obj;
 extern const Platform plat_m68k_virt;
+extern const Platform plat_m68k_amiga;
 
 void be_6502_set_zp(u8 zp);
 void be_6502_set_default_zp(u8 zp);

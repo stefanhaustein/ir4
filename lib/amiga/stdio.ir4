@@ -1,0 +1,51 @@
+\ AmigaOS dos.library stdio for IR4th
+
+extern __ami_openlib  0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
+extern __ami_closelib 0xFE62 ( A6 :a A1 :a )
+extern __ami_output   0xFFC4 ( A6 :a -> D0 :a )
+extern __ami_input    0xFFCA ( A6 :a -> D0 :a )
+extern __ami_write    0xFFD0 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_read     0xFFD6 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+
+data __ami_dos_name
+  "dos.library" 0 :i8
+end
+
+var __ami_dos_base :a
+var __ami_ch_buf :i
+
+fn __ami_ensure_dos ( -> :a )
+  __ami_dos_base 0 i>a a= if
+    4 i>a a@ __ami_dos_name 0 __ami_openlib -> __ami_dos_base
+  then
+  __ami_dos_base
+end
+
+cleanup
+  __ami_dos_base 0 i>a a<> if
+    4 i>a a@ __ami_dos_base __ami_closelib
+    0 i>a -> __ami_dos_base
+  then
+end
+
+fn emit ( c :i )
+  var dos :a
+  var fh :a
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if return then
+  dos __ami_output -> fh
+  fh 0 i>a a= if return then
+  c & __ami_ch_buf i8!
+  dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
+end
+
+fn key ( -> :i )
+  var dos :a
+  var fh :a
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if -1 return then
+  dos __ami_input -> fh
+  fh 0 i>a a= if -1 return then
+  dos fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if -1 return then
+  & __ami_ch_buf u8@
+end

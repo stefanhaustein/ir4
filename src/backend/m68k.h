@@ -24,5 +24,6 @@
 
 void be_m68k_set_load_base(u32 base);
 u32 be_m68k_get_load_base(void);
+void be_m68k_set_hunk(int hunk);
 
 #endif /* M68K_H */

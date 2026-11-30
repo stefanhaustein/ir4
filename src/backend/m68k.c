@@ -22,6 +22,7 @@
 #define REG3(r) ((u16)((r) & 7U))
 
 static u32 m68k_load_base = 0;
+static int m68k_hunk_mode = 0;
 static size_t m68k_mul32_addr = 0;
 static size_t m68k_udivmod32_addr = 0;
 static size_t m68k_sdivmod32_addr = 0;
@@ -29,6 +30,7 @@ static size_t m68k_fp_addr = 0;
 
 void be_m68k_set_load_base(u32 base) {
     m68k_load_base = base;
+    m68k_hunk_mode = 0;
     m68k_mul32_addr = 0;
     m68k_udivmod32_addr = 0;
     m68k_sdivmod32_addr = 0;
@@ -36,6 +38,11 @@ void be_m68k_set_load_base(u32 base) {
 }
 
 u32 be_m68k_get_load_base(void) { return m68k_load_base; }
+
+void be_m68k_set_hunk(int hunk) {
+    be_m68k_set_load_base(0);
+    m68k_hunk_mode = hunk;
+}
 
 /* --- Basic 68000 emitters --- */
 
@@ -122,6 +129,8 @@ static void m68_store_disp(u8 src, u8 base_an, i32 disp) {
 }
 
 static void m68_jsr_abs(u32 abs_addr) {
+    if (m68k_hunk_mode)
+        cb_add_code_reloc32(cb_pc() + 2, 0);
     cb_emit_be16(0x4EB9U); /* JSR abs.L */
     cb_emit_be32(abs_addr);
 }
@@ -363,6 +372,8 @@ static void m68r_load_data_addr(u8 dst, size_t offset) {
 
 static size_t m68r_load_fn_addr(u8 dst, size_t target_addr) {
     size_t pos = cb_pc();
+    if (m68k_hunk_mode)
+        cb_add_code_reloc32(pos + 2, 0);
     cb_emit_be16((u16)(0x207CU | (REG3(dst) << 9))); /* MOVEA.L #abs32, An */
     cb_emit_be32((u32)(m68k_load_base + target_addr));
     return pos;
@@ -729,6 +740,8 @@ static void ensure_m68k_fp(void) {
     for (i = 0; i < (size_t)BE_M68K_FP_RELOC32_CNT; i++) {
         u16 off = be_m68k_fp_relocs32[i * 2];
         u16 tgt = be_m68k_fp_relocs32[i * 2 + 1];
+        if (m68k_hunk_mode)
+            cb_add_code_reloc32(base_pc + off, 0);
         cb_patch_locally_be32(base_pc + off, (u32)(m68k_load_base + m68k_fp_addr + tgt));
     }
     cb_patch_locally_be16(skip_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(skip_pos + 2)));
@@ -932,6 +945,8 @@ static void m68r_br_back(BranchCond cond, u8 reg, size_t target_addr) {
             cb_emit_be16(0x6000U); /* BRA.W */
             cb_emit_be16((u16)(i16)diff);
         } else {
+            if (m68k_hunk_mode)
+                cb_add_code_reloc32(cb_pc() + 2, 0);
             cb_emit_be16(0x4EF9U); /* JMP abs32 */
             cb_emit_be32((u32)(m68k_load_base + target_addr));
         }
@@ -1008,8 +1023,11 @@ static size_t m68r_emit_jtab(u8 reg, size_t count) {
     /* JMP (A3) */
     cb_emit_be16(0x4ED3U);
     tbl_off = cb_pc();
-    for (i = 0; i < count; i++)
+    for (i = 0; i < count; i++) {
+        if (m68k_hunk_mode)
+            cb_add_code_reloc32(tbl_off + i * 4, 0);
         cb_emit_be32(0);
+    }
     return tbl_off;
 }
 
@@ -1017,10 +1035,38 @@ static void m68r_icall(u8 reg) {
     cb_emit_be16((u16)(0x4E90U | REG3(reg))); /* JSR (An) */
 }
 
+static u8 parse_m68k_ext_reg(const char *s) {
+    if (s && (s[0] == 'D' || s[0] == 'd') && s[1] >= '0' && s[1] <= '7' && s[2] == '\0')
+        return (u8)(s[1] - '0');
+    if (s && (s[0] == 'A' || s[0] == 'a') && s[1] >= '0' && s[1] <= '6' && s[2] == '\0')
+        return (u8)(8 + (s[1] - '0'));
+    ir4_die("invalid m68k extern register name");
+    return 0;
+}
+
 static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
-    (void)sig;
-    (void)arg_regs;
-    ir4_die("extern calls are not supported on bare-metal m68k");
+    size_t k;
+    if (!FN_FLAG(sig, FN_FL_HAS_ADDR) || !sig->ext || !sig->ext->in_regs)
+        ir4_die("m68k extern requires explicit LVO address and register mapping");
+
+    m68_push_reg(M68K_FP); /* preserve A6 frame pointer */
+    for (k = 0; k < sig->in_cnt; k++)
+        m68_push_reg(arg_regs[k]);
+    for (k = sig->in_cnt; k > 0; k--) {
+        u8 dst = parse_m68k_ext_reg(sig->ext->in_regs[k - 1]);
+        m68_pop_reg(dst);
+    }
+    cb_emit_be16(0x4EAEU); /* JSR d16(A6) */
+    cb_emit_be16((u16)sig->addr);
+    m68_pop_reg(M68K_FP); /* restore A6 frame pointer */
+
+    if (sig->out_cnt == 1) {
+        u8 out_r = (sig->ext->out_reg && sig->ext->out_reg[0])
+                       ? parse_m68k_ext_reg(sig->ext->out_reg)
+                       : M68K_D0;
+        u8 dst_r = (FN_OUT_TYPE(sig, 0) == TY_A) ? M68K_A0 : M68K_D0;
+        m68r_mov_reg(dst_r, out_r, FN_OUT_TYPE(sig, 0));
+    }
 }
 
 const RegBackend reg_be_m68k = {
