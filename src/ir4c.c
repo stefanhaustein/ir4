@@ -68,7 +68,6 @@ int main(void) {
     static char ami_argbuf[512];
     int argc = sysargc();
     char **argv = ami_argv;
-    int ami_pos = 0;
 #else
 int main(int argc, char **argv) {
 #endif
@@ -140,28 +139,7 @@ int main(int argc, char **argv) {
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
 #elif defined(IR4_HOST_AMIGA)
-    {
-        int k;
-        if (argc > 31)
-            argc = 31;
-        if (argc < 1)
-            argc = 1;
-        for (k = 0; k < argc; k++) {
-            int rem = (int)sizeof(ami_argbuf) - ami_pos - 1;
-            int n;
-            if (rem <= 0) {
-                argc = k;
-                break;
-            }
-            n = sysargv(k, ami_argbuf + ami_pos, rem);
-            if (n < 0)
-                n = 0;
-            ami_argbuf[ami_pos + n] = '\0';
-            ami_argv[k] = ami_argbuf + ami_pos;
-            ami_pos += n + 1;
-        }
-        ami_argv[argc] = NULL;
-    }
+    argc = path_collect_sysargv(argc, sysargv, ami_argv, 32, ami_argbuf, (int)sizeof(ami_argbuf));
 #endif
     path_set_exe(argc > 0 ? argv[0] : NULL);
 

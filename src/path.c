@@ -114,3 +114,34 @@ void path_set_exe(const char *argv0) {
 }
 
 const char *path_exe_dir(void) { return exe_dir; }
+
+int path_collect_sysargv(int raw_argc, int (*get_argv)(int idx, char *buf, int max),
+                         char **argv, int max_args, char *buf, int buf_size) {
+    int argc = raw_argc;
+    int pos = 0;
+    int k;
+    if (max_args <= 1 || buf_size <= 0)
+        return 0;
+    if (argc > max_args - 1)
+        argc = max_args - 1;
+    if (argc < 1)
+        argc = 1;
+    for (k = 0; k < argc; k++) {
+        int rem = buf_size - pos - 1;
+        int n;
+        if (rem <= 0) {
+            argc = k;
+            break;
+        }
+        n = get_argv(k, buf + pos, rem);
+        if (n < 0)
+            n = 0;
+        if (n > rem)
+            n = rem;
+        buf[pos + n] = '\0';
+        argv[k] = buf + pos;
+        pos += n + 1;
+    }
+    argv[argc] = NULL;
+    return argc;
+}
