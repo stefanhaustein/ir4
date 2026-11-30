@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-m68k test-amiga test-amiga-emu test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -132,6 +132,7 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/sprite_arm64.bin   --run tests/test_sprite.ir4)
 	$(MAKE) test-codebuf
 	$(MAKE) test-reg-lower
+	$(MAKE) test-path
 	$(MAKE) test-m68k
 	$(MAKE) test-amiga
 	$(MAKE) test-err
@@ -144,6 +145,10 @@ test-codebuf: $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_codebuf.c
 test-reg-lower: $(BUILD)/backend/reg_lower.o $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_reg_lower.c
 	$(CC) $(CFLAGS) tests/test_reg_lower.c $(BUILD)/backend/reg_lower.o $(BUILD)/codebuf.o $(BUILD)/collections.o -o $(BUILD)/test_reg_lower
 	./$(BUILD)/test_reg_lower
+
+test-path: $(BUILD)/path.o $(BUILD)/collections.o tests/test_path.c
+	$(CC) $(CFLAGS) tests/test_path.c $(BUILD)/path.o $(BUILD)/collections.o -o $(BUILD)/test_path
+	./$(BUILD)/test_path
 
 test-examples: $(TARGET)
 	@for f in examples/*.ir4; do \
@@ -380,6 +385,60 @@ test-amiga-emu: test-amiga
 		python3 tools/m68k/run_amiga.py; \
 	else \
 		echo "fs-uae not found; skipping Amiga runtime tests"; \
+	fi
+
+# Note: HOME=/tmp isolates pasta80 from ~/.pasta80.cfg overriding HomeDir away from pasta84/rtl;
+# --amiga_model=A1200 (68EC020) avoids 68000 traps on pasta80's unpadded record fields.
+test-amiga-selfhost: amiga test-amiga
+	@if ! command -v fs-uae >/dev/null 2>&1; then \
+		echo "fs-uae not found; skipping Amiga self-host tests"; \
+	else \
+		set -e; \
+		HD="$(BUILD)/amiga_selfhost_hd"; \
+		rm -rf "$$HD"; \
+		mkdir -p "$$HD/C" "$$HD/S" "$$HD/lib" "$$HD/lib/amiga"; \
+		cp $(BUILD)/amiga/ir4c "$$HD/C/ir4c"; \
+		cp lib/*.ir4 "$$HD/lib/"; \
+		cp lib/amiga/*.ir4 "$$HD/lib/amiga/"; \
+		cp examples/hello.ir4 "$$HD/hello.ir4"; \
+		printf "FailAt 1000000\nStack 65536\n" > "$$HD/S/Startup-Sequence"; \
+		printf "C:ir4c -t amiga -I DH0:lib -o DH0:hello_self DH0:hello.ir4 >DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+		printf "Echo \"ir4c_hello=\$$RC\" >DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
+		printf "DH0:hello_self >DH0:hello_self.out\n" >> "$$HD/S/Startup-Sequence"; \
+		printf "Echo \"run_hello=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
+		HAS_PASTA=0; \
+		if [ -x pasta84/pasta80 ]; then \
+			HAS_PASTA=1; \
+			HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas; \
+			./$(TARGET) -t amiga -I pasta84/rtl -o $(BUILD)/amiga/pasta80 pasta84/pasta80.ir4; \
+			rm -f pasta84/pasta80.ir4; \
+			python3 tools/m68k/check_hunk.py $(BUILD)/amiga/pasta80; \
+			mkdir -p "$$HD/rtl"; \
+			cp $(BUILD)/amiga/pasta80 "$$HD/C/pasta80"; \
+			cp -R pasta84/rtl/. "$$HD/rtl/"; \
+			cp pasta84/examples/fibo.pas "$$HD/fibo.pas"; \
+			printf "C:pasta80 DH0:fibo.pas >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "Echo \"pasta_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "C:ir4c -t amiga -I DH0:lib -I DH0:rtl -o DH0:fibo DH0:fibo.ir4 >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "Echo \"ir4c_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "DH0:fibo >DH0:fibo_run.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "Echo \"run_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
+		else \
+			echo "pasta84/pasta80 not found; skipping PASTA/80 self-host check"; \
+		fi; \
+		printf "Echo \"done\" >DH0:done.txt\n" >> "$$HD/S/Startup-Sequence"; \
+		printf "import subprocess, time, os, sys\nhd = os.path.abspath(sys.argv[1])\ndone = os.path.join(hd, 'done.txt')\np = subprocess.Popen(['fs-uae', '--amiga_model=A1200', '--floppy_drive_volume=0', '--volume=0', '--hard_drive_0=' + hd, '--console_debugger=0', '--video_format=none'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nt0 = time.time()\nok = False\nwhile time.time() - t0 < 45:\n    if os.path.isfile(done):\n        ok = True\n        break\n    if p.poll() is not None:\n        break\n    time.sleep(0.2)\np.terminate()\ntry:\n    p.wait(timeout=3)\nexcept Exception:\n    p.kill()\nsys.exit(0 if ok else 1)\n" | python3 - "$$HD"; \
+		grep -q "ir4c_hello=0" "$$HD/results.txt"; \
+		grep -q "run_hello=0" "$$HD/results.txt"; \
+		cmp -s $(BUILD)/hello_amiga "$$HD/hello_self"; \
+		echo "fs-uae selfhost ir4c hello -> 0 (byte-identical)"; \
+		if [ "$$HAS_PASTA" = "1" ]; then \
+			grep -q "pasta_fibo=0" "$$HD/results.txt"; \
+			grep -q "ir4c_fibo=0" "$$HD/results.txt"; \
+			grep -q "run_fibo=0" "$$HD/results.txt"; \
+			grep -q "^28657$$" "$$HD/fibo_run.out"; \
+			echo "fs-uae selfhost pasta80+ir4c fibo -> 0"; \
+		fi; \
 	fi
 
 rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
