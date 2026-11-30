@@ -90,12 +90,13 @@ fn fsopen ( path :a len :i mode :i -> :i )
   var amode :i
   var fh :i
   var i :i
+  mode 0 < mode 3 > or if -1 return then
   __ami_ensure_f_dos -> dos
   dos 0 i>a a= if -1 return then
   path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
   1005 -> amode
   mode 1 = if 1006 -> amode then
-  mode 2 = mode 3 = or if 1004 -> amode then
+  mode 2 = if 1004 -> amode then
   dos __ami_pbuf1 a>i amode __ami_f_open -> fh
   fh 0 = if -1 return then
   mode 2 = if
@@ -207,10 +208,16 @@ end
 
 fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   var dos :a
+  var lk :i
   __ami_ensure_f_dos -> dos
   dos 0 i>a a= if -1 return then
   oldp oldlen __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
   newp newlen __ami_pbuf2 __ami_copy_path 0 <> if -1 return then
+  dos __ami_pbuf2 a>i -2 __ami_f_lock -> lk
+  lk 0 <> if
+    dos lk __ami_f_unlock
+    -1 return
+  then
   dos __ami_pbuf1 a>i __ami_pbuf2 a>i __ami_f_rename 0 = if -1 else 0 then
 end
 
@@ -237,7 +244,11 @@ fn fsdiropen ( path :a len :i -> :i )
   var i :i
   __ami_ensure_f_dos -> dos
   dos 0 i>a a= if -1 return then
-  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  len 1 = path u8@ 46 = and if
+    0 __ami_pbuf1 i8!
+  else
+    path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  then
   dos __ami_pbuf1 a>i -2 __ami_f_lock -> lk
   lk 0 = if -1 return then
   __ami_fib_ptr -> fib

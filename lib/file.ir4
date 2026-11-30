@@ -2,6 +2,12 @@
 
 require "string.ir4"
 
+\ Open-mode constants for fsopen:
+\   fsmode_read      (0): open existing file for reading at offset 0; fail (< 0) if missing
+\   fsmode_write     (1): create new file or truncate existing file to 0 bytes for writing (reading may work on some targets, discouraged)
+\   fsmode_append    (2): open existing file at EOF for writing (appending), or create if missing (reading may work on some targets, discouraged)
+\   fsmode_readwrite (3): open existing file for reading and writing at offset 0; fail (< 0) if missing
+\                         (sequential-only targets like C64 1541 return < 0)
 const fsmode_read      0 :i
 const fsmode_write     1 :i
 const fsmode_append    2 :i
@@ -13,7 +19,7 @@ const fsattr_readonly  2 :i
 \ Byte granularity of fssize (1 on byte-exact filesystems, 128 on CP/M, 254 on C64 1541)
 default const fsgranularity 1 :i
 
-\ Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns fd >= 0 or < 0 on error
+\ Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns fd >= 0 or < 0 on invalid mode / error
 default fn fsopen ( path :a len :i mode :i -> :i )
   path drop len drop mode drop
   -1
@@ -37,7 +43,8 @@ default fn fswrite ( fd :i buf :a len :i -> :i )
   -1
 end
 
-\ Seek fd to 32-bit byte offset pos from start; returns 0 on success or < 0 on error
+\ Seek fd to 32-bit byte offset pos >= 0 from start (portable within 0..fssize; past-EOF is target-dependent;
+\ sequential-only targets like C64 succeed only when pos equals fspos); returns 0 on success or < 0 on error
 default fn fsseek ( fd :i pos :i32 -> :i )
   fd drop pos drop
   -1
@@ -49,7 +56,7 @@ default fn fspos ( fd :i -> :i32 )
   -1 i>i32
 end
 
-\ Return total 32-bit byte size of open fd or < 0 on error
+\ Return total 32-bit size of open fd in bytes (rounded up to fsgranularity bytes on block-based targets) or < 0 on error
 default fn fssize ( fd :i -> :i32 )
   fd drop
   -1 i>i32
@@ -61,13 +68,13 @@ default fn fsflush ( fd :i -> :i )
   -1
 end
 
-\ Delete file at (path, len); returns 0 on success or < 0 on error
+\ Delete existing file at (path, len); fails if missing; returns 0 on success or < 0 on error
 default fn fsdelete ( path :a len :i -> :i )
   path drop len drop
   -1
 end
 
-\ Rename file from (oldp, oldlen) to (newp, newlen); fails if target exists; returns 0 or < 0 on error
+\ Rename file from (oldp, oldlen) to (newp, newlen); fails if source missing or target exists; returns 0 on success or < 0 on error
 default fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   oldp drop oldlen drop newp drop newlen drop
   -1
@@ -88,13 +95,13 @@ fn fsrename0 ( old0 :a new0 :a -> :i )
   old0 str0>str new0 str0>str fsrename
 end
 
-\ Open directory at (path, len) for iteration; returns descriptor dd >= 0 or < 0 on error
+\ Open directory at (path, len) for iteration ("" and "." denote current directory); returns dd >= 0 or < 0 on error
 default fn fsdiropen ( path :a len :i -> :i )
   path drop len drop
   -1
 end
 
-\ Read next directory entry into buf (up to max bytes); returns (namelen, flags, size) with namelen=0 at end or <0 on error
+\ Read next directory entry into buf (up to max bytes); returns (namelen, flags, size) with namelen = 0 at end or < 0 on error (including name > max)
 default fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
   dd drop buf drop max drop
   -1 0 0 i>i32
