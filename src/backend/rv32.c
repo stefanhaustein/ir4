@@ -354,10 +354,11 @@ static void rvr_store_out_arg(u8 src_reg, StackType type, u32 sp_off) {
     }
 }
 
-static void rvr_fn_begin(const char *name, u8 used_loc_regs, u32 frame_bytes, size_t param_cnt,
-                         const LocalVar *locals, const u8 *loc_is_reg, const u8 *loc_reg,
-                         const i32 *loc_off, size_t total_locals) {
-    u32 save_bytes = (u32)used_loc_regs * 4U;
+static void rvr_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
+                         size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                         const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
+    u8 gp_used = used_loc_regs[RB_GP];
+    u32 save_bytes = (u32)gp_used * 4U;
     u32 total_frame = frame_bytes + save_bytes;
     size_t i;
     (void)name;
@@ -376,7 +377,7 @@ static void rvr_fn_begin(const char *name, u8 used_loc_regs, u32 frame_bytes, si
         }
     }
 
-    for (i = 0; i < used_loc_regs; i++) {
+    for (i = 0; i < gp_used; i++) {
         rvr_spill_store(rvr_loc_regs[i], TY_W, (i32)(frame_bytes + (i + 1) * 4));
     }
 
@@ -408,9 +409,10 @@ static void rvr_fn_begin(const char *name, u8 used_loc_regs, u32 frame_bytes, si
     }
 }
 
-static void rvr_fn_end(u8 used_loc_regs, u32 frame_bytes) {
+static void rvr_fn_end(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes) {
+    u8 gp_used = used_loc_regs[RB_GP];
     u8 i;
-    for (i = 0; i < used_loc_regs; i++) {
+    for (i = 0; i < gp_used; i++) {
         rvr_spill_load(rvr_loc_regs[i], TY_W, (i32)(frame_bytes + (i + 1) * 4));
     }
     rv_addi(RV_SP, RV_FP, 0);
@@ -878,7 +880,10 @@ static void rvr_call_extern(const FnSig *sig, const u8 *arg_regs) {
 }
 
 const RegBackend reg_be_rv32 = {
-    4, 0, 12, rvr_stk_regs, NULL, 9, rvr_loc_regs, 5, 6, 7, 5, 6,
+    4,
+    {{1, 12, rvr_stk_regs, 9, rvr_loc_regs, {5, 6, 7}},
+     {0, 0, NULL, 0, NULL, {0, 0, 0}},
+     {0, 0, NULL, 0, NULL, {0, 0, 0}}},
     rv_cur_addr, rvr_fn_begin, rvr_fn_end, rvr_spill_store, rvr_spill_load,
     rvr_local_addr, rvr_sp_adj, rvr_store_out_arg, rvr_mov_reg, rvr_mov_imm,
     rvr_mov_uimm32, rvr_mov_fconst, rvr_load_data_addr, rvr_load_fn_addr,

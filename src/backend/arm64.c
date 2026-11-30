@@ -273,10 +273,11 @@ static void a64r_store_out_arg(u8 src_reg, StackType type, u32 sp_off) {
     }
 }
 
-static void a64r_fn_begin(const char *name, u8 used_loc_regs, u32 frame_bytes, size_t param_cnt,
-                          const LocalVar *locals, const u8 *loc_is_reg, const u8 *loc_reg,
-                          const i32 *loc_off, size_t total_locals) {
-    u32 save_bytes = ((u32)(used_loc_regs + 1U) & ~1U) * 8U;
+static void a64r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
+                          size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                          const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
+    u8 gp_used = used_loc_regs[RB_GP];
+    u32 save_bytes = ((u32)(gp_used + 1U) & ~1U) * 8U;
     u32 total_frame = frame_bytes + save_bytes;
     size_t i;
     (void)name;
@@ -293,7 +294,7 @@ static void a64r_fn_begin(const char *name, u8 used_loc_regs, u32 frame_bytes, s
         }
     }
 
-    for (i = 0; i < used_loc_regs; i++) {
+    for (i = 0; i < gp_used; i++) {
         a64r_spill_store(a64_loc_regs[i], TY_W, (i32)(frame_bytes + (i + 1) * 8));
     }
 
@@ -331,9 +332,10 @@ static void a64r_fn_begin(const char *name, u8 used_loc_regs, u32 frame_bytes, s
     }
 }
 
-static void a64r_fn_end(u8 used_loc_regs, u32 frame_bytes) {
+static void a64r_fn_end(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes) {
+    u8 gp_used = used_loc_regs[RB_GP];
     u8 i;
-    for (i = 0; i < used_loc_regs; i++) {
+    for (i = 0; i < gp_used; i++) {
         a64r_spill_load(a64_loc_regs[i], TY_W, (i32)(frame_bytes + (i + 1) * 8));
     }
     cb_emit32(0x910003BFUL); /* MOV SP, X29 */
@@ -732,7 +734,10 @@ static void a64r_call_extern(const FnSig *sig, const u8 *arg_regs) {
 }
 
 const RegBackend reg_be_arm64 = {
-    8, 1, 12, a64_stk_regs, a64_fp_stk_regs, 9, a64_loc_regs, 8, 9, 14, 16, 17,
+    8,
+    {{1, 12, a64_stk_regs, 9, a64_loc_regs, {8, 9, 14}},
+     {1, 12, a64_fp_stk_regs, 0, NULL, {16, 17, 16}},
+     {0, 0, NULL, 0, NULL, {0, 0, 0}}},
     a64_cur_addr, a64r_fn_begin, a64r_fn_end, a64r_spill_store, a64r_spill_load,
     a64r_local_addr, a64r_sp_adj, a64r_store_out_arg, a64r_mov_reg, a64r_mov_imm,
     a64r_mov_uimm32, a64r_mov_fconst, a64r_load_data_addr, a64r_load_fn_addr,

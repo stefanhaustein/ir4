@@ -7,26 +7,32 @@
 #define REG_MAX_STK 16
 #define REG_MAX_LOC 12
 
+typedef enum {
+    RB_GP = 0,
+    RB_FP = 1,
+    RB_ADDR = 2,
+    RB_COUNT = 3
+} RegBankId;
+
 typedef struct {
-    u8 word_bytes;
-    u8 has_fp_regs;
+    u8 enabled;
     u8 num_stk_regs;
     const u8 *stk_regs;
-    const u8 *fp_stk_regs;
     u8 num_loc_regs;
     const u8 *loc_regs;
-    u8 scratch0;
-    u8 scratch1;
-    u8 scratch2;
-    u8 fp_scratch;
-    u8 fp_scratch1;
+    u8 scratch[3];
+} RegBank;
+
+typedef struct {
+    u8 word_bytes;
+    RegBank banks[RB_COUNT];
 
     size_t (*cur_addr)(void);
 
-    void (*fn_begin)(const char *name, u8 used_loc_regs, u32 frame_bytes, size_t param_cnt,
-                     const LocalVar *locals, const u8 *loc_is_reg, const u8 *loc_reg,
-                     const i32 *loc_off, size_t total_locals);
-    void (*fn_end)(u8 used_loc_regs, u32 frame_bytes);
+    void (*fn_begin)(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
+                     size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                     const u8 *loc_reg, const i32 *loc_off, size_t total_locals);
+    void (*fn_end)(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes);
 
     void (*spill_store)(u8 reg, StackType type, i32 frame_off);
     void (*spill_load)(u8 reg, StackType type, i32 frame_off);
