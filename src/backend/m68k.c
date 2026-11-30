@@ -16,6 +16,7 @@
 #include "codebuf.h"
 #include "backend/reg_lower.h"
 #include "backend/m68k.h"
+#include "backend/m68k_fp.h"
 
 #define IS_AREG(r) ((r) >= 8)
 #define REG3(r) ((u16)((r) & 7U))
@@ -24,12 +25,14 @@ static u32 m68k_load_base = 0;
 static size_t m68k_mul32_addr = 0;
 static size_t m68k_udivmod32_addr = 0;
 static size_t m68k_sdivmod32_addr = 0;
+static size_t m68k_fp_addr = 0;
 
 void be_m68k_set_load_base(u32 base) {
     m68k_load_base = base;
     m68k_mul32_addr = 0;
     m68k_udivmod32_addr = 0;
     m68k_sdivmod32_addr = 0;
+    m68k_fp_addr = 0;
 }
 
 u32 be_m68k_get_load_base(void) { return m68k_load_base; }
@@ -709,12 +712,76 @@ static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
     }
 }
 
+static void ensure_m68k_fp(void) {
+    size_t skip_pos, base_pc, i;
+    if (m68k_fp_addr != 0)
+        return;
+
+    skip_pos = cb_pc();
+    cb_emit_be16(0x6000U); /* BRA.W skip */
+    cb_emit_be16(0);
+
+    base_pc = cb_pc();
+    m68k_fp_addr = cb_cur_addr();
+    for (i = 0; i < sizeof(be_m68k_fp); i++)
+        cb_emit8(be_m68k_fp[i]);
+
+    for (i = 0; i < (size_t)BE_M68K_FP_RELOC32_CNT; i++) {
+        u16 off = be_m68k_fp_relocs32[i * 2];
+        u16 tgt = be_m68k_fp_relocs32[i * 2 + 1];
+        cb_patch_locally_be32(base_pc + off, (u32)(m68k_load_base + m68k_fp_addr + tgt));
+    }
+    cb_patch_locally_be16(skip_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(skip_pos + 2)));
+}
+
 static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
-    (void)op;
-    (void)dst;
-    (void)lhs;
-    (void)rhs;
-    ir4_die("m68k software float not yet implemented");
+    u16 entry;
+    int ar = 2;
+
+    if (op == OP_FNEG) {
+        m68r_mov_reg(dst, lhs, TY_W);
+        cb_emit_be16((u16)(0x0A80U | REG3(dst))); /* EORI.L #$80000000, dst */
+        cb_emit_be32(0x80000000UL);
+        return;
+    }
+
+    ensure_m68k_fp();
+    switch (op) {
+    case OP_FADD: entry = RT_FP_ADD; break;
+    case OP_FSUB: entry = RT_FP_SUB; break;
+    case OP_FMUL: entry = RT_FP_MUL; break;
+    case OP_FDIV: entry = RT_FP_DIV; break;
+    case OP_FEQ:
+    case OP_FNE:
+    case OP_FLT:
+    case OP_FGT:  entry = RT_FP_CMP; break;
+    case OP_W2F:  entry = RT_FP_ITOF; ar = 1; break;
+    case OP_F2W:  entry = RT_FP_FTOI; ar = 1; break;
+    default:
+        ir4_die("unimplemented m68k fp op");
+        return;
+    }
+
+    if (ar == 2)
+        m68_push_reg(rhs);
+    m68_push_reg(lhs);
+    m68_jsr_abs((u32)(m68k_load_base + m68k_fp_addr + entry));
+    m68_adda_imm32(M68K_SP, ar * 4);
+
+    if (op >= OP_FEQ && op <= OP_FGT) {
+        u16 cc = (op == OP_FNE) ? 6U : 7U;
+        if (op == OP_FLT || op == OP_FGT) {
+            cb_emit_be16(0x0C80U); /* CMPI.L #-1 or #1, D0 */
+            cb_emit_be32((op == OP_FLT) ? 0xFFFFFFFFUL : 1UL);
+        } else {
+            cb_emit_be16(0x4A80U); /* TST.L D0 */
+        }
+        cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst */
+        cb_emit_be16((u16)(0x4880U | REG3(dst)));             /* EXT.W dst */
+        cb_emit_be16((u16)(0x48C0U | REG3(dst)));             /* EXT.L dst */
+    } else {
+        m68r_mov_reg(dst, M68K_D0, TY_W);
+    }
 }
 
 static void m68r_load_mem(IrOp op, u8 dst, u8 base, i32 off) {

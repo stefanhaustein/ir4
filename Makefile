@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-m68k test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web agon x16gs clean
+.PHONY: all test test-codebuf test-reg-lower test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-m68k test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -46,7 +46,7 @@ $(BUILD)/backend/ez80.o: src/codebuf.h src/backend/ez80.h src/backend/ez80_rt.h
 $(BUILD)/backend/6502.o: src/codebuf.h src/backend/6502.h src/backend/6502_wozfp.h src/backend/bc.h
 $(BUILD)/backend/arm64.o: src/codebuf.h src/backend/reg_lower.h
 $(BUILD)/backend/rv32.o: src/codebuf.h src/backend/reg_lower.h src/backend/rv32.h src/backend/rv32_fp.h
-$(BUILD)/backend/m68k.o: src/codebuf.h src/backend/reg_lower.h src/backend/m68k.h
+$(BUILD)/backend/m68k.o: src/codebuf.h src/backend/reg_lower.h src/backend/m68k.h src/backend/m68k_fp.h
 $(BUILD)/backend/reg_lower.o: src/backend/reg_lower.h src/codebuf.h src/frontend/internal.h
 $(BUILD)/platform/bc.o: src/backend/bc.h src/codebuf.h src/frontend.h src/plat_web_vm.h
 $(BUILD)/platform/cpm.o: src/codebuf.h src/frontend.h src/backend/z80.h
@@ -131,6 +131,7 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/sprite_arm64.bin   --run tests/test_sprite.ir4)
 	$(MAKE) test-codebuf
 	$(MAKE) test-reg-lower
+	$(MAKE) test-m68k
 	$(MAKE) test-err
 	$(MAKE) test-examples
 
@@ -342,13 +343,18 @@ test-rv32: $(TARGET) tests/test_*.ir4
 
 test-m68k: $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t virt-m68k -o $(BUILD)/fib_m68k.elf      tests/test_fib.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/core_m68k.elf     tests/test_core.ir4
 	./$(TARGET) -t virt-m68k -o $(BUILD)/muldiv_m68k.elf   tests/test_muldiv.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/mem_m68k.elf      tests/test_mem.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/float_m68k.elf    tests/test_float.ir4
 	./$(TARGET) -t virt-m68k -o $(BUILD)/req_m68k.elf      tests/test_req.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/data_m68k.elf     tests/test_data.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/math_m68k.elf     tests/test_math.ir4
 	./$(TARGET) -t virt-m68k -o $(BUILD)/i32_m68k.elf      tests/test_i32.ir4
 	./$(TARGET) -t virt-m68k -o $(BUILD)/fnptr_m68k.elf    tests/test_fnptr.ir4
 	./$(TARGET) -t virt-m68k -o $(BUILD)/peephole_m68k.elf tests/test_peephole.ir4
 	@if command -v qemu-system-m68k >/dev/null 2>&1; then \
-		for f in fib_m68k.elf muldiv_m68k.elf req_m68k.elf i32_m68k.elf fnptr_m68k.elf peephole_m68k.elf; do \
+		for f in fib_m68k.elf core_m68k.elf muldiv_m68k.elf mem_m68k.elf float_m68k.elf req_m68k.elf data_m68k.elf math_m68k.elf i32_m68k.elf fnptr_m68k.elf peephole_m68k.elf; do \
 			out=$$(qemu-system-m68k -machine virt -cpu m68000 -nographic -kernel $(BUILD)/$$f | tr -d '\r\n'); \
 			echo "qemu-system-m68k $$f -> $$out"; \
 			test "$$out" = "0" || exit 1; \
@@ -357,7 +363,7 @@ test-m68k: $(TARGET) tests/test_*.ir4
 		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
-rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web
+rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
 	python3 tools/sync_asm.py --force $(ASM_IR4_FILES)
 
 rt-web:
@@ -404,6 +410,9 @@ rt-6502:
 
 rt-rv32:
 	python3 tools/rv32/gen_rv32_fp.py --input tools/rv32/rv32_fp.c --output src/be_rv32_fp.h
+
+rt-m68k:
+	python3 tools/m68k/gen_m68k_fp.py --input tools/m68k/m68k_fp.c --output src/backend/m68k_fp.h
 
 AGON_SRCS = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/codebuf.c src/path.c src/collections.c \
             src/backend/ez80.c src/backend/bc.c src/platform/agon.c
