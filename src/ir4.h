@@ -40,6 +40,7 @@ typedef signed long i32;
 #define IR4_TARGET_65816    1
 #define IR4_TARGET_ARM64    1
 #define IR4_TARGET_RV32     1
+#define IR4_TARGET_M68K     1
 #define IR4_TARGET_BC       1
 #define IR4_TARGET_CPM      1
 #define IR4_TARGET_ZX81     1
@@ -51,6 +52,7 @@ typedef signed long i32;
 #define IR4_TARGET_X16      1
 #define IR4_TARGET_JIT      1
 #define IR4_TARGET_ELF      1
+#define IR4_TARGET_VIRT_M68K 1
 #endif
 
 #if (IR4_TARGET_CPM || IR4_TARGET_ZX81) && !IR4_TARGET_Z80
@@ -330,6 +332,7 @@ extern const Backend be_6502;
 extern const Backend be_65816;
 extern const Backend be_arm64;
 extern const Backend be_rv32;
+extern const Backend be_m68k;
 
 extern const Platform plat_z80_cpm;
 extern const Platform plat_z80_zx81;
@@ -346,6 +349,7 @@ extern const Platform plat_6502_x16_cart;
 extern const Platform plat_arm64_jit;
 extern const Platform plat_rv32_virt;
 extern const Platform plat_rv32_obj;
+extern const Platform plat_m68k_virt;
 
 void be_6502_set_zp(u8 zp);
 void be_6502_set_default_zp(u8 zp);

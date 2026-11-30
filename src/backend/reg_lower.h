@@ -85,5 +85,6 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 
 extern const RegBackend reg_be_arm64;
 extern const RegBackend reg_be_rv32;
+extern const RegBackend reg_be_m68k;
 
 #endif /* REG_LOWER_H */

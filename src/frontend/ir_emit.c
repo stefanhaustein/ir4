@@ -392,7 +392,7 @@ static void emit_fn(size_t fidx) {
 
     fn_ir_ensure(w);
 
-#if IR4_TARGET_ARM64 || IR4_TARGET_RV32
+#if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K
     {
         const RegBackend *rbe = NULL;
 #if IR4_TARGET_ARM64
@@ -402,6 +402,10 @@ static void emit_fn(size_t fidx) {
 #if IR4_TARGET_RV32
         if (strcmp(be->name, "rv32") == 0)
             rbe = &reg_be_rv32;
+#endif
+#if IR4_TARGET_M68K
+        if (strcmp(be->name, "m68k") == 0)
+            rbe = &reg_be_m68k;
 #endif
         if (rbe) {
             RegFwdCallVec reg_fwd;

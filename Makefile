@@ -4,9 +4,9 @@ CFLAGS  = -std=c89 -Wall -Wextra -O2 -Isrc
 BUILD   = build
 TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/codebuf.c src/path.c src/collections.c \
-          src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/reg_lower.c src/backend/bc.c \
+          src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
           src/platform/cpm.c src/platform/zx81.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
-          src/platform/jit.c src/platform/elf.c src/platform/bc.c
+          src/platform/jit.c src/platform/elf.c src/platform/virt_m68k.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
 AGON_EMU ?= $(HOME)/opt/fab-agon-emulator/fab-agon-emulator
@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web agon x16gs clean
+.PHONY: all test test-codebuf test-reg-lower test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-m68k test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web agon x16gs clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -46,6 +46,7 @@ $(BUILD)/backend/ez80.o: src/codebuf.h src/backend/ez80.h src/backend/ez80_rt.h
 $(BUILD)/backend/6502.o: src/codebuf.h src/backend/6502.h src/backend/6502_wozfp.h src/backend/bc.h
 $(BUILD)/backend/arm64.o: src/codebuf.h src/backend/reg_lower.h
 $(BUILD)/backend/rv32.o: src/codebuf.h src/backend/reg_lower.h src/backend/rv32.h src/backend/rv32_fp.h
+$(BUILD)/backend/m68k.o: src/codebuf.h src/backend/reg_lower.h src/backend/m68k.h
 $(BUILD)/backend/reg_lower.o: src/backend/reg_lower.h src/codebuf.h src/frontend/internal.h
 $(BUILD)/platform/bc.o: src/backend/bc.h src/codebuf.h src/frontend.h src/plat_web_vm.h
 $(BUILD)/platform/cpm.o: src/codebuf.h src/frontend.h src/backend/z80.h
@@ -56,6 +57,7 @@ $(BUILD)/platform/c64.o: src/codebuf.h src/frontend.h src/backend/6502.h
 $(BUILD)/platform/x16.o: src/codebuf.h src/frontend.h src/backend/6502.h
 $(BUILD)/platform/jit.o: src/codebuf.h src/frontend.h
 $(BUILD)/platform/elf.o: src/codebuf.h src/frontend.h src/backend/rv32.h
+$(BUILD)/platform/virt_m68k.o: src/codebuf.h src/frontend.h src/backend/m68k.h
 
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(TARGET) -lm
@@ -336,6 +338,23 @@ test-rv32: $(TARGET) tests/test_*.ir4
 		done; \
 	else \
 		echo "qemu-system-riscv32 not found; skipping RV32 execution"; \
+	fi
+
+test-m68k: $(TARGET) tests/test_*.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/fib_m68k.elf      tests/test_fib.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/muldiv_m68k.elf   tests/test_muldiv.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/req_m68k.elf      tests/test_req.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/i32_m68k.elf      tests/test_i32.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/fnptr_m68k.elf    tests/test_fnptr.ir4
+	./$(TARGET) -t virt-m68k -o $(BUILD)/peephole_m68k.elf tests/test_peephole.ir4
+	@if command -v qemu-system-m68k >/dev/null 2>&1; then \
+		for f in fib_m68k.elf muldiv_m68k.elf req_m68k.elf i32_m68k.elf fnptr_m68k.elf peephole_m68k.elf; do \
+			out=$$(qemu-system-m68k -machine virt -cpu m68000 -nographic -kernel $(BUILD)/$$f | tr -d '\r\n'); \
+			echo "qemu-system-m68k $$f -> $$out"; \
+			test "$$out" = "0" || exit 1; \
+		done; \
+	else \
+		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
 rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web

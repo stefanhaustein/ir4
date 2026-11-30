@@ -37,6 +37,9 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_ELF
     &plat_rv32_virt, &plat_rv32_obj,
 #endif
+#if IR4_TARGET_VIRT_M68K
+    &plat_m68k_virt,
+#endif
 #if IR4_TARGET_BC
     &plat_bc32, &plat_web, &plat_web_js,
 #endif
@@ -73,6 +76,9 @@ int main(int argc, char **argv) {
     size_t base = 0x0000;
 #elif IR4_TARGET_RV32
     const Backend *be = &be_rv32;
+    size_t base = 0x0000;
+#elif IR4_TARGET_M68K
+    const Backend *be = &be_m68k;
     size_t base = 0x0000;
 #elif IR4_TARGET_BC
     const Backend *be = &be_bc;
@@ -161,6 +167,12 @@ int main(int argc, char **argv) {
 #if IR4_TARGET_RV32
             } else if (strcmp(argv[i], "rv32") == 0) {
                 be = &be_rv32;
+                if (!base_set)
+                    base = 0x0000;
+#endif
+#if IR4_TARGET_M68K
+            } else if (strcmp(argv[i], "m68k") == 0) {
+                be = &be_m68k;
                 if (!base_set)
                     base = 0x0000;
 #endif
@@ -400,6 +412,9 @@ int main(int argc, char **argv) {
 #endif
 #if IR4_TARGET_RV32
     if (be != &be_rv32)
+#endif
+#if IR4_TARGET_M68K
+    if (be != &be_m68k)
 #endif
     {
         size_t data_addr;
