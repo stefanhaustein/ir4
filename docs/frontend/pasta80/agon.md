@@ -43,7 +43,7 @@ Copy the binaries and runtime libraries onto your Agon SD card (or an emulator S
 ```text
 /mos/mcp.bin          <- pasta84/ide/mcp.bin
 /bin/pano.bin         <- pasta84/ide/pano.bin
-/bin/pasta84.bin      <- pasta84/pasta80.bin
+/bin/pasta80.bin      <- pasta84/pasta80.bin
 /bin/ir4c.bin         <- build/ir4c_agon.bin
 /pasta84/rtl/         <- pasta84/rtl/
 /lib/                 <- lib/
@@ -67,7 +67,7 @@ mcp stays resident in $B0000 MOSlet space and launches pano at $40000. Inside pa
 - **^K / ^U** — Cut / uncut line
 - **^X** — Exit pano back to MOS
 
-mcp passes `--errfile PANO.ERR` to both pasta84 and ir4c. If compilation fails, the compiler writes the error location and message to PANO.ERR, and mcp re-opens pano with the cursor positioned at the error and the message in the status bar. When a file is loaded, the status bar also shows the free heap memory.
+mcp passes `--errfile PANO.ERR` to both pasta80 and ir4c. If compilation fails, the compiler writes the error location and message to PANO.ERR, and mcp re-opens pano with the cursor positioned at the error and the message in the status bar. When a file is loaded, the status bar also shows the free heap memory.
 
 `mcp --wait hello.pas` pauses after each build (successful or not) until a key is pressed, so the compiler output can be read before returning to pano.
 

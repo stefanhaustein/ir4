@@ -28,6 +28,9 @@ mkdir -p build/x16gs-fs
 
 # 3. On-X16GS Pascal compiler -> build/x16gs-fs/PASTA80.PRG + PASTA80.BIN
 ./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PASTA80.PRG pasta84/pasta80.pas
+
+# 4. On-X16GS IDE editor -> build/x16gs-fs/PANO.PRG + PANO.BIN
+./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PANO.PRG pasta84/ide/pano_x16gs.pas
 ```
 
 ## Stage the HostFS or SD Directory
@@ -36,6 +39,7 @@ Copy the compiler binaries, runtime libraries, and test suites into your X16GS f
 
 ```text
 MCP.PRG, MCP.BIN          <- resident launcher at $F0:1000
+PANO.PRG, PANO.BIN        <- IDE editor at $01:1000
 PASTA80.PRG, PASTA80.BIN  <- on-device Pascal compiler at $01:1000
 IR4C.PRG, IR4C.BIN        <- build/x16gs/ir4c.prg + IR4C.BIN
 rtl/                      <- pasta84/rtl/
