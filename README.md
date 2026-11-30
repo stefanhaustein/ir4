@@ -97,6 +97,8 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
 - **Bytecode VM & Web** (-t bc, -t bc32, -t web, -t web-js) — 64-bit host stack VM (`-t bc --run`) and 32-bit JavaScript/HTML5 Canvas + WebAudio VM (`-t web`, `-t web-js`, `-t bc32`)
 - **[eZ80](docs/target/ez80/README.md)** (-t ez80)
   - [agon](docs/target/agon/README.md) (-t agon) — Agon Light / Console8 24-bit ADL MOS executables
+- **[m68k](docs/target/m68k/README.md)** (-t m68k) — Motorola 68000 (32-bit big-endian)
+  - [amiga](docs/target/amiga/README.md) (-t amiga) — AmigaOS HUNK executables
 - **RISC-V RV32IM** (-t rv32)
   - obj (-t obj) — relocatable ELF32 object files (linking extern symbols and libgcc soft-float)
   - virt (-t virt) — standalone QEMU virt ELF32
