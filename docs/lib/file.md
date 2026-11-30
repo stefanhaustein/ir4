@@ -16,7 +16,7 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 - **fsdelete** ( path :a len :i -> :i )
 
-  Delete file at (path, len); returns 0 on success or < 0 on error
+  Delete existing file at (path, len); fails if missing; returns 0 on success or < 0 on error
 
 - **fsdelete0** ( path0 :a -> :i )
 
@@ -28,7 +28,7 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 - **fsdiropen** ( path :a len :i -> :i )
 
-  Open directory at (path, len) for iteration; returns descriptor dd >= 0 or < 0 on error
+  Open directory at (path, len) for iteration ("" and "." denote current directory); returns dd >= 0 or < 0 on error
 
 - **fsdiropen0** ( path0 :a -> :i )
 
@@ -36,7 +36,7 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 - **fsdirread** ( dd :i buf :a max :i -> :i :i :i32 )
 
-  Read next directory entry into buf (up to max bytes); returns (namelen, flags, size) with namelen=0 at end or <0 on error
+  Read next directory entry into buf (up to max bytes); returns (namelen, flags, size) with namelen = 0 at end or < 0 on error (including name > max)
 
 - **fsflush** ( fd :i -> :i )
 
@@ -63,13 +63,15 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 - **fsmode_read** ( -> :i )
 
+  Open-mode constants for fsopen: fsmode_read      (0): open existing file for reading at offset 0; fail (< 0) if missing fsmode_write     (1): create new file or truncate existing file to 0 bytes for writing (reading may work on some targets, discouraged) fsmode_append    (2): open existing file at EOF for writing (appending), or create if missing (reading may work on some targets, discouraged) fsmode_readwrite (3): open existing file for reading and writing at offset 0; fail (< 0) if missing (sequential-only targets like C64 1541 return < 0)
+
 - **fsmode_readwrite** ( -> :i )
 
 - **fsmode_write** ( -> :i )
 
 - **fsopen** ( path :a len :i mode :i -> :i )
 
-  Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns fd >= 0 or < 0 on error
+  Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns fd >= 0 or < 0 on invalid mode / error
 
 - **fsopen0** ( path0 :a mode :i -> :i )
 
@@ -86,7 +88,7 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 - **fsrename** ( oldp :a oldlen :i newp :a newlen :i -> :i )
 
-  Rename file from (oldp, oldlen) to (newp, newlen); fails if target exists; returns 0 or < 0 on error
+  Rename file from (oldp, oldlen) to (newp, newlen); fails if source missing or target exists; returns 0 on success or < 0 on error
 
 - **fsrename0** ( old0 :a new0 :a -> :i )
 
@@ -102,9 +104,12 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 - **fsseek** ( fd :i pos :i32 -> :i )
 
-  Seek fd to 32-bit byte offset pos from start; returns 0 on success or < 0 on error
+  Seek fd to 32-bit byte offset pos >= 0 from start (portable within 0..fssize; past-EOF is target-dependent; sequential-only targets like C64 succeed only when pos equals fspos); returns 0 on success or < 0 on error
 
-- **fssize** ( fd :i -> :i32 ) — Return total 32-bit byte size of open fd or < 0 on error
+- **fssize** ( fd :i -> :i32 )
+
+  Return total 32-bit size of open fd in bytes (rounded up to fsgranularity bytes on block-based targets) or < 0 on error
+
 - **fswrite** ( fd :i buf :a len :i -> :i )
 
   Write len bytes from buf to fd; returns bytes written or < 0 on error
@@ -114,6 +119,10 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 ### agon
 
 Agon Light MOS file I/O (8 open file slots via RST.LIL $08)
+
+### amiga
+
+AmigaOS dos.library file and directory I/O for IR4th
 
 ### arm64
 

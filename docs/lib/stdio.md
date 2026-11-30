@@ -83,6 +83,10 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
 Agon MOS console I/O (RST $10 = print char in A)
 ADL mode: POP DE (ret), POP HL (c), PUSH DE, LD A, L, RST $10, RET
 
+### amiga
+
+AmigaOS dos.library stdio for IR4th
+
 ### bc
 
 Host I/O for bytecode VM

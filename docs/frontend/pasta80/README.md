@@ -111,6 +111,6 @@ To run the full PASTA/80 test suite and print per-target report cards (pass -t x
 
 For `ir4c`, `-O1` (constant folding, immediate lowering, static locals on 8-bit/eZ80, and `PUSH`/`POP` peepholes) is enabled by default; pass `-O0` to disable optimizations if debugging generated code.
 
-## Self-Hosted IDE on Agon and X16GS
+## Self-Hosted Targets
 
-For building and running the self-hosted Pascal IDE directly on Agon, see [Self-Hosted PASTA/80 IDE on Agon](agon.md) and [X16GS](x16gs.md).
+For building and running the self-hosted Pascal toolchain/IDE on target hardware, see [Agon](agon.md), [X16GS](x16gs.md), and [Amiga](amiga.md).

@@ -48,6 +48,10 @@ Bare 6502 system hooks
 
 Agon Light MOS system, CLI args, CWD, and millisecond clock
 
+### amiga
+
+AmigaOS system, CLI arguments, environment, CWD, clock, and exit cleanup
+
 ### arm64
 
 macOS ARM64 JIT system, CLI args, environment, CWD, and clock

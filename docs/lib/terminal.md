@@ -49,6 +49,10 @@ Text screen & cursor control (ANSI defaults)
 
 Agon Light VDP text screen & cursor control
 
+### amiga
+
+AmigaOS console.device terminal overrides for IR4th (CSI 0 q / CSI 6 n)
+
 ### c64
 
 Commodore 64 KERNAL text screen & cursor control
