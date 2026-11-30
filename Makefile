@@ -382,7 +382,7 @@ test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.i
 
 test-amiga-emu: test-amiga
 	@if command -v fs-uae >/dev/null 2>&1; then \
-		python3 tools/m68k/run_amiga.py; \
+		python3 tools/m68k/run_amiga.py --model A500; \
 	else \
 		echo "fs-uae not found; skipping Amiga runtime tests"; \
 	fi

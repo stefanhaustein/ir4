@@ -65,7 +65,7 @@ def stage_hd(hd_dir, tests):
         f.write("\n".join(lines) + "\n")
 
 
-def run_fsuae(fsuae_bin, hd_dir, timeout_s, amiga_model="A500"):
+def run_fsuae(fsuae_bin, hd_dir, timeout_s, amiga_model="A1200"):
     abs_hd = os.path.abspath(hd_dir)
     done_path = os.path.join(abs_hd, "done.txt")
     proc = subprocess.Popen(
@@ -103,7 +103,7 @@ def main():
     ap = argparse.ArgumentParser(description="Run Amiga HUNK tests in fs-uae.")
     ap.add_argument("--hd", default="build/amiga_hd", help="Staging HD directory")
     ap.add_argument("--timeout", type=float, default=15.0, help="Boot+run timeout (s)")
-    ap.add_argument("--model", default="A500", help="Amiga model for fs-uae (e.g. A500, A1200)")
+    ap.add_argument("--model", default="A1200", help="Amiga model for fs-uae (e.g. A500, A1200)")
     ap.add_argument("specs", nargs="*", help="Optional NAME:PATH[:ARGS] test specs")
     args = ap.parse_args()
 
