@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
     int i;
     int j;
     FILE *in_fp;
-    FILE *out_fp;
+    FILE *out_fp = NULL;
 
 #ifdef IR4_HOST_X16GS
     if (argc <= 1) {
