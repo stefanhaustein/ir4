@@ -1980,4 +1980,5 @@ const Backend be_z80 = {"z80",
                         z80_icall,
                         NULL,
                         z80_peep_barrier,
-                        false};
+                        false,
+                        1};

@@ -205,6 +205,20 @@ void cb_emit_be32(u32 w) {
     cb_put_be32(p, w);
 }
 
+void cb_align(u8 align, u8 fill) {
+    size_t pc;
+    size_t rem;
+    if (align <= 1)
+        return;
+    pc = cb_pc();
+    rem = pc % align;
+    if (rem != 0) {
+        size_t pad = align - rem;
+        while (pad--)
+            cb_emit8(fill);
+    }
+}
+
 void cb_emit8_8(u8 a, u8 b) {
     u8 *p;
     CB_RESERVE(p, 2);

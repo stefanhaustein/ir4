@@ -2867,4 +2867,5 @@ const Backend be_6502 = {"6502",
                          m6502_icall,
                          be_6502_stack_data_off,
                          be_6502_peep_fence,
-                         false};
+                         false,
+                         1};

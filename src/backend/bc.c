@@ -752,7 +752,8 @@ const Backend be_bc = {"bc",
                        bc_icall,
                        bc_stack_data_off,
                        NULL,
-                       false};
+                       false,
+                       1};
 
 const Backend be_bc32 = {"bc32",
                          4,
@@ -794,4 +795,5 @@ const Backend be_bc32 = {"bc32",
                          bc_icall,
                          bc_stack_data_off,
                          NULL,
-                         false};
+                         false,
+                         1};

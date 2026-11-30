@@ -253,7 +253,8 @@ const Backend be_rv32 = {"rv32",
                          NULL,
                          NULL,
                          NULL,
-                         false};
+                         false,
+                         4};
 
 /* --- Register-Stack Backend (reg_be_rv32) --- */
 static const u8 rvr_stk_regs[12] = {10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};

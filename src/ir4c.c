@@ -403,6 +403,10 @@ int main(int argc, char **argv) {
 #endif
     {
         size_t data_addr;
+        if (be->code_align > 1) {
+            u8 join_align = (be->word_bytes > be->code_align) ? be->word_bytes : be->code_align;
+            cb_align(join_align, 0);
+        }
         (void)cb_alloc_data(0, be->word_bytes);
         data_addr = cb_is_banked() ? (cb_get_bank(0).base + cb_get_bank(0).len) : cb_cur_addr();
         cb_patch_data_relocs(data_addr);

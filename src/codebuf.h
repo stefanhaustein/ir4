@@ -25,6 +25,8 @@ void cb_emit24(u32 w);
 void cb_emit32(u32 w);
 void cb_emit_be16(u16 w);
 void cb_emit_be32(u32 w);
+/* Pads code_buf with `fill` so cb_pc() (section offset) is a multiple of `align`. */
+void cb_align(u8 align, u8 fill);
 void cb_emit8_8(u8 a, u8 b);
 void cb_emit8_16(u8 a, u16 w);
 void cb_emit8_8_8(u8 a, u8 b, u8 c);

@@ -178,10 +178,33 @@ static void test_little_endian_reset_and_spill_patch(void) {
     fclose(fp);
 }
 
+static void test_code_align(void) {
+    u8 code[8];
+    const u8 want[8] = {0x11, 0x00, 0x22, 0x90, 0x33, 0x00, 0x00, 0x00};
+
+    cb_reset(0x1000, false);
+    cb_emit8(0x11);
+    cb_align(1, 0xAA); /* no-op */
+    cb_align(2, 0x00); /* pads 1 byte -> pc 2 */
+    cb_align(2, 0xBB); /* already aligned -> no-op */
+    cb_emit8(0x22);    /* pc 3 */
+    cb_align(4, 0x90); /* pads 1 byte -> pc 4 */
+    cb_emit8(0x33);    /* pc 5 */
+    cb_align(4, 0x00); /* pads 3 bytes -> pc 8 */
+
+    if (cb_pc() != 8) {
+        fprintf(stderr, "FAIL test_code_align pc=%lu\n", (unsigned long)cb_pc());
+        exit(1);
+    }
+    cb_read_code(code, 0, sizeof(code));
+    expect_bytes("cb_align", code, want, sizeof(want));
+}
+
 int main(void) {
     test_put_helpers();
     test_big_endian_mode();
     test_little_endian_reset_and_spill_patch();
+    test_code_align();
     printf("OK: test_codebuf\n");
     return 0;
 }
