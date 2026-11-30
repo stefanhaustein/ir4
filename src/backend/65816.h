@@ -99,6 +99,7 @@ enum {
     /* 24-bit Long addressing */
     M816_LDA_LONG = 0xAF,
     M816_STA_LONG = 0x8F,
+    M816_ADC_LONG = 0x6F,
     M816_LDA_LONGX = 0xBF,
     M816_STA_LONGX = 0x9F,
 
