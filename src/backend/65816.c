@@ -536,7 +536,7 @@ static void ensure_bcopy(void) {
     cb_emit8_8(M816_STA_IDLY, M816_DP_PTR1);
     cb_emit8(M816_INY);
     cb_emit8(M816_INY);
-    cb_emit8_8(0xC4, M816_DP_TMP1); /* CPY DP_TMP1 */
+    cb_emit8_8(M816_CPY_DP, M816_DP_TMP1);
     cb_emit8_8(M816_BNE, (u8)((i8)((i32)loop_pc - (i32)(cb_cur_addr() + 2))));
     cb_patch_locally8(tail_br + 1, (u8)(cb_pc() - (tail_br + 2)));
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
@@ -1441,14 +1441,14 @@ static void m816_local_op(LocalOp op, int slot, StackType type, size_t stack_byt
             }
             if (uoff == 0) {
                 cb_emit8(M816_CLC);
-                cb_emit8_8(0x67, M816_DP_LFP); /* ADC [DP_LFP] */
+                cb_emit8_8(M816_ADC_IDL, M816_DP_LFP);
                 cb_emit8_8(M816_STA_IDL, M816_DP_LFP);
                 if (type == TY_A)
                     emit8_16(M816_LDY_IMM, 2);
             } else {
                 emit8_16(M816_LDY_IMM, uoff);
                 cb_emit8(M816_CLC);
-                cb_emit8_8(0x77, M816_DP_LFP); /* ADC [DP_LFP],Y */
+                cb_emit8_8(M816_ADC_IDLY, M816_DP_LFP);
                 cb_emit8_8(M816_STA_IDLY, M816_DP_LFP);
                 if (type == TY_A) {
                     cb_emit8(M816_INY);
@@ -1458,7 +1458,7 @@ static void m816_local_op(LocalOp op, int slot, StackType type, size_t stack_byt
             if (type == TY_A) {
                 emit_sep_m();
                 cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
-                cb_emit8_8(0x77, M816_DP_LFP); /* ADC [DP_LFP],Y */
+                cb_emit8_8(M816_ADC_IDLY, M816_DP_LFP);
                 cb_emit8_8(M816_STA_IDLY, M816_DP_LFP);
                 emit_rep_m();
             }
@@ -2849,13 +2849,13 @@ static size_t m816_emit_jtab(size_t count) {
     cb_emit8(M816_PHB);
     cb_emit8(M816_PHK);
     cb_emit8(M816_PLB);
-    cb_emit8(0xB9); /* LDA tbl_addr,Y */
+    cb_emit8(M816_LDA_ABSY); /* LDA tbl_addr,Y */
     lda_lo = cb_pc();
     cb_emit16(0);
     cb_emit8(M816_DEC_A);
     cb_emit8_8(M816_STA_DP, M816_DP_RET);
     emit_sep_m();
-    cb_emit8(0xB9); /* LDA tbl_addr+2,Y */
+    cb_emit8(M816_LDA_ABSY); /* LDA tbl_addr+2,Y */
     lda_bk = cb_pc();
     cb_emit16(0);
     cb_emit8(M816_PLB);

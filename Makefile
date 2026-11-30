@@ -250,8 +250,10 @@ test-6502: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t sim65 -o $(BUILD)/joystick_sim65.bin tests/test_joystick.ir4
 	./$(TARGET) -t sim65 -o $(BUILD)/sound_sim65.bin    tests/test_sound.ir4
 	./$(TARGET) -t sim65 -o $(BUILD)/sprite_sim65.bin   tests/test_sprite.ir4
+	./$(TARGET) -t sim65 -b 0x0203 -o $(BUILD)/mem_unaligned_sim65.bin  tests/test_mem.ir4
+	./$(TARGET) -t sim65 -b 0x0203 -o $(BUILD)/data_unaligned_sim65.bin tests/test_data.ir4
 	@if command -v sim65 >/dev/null 2>&1; then \
-		for pair in "fib_sim65.bin:0" "core_sim65.bin:0" "muldiv_sim65.bin:0" "mem_sim65.bin:0" "float_sim65.bin:0" "req_sim65.bin:0" "data_sim65.bin:0" "ext_sim65.bin:OK0" "math_sim65.bin:0" "i32_sim65.bin:0" "fnptr_sim65.bin:0" "peephole_sim65.bin:0" "file_sim65.bin:0" "system_sim65.bin:0" "joystick_sim65.bin:0" "sound_sim65.bin:0"; do \
+		for pair in "fib_sim65.bin:0" "core_sim65.bin:0" "muldiv_sim65.bin:0" "mem_sim65.bin:0" "mem_unaligned_sim65.bin:0" "float_sim65.bin:0" "req_sim65.bin:0" "data_sim65.bin:0" "data_unaligned_sim65.bin:0" "ext_sim65.bin:OK0" "math_sim65.bin:0" "i32_sim65.bin:0" "fnptr_sim65.bin:0" "peephole_sim65.bin:0" "file_sim65.bin:0" "system_sim65.bin:0" "joystick_sim65.bin:0" "sound_sim65.bin:0"; do \
 			f=$${pair%%:*}; exp=$${pair#*:}; \
 			out=$$(sim65 $(BUILD)/$$f | tr -d '\r\n'); \
 			echo "sim65 $$f -> $$out"; \

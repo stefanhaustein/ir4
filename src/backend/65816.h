@@ -64,6 +64,7 @@ enum {
     M816_ORA_DP = 0x05,
     M816_EOR_DP = 0x45,
     M816_CMP_DP = 0xC5,
+    M816_CPY_DP = 0xC4,
     M816_INC_DP = 0xE6,
     M816_DEC_DP = 0xC6,
     M816_ASL_DP = 0x06,
@@ -75,13 +76,16 @@ enum {
     /* Direct Page Indirect Long ([dp], [dp],Y) */
     M816_LDA_IDL = 0xA7,
     M816_STA_IDL = 0x87,
+    M816_ADC_IDL = 0x67,
     M816_LDA_IDLY = 0xB7,
     M816_STA_IDLY = 0x97,
+    M816_ADC_IDLY = 0x77,
 
     /* Absolute / Indexed in Data Bank (DBR) */
     M816_LDA_ABS = 0xAD,
     M816_STA_ABS = 0x8D,
     M816_LDA_ABSX = 0xBD,
+    M816_LDA_ABSY = 0xB9,
     M816_STA_ABSX = 0x9D,
     M816_ADC_ABSX = 0x7D,
     M816_SBC_ABSX = 0xFD,

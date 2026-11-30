@@ -164,6 +164,48 @@ static void emit_sta_bfp(u8 hi) {
     emit_data_abs(M6502_STA_ABS, (u16)(bfp_data_off + hi));
 }
 
+static void emit_lfp_enter(u8 sub_op, u8 opnd) {
+    emit_lda_lfp();
+    cb_emit8(M6502_PHA);
+    cb_emit8(M6502_SEC);
+    cb_emit8_8(sub_op, opnd);
+    emit_sta_lfp();
+}
+
+static void emit_bfp_lazy_init(void) {
+    size_t bfp_init_skip;
+    /* Lazy-init bfp = m6502_ram_top if bfp+1 == 0 */
+    emit_lda_bfp(1);
+    bfp_init_skip = emit_br_fwd8(M6502_BNE);
+    cb_emit8_8(M6502_LDA_IMM, (u8)(m6502_ram_top & 0xFF));
+    emit_sta_bfp(0);
+    cb_emit8_8(M6502_LDA_IMM, (u8)(m6502_ram_top >> 8));
+    emit_sta_bfp(1);
+    patch_br8_here(bfp_init_skip);
+}
+
+static void emit_bfp_enter(u8 sub_op, u8 lo_opnd, u8 hi_opnd) {
+    emit_bfp_lazy_init();
+    emit_lda_bfp(0);
+    cb_emit8(M6502_PHA);
+    emit_lda_bfp(1);
+    cb_emit8(M6502_PHA);
+    cb_emit8(M6502_SEC);
+    emit_lda_bfp(0);
+    cb_emit8_8(sub_op, lo_opnd);
+    emit_sta_bfp(0);
+    emit_lda_bfp(1);
+    cb_emit8_8(sub_op, hi_opnd);
+    emit_sta_bfp(1);
+}
+
+static void emit_bfp_leave(void) {
+    cb_emit8(M6502_PLA);
+    emit_sta_bfp(1);
+    cb_emit8(M6502_PLA);
+    emit_sta_bfp(0);
+}
+
 static void ensure_icall(void) {
     size_t skip;
     if (icall_addr != 0)
@@ -306,35 +348,13 @@ static void m6502_fn_begin(const char *name, int param_cnt, const LocalVar *loca
     } else {
         if (m6502_frame_bytes > 0) {
             /* Save caller's lfp and allocate m6502_frame_bytes downward */
-            emit_lda_lfp();
-            cb_emit8(M6502_PHA);
-            cb_emit8(M6502_SEC);
-            cb_emit8_8(M6502_SBC_IMM, (u8)m6502_frame_bytes);
-            emit_sta_lfp();
+            emit_lfp_enter(M6502_SBC_IMM, (u8)m6502_frame_bytes);
             cb_emit8(M6502_TAY); /* Y = new lfp */
         }
         if (m6502_big_bytes > 0) {
-            size_t bfp_init_skip;
-            /* Lazy-init bfp = m6502_ram_top if bfp+1 == 0 */
-            emit_lda_bfp(1);
-            bfp_init_skip = emit_br_fwd8(M6502_BNE);
-            cb_emit8_8(M6502_LDA_IMM, (u8)(m6502_ram_top & 0xFF));
-            emit_sta_bfp(0);
-            cb_emit8_8(M6502_LDA_IMM, (u8)(m6502_ram_top >> 8));
-            emit_sta_bfp(1);
-            patch_br8_here(bfp_init_skip);
             /* Save caller's bfp and allocate m6502_big_bytes downward */
-            emit_lda_bfp(0);
-            cb_emit8(M6502_PHA);
-            emit_lda_bfp(1);
-            cb_emit8(M6502_PHA);
-            cb_emit8(M6502_SEC);
-            emit_lda_bfp(0);
-            cb_emit8_8(M6502_SBC_IMM, (u8)(m6502_big_bytes & 0xFF));
-            emit_sta_bfp(0);
-            emit_lda_bfp(1);
-            cb_emit8_8(M6502_SBC_IMM, (u8)(m6502_big_bytes >> 8));
-            emit_sta_bfp(1);
+            emit_bfp_enter(M6502_SBC_IMM, (u8)(m6502_big_bytes & 0xFF),
+                           (u8)(m6502_big_bytes >> 8));
         }
     }
 
@@ -385,10 +405,7 @@ static void m6502_fn_end(const FnSig *sig, const LocalVar *locals, int total_loc
 
     if (!m6502_static_frame) {
         if (m6502_big_bytes > 0) {
-            cb_emit8(M6502_PLA);
-            emit_sta_bfp(1);
-            cb_emit8(M6502_PLA);
-            emit_sta_bfp(0);
+            emit_bfp_leave();
         }
         if (m6502_frame_bytes > 0) {
             cb_emit8(M6502_PLA);
@@ -1556,7 +1573,8 @@ static void m6502_op(IrOp op) {
         m6502_mem_imm(op, 0);
         break;
     case OP_BCOPY: {
-        u16 skip_pages, page_loop, byte_loop, skip_tail, tail_loop;
+        size_t skip_pages, skip_tail;
+        u16 page_loop, byte_loop, tail_loop;
         m6502_lda_stk(2);
         cb_emit8_8(M6502_STA_ZP, zp_scratch);
         m6502_lda_stk(3);
@@ -1566,42 +1584,37 @@ static void m6502_op(IrOp op) {
         m6502_lda_stk(5);
         cb_emit8_8(M6502_STA_ZP, (u8)(zp_scratch + 3));
         m6502_lda_stk(0);
-        cb_emit8(0x48); /* PHA len_lo */
+        cb_emit8(M6502_PHA); /* len_lo */
         m6502_lda_stk(1);
-        cb_emit8(0x48); /* PHA len_hi */
-        for (skip_pages = 0; skip_pages < 6; skip_pages++)
-            cb_emit8(M6502_INX);
+        cb_emit8(M6502_PHA); /* len_hi */
+        emit_inx_n(6);
         cb_emit8_8(M6502_LDY_IMM, 0x00);
-        cb_emit8(0x68); /* PLA len_hi */
-        cb_emit8(M6502_BEQ);
-        skip_pages = cb_pc();
-        cb_emit8(0x00);
-        page_loop = cb_pc();
-        cb_emit8(0x48); /* PHA */
-        byte_loop = cb_pc();
-        cb_emit8_8(0xB1, zp_scratch);           /* LDA (zp0),Y */
-        cb_emit8_8(0x91, (u8)(zp_scratch + 2)); /* STA (zp2),Y */
+        cb_emit8(M6502_PLA); /* len_hi */
+        skip_pages = emit_br_fwd8(M6502_BEQ);
+        page_loop = cb_cur_addr();
+        cb_emit8(M6502_PHA);
+        byte_loop = cb_cur_addr();
+        cb_emit8_8(M6502_LDA_INDY, zp_scratch);
+        cb_emit8_8(M6502_STA_INDY, (u8)(zp_scratch + 2));
         cb_emit8(M6502_INY);
-        cb_emit8_8(M6502_BNE, (u8)(byte_loop - (cb_pc() + 2)));
-        cb_emit8_8(0xE6, (u8)(zp_scratch + 1)); /* INC zp1 */
-        cb_emit8_8(0xE6, (u8)(zp_scratch + 3)); /* INC zp3 */
-        cb_emit8(0x68);                         /* PLA */
+        emit_br_back8(M6502_BNE, byte_loop);
+        cb_emit8_8(M6502_INC_ZP, (u8)(zp_scratch + 1));
+        cb_emit8_8(M6502_INC_ZP, (u8)(zp_scratch + 3));
+        cb_emit8(M6502_PLA);
         cb_emit8(M6502_SEC);
-        cb_emit8_8(0xE9, 0x01); /* SBC #1 */
-        cb_emit8_8(M6502_BNE, (u8)(page_loop - (cb_pc() + 2)));
-        cb_patch_locally8(skip_pages, (u8)(cb_pc() - (skip_pages + 1)));
-        cb_emit8(0x68); /* PLA len_lo */
-        cb_emit8(M6502_BEQ);
-        skip_tail = cb_pc();
-        cb_emit8(0x00);
-        cb_emit8(0xA8); /* TAY */
-        tail_loop = cb_pc();
+        cb_emit8_8(M6502_SBC_IMM, 0x01);
+        emit_br_back8(M6502_BNE, page_loop);
+        patch_br8_here(skip_pages);
+        cb_emit8(M6502_PLA); /* len_lo */
+        skip_tail = emit_br_fwd8(M6502_BEQ);
+        cb_emit8(M6502_TAY);
+        tail_loop = cb_cur_addr();
         cb_emit8(M6502_DEY);
-        cb_emit8_8(0xB1, zp_scratch);           /* LDA (zp0),Y */
-        cb_emit8_8(0x91, (u8)(zp_scratch + 2)); /* STA (zp2),Y */
-        cb_emit8(0x98);                         /* TYA */
-        cb_emit8_8(M6502_BNE, (u8)(tail_loop - (cb_pc() + 2)));
-        cb_patch_locally8(skip_tail, (u8)(cb_pc() - (skip_tail + 1)));
+        cb_emit8_8(M6502_LDA_INDY, zp_scratch);
+        cb_emit8_8(M6502_STA_INDY, (u8)(zp_scratch + 2));
+        cb_emit8(M6502_TYA);
+        emit_br_back8(M6502_BNE, tail_loop);
+        patch_br8_here(skip_tail);
         break;
     }
     case OP_INV32: {
@@ -2236,14 +2249,14 @@ static void m6502_bc_local_op(LocalOp op, int slot, StackType type) {
     }
     if (m6502_static_frame) {
         u16 data_off = (u16)(m6502_static_base + off);
+        u8 bc;
         if (op == LOCAL_ADDR)
-            cb_emit8(BC_PUSH_W);
+            bc = BC_PUSH_W;
         else if (op == LOCAL_GET)
-            cb_emit8(sz == 4 ? BC_STATIC_GET32 : BC_STATIC_GET);
+            bc = sz == 4 ? BC_STATIC_GET32 : BC_STATIC_GET;
         else
-            cb_emit8(sz == 4 ? BC_STATIC_SET32 : BC_STATIC_SET);
-        cb_add_data_reloc(cb_pc(), data_off);
-        cb_emit16(0x0000);
+            bc = sz == 4 ? BC_STATIC_SET32 : BC_STATIC_SET;
+        emit_data_abs(bc, data_off);
     } else if (m6502_local_is_big.data[slot]) {
         cb_emit8_16(BC_LOCAL_ADDR_BIG, off);
     } else {
@@ -2366,79 +2379,27 @@ static void ensure_6502_vm(void) {
     handlers[BC_ENTER] = cb_cur_addr();
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8_8(M6502_STA_ZP, tmp_lo);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), lfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8(M6502_PHA);
-    cb_emit8(M6502_SEC);
-    cb_emit8_8(M6502_SBC_ZP, tmp_lo);
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), lfp_data_off);
-    cb_emit16(0x0000);
+    emit_lfp_enter(M6502_SBC_ZP, tmp_lo);
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
     /* BC_LEAVE */
     handlers[BC_LEAVE] = cb_cur_addr();
     cb_emit8(M6502_PLA);
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), lfp_data_off);
-    cb_emit16(0x0000);
+    emit_sta_lfp();
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
     /* BC_ENTER_BIG (u16 big_bytes) */
     handlers[BC_ENTER_BIG] = cb_cur_addr();
-    ensure_big_alloc();
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8_8(M6502_STA_ZP, tmp_lo);
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8_8(M6502_STA_ZP, tmp_hi);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
-    cb_emit8_8(M6502_BNE, 10);
-    cb_emit8_8(M6502_LDA_IMM, (u8)(m6502_ram_top & 0xFF));
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), bfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8_8(M6502_LDA_IMM, (u8)(m6502_ram_top >> 8));
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), bfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8(M6502_PHA);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
-    cb_emit8(M6502_PHA);
-    cb_emit8(M6502_SEC);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), bfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8_8(M6502_SBC_ZP, tmp_lo);
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), bfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
-    cb_emit8_8(M6502_SBC_ZP, tmp_hi);
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
+    emit_bfp_enter(M6502_SBC_ZP, tmp_lo, tmp_hi);
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
     /* BC_LEAVE_BIG */
     handlers[BC_LEAVE_BIG] = cb_cur_addr();
-    cb_emit8(M6502_PLA);
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
-    cb_emit8(M6502_PLA);
-    cb_emit8(M6502_STA_ABS);
-    cb_add_data_reloc(cb_pc(), bfp_data_off);
-    cb_emit16(0x0000);
+    emit_bfp_leave();
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
     /* BC_LOCAL_ADDR_BIG (u16 off) */
@@ -2447,18 +2408,13 @@ static void ensure_6502_vm(void) {
     cb_emit8_8(M6502_STA_ZP, tmp_lo);
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8_8(M6502_STA_ZP, tmp_hi);
-    cb_emit8(M6502_DEX);
-    cb_emit8(M6502_DEX);
+    emit_dex_n(2);
     cb_emit8(M6502_CLC);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), bfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8_8(0x65, tmp_lo); /* ADC tmp_lo */
+    emit_lda_bfp(0);
+    cb_emit8_8(M6502_ADC_ZP, tmp_lo);
     m6502_sta_stk(0);
-    cb_emit8(M6502_LDA_ABS);
-    cb_add_data_reloc(cb_pc(), (u16)(bfp_data_off + 1));
-    cb_emit16(0x0000);
-    cb_emit8_8(0x65, tmp_hi); /* ADC tmp_hi */
+    emit_lda_bfp(1);
+    cb_emit8_8(M6502_ADC_ZP, tmp_hi);
     m6502_sta_stk(1);
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
@@ -2516,16 +2472,24 @@ static void ensure_6502_vm(void) {
 
     /* BC_INC */
     handlers[BC_INC] = cb_cur_addr();
-    emit_stack_op(0xFE, 0); /* INC stk+0,X (or zp,X) */
-    cb_emit8_8(M6502_BNE, (stack_zp_base != 0) ? 2 : 3);
-    emit_stack_op(0xFE, 1); /* INC stk+1,X */
+    {
+        size_t skip;
+        emit_stack_op(0xFE, 0); /* INC stk+0,X (or zp,X) */
+        skip = emit_br_fwd8(M6502_BNE);
+        emit_stack_op(0xFE, 1); /* INC stk+1,X */
+        patch_br8_here(skip);
+    }
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
     /* BC_DEC */
     handlers[BC_DEC] = cb_cur_addr();
-    m6502_lda_stk(0);
-    cb_emit8_8(M6502_BNE, (stack_zp_base != 0) ? 2 : 3);
-    emit_stack_op(0xDE, 1); /* DEC stk+1,X */
+    {
+        size_t skip;
+        m6502_lda_stk(0);
+        skip = emit_br_fwd8(M6502_BNE);
+        emit_stack_op(0xDE, 1); /* DEC stk+1,X */
+        patch_br8_here(skip);
+    }
     emit_stack_op(0xDE, 0); /* DEC stk+0,X */
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
@@ -2537,10 +2501,10 @@ static void ensure_6502_vm(void) {
     cb_emit8_8(M6502_BPL, 0x02);
     cb_emit8_8(M6502_LDY_IMM, 0xFF);
     cb_emit8(M6502_CLC);
-    emit_stack_op(0x7D, 0); /* ADC stk+0,X */
+    emit_stack_op(M6502_ADC_ABSX, 0);
     m6502_sta_stk(0);
     cb_emit8(M6502_TYA);
-    emit_stack_op(0x7D, 1); /* ADC stk+1,X */
+    emit_stack_op(M6502_ADC_ABSX, 1);
     m6502_sta_stk(1);
     cb_emit8_16(M6502_JMP, vm_next_addr);
 
@@ -2592,13 +2556,10 @@ static void ensure_6502_vm(void) {
                 handlers[bc] = cb_cur_addr();
                 emit_vm_read_ip_a(ip_lo, ip_hi);
                 cb_emit8(M6502_CLC);
-                cb_emit8(M6502_ADC_ABS);
-                cb_add_data_reloc(cb_pc(), lfp_data_off);
-                cb_emit16(0x0000);
+                emit_data_abs(M6502_ADC_ABS, lfp_data_off);
                 cb_emit8(M6502_TAY);
                 if (!is_set) {
-                    for (b = 0; b < n; b++)
-                        cb_emit8(M6502_DEX);
+                    emit_dex_n(n);
                     for (b = 0; b < n; b++) {
                         m6502_lda_local(b);
                         m6502_sta_stk(b);
@@ -2608,8 +2569,7 @@ static void ensure_6502_vm(void) {
                         m6502_lda_stk(b);
                         m6502_sta_local(b);
                     }
-                    for (b = 0; b < n; b++)
-                        cb_emit8(M6502_INX);
+                    emit_inx_n(n);
                 }
                 cb_emit8_16(M6502_JMP, vm_next_addr);
             }
@@ -2620,11 +2580,8 @@ static void ensure_6502_vm(void) {
     handlers[BC_LOCAL_ADDR] = cb_cur_addr();
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8(M6502_CLC);
-    cb_emit8(M6502_ADC_ABS);
-    cb_add_data_reloc(cb_pc(), lfp_data_off);
-    cb_emit16(0x0000);
-    cb_emit8(M6502_DEX);
-    cb_emit8(M6502_DEX);
+    emit_data_abs(M6502_ADC_ABS, lfp_data_off);
+    emit_dex_n(2);
     cb_emit8(M6502_CLC);
     cb_emit8(M6502_ADC_IMM);
     {
@@ -2658,13 +2615,10 @@ static void ensure_6502_vm(void) {
     m6502_lda_stk(0);
     m6502_ora_stk(1);
     cb_emit8(M6502_PHP);
-    cb_emit8(M6502_INX);
-    cb_emit8(M6502_INX);
+    emit_inx_n(2);
     cb_emit8(M6502_PLP);
-    cb_emit8_8(M6502_BEQ, 0x00);
     {
-        u16 beq_pc = (u16)(cb_pc() - 1);
-        u16 skip_len;
+        size_t beq_pc = emit_br_fwd8(M6502_BEQ);
         /* Not zero: ip += 2 */
         cb_emit8(M6502_CLC);
         cb_emit8_8(M6502_LDA_ZP, ip_lo);
@@ -2673,8 +2627,7 @@ static void ensure_6502_vm(void) {
         cb_emit8_8(M6502_BCC, 0x02);
         cb_emit8_8(M6502_INC_ZP, ip_hi);
         cb_emit8_16(M6502_JMP, vm_next_addr);
-        skip_len = (u16)(cb_pc() - (beq_pc + 1));
-        cb_patch_locally8(beq_pc, (u8)skip_len);
+        patch_br8_here(beq_pc);
         cb_emit8_16(M6502_JMP, handlers[BC_JMP]);
     }
 
@@ -2856,21 +2809,21 @@ void be_6502_emit_zero_bss(u8 zp_lo, u8 zp_hi) {
     if ((bss_sz >> 8) > 0) {
         cb_emit8_8(M6502_LDX_IMM, (u8)(bss_sz >> 8));
         cb_emit8_8(M6502_LDY_IMM, 0x00);
-        loop_pc = (u16)cb_pc();
+        loop_pc = (u16)cb_cur_addr();
         cb_emit8_8(M6502_STA_INDY, zp_lo);
         cb_emit8(M6502_INY);
-        cb_emit8_8(M6502_BNE, (u8)(loop_pc - (cb_pc() + 2)));
+        emit_br_back8(M6502_BNE, loop_pc);
         cb_emit8_8(M6502_INC_ZP, zp_hi);
         cb_emit8(M6502_DEX);
-        cb_emit8_8(M6502_BNE, (u8)(loop_pc - (cb_pc() + 2)));
+        emit_br_back8(M6502_BNE, loop_pc);
     }
     if ((bss_sz & 0xFF) > 0) {
         cb_emit8_8(M6502_LDY_IMM, 0x00);
-        loop_pc = (u16)cb_pc();
+        loop_pc = (u16)cb_cur_addr();
         cb_emit8_8(M6502_STA_INDY, zp_lo);
         cb_emit8(M6502_INY);
-        cb_emit8_8(0xC0, (u8)(bss_sz & 0xFF)); /* CPY #imm */
-        cb_emit8_8(M6502_BNE, (u8)(loop_pc - (cb_pc() + 2)));
+        cb_emit8_8(M6502_CPY_IMM, (u8)(bss_sz & 0xFF));
+        emit_br_back8(M6502_BNE, loop_pc);
     }
 }
 
