@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-m68k test-amiga test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs clean
+.PHONY: all test test-codebuf test-reg-lower test-m68k test-amiga test-amiga-emu test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -365,13 +365,21 @@ test-m68k: $(TARGET) tests/test_*.ir4
 		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
-test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4
+test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/hello_amiga examples/hello.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/fnptr_amiga tests/test_fnptr.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/float_amiga tests/test_float.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/stdio_amiga tests/test_stdio.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/terminal_amiga tests/test_terminal.ir4
-	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga
+	./$(TARGET) -t amiga -o $(BUILD)/system_amiga tests/test_system.ir4
+	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga
+
+test-amiga-emu: test-amiga
+	@if command -v fs-uae >/dev/null 2>&1; then \
+		python3 tools/m68k/run_amiga.py; \
+	else \
+		echo "fs-uae not found; skipping Amiga runtime tests"; \
+	fi
 
 rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
 	python3 tools/sync_asm.py --force $(ASM_IR4_FILES)

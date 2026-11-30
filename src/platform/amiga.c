@@ -18,6 +18,7 @@ static int write_be32(FILE *fp, u32 v) {
 static void amiga_begin(size_t base) {
     (void)base;
     be_m68k_set_hunk(1);
+    (void)cb_alloc_data(12, 4); /* 0: arg_len, 4: arg_ptr, 8: saved_sp */
     /* Placeholder JMP abs32; patched by amiga_end() */
     cb_add_code_reloc32(2, 0);
     cb_emit_be16(0x4EF9U);
@@ -42,6 +43,27 @@ static void amiga_end(int main_idx) {
     cb_add_code_reloc32(db_patch_off + 2, 1);
     cb_emit_be16(0x2A7CU);
     cb_emit_be32(0);
+
+    /* Capture AmigaDOS CLI D0 (arg_len), A0 (arg_ptr), and entry A7 (saved_sp) */
+    cb_emit_be16(0x2A80U); /* MOVE.L D0, (A5) */
+    cb_emit_be16(0x2B48U); /* MOVE.L A0, 4(A5) */
+    cb_emit_be16(0x0004U);
+    cb_emit_be16(0x2B4FU); /* MOVE.L A7, 8(A5) */
+    cb_emit_be16(0x0008U);
+
+    {
+        int idx = ir4_find_fn("__ami_get_a5");
+        if (idx >= 0 && ir4_fn_addr(idx) > 0) {
+            size_t addr = ir4_fn_addr(idx);
+            cb_patch_globally_be32(addr, 0x204D4E75U); /* MOVEA.L A5, A0; RTS */
+        }
+        idx = ir4_find_fn("__ami_exit_stub");
+        if (idx >= 0 && ir4_fn_addr(idx) > 0) {
+            size_t addr = ir4_fn_addr(idx);
+            cb_patch_globally_be32(addr, 0x2E6D0008U); /* MOVEA.L 8(A5), A7 */
+            cb_patch_globally_be16(addr + 4, 0x4E75U); /* RTS */
+        }
+    }
 
     /* JSR main */
     jsr_off = cb_pc();
