@@ -2434,8 +2434,7 @@ static void compile_data(void) {
         } else if (strcmp(tok, ":i32") == 0) {
             if (!has_pending)
                 ir4_die("expected integer before ':i32'");
-            cb_emit_data_u16((u16)((u32)pending & 0xFFFFU));
-            cb_emit_data_u16((u16)(((u32)pending >> 16) & 0xFFFFU));
+            cb_emit_data_u32((u32)pending);
             has_pending = 0;
         } else if (strcmp(tok, ":i") == 0) {
             if (!has_pending)

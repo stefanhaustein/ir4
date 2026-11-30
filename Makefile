@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web agon x16gs clean
+.PHONY: all test test-codebuf test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-web agon x16gs clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -127,8 +127,13 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t c64   -o $(BUILD)/sprite_c64.prg     tests/test_sprite.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/sprite_x16.prg     tests/test_sprite.ir4
 	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/sprite_arm64.bin   --run tests/test_sprite.ir4)
+	$(MAKE) test-codebuf
 	$(MAKE) test-err
 	$(MAKE) test-examples
+
+test-codebuf: $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_codebuf.c
+	$(CC) $(CFLAGS) tests/test_codebuf.c $(BUILD)/codebuf.o $(BUILD)/collections.o -o $(BUILD)/test_codebuf
+	./$(BUILD)/test_codebuf
 
 test-examples: $(TARGET)
 	@for f in examples/*.ir4; do \

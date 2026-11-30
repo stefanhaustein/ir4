@@ -134,7 +134,8 @@ const Backend be_arm64 = {"arm64",
                           a64_patch_fn,
                           NULL,
                           NULL,
-                          NULL};
+                          NULL,
+                          false};
 
 /* --- Register-Stack Backend (reg_be_arm64) --- */
 static const u8 a64_stk_regs[12] = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13};

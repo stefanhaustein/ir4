@@ -284,6 +284,7 @@ typedef struct {
     void (*icall)(void);
     size_t (*stack_data_off)(void);
     void (*peep_fence)(void);
+    Bool big_endian;
 } Backend;
 
 /* Maximum number of return values in a function or indirect call signature. */

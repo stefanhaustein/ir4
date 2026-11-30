@@ -2650,4 +2650,5 @@ const Backend be_ez80 = {"ez80",
                          ez_patch_fn,
                          ez_icall,
                          ez_stack_data_off,
-                         ez_peep_fence};
+                         ez_peep_fence,
+                         false};

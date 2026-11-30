@@ -1979,4 +1979,5 @@ const Backend be_z80 = {"z80",
                         z80_patch_fn,
                         z80_icall,
                         NULL,
-                        z80_peep_barrier};
+                        z80_peep_barrier,
+                        false};

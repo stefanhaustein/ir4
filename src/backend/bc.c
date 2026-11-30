@@ -751,7 +751,8 @@ const Backend be_bc = {"bc",
                        bc_patch_fn,
                        bc_icall,
                        bc_stack_data_off,
-                       NULL};
+                       NULL,
+                       false};
 
 const Backend be_bc32 = {"bc32",
                          4,
@@ -792,4 +793,5 @@ const Backend be_bc32 = {"bc32",
                          bc32_patch_fn,
                          bc_icall,
                          bc_stack_data_off,
-                         NULL};
+                         NULL,
+                         false};

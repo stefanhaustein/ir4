@@ -9,7 +9,7 @@
 
 #include "ir4.h"
 
-void cb_reset(size_t base);
+void cb_reset(size_t base, Bool big_endian);
 void cb_set_spill_file(FILE *fp);
 void cb_cleanup(void);
 size_t cb_pc(void);
@@ -23,6 +23,8 @@ void cb_emit8(u8 b);
 void cb_emit16(u16 w);
 void cb_emit24(u32 w);
 void cb_emit32(u32 w);
+void cb_emit_be16(u16 w);
+void cb_emit_be32(u32 w);
 void cb_emit8_8(u8 a, u8 b);
 void cb_emit8_16(u8 a, u16 w);
 void cb_emit8_8_8(u8 a, u8 b, u8 c);
@@ -47,14 +49,21 @@ void cb_patch_globally8(size_t patch_offset, u8 val);
 void cb_patch_globally16(size_t patch_offset, u16 target_addr);
 void cb_patch_globally24(size_t patch_offset, u32 target_addr);
 void cb_patch_globally32(size_t patch_offset, u32 val);
+void cb_patch_locally_be16(size_t patch_offset, u16 target_addr);
+void cb_patch_locally_be32(size_t patch_offset, u32 val);
+void cb_patch_globally_be16(size_t patch_offset, u16 target_addr);
+void cb_patch_globally_be32(size_t patch_offset, u32 val);
 void cb_put_le16(u8 *p, u16 v);
 void cb_put_le32(u8 *p, u32 v);
+void cb_put_be16(u8 *p, u16 v);
+void cb_put_be32(u8 *p, u32 v);
 Bool cb_write_raw(FILE *fp, Bool include_data);
 
 size_t cb_alloc_data(size_t size, u8 align);
 size_t cb_data_size(void);
 void cb_emit_data_u8(u8 b);
 void cb_emit_data_u16(u16 w);
+void cb_emit_data_u32(u32 w);
 void cb_emit_data_word(i32 val, u8 word_bytes);
 const u8 *cb_init_data(void);
 size_t cb_init_data_size(void);

@@ -2991,4 +2991,5 @@ const Backend be_65816 = {"65816",
                          m816_patch_fn,
                          m816_icall,
                          m816_stack_data_off,
-                         m816_peep_fence};
+                         m816_peep_fence,
+                         false};

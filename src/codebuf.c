@@ -32,6 +32,7 @@ static size_t flushed_len = 0;
 static size_t flush_watermark = 0;
 static FILE *spill_fp = NULL;
 static size_t base_addr = 0x0100; /* Default: CP/M .COM load address */
+static Bool target_big_endian = false;
 static ByteVec data_buf;
 static size_t data_init_size = 0;
 static DataRelocVec relocs;
@@ -55,11 +56,12 @@ void cb_set_spill_file(FILE *fp) {
     spill_fp = fp;
 }
 
-void cb_reset(size_t base) {
+void cb_reset(size_t base, Bool big_endian) {
     BankDesc *b0;
     cb_cleanup();
     code_buf.len = 0;
     base_addr = base;
+    target_big_endian = big_endian;
     data_buf.len = 0;
     data_init_size = 0;
     relocs.len = 0;
@@ -191,6 +193,18 @@ void cb_emit32(u32 w) {
     cb_put_le32(p, w);
 }
 
+void cb_emit_be16(u16 w) {
+    u8 *p;
+    CB_RESERVE(p, 2);
+    cb_put_be16(p, w);
+}
+
+void cb_emit_be32(u32 w) {
+    u8 *p;
+    CB_RESERVE(p, 4);
+    cb_put_be32(p, w);
+}
+
 void cb_emit8_8(u8 a, u8 b) {
     u8 *p;
     CB_RESERVE(p, 2);
@@ -292,6 +306,18 @@ void cb_patch_globally32(size_t patch_offset, u32 val) {
     patch_global_bytes(patch_offset, b, 4);
 }
 
+void cb_patch_globally_be16(size_t patch_offset, u16 target_addr) {
+    u8 b[2];
+    cb_put_be16(b, target_addr);
+    patch_global_bytes(patch_offset, b, 2);
+}
+
+void cb_patch_globally_be32(size_t patch_offset, u32 val) {
+    u8 b[4];
+    cb_put_be32(b, val);
+    patch_global_bytes(patch_offset, b, 4);
+}
+
 void cb_patch_locally8(size_t patch_offset, u8 val) {
     size_t min_off = flushed_len + flush_watermark;
     if (patch_offset < min_off || patch_offset - flushed_len >= code_buf.len) {
@@ -328,6 +354,26 @@ void cb_patch_locally32(size_t patch_offset, u32 val) {
     cb_patch_locally16(patch_offset + 2, (u16)((val >> 16) & 0xFFFFU));
 }
 
+void cb_patch_locally_be16(size_t patch_offset, u16 target_addr) {
+    size_t loc;
+    size_t min_off = flushed_len + flush_watermark;
+    if (patch_offset < min_off || patch_offset - flushed_len + 1 >= code_buf.len) {
+        ir4_die("local patch offset out of bounds");
+    }
+    loc = patch_offset - flushed_len;
+    cb_put_be16(&code_buf.data[loc], target_addr);
+}
+
+void cb_patch_locally_be32(size_t patch_offset, u32 val) {
+    size_t loc;
+    size_t min_off = flushed_len + flush_watermark;
+    if (patch_offset < min_off || patch_offset - flushed_len + 3 >= code_buf.len) {
+        ir4_die("local patch offset out of bounds");
+    }
+    loc = patch_offset - flushed_len;
+    cb_put_be32(&code_buf.data[loc], val);
+}
+
 void cb_put_le16(u8 *p, u16 v) {
     p[0] = (u8)(v & 0xFFU);
     p[1] = (u8)((v >> 8) & 0xFFU);
@@ -338,6 +384,18 @@ void cb_put_le32(u8 *p, u32 v) {
     p[1] = (u8)((v >> 8) & 0xFFUL);
     p[2] = (u8)((v >> 16) & 0xFFUL);
     p[3] = (u8)((v >> 24) & 0xFFUL);
+}
+
+void cb_put_be16(u8 *p, u16 v) {
+    p[0] = (u8)((v >> 8) & 0xFFU);
+    p[1] = (u8)(v & 0xFFU);
+}
+
+void cb_put_be32(u8 *p, u32 v) {
+    p[0] = (u8)((v >> 24) & 0xFFUL);
+    p[1] = (u8)((v >> 16) & 0xFFUL);
+    p[2] = (u8)((v >> 8) & 0xFFUL);
+    p[3] = (u8)(v & 0xFFUL);
 }
 
 Bool cb_write_raw(FILE *fp, Bool include_data) {
@@ -387,20 +445,49 @@ void cb_emit_data_u8(u8 b) {
 }
 
 void cb_emit_data_u16(u16 w) {
-    cb_emit_data_u8((u8)(w & 0xFF));
-    cb_emit_data_u8((u8)((w >> 8) & 0xFF));
+    if (target_big_endian) {
+        cb_emit_data_u8((u8)((w >> 8) & 0xFFU));
+        cb_emit_data_u8((u8)(w & 0xFFU));
+    } else {
+        cb_emit_data_u8((u8)(w & 0xFFU));
+        cb_emit_data_u8((u8)((w >> 8) & 0xFFU));
+    }
+}
+
+void cb_emit_data_u32(u32 w) {
+    if (target_big_endian) {
+        cb_emit_data_u8((u8)((w >> 24) & 0xFFUL));
+        cb_emit_data_u8((u8)((w >> 16) & 0xFFUL));
+        cb_emit_data_u8((u8)((w >> 8) & 0xFFUL));
+        cb_emit_data_u8((u8)(w & 0xFFUL));
+    } else {
+        cb_emit_data_u8((u8)(w & 0xFFUL));
+        cb_emit_data_u8((u8)((w >> 8) & 0xFFUL));
+        cb_emit_data_u8((u8)((w >> 16) & 0xFFUL));
+        cb_emit_data_u8((u8)((w >> 24) & 0xFFUL));
+    }
 }
 
 void cb_emit_data_word(i32 val, u8 word_bytes) {
     u32 lo = (u32)val;
     u8 fill = (val < 0) ? 0xFF : 0x00;
     u8 i;
-    for (i = 0; i < word_bytes && i < 4; i++) {
-        cb_emit_data_u8((u8)(lo & 0xFF));
-        lo >>= 8;
-    }
-    for (; i < word_bytes; i++) {
-        cb_emit_data_u8(fill);
+    if (target_big_endian) {
+        u8 n = (word_bytes < 4) ? word_bytes : 4;
+        for (i = 4; i < word_bytes; i++) {
+            cb_emit_data_u8(fill);
+        }
+        for (i = 0; i < n; i++) {
+            cb_emit_data_u8((u8)((lo >> ((n - 1 - i) * 8)) & 0xFF));
+        }
+    } else {
+        for (i = 0; i < word_bytes && i < 4; i++) {
+            cb_emit_data_u8((u8)(lo & 0xFF));
+            lo >>= 8;
+        }
+        for (; i < word_bytes; i++) {
+            cb_emit_data_u8(fill);
+        }
     }
 }
 
@@ -462,10 +549,18 @@ void cb_patch_data_init_relocs_base(u32 code_base, u32 data_base) {
                          ? ((size_t)code_base + data_init_relocs.data[i].target_val)
                          : ((size_t)data_base + data_init_relocs.data[i].target_val);
         size_t off = data_init_relocs.data[i].patch_data_off;
+        u8 n = data_init_relocs.data[i].addr_bytes;
         u8 b;
-        for (b = 0; b < data_init_relocs.data[i].addr_bytes; b++) {
-            data_buf.data[off + b] = (u8)(val & 0xFF);
-            val >>= 8;
+        if (target_big_endian) {
+            for (b = 0; b < n; b++) {
+                data_buf.data[off + n - 1 - b] = (u8)(val & 0xFF);
+                val >>= 8;
+            }
+        } else {
+            for (b = 0; b < n; b++) {
+                data_buf.data[off + b] = (u8)(val & 0xFF);
+                val >>= 8;
+            }
         }
     }
 }
@@ -482,11 +577,17 @@ void cb_patch_data_relocs(size_t data_base) {
         } else if (relocs.data[i].width == 1) {
             cb_patch_globally8(relocs.data[i].off1, (u8)((addr >> 16) & 0xFF));
         } else if (relocs.data[i].width == 4) {
-            cb_patch_globally32(relocs.data[i].off1, (u32)addr);
+            if (target_big_endian)
+                cb_patch_globally_be32(relocs.data[i].off1, (u32)addr);
+            else
+                cb_patch_globally32(relocs.data[i].off1, (u32)addr);
         } else if (relocs.data[i].width == 3) {
             cb_patch_globally24(relocs.data[i].off1, (u32)addr);
         } else {
-            cb_patch_globally16(relocs.data[i].off1, (u16)addr);
+            if (target_big_endian)
+                cb_patch_globally_be16(relocs.data[i].off1, (u16)addr);
+            else
+                cb_patch_globally16(relocs.data[i].off1, (u16)addr);
         }
     }
     cb_patch_data_init_relocs_base(0, (u32)data_base);

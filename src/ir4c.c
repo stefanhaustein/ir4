@@ -361,7 +361,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    cb_reset(base);
+    cb_reset(base, be->big_endian);
     if (!(plat && plat->write)) {
         out_fp = fopen(out_path, "w+b");
         if (!out_fp) {
