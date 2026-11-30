@@ -365,11 +365,13 @@ test-m68k: $(TARGET) tests/test_*.ir4
 		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
-test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4
+test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/hello_amiga examples/hello.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/fnptr_amiga tests/test_fnptr.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/float_amiga tests/test_float.ir4
-	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga
+	./$(TARGET) -t amiga -o $(BUILD)/stdio_amiga tests/test_stdio.ir4
+	./$(TARGET) -t amiga -o $(BUILD)/terminal_amiga tests/test_terminal.ir4
+	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga
 
 rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
 	python3 tools/sync_asm.py --force $(ASM_IR4_FILES)

@@ -1,11 +1,14 @@
 \ AmigaOS dos.library stdio for IR4th
 
-extern __ami_openlib  0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
-extern __ami_closelib 0xFE62 ( A6 :a A1 :a )
-extern __ami_output   0xFFC4 ( A6 :a -> D0 :a )
-extern __ami_input    0xFFCA ( A6 :a -> D0 :a )
-extern __ami_write    0xFFD0 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
-extern __ami_read     0xFFD6 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_openlib       0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
+extern __ami_closelib      0xFE62 ( A6 :a A1 :a )
+extern __ami_output        0xFFC4 ( A6 :a -> D0 :a )
+extern __ami_input         0xFFCA ( A6 :a -> D0 :a )
+extern __ami_write         0xFFD0 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_read          0xFFD6 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_waitchar      0xFF34 ( A6 :a D1 :i D2 :i -> D0 :i )
+extern __ami_isinteractive 0xFF28 ( A6 :a D1 :i -> D0 :i )
+extern __ami_setmode       0xFE56 ( A6 :a D1 :i D2 :i -> D0 :i )
 
 data __ami_dos_name
   "dos.library" 0 :i8
@@ -13,6 +16,10 @@ end
 
 var __ami_dos_base :a
 var __ami_ch_buf :i
+var __ami_raw_in :i
+var __ami_q_buf :bytes 32
+var __ami_q_head :i
+var __ami_q_tail :i
 
 fn __ami_ensure_dos ( -> :a )
   __ami_dos_base 0 i>a a= if
@@ -21,8 +28,53 @@ fn __ami_ensure_dos ( -> :a )
   __ami_dos_base
 end
 
+fn __ami_ensure_raw ( -> :a )
+  var dos :a
+  var fh :a
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if 0 i>a return then
+  dos __ami_input -> fh
+  fh 0 i>a a= if 0 i>a return then
+  __ami_raw_in 0 = if
+    dos fh a>i __ami_isinteractive 0 = if 0 i>a return then
+    dos fh a>i 1 __ami_setmode drop
+    1 -> __ami_raw_in
+  then
+  fh
+end
+
+fn __ami_q_push ( c :i )
+  var next :i
+  __ami_q_tail 1 + 31 and -> next
+  next __ami_q_head <> if
+    c __ami_q_buf __ami_q_tail a+ i8!
+    next -> __ami_q_tail
+  then
+end
+
+fn __ami_q_pop ( -> :i )
+  var c :i
+  __ami_q_head __ami_q_tail = if 0 return then
+  __ami_q_buf __ami_q_head a+ u8@ -> c
+  __ami_q_head 1 + 31 and -> __ami_q_head
+  c
+end
+
+fn __ami_read_raw_timeout ( us :i -> :i )
+  var fh :a
+  __ami_ensure_raw -> fh
+  fh 0 i>a a= if -1 return then
+  __ami_dos_base fh a>i us __ami_waitchar 0 = if -1 return then
+  __ami_dos_base fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if -1 return then
+  & __ami_ch_buf u8@
+end
+
 cleanup
   __ami_dos_base 0 i>a a<> if
+    __ami_raw_in 0 <> if
+      __ami_dos_base dup __ami_input a>i 0 __ami_setmode drop
+      0 -> __ami_raw_in
+    then
     4 i>a a@ __ami_dos_base __ami_closelib
     0 i>a -> __ami_dos_base
   then
@@ -39,13 +91,22 @@ fn emit ( c :i )
   dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
 end
 
+fn inkey ( -> :i )
+  var c :i
+  __ami_q_pop -> c
+  c 0 <> if c return then
+  0 __ami_read_raw_timeout -> c
+  c 0 < if 0 return then
+  c
+end
+
 fn key ( -> :i )
-  var dos :a
+  var c :i
   var fh :a
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if -1 return then
-  dos __ami_input -> fh
-  fh 0 i>a a= if -1 return then
-  dos fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if -1 return then
+  __ami_q_pop -> c
+  c 0 <> if c return then
+  __ami_ensure_raw -> fh
+  fh 0 i>a a= if 0 return then
+  __ami_dos_base fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if 0 return then
   & __ami_ch_buf u8@
 end

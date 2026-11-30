@@ -1,0 +1,110 @@
+\ AmigaOS console.device terminal overrides for IR4th (CSI 0 q / CSI 6 n)
+
+require "stdio.ir4"
+
+var __ami_csi_p :bytes 16
+var __ami_csi_cnt :i
+var __ami_no_csi :i
+
+\ Query console.device with ESC [ <arg> <cmd>, parse CSI p0;p1;... <end_ch> into __ami_csi_p
+fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
+  var fh :a
+  var ch :i
+  var val :i
+  var have_dig :i
+  var i :i
+  __ami_no_csi 0 <> if 0 return then
+  0 -> __ami_csi_cnt
+  __ami_ensure_raw -> fh
+  fh 0 i>a a= if 0 return then
+  __ami_dos_base dup __ami_output a>i __ami_isinteractive 0 = if 0 return then
+
+  27 emit 91 emit arg_ch emit cmd_ch emit
+
+  var found :i
+  0 -> found
+  \ Wait for CSI introducer (0x9B or ESC '[') buffering any prior user keys
+  begin
+    found 0 =
+  while
+    50000 __ami_read_raw_timeout -> ch
+    ch 0 < if 1 -> __ami_no_csi 0 return then
+    ch 0x9B = if
+      1 -> found
+    else
+      ch 27 = if
+        50000 __ami_read_raw_timeout -> ch
+        ch 0 < if 27 __ami_q_push 0 return then
+        ch 91 = if 1 -> found else 27 __ami_q_push ch __ami_q_push then
+      else
+        ch __ami_q_push
+      then
+    then
+  repeat
+
+  \ Parse semicolon-separated decimal parameters until end_ch
+  0 -> val
+  0 -> have_dig
+  begin
+    50000 __ami_read_raw_timeout -> ch
+    ch 0 >=
+  while
+    ch 48 >= ch 57 <= and if
+      val 10 * ch 48 - + -> val
+      1 -> have_dig
+    else
+      ch 59 = ch end_ch = or if
+        have_dig if
+          __ami_csi_cnt 4 < if
+            val __ami_csi_p __ami_csi_cnt 4 * a+ !
+            1 +-> __ami_csi_cnt
+          then
+          0 -> val
+          0 -> have_dig
+        then
+        ch end_ch = if 1 return then
+      else
+        0 return
+      then
+    then
+  repeat
+  0
+end
+
+fn __ami_csi_param ( idx :i -> :i )
+  __ami_csi_p idx 4 * a+ @
+end
+
+fn termwidth ( -> :i )
+  48 113 114 __ami_csi_query if
+    __ami_csi_cnt 4 >= if 3 __ami_csi_param return then
+  then
+  80
+end
+
+fn termheight ( -> :i )
+  48 113 114 __ami_csi_query if
+    __ami_csi_cnt 4 >= if 2 __ami_csi_param return then
+  then
+  24
+end
+
+fn termx ( -> :i )
+  54 110 82 __ami_csi_query if
+    __ami_csi_cnt 2 >= if 1 __ami_csi_param 1 - return then
+  then
+  -1
+end
+
+fn termy ( -> :i )
+  54 110 82 __ami_csi_query if
+    __ami_csi_cnt 2 >= if 0 __ami_csi_param 1 - return then
+  then
+  -1
+end
+
+fn termcursor ( visible :i )
+  27 emit 91 emit
+  visible 0 = if 48 emit then
+  112 emit
+end
