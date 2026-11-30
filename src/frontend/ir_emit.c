@@ -665,7 +665,8 @@ void run_reachability_dce(void) {
         emit_ir(IR_FN_END, cw);
     }
 
-    if (main_idx >= 0 && (init_fns.len > 0 || cleanup_fns.len > 0)) {
+    if (main_idx >= 0 && fn_sigs.data[main_idx]->in_cnt == 0 &&
+        (init_fns.len > 0 || cleanup_fns.len > 0)) {
         size_t wrap_idx;
         FnSig *wsig;
         FnIR *ww;

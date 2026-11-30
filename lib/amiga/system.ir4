@@ -242,3 +242,7 @@ fn sysexit ( code :i )
   __cleanup
   code __ami_exit_stub
 end
+
+fn __heap_end ( -> :a )
+  __heap_start
+end

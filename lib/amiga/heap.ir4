@@ -1,0 +1,81 @@
+\ AmigaOS exec.library dynamic heap (AllocMem / FreeMem / AvailMem) for IR4th
+
+require "i32.ir4"
+
+extern __ami_allocmem 0xFF3A ( A6 :a D0 :i32 D1 :i32 -> D0 :a )
+extern __ami_freemem  0xFF2E ( A6 :a A1 :a D0 :i32 )
+extern __ami_availmem 0xFF28 ( A6 :a D1 :i32 -> D0 :i32 )
+
+var __ami_heap_head :a
+
+\ Unlink and free all blocks still tracked in __ami_heap_head
+fn heapreset ( )
+  var exec :a
+  var cur :a
+  var nxt :a
+  var sz :i32
+  4 i>a a@ -> exec
+  __ami_heap_head -> cur
+  0 i>a -> __ami_heap_head
+  begin cur 0 i>a a<> while
+    cur 8 a+ a@ -> nxt
+    cur i32@ -> sz
+    exec cur sz __ami_freemem
+    nxt -> cur
+  repeat
+end
+
+cleanup
+  heapreset
+end
+
+fn heaptail ( -> :i32 )
+  4 i>a a@ 0 i>i32 __ami_availmem
+end
+
+fn heapalloc ( bytes :i32 -> :a )
+  var exec :a
+  var need :i32
+  var blk :a
+  bytes 8 i>i32 i32< if 8 i>i32 -> bytes then
+  bytes 7 i>i32 i32+ -8 i>i32 i32and 16 i>i32 i32+ -> need
+  4 i>a a@ -> exec
+  exec need 0x10000 i>i32 __ami_allocmem -> blk
+  blk 0 i>a a= if 0 i>a return then
+  need blk i32!
+  0 i>a blk 4 a+ a!
+  __ami_heap_head blk 8 a+ a!
+  __ami_heap_head 0 i>a a<> if
+    blk __ami_heap_head 4 a+ a!
+  then
+  blk -> __ami_heap_head
+  blk 16 a+
+end
+
+fn heapfree ( p :a )
+  var blk :a
+  var prev :a
+  var nxt :a
+  var sz :i32
+  p 0 i>a a= if return then
+  p 16 a- -> blk
+  blk 4 a+ a@ -> prev
+  blk 8 a+ a@ -> nxt
+  prev 0 i>a a= if
+    nxt -> __ami_heap_head
+  else
+    nxt prev 8 a+ a!
+  then
+  nxt 0 i>a a<> if
+    prev nxt 4 a+ a!
+  then
+  blk i32@ -> sz
+  4 i>a a@ blk sz __ami_freemem
+end
+
+fn heapinfo ( -> :i32 :i32 )
+  var exec :a
+  4 i>a a@ -> exec
+  exec 0 i>i32 __ami_availmem
+  exec 0x20000 i>i32 __ami_availmem
+end
