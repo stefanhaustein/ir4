@@ -14,23 +14,29 @@ static StrBuf path_scratch;
 static const char *exe_dir = NULL;
 
 const char *path_join(const char *a, const char *b) {
+    size_t alen = strlen(a);
     sb_reset(&path_scratch);
     sb_append(&path_scratch, a);
-    sb_putc(&path_scratch, '/');
+    if (alen > 0 && a[alen - 1] != '/' && a[alen - 1] != ':')
+        sb_putc(&path_scratch, '/');
     sb_append(&path_scratch, b);
     return sb_intern(&path_scratch);
 }
 
 const char *path_resolve(const char *base_path, const char *rel) {
     const char *slash;
+    const char *colon;
     size_t dir_len = 0;
 
     while (rel[0] == '.' && rel[1] == '/') {
         rel += 2;
     }
 
-    if (rel[0] != '/' && base_path != NULL) {
+    if (rel[0] != '/' && strchr(rel, ':') == NULL && base_path != NULL) {
         slash = strrchr(base_path, '/');
+        colon = strrchr(base_path, ':');
+        if (colon != NULL && (slash == NULL || colon > slash))
+            slash = colon;
         if (slash != NULL) {
             dir_len = (size_t)(slash - base_path + 1);
         }

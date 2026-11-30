@@ -252,15 +252,19 @@ static int ir_spill_enabled = 1;
 void ir4_set_spill(int enable) {
     ir_spill_enabled = enable;
 }
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA)
+#ifdef IR4_HOST_AMIGA
+static const char *ir_spill_path = "RAM:ir4c_ir.tmp";
+#else
 static const char *ir_spill_path = "ir4c_ir.tmp";
+#endif
 #endif
 
 void fn_ir_cleanup(void) {
     if (ir_spill_fp) {
         fclose(ir_spill_fp);
         ir_spill_fp = NULL;
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA)
         remove(ir_spill_path);
 #endif
     }
@@ -309,7 +313,7 @@ static void fn_ir_spill(FnIR *w, const IrInstr *data, size_t len) {
         }
     }
     if (!ir_spill_fp) {
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA)
         ir_spill_fp = fopen(ir_spill_path, "w+b");
 #else
         ir_spill_fp = tmpfile();

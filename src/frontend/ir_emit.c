@@ -3,7 +3,7 @@
 #if IR4_TARGET_65816
 #include "backend/65816.h"
 #endif
-#if IR4_TARGET_ARM64 || IR4_TARGET_RV32
+#if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K
 #include "backend/reg_lower.h"
 #endif
 #include "codebuf.h"
