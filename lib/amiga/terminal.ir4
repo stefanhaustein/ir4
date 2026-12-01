@@ -1,10 +1,12 @@
-\ AmigaOS console.device terminal overrides for IR4th (CSI 0 q / CSI 6 n)
+\ AmigaOS console.device terminal overrides for IR4th (ACTION_DISK_INFO / CSI 6 n)
 
 require "stdio.ir4"
 
+extern __ami_dopkt 0xFF10 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+
 var __ami_csi_p :bytes 16
 var __ami_csi_cnt :i
-var __ami_no_csi :i
+var __ami_id_raw :bytes 48
 
 \ Query console.device with ESC [ <arg> <cmd>, parse CSI p0;p1;... <end_ch> into __ami_csi_p
 fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
@@ -12,14 +14,13 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
   var ch :i
   var val :i
   var have_dig :i
-  var i :i
-  __ami_no_csi 0 <> if 0 return then
   0 -> __ami_csi_cnt
   __ami_ensure_raw -> fh
   fh 0 i>a a= if 0 return then
   __ami_dos_base dup __ami_output a>i __ami_isinteractive 0 = if 0 return then
 
   27 emit 91 emit arg_ch emit cmd_ch emit
+  __ami_flush_out
 
   var found :i
   0 -> found
@@ -27,13 +28,13 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
   begin
     found 0 =
   while
-    50000 __ami_read_raw_timeout -> ch
-    ch 0 < if 1 -> __ami_no_csi 0 return then
+    200000 __ami_read_raw_timeout -> ch
+    ch 0 < if 0 return then
     ch 0x9B = if
       1 -> found
     else
       ch 27 = if
-        50000 __ami_read_raw_timeout -> ch
+        200000 __ami_read_raw_timeout -> ch
         ch 0 < if 27 __ami_q_push 0 return then
         ch 91 = if 1 -> found else 27 __ami_q_push ch __ami_q_push then
       else
@@ -46,14 +47,14 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
   0 -> val
   0 -> have_dig
   begin
-    50000 __ami_read_raw_timeout -> ch
+    200000 __ami_read_raw_timeout -> ch
     ch 0 >=
   while
     ch 48 >= ch 57 <= and if
       val 10 * ch 48 - + -> val
       1 -> have_dig
     else
-      ch 59 = ch end_ch = or if
+      ch 59 = ch 32 = or ch end_ch = or if
         have_dig if
           __ami_csi_cnt 4 < if
             val __ami_csi_p __ami_csi_cnt 4 * a+ !
@@ -75,36 +76,96 @@ fn __ami_csi_param ( idx :i -> :i )
   __ami_csi_p idx 4 * a+ @
 end
 
+\ Silently query console window (cols, rows, ok) via ACTION_DISK_INFO (25) -> Window struct
+fn __ami_win_size ( -> :i :i :i )
+  var dos :a
+  var fh :a
+  var port :i
+  var id :a
+  var win :a
+  var rp :a
+  var font :a
+  var fw :i
+  var fh_px :i
+  var cols :i
+  var rows :i
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if 0 0 0 return then
+  dos __ami_output -> fh
+  fh 0 i>a a= if 0 0 0 return then
+  dos fh a>i __ami_isinteractive 0 = if 0 0 0 return then
+  fh a>i 2 << i>a 8 a+ @ -> port
+  port 0 = if 0 0 0 return then
+  __ami_id_raw a>i 3 + -4 and i>a -> id
+  0 id 28 a+ !
+  dos port 25 id a>i 2 u>> __ami_dopkt 0 = if 0 0 0 return then
+  id 28 a+ @ i>a -> win
+  win 0 i>a a= if 0 0 0 return then
+  win 50 a+ @ i>a -> rp
+  rp 0 i>a a= if 0 0 0 return then
+  rp 52 a+ @ i>a -> font
+  font 0 i>a a= if 0 0 0 return then
+  font 24 a+ u16@ -> fw
+  font 20 a+ u16@ -> fh_px
+  fw 0 <= fh_px 0 <= or if 0 0 0 return then
+  win 8 a+ u16@ win 54 a+ u8@ - win 56 a+ u8@ - fw / -> cols
+  win 10 a+ u16@ win 55 a+ u8@ - win 57 a+ u8@ - fh_px / -> rows
+  cols 0 > rows 0 > and if cols rows 1 else 0 0 0 then
+end
+
 fn termwidth ( -> :i )
-  48 113 114 __ami_csi_query if
-    __ami_csi_cnt 4 >= if 3 __ami_csi_param return then
-  then
-  80
+  __ami_win_size if drop return then
+  drop drop
+  76
 end
 
 fn termheight ( -> :i )
-  48 113 114 __ami_csi_query if
-    __ami_csi_cnt 4 >= if 2 __ami_csi_param return then
-  then
-  24
+  __ami_win_size if swap drop return then
+  drop drop
+  22
 end
 
 fn termx ( -> :i )
   54 110 82 __ami_csi_query if
-    __ami_csi_cnt 2 >= if 1 __ami_csi_param 1 - return then
+    __ami_csi_cnt 2 >= if 1 __ami_csi_param return then
   then
   -1
 end
 
 fn termy ( -> :i )
   54 110 82 __ami_csi_query if
-    __ami_csi_cnt 2 >= if 0 __ami_csi_param 1 - return then
+    __ami_csi_cnt 2 >= if 0 __ami_csi_param return then
   then
   -1
 end
 
+\ AROS console.device does not support DEC/Amiga cursor-visibility CSI; keep as no-op
 fn termcursor ( visible :i )
+  visible drop
+end
+
+\ AmigaOS console.device clears screen and homes cursor on FF (12), and only supports SGR 30..37 / 40..47
+fn termclear ( )
+  12 emit
+end
+
+\ Map ANSI 0..15 color index to Amiga Workbench pen 0..3 (0=grey, 1=black, 2=white, 3=blue)
+fn __ami_ansi_to_pen ( c :i -> :i )
+  c 7 and -> c
+  c 0 = if 1 return then
+  c 7 = if 2 return then
+  c 3 = if 0 return then
+  3
+end
+
+fn termfg ( c :i )
   27 emit 91 emit
-  visible 0 = if 48 emit then
-  112 emit
+  30 c __ami_ansi_to_pen + typeu
+  109 emit
+end
+
+fn termbg ( c :i )
+  27 emit 91 emit
+  40 c __ami_ansi_to_pen + typeu
+  109 emit
 end

@@ -123,6 +123,11 @@ fn xinkey ( -> :i )
   inkey -> var c :i
   c 0 = if 0 return then
   c 20 = if 8 return then
+  c 145 = if 0x4800 return then  \ xkey_up
+  c 17 = if 0x5000 return then   \ xkey_down
+  c 157 = if 0x4B00 return then  \ xkey_left
+  c 29 = if 0x4D00 return then   \ xkey_right
+  c 19 = if 0x4700 return then   \ xkey_home
   getcharset 1 = if c return then
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then

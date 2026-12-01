@@ -20,6 +20,8 @@ var __ami_raw_in :i
 var __ami_q_buf :bytes 32
 var __ami_q_head :i
 var __ami_q_tail :i
+var __ami_out_buf :bytes 128
+var __ami_out_len :i
 
 fn __ami_ensure_dos ( -> :a )
   __ami_dos_base 0 i>a a= if
@@ -39,6 +41,10 @@ fn __ami_ensure_raw ( -> :a )
     dos fh a>i __ami_isinteractive 0 = if 0 i>a return then
     dos fh a>i 1 __ami_setmode drop
     1 -> __ami_raw_in
+    \ Drain any stale bytes buffered before entering RAW mode
+    begin dos fh a>i 0 __ami_waitchar 0 <> while
+      dos fh a>i & __ami_ch_buf a>i 1 __ami_read drop
+    repeat
   then
   fh
 end
@@ -60,8 +66,21 @@ fn __ami_q_pop ( -> :i )
   c
 end
 
+fn __ami_flush_out ( )
+  var dos :a
+  var fh :a
+  __ami_out_len 0 <= if return then
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if 0 -> __ami_out_len return then
+  dos __ami_output -> fh
+  fh 0 i>a a= if 0 -> __ami_out_len return then
+  dos fh a>i __ami_out_buf a>i __ami_out_len __ami_write drop
+  0 -> __ami_out_len
+end
+
 fn __ami_read_raw_timeout ( us :i -> :i )
   var fh :a
+  __ami_flush_out
   __ami_ensure_raw -> fh
   fh 0 i>a a= if -1 return then
   __ami_dos_base fh a>i us __ami_waitchar 0 = if -1 return then
@@ -70,6 +89,7 @@ fn __ami_read_raw_timeout ( us :i -> :i )
 end
 
 cleanup
+  __ami_flush_out
   __ami_dos_base 0 i>a a<> if
     __ami_raw_in 0 <> if
       __ami_dos_base dup __ami_input a>i 0 __ami_setmode drop
@@ -81,32 +101,115 @@ cleanup
 end
 
 fn emit ( c :i )
-  var dos :a
-  var fh :a
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if return then
-  dos __ami_output -> fh
-  fh 0 i>a a= if return then
-  c & __ami_ch_buf i8!
-  dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
+  \ Keep ESC sequences intact inside a single dos.library/Write packet
+  c 27 = __ami_out_len 112 >= and if
+    __ami_flush_out
+  then
+  c __ami_out_buf __ami_out_len a+ i8!
+  1 +-> __ami_out_len
+  __ami_out_len 128 >= c 10 = or if
+    __ami_flush_out
+  then
 end
 
 fn inkey ( -> :i )
   var c :i
+  __ami_flush_out
   __ami_q_pop -> c
   c 0 <> if c return then
-  0 __ami_read_raw_timeout -> c
+  100 __ami_read_raw_timeout -> c
   c 0 < if 0 return then
   c
 end
 
 fn key ( -> :i )
+  var dos :a
   var c :i
   var fh :a
+  __ami_flush_out
   __ami_q_pop -> c
   c 0 <> if c return then
-  __ami_ensure_raw -> fh
+  __ami_ensure_raw drop
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if 0 return then
+  dos __ami_input -> fh
   fh 0 i>a a= if 0 return then
-  __ami_dos_base fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if 0 return then
+  dos fh a>i __ami_isinteractive 0 <> if
+    begin dos fh a>i 100000 __ami_waitchar 0 = while repeat
+  then
+  dos fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if 0 return then
   & __ami_ch_buf u8@
+end
+
+fn __ami_csi_next ( blocking :i -> :i )
+  blocking if
+    key
+  else
+    20000 __ami_read_raw_timeout -> var c :i
+    c 0 < if 0 else c then
+  then
+end
+
+fn __ami_decode_csi ( blocking :i -> :i )
+  var c :i
+  var c2 :i
+  var param :i
+  0 -> param
+  blocking __ami_csi_next -> c
+  begin
+    c 48 >= c 57 <= and c 59 = or c 63 = or
+  while
+    c 48 >= c 57 <= and if
+      param 10 * c 48 - + -> param
+    else c 59 = if
+      0 -> param
+    then then
+    blocking __ami_csi_next -> c
+  repeat
+  c 65 = if 0x4800 return then   \ xkey_up
+  c 66 = if 0x5000 return then   \ xkey_down
+  c 67 = if 0x4D00 return then   \ xkey_right
+  c 68 = if 0x4B00 return then   \ xkey_left
+  c 72 = if 0x4700 return then   \ xkey_home
+  c 70 = if 0x4F00 return then   \ xkey_end
+  c 84 = if 0x4900 return then   \ xkey_pgup
+  c 83 = if 0x5100 return then   \ xkey_pgdn
+  c 32 = if
+    blocking __ami_csi_next -> c2
+    c2 64 = if 0x4700 return then \ xkey_home
+    c2 65 = if 0x4F00 return then \ xkey_end
+    0 return
+  then
+  c 126 = if
+    param 3 = if 0x5300 return then \ xkey_del
+    param 5 = if 0x4900 return then \ xkey_pgup
+    param 6 = if 0x5100 return then \ xkey_pgdn
+    param 1 = param 7 = or if 0x4700 return then \ xkey_home
+    param 4 = param 8 = or if 0x4F00 return then \ xkey_end
+  then
+  0
+end
+
+fn __ami_xkey_from ( c :i blocking :i -> :i )
+  var c2 :i
+  c 155 = if blocking __ami_decode_csi return then
+  c 27 = if
+    20000 __ami_read_raw_timeout -> c2
+    c2 0 < if 27 return then
+    c2 91 = if blocking __ami_decode_csi return then
+    c2 __ami_q_push
+    27 return
+  then
+  c 127 = if 0x5300 return then  \ xkey_del
+  c
+end
+
+fn xinkey ( -> :i )
+  inkey -> var c :i
+  c 0 = if 0 return then
+  c 0 __ami_xkey_from
+end
+
+fn xkey ( -> :i )
+  key 1 __ami_xkey_from
 end

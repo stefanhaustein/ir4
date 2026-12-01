@@ -152,12 +152,23 @@ default fn key ( -> :i )
   0
 end
 
-\ Non-blocking read of next key mapped to normalized ASCII (defaults to raw inkey)
+\ Extended navigation key codes returned by xkey / xinkey (high byte = PC BIOS scan code, low byte = 0)
+const xkey_home  0x4700 :i
+const xkey_up    0x4800 :i
+const xkey_pgup  0x4900 :i
+const xkey_left  0x4B00 :i
+const xkey_right 0x4D00 :i
+const xkey_end   0x4F00 :i
+const xkey_down  0x5000 :i
+const xkey_pgdn  0x5100 :i
+const xkey_del   0x5300 :i
+
+\ Non-blocking read of next key: 0 if none, 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
 default fn xinkey ( -> :i )
   inkey
 end
 
-\ Blocking read of next key mapped to normalized ASCII (defaults to raw key)
+\ Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
 default fn xkey ( -> :i )
   key
 end

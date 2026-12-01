@@ -194,7 +194,7 @@ fn main ( )
     k -> prev_k
     0 12 termgoto
     use_x if s_xinkey else s_inkey then type0
-    6 termfg last_k 2 typehw 32 emit 40 emit
+    6 termfg last_k last_k 255 > if 4 else 2 then typehw 32 emit 40 emit
     last_k 32 >= last_k 126 <= and if last_k xemit else 46 emit then
     41 emit s_cnt type0 key_cnt typei
     13 emit

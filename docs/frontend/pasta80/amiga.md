@@ -19,6 +19,12 @@ make amiga
 # (HOME=/tmp prevents ~/.pasta80.cfg from overriding HomeDir away from pasta84/rtl)
 HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.ir4
+
+# 3. On-Amiga IDE launcher & editor -> build/amiga/mcp + build/amiga/pano
+HOME=/tmp ./pasta84/pasta80 pasta84/ide/mcp_amiga.pas
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/mcp pasta84/ide/mcp_amiga.ir4
+HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano_amiga.pas
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano_amiga.ir4
 ```
 
 You can also run the automated self-host verification target (`fs-uae` with `--amiga_model=A1200`):

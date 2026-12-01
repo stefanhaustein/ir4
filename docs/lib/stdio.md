@@ -60,8 +60,8 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
 
 - **xinkey** ( -> :i )
 
-  Non-blocking read of next key mapped to normalized ASCII (defaults to raw inkey)
-  - *agon:* Non-blocking read of next key mapped to normalized ASCII (sysvar_keyascii; 0 for non-ASCII).
+  Non-blocking read of next key: 0 if none, 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
+  - *agon:* Non-blocking read of next key mapped to normalized ASCII or xkey_* (0 if none).
   - *c64:* Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z).
   - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`).
   - *x16gs:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`).
@@ -69,12 +69,32 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
 
 - **xkey** ( -> :i )
 
-  Blocking read of next key mapped to normalized ASCII (defaults to raw key)
+  Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
   - *agon:* Blocking read using xinkey.
   - *c64:* Blocking read using xinkey.
   - *x16:* Blocking read using xinkey.
   - *x16gs:* Blocking read using xinkey, blinking the text cursor when enabled by termcursor.
   - *zx81:* Blocking read using xinkey.
+
+- **xkey_del** ( -> :i )
+
+- **xkey_down** ( -> :i )
+
+- **xkey_end** ( -> :i )
+
+- **xkey_home** ( -> :i )
+
+  Extended navigation key codes returned by xkey / xinkey (high byte = PC BIOS scan code, low byte = 0)
+
+- **xkey_left** ( -> :i )
+
+- **xkey_pgdn** ( -> :i )
+
+- **xkey_pgup** ( -> :i )
+
+- **xkey_right** ( -> :i )
+
+- **xkey_up** ( -> :i )
 
 ## Platform Specifics
 

@@ -46,9 +46,21 @@ fn key ( -> :i )
   k
 end
 
-\ Non-blocking read of next key mapped to normalized ASCII (sysvar_keyascii; 0 for non-ASCII).
+\ Non-blocking read of next key mapped to normalized ASCII or xkey_* (0 if none).
 fn xinkey ( -> :i )
-  inkey 255 and
+  inkey -> var k :i
+  k 0 = if 0 return then
+  k 8 >> -> var vk :i
+  vk 0x96 = if 0x4800 return then \ xkey_up
+  vk 0x98 = if 0x5000 return then \ xkey_down
+  vk 0x9A = if 0x4B00 return then \ xkey_left
+  vk 0x9C = if 0x4D00 return then \ xkey_right
+  vk 0x85 = if 0x4700 return then \ xkey_home
+  vk 0x87 = if 0x4F00 return then \ xkey_end
+  vk 0x92 = if 0x4900 return then \ xkey_pgup
+  vk 0x94 = if 0x5100 return then \ xkey_pgdn
+  vk 0x82 = if 0x5300 return then \ xkey_del
+  k 255 and
 end
 
 \ Blocking read using xinkey.
