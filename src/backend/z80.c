@@ -765,7 +765,15 @@ static void z80_emit_udivmod_helper(void) {
     cb_emit8(Z80_LD_B_H);
     cb_emit8(Z80_LD_C_L);
     cb_emit8_16(Z80_LD_HL_NN, 0);
+    /* Fast-path: if high byte B == 0, move C into B and run 8 iterations */
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_8(Z80_JR_Z, 4);
     cb_emit8_8(Z80_LD_A_N, 16);
+    cb_emit8_8(Z80_JR, 4);
+    cb_emit8(Z80_LD_B_C);
+    cb_emit8(Z80_LD_C_L); /* L is 0 */
+    cb_emit8_8(Z80_LD_A_N, 8);
     /* udiv_loop: */
     z80_sla_c();
     z80_rl_b();
@@ -786,8 +794,12 @@ static void z80_emit_udivmod_helper(void) {
 
 static void z80_emit_udivmod(void) {
     if (rt_udivmod_addr == 0) {
-        cb_emit8_8(Z80_JR, 28);
+        size_t jr_off;
+        cb_emit8(Z80_JR);
+        jr_off = cb_pc();
+        cb_emit8(0);
         z80_emit_udivmod_helper();
+        cb_patch_locally8(jr_off, (u8)(cb_pc() - (jr_off + 1)));
     }
     z80_call(rt_udivmod_addr);
 }
