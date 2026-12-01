@@ -40,6 +40,8 @@ size_t cleanup_dispatch_idx;
 
 static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
+static int be_is_65816 = 0;
+static int be_is_bc_or_ez80 = 0;
 
 void ir4_set_opt_level(int level) { ir4_opt_mask = level ? IR4_OPT_ALL : 0; }
 int ir4_get_opt_level(void) { return ir4_opt_mask != 0; }
@@ -736,25 +738,26 @@ static int handle_builtin(const char *tok, FnIR *w) {
     IrInstr *ins;
 
     /* Stack manipulation (polymorphic) */
-    if (strcmp(tok, "dup") == 0) {
-        a = tpop();
-        tpush(a);
-        tpush(a);
-        ins = emit_ir(IR_STACK_OP, w);
-        ins->u.stk.op = OP_DUP;
-        ins->u.stk.t1 = (StackType)a;
-        ins->u.stk.t2 = TY_NONE;
-        return 1;
-    }
-    if (strcmp(tok, "drop") == 0) {
-        a = tpop();
-        ins = emit_ir(IR_STACK_OP, w);
-        ins->u.stk.op = OP_DROP;
-        ins->u.stk.t1 = (StackType)a;
-        ins->u.stk.t2 = TY_NONE;
-        return 1;
-    }
-    if (strcmp(tok, "swap") == 0) {
+    if (tok[0] == 'd') {
+        if (strcmp(tok, "dup") == 0) {
+            a = tpop();
+            tpush(a);
+            tpush(a);
+            ins = emit_ir(IR_STACK_OP, w);
+            ins->u.stk.op = OP_DUP;
+            ins->u.stk.t1 = (StackType)a;
+            ins->u.stk.t2 = TY_NONE;
+            return 1;
+        }
+        if (strcmp(tok, "drop") == 0) {
+            a = tpop();
+            ins = emit_ir(IR_STACK_OP, w);
+            ins->u.stk.op = OP_DROP;
+            ins->u.stk.t1 = (StackType)a;
+            ins->u.stk.t2 = TY_NONE;
+            return 1;
+        }
+    } else if (tok[0] == 's' && strcmp(tok, "swap") == 0) {
         b = tpop();
         a = tpop();
         tpush(b);
@@ -774,24 +777,24 @@ static int handle_builtin(const char *tok, FnIR *w) {
             init_builtin_ht();
         slot = builtin_hash(tok) & (BUILTIN_HT_SIZE - 1);
         while (builtin_ht[slot] != 0 &&
-               strcmp(builtins[builtin_ht[slot] - 1].name, tok) != 0) {
+               (builtins[builtin_ht[slot] - 1].name[0] != tok[0] ||
+                strcmp(builtins[builtin_ht[slot] - 1].name, tok) != 0)) {
             slot = (slot + 1) & (BUILTIN_HT_SIZE - 1);
         }
         cur_bi = (builtin_ht[slot] != 0) ? (short)(builtin_ht[slot] - 1) : -1;
         for (; cur_bi >= 0; cur_bi = builtin_next[cur_bi]) {
             int need;
             i = (size_t)cur_bi;
-            if (builtins[i].op == OP_AADD32 && strcmp(be->name, "65816") != 0)
+            if (builtins[i].op == OP_AADD32 && !be_is_65816)
                 continue;
-            if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 &&
-                strcmp(be->name, "ez80") != 0 &&
+            if (be->word_bytes < 4 && !be_is_bc_or_ez80 &&
                 (builtins[i].op == OP_MUL32 || builtins[i].op == OP_DIV32 ||
                  builtins[i].op == OP_MOD32 || builtins[i].op == OP_DIVMOD32 ||
                  builtins[i].op == OP_UDIV32 || builtins[i].op == OP_UMOD32 ||
                  builtins[i].op == OP_UDIVMOD32 || builtins[i].op == OP_SHL32 ||
                  builtins[i].op == OP_ASHR32 || builtins[i].op == OP_RSHR32)) {
                 int allow_816_imm = 0;
-                if (ir4_has_opt(IR4_OPT_PEEPHOLE) && strcmp(be->name, "65816") == 0 &&
+                if (ir4_has_opt(IR4_OPT_PEEPHOLE) && be_is_65816 &&
                     (builtins[i].op == OP_SHL32 || builtins[i].op == OP_RSHR32 ||
                      builtins[i].op == OP_ASHR32) &&
                     w->ir.len >= fold_fence + 1 && w->ir.data[w->ir.len - 1].kind == IR_PUSH_W) {
@@ -1028,7 +1031,7 @@ static void parse_icall_sig(FnSig *sig) {
                              sig_out_buf.data, sig_out_buf.len);
             return;
         }
-        if (strcmp(tok, "->") == 0) {
+        if (tok[0] == '-' && tok[1] == '>' && tok[2] == '\0') {
             if (in_outs)
                 ir4_die("duplicate '->' in signature");
             in_outs = 1;
@@ -1106,7 +1109,7 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
                 *param_cnt_out = param_cnt;
             return;
         }
-        if (strcmp(tok, "->") == 0) {
+        if (tok[0] == '-' && tok[1] == '>' && tok[2] == '\0') {
             if (in_outs)
                 ir4_die("duplicate '->' in signature");
             flush_bytes_params(&params_flushed);
@@ -1414,7 +1417,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
     lex_begin_code_asm();
 
     while ((tok = next_tok()) != NULL) {
-        if (strcmp(tok, "end") == 0) {
+        if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             if (has_pending)
                 ir4_die("missing width (:i8, :i16, :i32) in raw code");
             lex_finish_code_asm();
@@ -1725,7 +1728,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
     const char *sym;
     int idx;
 
-    if (strcmp(tok, "&") == 0) {
+    if (tok[0] == '&' && tok[1] == '\0') {
         tok = next_tok();
         if (!tok)
             ir4_die("expected identifier after '&'");
@@ -1767,7 +1770,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         ir4_die("unknown variable or function in '&'");
     }
 
-    if (strcmp(tok, "+->") == 0) {
+    if (tok[0] == '+' && tok[1] == '-' && tok[2] == '>' && tok[3] == '\0') {
         tok = next_tok();
         if (!tok)
             ir4_die("expected identifier after '+->'");
@@ -1843,11 +1846,11 @@ static int handle_var_op(const char *tok, FnIR *w) {
         return 1;
     }
 
-    if (strcmp(tok, "->") == 0) {
+    if (tok[0] == '-' && tok[1] == '>' && tok[2] == '\0') {
         tok = next_tok();
         if (!tok)
             ir4_die("expected identifier after '->'");
-        if (strcmp(tok, "var") == 0) {
+        if (tok[0] == 'v' && tok[1] == 'a' && tok[2] == 'r' && tok[3] == '\0') {
             sym = NULL;
             idx = parse_local_var(0);
         } else {
@@ -1914,183 +1917,201 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                                LabelVec *labels, LabelRefVec *label_refs) {
     IrInstr *ins;
 
-    if (strcmp(tok, "return") == 0) {
-        if (!*unreachable) {
-            check_return_stack();
-            emit_ir(IR_FN_END, w);
-            *unreachable = 1;
+    switch (tok[0]) {
+    case 'r':
+        if (strcmp(tok, "return") == 0) {
+            if (!*unreachable) {
+                check_return_stack();
+                emit_ir(IR_FN_END, w);
+                *unreachable = 1;
+            }
+            return 1;
         }
-        return 1;
-    }
-    if (strcmp(tok, "if") == 0) {
-        BlockInfo *b;
-        tpop_expect(TY_W);
-        b = NEW(BlockInfo);
-        VEC_PUSH(blocks, b);
-        b->kind = BLOCK_IF;
-        b->has_else = 0;
-        b->saved_unreach = *unreachable;
-        b->if_unreach = 0;
-        stack_copy(&b->saved_stack, &tstack);
-        b->patch_else = w->ir.len;
-        ins = emit_ir(IR_BR_FWD, w);
-        ins->u.br.cond = BR_JZ;
-        return 1;
-    }
-    if (strcmp(tok, "else") == 0) {
-        BlockInfo *b;
-        if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_IF)
-            ir4_die("'else' without 'if'");
-        b = blocks.data[blocks.len - 1];
-        b->has_else = 1;
-        b->if_unreach = *unreachable;
-        stack_copy(&b->else_stack, &tstack);
-        stack_copy(&tstack, &b->saved_stack);
-        *unreachable = b->saved_unreach;
-        b->patch_end = w->ir.len;
-        ins = emit_ir(IR_BR_FWD, w);
-        ins->u.br.cond = BR_JMP;
-        w->ir.data[b->patch_else].u.br.target = w->ir.len;
-        fold_fence = w->ir.len;
-        return 1;
-    }
-    if (strcmp(tok, "then") == 0) {
-        BlockInfo *b;
-        if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_IF)
-            ir4_die("'then' without 'if'");
-        b = blocks.data[--blocks.len];
-        if (!b->has_else) {
-            if (!*unreachable && !stack_eq(&tstack, &b->saved_stack))
-                ir4_die("unbalanced stack in 'if ... then'");
+        if (strcmp(tok, "repeat") == 0) {
+            BlockInfo *b;
+            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_BEGIN)
+                ir4_die("'repeat' without 'begin'");
+            b = blocks.data[--blocks.len];
+            if (!stack_eq(&tstack, &b->saved_stack))
+                ir4_die("loop body must leave stack even at 'repeat'");
+            ins = emit_ir(IR_BR_BACK, w);
+            ins->u.br.cond = BR_JMP;
+            ins->u.br.target = b->loop_addr;
+            w->ir.data[b->patch_end].u.br.target = w->ir.len;
+            free_block(b);
+            fold_fence = w->ir.len;
+            return 1;
+        }
+        return 0;
+    case 'i':
+        if (tok[1] == 'f' && tok[2] == '\0') {
+            BlockInfo *b;
+            tpop_expect(TY_W);
+            b = NEW(BlockInfo);
+            VEC_PUSH(blocks, b);
+            b->kind = BLOCK_IF;
+            b->has_else = 0;
+            b->saved_unreach = *unreachable;
+            b->if_unreach = 0;
+            stack_copy(&b->saved_stack, &tstack);
+            b->patch_else = w->ir.len;
+            ins = emit_ir(IR_BR_FWD, w);
+            ins->u.br.cond = BR_JZ;
+            return 1;
+        }
+        return 0;
+    case 'e':
+        if (strcmp(tok, "else") == 0) {
+            BlockInfo *b;
+            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_IF)
+                ir4_die("'else' without 'if'");
+            b = blocks.data[blocks.len - 1];
+            b->has_else = 1;
+            b->if_unreach = *unreachable;
+            stack_copy(&b->else_stack, &tstack);
             stack_copy(&tstack, &b->saved_stack);
             *unreachable = b->saved_unreach;
+            b->patch_end = w->ir.len;
+            ins = emit_ir(IR_BR_FWD, w);
+            ins->u.br.cond = BR_JMP;
             w->ir.data[b->patch_else].u.br.target = w->ir.len;
-        } else {
-            if (!b->if_unreach && !*unreachable) {
-                if (!stack_eq(&tstack, &b->else_stack))
-                    ir4_die("branch stack mismatch between 'if' and 'else'");
-            } else if (!b->if_unreach && *unreachable) {
-                stack_copy(&tstack, &b->else_stack);
-                *unreachable = 0;
+            fold_fence = w->ir.len;
+            return 1;
+        }
+        return 0;
+    case 't':
+        if (strcmp(tok, "then") == 0) {
+            BlockInfo *b;
+            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_IF)
+                ir4_die("'then' without 'if'");
+            b = blocks.data[--blocks.len];
+            if (!b->has_else) {
+                if (!*unreachable && !stack_eq(&tstack, &b->saved_stack))
+                    ir4_die("unbalanced stack in 'if ... then'");
+                stack_copy(&tstack, &b->saved_stack);
+                *unreachable = b->saved_unreach;
+                w->ir.data[b->patch_else].u.br.target = w->ir.len;
+            } else {
+                if (!b->if_unreach && !*unreachable) {
+                    if (!stack_eq(&tstack, &b->else_stack))
+                        ir4_die("branch stack mismatch between 'if' and 'else'");
+                } else if (!b->if_unreach && *unreachable) {
+                    stack_copy(&tstack, &b->else_stack);
+                    *unreachable = 0;
+                }
+                w->ir.data[b->patch_end].u.br.target = w->ir.len;
             }
-            w->ir.data[b->patch_end].u.br.target = w->ir.len;
+            free_block(b);
+            fold_fence = w->ir.len;
+            return 1;
         }
-        free_block(b);
-        fold_fence = w->ir.len;
-        return 1;
-    }
-    if (strcmp(tok, "begin") == 0) {
-        BlockInfo *b = NEW(BlockInfo);
-        VEC_PUSH(blocks, b);
-        b->kind = BLOCK_BEGIN;
-        b->loop_addr = w->ir.len;
-        fold_fence = w->ir.len;
-        stack_copy(&b->saved_stack, &tstack);
-        return 1;
-    }
-    if (strcmp(tok, "while") == 0) {
-        BlockInfo *b;
-        if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_BEGIN)
-            ir4_die("'while' without 'begin'");
-        b = blocks.data[blocks.len - 1];
-        tpop_expect(TY_W);
-        b->patch_end = w->ir.len;
-        ins = emit_ir(IR_BR_FWD, w);
-        ins->u.br.cond = BR_JZ;
-        return 1;
-    }
-    if (strcmp(tok, "repeat") == 0) {
-        BlockInfo *b;
-        if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_BEGIN)
-            ir4_die("'repeat' without 'begin'");
-        b = blocks.data[--blocks.len];
-        if (!stack_eq(&tstack, &b->saved_stack))
-            ir4_die("loop body must leave stack even at 'repeat'");
-        ins = emit_ir(IR_BR_BACK, w);
-        ins->u.br.cond = BR_JMP;
-        ins->u.br.target = b->loop_addr;
-        w->ir.data[b->patch_end].u.br.target = w->ir.len;
-        free_block(b);
-        fold_fence = w->ir.len;
-        return 1;
-    }
-    if (strcmp(tok, "::") == 0) {
-        size_t lidx;
-        if (blocks.len != 0)
-            ir4_die("'::' inside control block");
-        tok = next_tok();
-        if (!tok)
-            ir4_die("expected label name after '::'");
-        if (!*unreachable && tstack.len != 0)
-            ir4_die("stack must be empty at '::'");
-        tstack.len = 0;
-        *unreachable = 0;
-        lidx = find_or_add_label(labels, tok);
-        if (labels->data[lidx].defined)
-            ir4_die("duplicate label");
-        labels->data[lidx].defined = 1;
-        labels->data[lidx].target_ir = w->ir.len;
-        fold_fence = w->ir.len;
-        return 1;
-    }
-    if (strcmp(tok, "jmp") == 0) {
-        size_t lidx;
-        tok = next_tok();
-        if (!tok)
-            ir4_die("expected label name after 'jmp'");
-        if (!*unreachable && tstack.len != 0)
-            ir4_die("stack must be empty at 'jmp'");
-        lidx = find_or_add_label(labels, tok);
-        if (!*unreachable) {
-            emit_label_br(w, labels, label_refs, lidx, BR_JMP);
-            *unreachable = 1;
+        return 0;
+    case 'b':
+        if (strcmp(tok, "begin") == 0) {
+            BlockInfo *b = NEW(BlockInfo);
+            VEC_PUSH(blocks, b);
+            b->kind = BLOCK_BEGIN;
+            b->loop_addr = w->ir.len;
+            fold_fence = w->ir.len;
+            stack_copy(&b->saved_stack, &tstack);
+            return 1;
         }
-        return 1;
-    }
-    if (strcmp(tok, "jz") == 0) {
-        size_t lidx;
-        tok = next_tok();
-        if (!tok)
-            ir4_die("expected label name after 'jz'");
-        tpop_expect(TY_W);
-        if (!*unreachable && tstack.len != 0)
-            ir4_die("stack must be empty after condition at 'jz'");
-        lidx = find_or_add_label(labels, tok);
-        if (!*unreachable) {
-            emit_label_br(w, labels, label_refs, lidx, BR_JZ);
+        return 0;
+    case 'w':
+        if (strcmp(tok, "while") == 0) {
+            BlockInfo *b;
+            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_BEGIN)
+                ir4_die("'while' without 'begin'");
+            b = blocks.data[blocks.len - 1];
+            tpop_expect(TY_W);
+            b->patch_end = w->ir.len;
+            ins = emit_ir(IR_BR_FWD, w);
+            ins->u.br.cond = BR_JZ;
+            return 1;
         }
-        return 1;
-    }
-    if (strcmp(tok, "jtab") == 0) {
-        size_t start = jtab_targets.len;
-        size_t count = 0;
-        tpop_expect(TY_W);
-        if (!*unreachable && tstack.len != 0)
-            ir4_die("stack must be empty after index at 'jtab'");
-        for (;;) {
+        return 0;
+    case ':':
+        if (tok[1] == ':' && tok[2] == '\0') {
+            size_t lidx;
+            if (blocks.len != 0)
+                ir4_die("'::' inside control block");
             tok = next_tok();
             if (!tok)
-                ir4_die("unexpected EOF in 'jtab' (missing 'end')");
-            if (strcmp(tok, "end") == 0)
-                break;
+                ir4_die("expected label name after '::'");
+            if (!*unreachable && tstack.len != 0)
+                ir4_die("stack must be empty at '::'");
+            tstack.len = 0;
+            *unreachable = 0;
+            lidx = find_or_add_label(labels, tok);
+            if (labels->data[lidx].defined)
+                ir4_die("duplicate label");
+            labels->data[lidx].defined = 1;
+            labels->data[lidx].target_ir = w->ir.len;
+            fold_fence = w->ir.len;
+            return 1;
+        }
+        return 0;
+    case 'j':
+        if (tok[1] == 'm' && tok[2] == 'p' && tok[3] == '\0') {
+            size_t lidx;
+            tok = next_tok();
+            if (!tok)
+                ir4_die("expected label name after 'jmp'");
+            if (!*unreachable && tstack.len != 0)
+                ir4_die("stack must be empty at 'jmp'");
+            lidx = find_or_add_label(labels, tok);
             if (!*unreachable) {
-                size_t lidx = find_or_add_label(labels, tok);
-                VEC_PUSH(jtab_targets, lidx);
+                emit_label_br(w, labels, label_refs, lidx, BR_JMP);
+                *unreachable = 1;
             }
-            count++;
+            return 1;
         }
-        if (count == 0)
-            ir4_die("empty 'jtab'");
-        if (!*unreachable) {
-            ins = emit_ir(IR_JTAB, w);
-            ins->u.jtab.start = start;
-            ins->u.jtab.count = count;
-            *unreachable = 1;
+        if (tok[1] == 'z' && tok[2] == '\0') {
+            size_t lidx;
+            tok = next_tok();
+            if (!tok)
+                ir4_die("expected label name after 'jz'");
+            tpop_expect(TY_W);
+            if (!*unreachable && tstack.len != 0)
+                ir4_die("stack must be empty after condition at 'jz'");
+            lidx = find_or_add_label(labels, tok);
+            if (!*unreachable) {
+                emit_label_br(w, labels, label_refs, lidx, BR_JZ);
+            }
+            return 1;
         }
-        return 1;
+        if (strcmp(tok, "jtab") == 0) {
+            size_t start = jtab_targets.len;
+            size_t count = 0;
+            tpop_expect(TY_W);
+            if (!*unreachable && tstack.len != 0)
+                ir4_die("stack must be empty after index at 'jtab'");
+            for (;;) {
+                tok = next_tok();
+                if (!tok)
+                    ir4_die("unexpected EOF in 'jtab' (missing 'end')");
+                if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0')
+                    break;
+                if (!*unreachable) {
+                    size_t lidx = find_or_add_label(labels, tok);
+                    VEC_PUSH(jtab_targets, lidx);
+                }
+                count++;
+            }
+            if (count == 0)
+                ir4_die("empty 'jtab'");
+            if (!*unreachable) {
+                ins = emit_ir(IR_JTAB, w);
+                ins->u.jtab.start = start;
+                ins->u.jtab.count = count;
+                *unreachable = 1;
+            }
+            return 1;
+        }
+        return 0;
+    default:
+        return 0;
     }
-
-    return 0;
 }
 
 static void resolve_word_labels(FnIR *w, LabelVec *labels, LabelRefVec *label_refs,
@@ -2137,7 +2158,7 @@ static void compile_body(FnIR *w) {
     while ((tok = next_tok()) != NULL) {
         int idx;
 
-        if (strcmp(tok, "end") == 0) {
+        if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             if (blocks.len != 0)
                 ir4_die("unclosed control block at 'end'");
             resolve_word_labels(w, &labels, &label_refs, jtab_start);
@@ -2157,7 +2178,7 @@ static void compile_body(FnIR *w) {
             return;
         }
 
-        if (strcmp(tok, "var") == 0) {
+        if (tok[0] == 'v' && tok[1] == 'a' && tok[2] == 'r' && tok[3] == '\0') {
             parse_local_var(1);
             continue;
         }
@@ -2185,7 +2206,7 @@ static void compile_body(FnIR *w) {
         if (handle_var_op(tok, w))
             continue;
 
-        if (strcmp(tok, "(") == 0) {
+        if (tok[0] == '(' && tok[1] == '\0') {
             FnSig icall_sig;
             size_t k;
             memset(&icall_sig, 0, sizeof(FnSig));
@@ -2389,7 +2410,7 @@ static void compile_data(void) {
         tok = next_tok();
         if (!tok)
             break;
-        if (strcmp(tok, "end") == 0) {
+        if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             if (has_pending)
                 flush_vals_word(pending);
             return;
@@ -2603,6 +2624,8 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
 
     be = target_be;
     platform_name = platform;
+    be_is_65816 = (strcmp(be->name, "65816") == 0);
+    be_is_bc_or_ez80 = (strcmp(be->name, "bc") == 0 || strcmp(be->name, "ez80") == 0);
     fn_sigs.len = 0;
     fn_irs.len = 0;
     buffers.len = 0;
@@ -2740,7 +2763,7 @@ static void parse_toplevel(void) {
             tok = next_tok();
             if (!tok)
                 ir4_die("expected address or '(' after extern name");
-            if (strcmp(tok, "(") == 0) {
+            if (tok[0] == '(' && tok[1] == '\0') {
                 FN_CLR_FLAG(&ex_sig, FN_FL_HAS_ADDR);
             } else if (parse_int(tok, &num_val)) {
                 if (num_val < 0 || num_val > 0xFFFF)

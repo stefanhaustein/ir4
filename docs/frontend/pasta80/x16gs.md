@@ -97,15 +97,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
 --------  --------  --------  --------  --------  --------  --------  --------
-    core      1572      1572         0    161.4s    190.3s     12.3s    364.0s
-    heap        26        26         0     12.3s     27.8s     18.5s     58.6s
-   files       194       194         0     53.7s     83.1s     31.4s    168.2s
-    more        49        49         0     13.7s     23.0s      1.5s     38.2s
-  params         6         6         0      3.3s     20.3s      0.1s     23.7s
-   sound         4         4         0      3.0s     21.9s      4.7s     29.6s
-overlays        32        32         0     13.1s     23.8s      0.1s     37.0s
+    core      1572      1572         0    161.4s    167.5s     12.3s    341.2s
+    heap        26        26         0     12.3s     24.4s     18.5s     55.2s
+   files       194       194         0     53.7s     74.2s     31.4s    159.3s
+    more        49        49         0     13.7s     20.0s      1.5s     35.2s
+  params         6         6         0      3.2s     17.9s      0.1s     21.2s
+   sound         4         4         0      3.0s     19.5s      4.7s     27.2s
+overlays        32        32         0     13.1s     20.9s      0.1s     34.1s
 --------  --------  --------  --------  --------  --------  --------  --------
-   Total      1883      1883         0    260.5s    390.2s     68.6s    719.3s
+   Total      1883      1883         0    260.4s    344.4s     68.6s    673.4s
 
                              [  PASS  ]
 ```
@@ -120,3 +120,4 @@ overlays        32        32         0     13.1s     23.8s      0.1s     37.0s
 | 2026-12-01 (2) |   260.5s | 450.7s | 68.6s |  779.8s | Inline a32+ |
 | 2026-12-01 (3) |   260.5s | 406.3s | 68.6s |  735.4s | Single-pass call-graph SCC recursion analysis |
 | 2026-12-01 (4) |   260.5s | 390.2s | 68.6s |  719.3s | 8-byte VSlot union + sequential `ins++` IR iteration |
+| 2026-12-01 (5) |   260.4s | 344.4s | 68.6s |  673.4s | First-character keyword dispatch + cached backend flags in `frontend.c` |
