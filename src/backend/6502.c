@@ -1047,7 +1047,7 @@ static void ensure_mul16(void) {
 }
 
 static void ensure_udivmod16(void) {
-    u16 skip_patch, loop_pc, bcc_patch;
+    u16 skip_patch, loop_pc, bcc_patch, bne_patch;
     if (udivmod16_addr)
         return;
     cb_emit8(M6502_JMP);
@@ -1060,8 +1060,19 @@ static void ensure_udivmod16(void) {
     cb_emit8_8(M6502_STA_ZP, zp_scratch);
     cb_emit8_8(M6502_STA_ZP, (u8)(zp_scratch + 1));
     cb_emit8_8(M6502_LDY_IMM, 16);
+    /* Fast-path: if dividend high byte == 0, shift low byte into high and run 8 iterations */
+    m6502_lda_stk(3);
+    cb_emit8(M6502_BNE);
+    bne_patch = cb_pc();
+    cb_emit8(0x00);
+    m6502_lda_stk(2);
+    m6502_sta_stk(3);
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    m6502_sta_stk(2);
+    cb_emit8_8(M6502_LDY_IMM, 8);
 
     loop_pc = cb_pc();
+    cb_patch_locally8(bne_patch, (u8)(loop_pc - (bne_patch + 1)));
     m6502_asl_stk(2);
     m6502_lda_stk(3);
     cb_emit8(M6502_ROL_A);

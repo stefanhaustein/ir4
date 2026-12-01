@@ -107,7 +107,7 @@ fn emit ( c :i )
   then
   c __ami_out_buf __ami_out_len a+ i8!
   1 +-> __ami_out_len
-  __ami_out_len 128 >= c 10 = or if
+  __ami_out_len 128 >= c 10 = c 13 = or or if
     __ami_flush_out
   then
 end
