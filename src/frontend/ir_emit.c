@@ -48,53 +48,16 @@ void ir_emit_reset(void) {
     heap_start_off = 0;
 }
 
-static Bool can_reach_fn(size_t start, size_t target, Bool *visited, const Bool *addr_taken) {
-    SizeVec stack;
-    stack.data = NULL;
-    stack.len = 0;
-    stack.cap = 0;
-    VEC_PUSH(stack, start);
-    while (stack.len > 0) {
-        size_t cur = stack.data[--stack.len];
-        FnIR *w = fn_irs.data[cur];
-        size_t i;
-        if (FN_FLAG(fn_sigs.data[cur], FN_FL_EXTERN) || w->is_code)
-            continue;
-        fn_ir_ensure(w);
-        for (i = 0; i < w->ir.len; i++) {
-            const IrInstr *ins = &w->ir.data[i];
-            if (ins->kind == IR_CALL) {
-                size_t callee = ins->u.fn_idx;
-                if (callee == target) {
-                    fn_ir_drop(w);
-                    free(stack.data);
-                    return true;
-                }
-                if (!visited[callee]) {
-                    visited[callee] = true;
-                    VEC_PUSH(stack, callee);
-                }
-            } else if (ins->kind == IR_ICALL) {
-                size_t k;
-                for (k = 0; k < fn_sigs.len; k++) {
-                    if (!addr_taken[k])
-                        continue;
-                    if (k == target) {
-                        fn_ir_drop(w);
-                        free(stack.data);
-                        return true;
-                    }
-                    if (!visited[k]) {
-                        visited[k] = true;
-                        VEC_PUSH(stack, k);
-                    }
-                }
-            }
-        }
-        fn_ir_drop(w);
-    }
-    free(stack.data);
-    return false;
+static void add_cg_edge(SizeVec *fwd_to, SizeVec *fwd_next, size_t *fwd_head,
+                        SizeVec *rev_to, SizeVec *rev_next, size_t *rev_head,
+                        size_t u, size_t v) {
+    size_t e = fwd_to->len;
+    VEC_PUSH(*fwd_to, v);
+    VEC_PUSH(*fwd_next, fwd_head[u]);
+    fwd_head[u] = e;
+    VEC_PUSH(*rev_to, u);
+    VEC_PUSH(*rev_next, rev_head[v]);
+    rev_head[v] = e;
 }
 
 static int can_inline_hot_code(size_t fidx, size_t *out_len) {
@@ -676,7 +639,6 @@ static void emit_fn(size_t fidx) {
 void run_reachability_dce(void) {
     int main_idx = ir4_find_fn("main");
     size_t f;
-    Bool *visited;
 
     /* Synthesize the `__cleanup` dispatcher body: run `cleanup` blocks in reverse source order */
     {
@@ -758,38 +720,158 @@ void run_reachability_dce(void) {
     }
 
     {
-        Bool *addr_taken = (Bool *)vec_calloc(fn_sigs.len ? fn_sigs.len : 1, sizeof(Bool));
-        size_t di;
+        size_t n_fns = fn_sigs.len;
+        size_t n_nodes = n_fns + 1;
+        size_t icall_hub = n_fns;
+        Bool *addr_taken = (Bool *)vec_calloc(n_fns ? n_fns : 1, sizeof(Bool));
+        Bool *self_loop = (Bool *)vec_calloc(n_fns ? n_fns : 1, sizeof(Bool));
+        u8 *state = (u8 *)vec_calloc(n_nodes, sizeof(u8));
+        u32 *seen_stamp = (u32 *)vec_calloc(n_nodes, sizeof(u32));
+        size_t *fwd_head = (size_t *)malloc(n_nodes * sizeof(size_t));
+        size_t *rev_head = (size_t *)malloc(n_nodes * sizeof(size_t));
+        size_t *dfs_node = (size_t *)malloc(n_nodes * sizeof(size_t));
+        size_t *dfs_edge = (size_t *)malloc(n_nodes * sizeof(size_t));
+        size_t *order = (size_t *)malloc(n_nodes * sizeof(size_t));
+        size_t *comp = (size_t *)malloc(n_nodes * sizeof(size_t));
+        SizeVec fwd_to, fwd_next, rev_to, rev_next;
+        size_t di, s, order_len = 0;
+
+        if (!fwd_head || !rev_head || !dfs_node || !dfs_edge || !order || !comp)
+            ir4_die("out of memory in recursion analysis");
+        for (s = 0; s < n_nodes; s++) {
+            fwd_head[s] = (size_t)-1;
+            rev_head[s] = (size_t)-1;
+        }
+        fwd_to.data = NULL; fwd_to.len = 0; fwd_to.cap = 0;
+        fwd_next.data = NULL; fwd_next.len = 0; fwd_next.cap = 0;
+        rev_to.data = NULL; rev_to.len = 0; rev_to.cap = 0;
+        rev_next.data = NULL; rev_next.len = 0; rev_next.cap = 0;
+
         for (di = 0; di < cb_data_init_reloc_count(); di++) {
             size_t po, tv;
             u8 ab;
             Bool is_c;
             cb_get_data_init_reloc(di, &po, &tv, &ab, &is_c);
-            if (is_c && tv < fn_sigs.len)
+            if (is_c && tv < n_fns)
                 addr_taken[tv] = true;
         }
-        for (f = 0; f < fn_sigs.len; f++) {
+        for (f = 0; f < n_fns; f++) {
             FnIR *w = fn_irs.data[f];
             size_t i;
+            u32 stamp = (u32)(f + 1);
             if (!w->reachable || FN_FLAG(fn_sigs.data[f], FN_FL_EXTERN) || w->is_code)
                 continue;
+            fn_ir_ensure(w);
             for (i = 0; i < w->ir.len; i++) {
                 const IrInstr *ins = &w->ir.data[i];
-                if (ins->kind == IR_PUSH_FN && (size_t)ins->u.fn_idx < fn_sigs.len)
-                    addr_taken[ins->u.fn_idx] = true;
+                if (ins->kind == IR_PUSH_FN) {
+                    if ((size_t)ins->u.fn_idx < n_fns)
+                        addr_taken[ins->u.fn_idx] = true;
+                } else if (ins->kind == IR_CALL) {
+                    size_t callee = ins->u.fn_idx;
+                    if (callee == f) {
+                        self_loop[f] = true;
+                    } else if (callee < n_fns && seen_stamp[callee] != stamp) {
+                        seen_stamp[callee] = stamp;
+                        add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                    &rev_to, &rev_next, rev_head, f, callee);
+                    }
+                } else if (ins->kind == IR_ICALL) {
+                    if (seen_stamp[icall_hub] != stamp) {
+                        seen_stamp[icall_hub] = stamp;
+                        add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                    &rev_to, &rev_next, rev_head, f, icall_hub);
+                    }
+                }
+            }
+            fn_ir_drop(w);
+        }
+        for (f = 0; f < n_fns; f++) {
+            if (addr_taken[f] && fn_irs.data[f]->reachable) {
+                add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                            &rev_to, &rev_next, rev_head, icall_hub, f);
             }
         }
-        visited = (Bool *)vec_calloc(fn_sigs.len ? fn_sigs.len : 1, sizeof(Bool));
-        for (f = 0; f < fn_sigs.len; f++) {
-            if (fn_irs.data[f]->reachable) {
-                memset(visited, 0, fn_sigs.len * sizeof(Bool));
-                if (can_reach_fn(f, f, visited, addr_taken))
-                    FN_SET_FLAG(fn_sigs.data[f], FN_FL_RECURSIVE);
-                else
-                    FN_CLR_FLAG(fn_sigs.data[f], FN_FL_RECURSIVE);
+
+        /* Iterative Kosaraju Pass 1: finish order on forward graph */
+        for (s = 0; s < n_nodes; s++) {
+            size_t dfs_len;
+            if (state[s] != 0)
+                continue;
+            state[s] = 1;
+            dfs_node[0] = s;
+            dfs_edge[0] = fwd_head[s];
+            dfs_len = 1;
+            while (dfs_len > 0) {
+                size_t u = dfs_node[dfs_len - 1];
+                size_t e = dfs_edge[dfs_len - 1];
+                if (e != (size_t)-1) {
+                    size_t v = fwd_to.data[e];
+                    dfs_edge[dfs_len - 1] = fwd_next.data[e];
+                    if (state[v] == 0) {
+                        state[v] = 1;
+                        dfs_node[dfs_len] = v;
+                        dfs_edge[dfs_len] = fwd_head[v];
+                        dfs_len++;
+                    }
+                } else {
+                    dfs_len--;
+                    order[order_len++] = u;
+                }
             }
         }
-        free(visited);
+
+        /* Iterative Kosaraju Pass 2: SCCs on reverse graph */
+        memset(state, 0, n_nodes);
+        while (order_len > 0) {
+            size_t root = order[--order_len];
+            size_t dfs_len, comp_len = 0, j;
+            if (state[root] != 0)
+                continue;
+            state[root] = 1;
+            dfs_node[0] = root;
+            dfs_len = 1;
+            while (dfs_len > 0) {
+                size_t u = dfs_node[--dfs_len];
+                size_t e;
+                comp[comp_len++] = u;
+                for (e = rev_head[u]; e != (size_t)-1; e = rev_next.data[e]) {
+                    size_t v = rev_to.data[e];
+                    if (state[v] == 0) {
+                        state[v] = 1;
+                        dfs_node[dfs_len++] = v;
+                    }
+                }
+            }
+            if (comp_len > 1) {
+                for (j = 0; j < comp_len; j++) {
+                    if (comp[j] < n_fns && fn_irs.data[comp[j]]->reachable)
+                        FN_SET_FLAG(fn_sigs.data[comp[j]], FN_FL_RECURSIVE);
+                }
+            } else {
+                size_t u = comp[0];
+                if (u < n_fns && fn_irs.data[u]->reachable) {
+                    if (self_loop[u])
+                        FN_SET_FLAG(fn_sigs.data[u], FN_FL_RECURSIVE);
+                    else
+                        FN_CLR_FLAG(fn_sigs.data[u], FN_FL_RECURSIVE);
+                }
+            }
+        }
+
+        free(fwd_to.data);
+        free(fwd_next.data);
+        free(rev_to.data);
+        free(rev_next.data);
+        free(comp);
+        free(order);
+        free(dfs_edge);
+        free(dfs_node);
+        free(rev_head);
+        free(fwd_head);
+        free(seen_stamp);
+        free(state);
+        free(self_loop);
         free(addr_taken);
     }
 }

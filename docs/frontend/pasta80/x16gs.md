@@ -97,15 +97,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
 --------  --------  --------  --------  --------  --------  --------  --------
-    core      1572      1572         0    161.4s    215.3s     12.3s    389.0s
-    heap        26        26         0     12.3s     29.9s     18.5s     60.7s
-   files       194       194         0     53.7s    108.9s     31.4s    194.0s
-    more        49        49         0     13.7s     25.0s      1.5s     40.2s
-  params         6         6         0      3.3s     21.0s      0.1s     24.4s
-   sound         4         4         0      3.0s     23.2s      4.7s     30.9s
-overlays        32        32         0     13.1s     27.4s      0.1s     40.6s
+    core      1572      1572         0    161.4s    200.2s     12.3s    373.9s
+    heap        26        26         0     12.3s     28.4s     18.5s     59.2s
+   files       194       194         0     53.7s     87.3s     31.4s    172.4s
+    more        49        49         0     13.7s     23.5s      1.5s     38.7s
+  params         6         6         0      3.3s     20.4s      0.1s     23.8s
+   sound         4         4         0      3.0s     22.2s      4.7s     29.9s
+overlays        32        32         0     13.1s     24.3s      0.1s     37.5s
 --------  --------  --------  --------  --------  --------  --------  --------
-   Total      1883      1883         0    260.5s    450.7s     68.6s    779.8s
+   Total      1883      1883         0    260.5s    406.3s     68.6s    735.4s
 
                              [  PASS  ]
 ```
@@ -118,3 +118,4 @@ overlays        32        32         0     13.1s     27.4s      0.1s     40.6s
 | 2026-11-29     | 289.4s | 435.5s | 75.0s | 799.9s | A ton of improvements |
 | 2026-12-01 (1) | 260.4s | 494.8s | 67.5s | 822.7s | Direct-Page register-stack 65816 backend (smaller faster gencode but slower ir4c for now) |
 | 2026-12-01 (2) | 260.5s | 450.7s | 68.6s | 779.8s | Inline a32+ |
+| 2026-12-01 (3) | 260.5s | 406.3s | 68.6s | 735.4s | Single-pass call-graph SCC recursion analysis |
