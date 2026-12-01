@@ -999,7 +999,7 @@ static void emit_neg_zp(u8 zp) {
 }
 
 static void ensure_mul16(void) {
-    u16 skip_patch, loop_pc, bcc_patch;
+    u16 skip_patch, loop_pc, bcc_patch, bne_patch;
     if (mul16_addr)
         return;
     cb_emit8(M6502_JMP);
@@ -1007,11 +1007,17 @@ static void ensure_mul16(void) {
     cb_emit16(0x0000);
     mul16_addr = cb_cur_addr();
 
-    /* prod (zp0/zp1) = 0, Y = 16 */
+    /* prod (zp0/zp1) = 0, Y = 16 (or 8 if multiplier high byte is 0) */
     cb_emit8_8(M6502_LDA_IMM, 0x00);
     cb_emit8_8(M6502_STA_ZP, zp_scratch);
     cb_emit8_8(M6502_STA_ZP, (u8)(zp_scratch + 1));
     cb_emit8_8(M6502_LDY_IMM, 16);
+    m6502_lda_stk(1);
+    cb_emit8(M6502_BNE);
+    bne_patch = cb_pc();
+    cb_emit8(0x00);
+    cb_emit8_8(M6502_LDY_IMM, 8);
+    cb_patch_locally8(bne_patch, (u8)(cb_pc() - (bne_patch + 1)));
 
     loop_pc = cb_pc();
     m6502_lsr_stk(1);

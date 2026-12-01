@@ -208,16 +208,18 @@ void be_65816_emit_zero_bss(void) {
 /* ---- Runtime math & memory helpers (emitted on demand, skipped by JML) ---- */
 
 static void ensure_mul16(void) {
-    size_t skip, loop_pc, skip_add;
+    size_t skip, done_br, loop_pc, skip_add;
     if (m816_mul16_addr)
         return;
     cb_emit8(M816_JML);
     skip = cb_pc();
     cb_emit24(0);
     m816_mul16_addr = cb_cur_addr();
-    /* DP_TMP0 * DP_TMP1 -> A (16-bit). Uses Y as bit counter. */
+    /* DP_TMP0 * DP_TMP1 -> A (16-bit). Early-exits as soon as DP_TMP1 reaches 0. */
     cb_emit8_8(M816_STZ_DP, M816_DP_TMP2);
-    emit8_16(M816_LDY_IMM, 16);
+    cb_emit8_8(M816_LDA_DP, M816_DP_TMP1);
+    done_br = cb_pc();
+    cb_emit8_8(M816_BEQ, 0);
     loop_pc = cb_cur_addr();
     cb_emit8_8(M816_LSR_DP, M816_DP_TMP1);
     skip_add = cb_pc();
@@ -228,8 +230,9 @@ static void ensure_mul16(void) {
     cb_emit8_8(M816_STA_DP, M816_DP_TMP2);
     cb_patch_locally8(skip_add + 1, (u8)(cb_pc() - (skip_add + 2)));
     cb_emit8_8(M816_ASL_DP, M816_DP_TMP0);
-    cb_emit8(M816_DEY);
+    cb_emit8_8(M816_LDA_DP, M816_DP_TMP1);
     cb_emit8_8(M816_BNE, (u8)((i8)((i32)loop_pc - (i32)(cb_cur_addr() + 2))));
+    cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP2);
     cb_emit8(M816_RTL);
     cb_patch_locally24(skip, (u32)cb_cur_addr());

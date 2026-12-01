@@ -739,13 +739,22 @@ static void z80_stack_op(StackOp op, StackType t1, StackType t2) {
 
 static void z80_emit_mul(void) {
     if (rt_mul_addr == 0) {
-        cb_emit8_8(Z80_JR, 19);
+        size_t skip;
+        cb_emit8(Z80_JR);
+        skip = cb_pc();
+        cb_emit8(0);
         rt_mul_addr = cb_cur_addr();
-        /* HL = HL * DE (16-bit) */
+        /* HL = HL * DE (16-bit); fast-path 8 iterations when H (B) == 0 */
         cb_emit8(Z80_LD_B_H);
         cb_emit8(Z80_LD_C_L);
         cb_emit8_16(Z80_LD_HL_NN, 0);
+        cb_emit8(Z80_LD_A_B);
+        cb_emit8(Z80_OR_A);
+        cb_emit8_8(Z80_JR_Z, 4);
         cb_emit8_8(Z80_LD_A_N, 16);
+        cb_emit8_8(Z80_JR, 3);
+        cb_emit8(Z80_LD_B_C);
+        cb_emit8_8(Z80_LD_A_N, 8);
         /* mul_loop: */
         cb_emit8(Z80_ADD_HL_HL);
         z80_rl_c();
@@ -755,6 +764,7 @@ static void z80_emit_mul(void) {
         cb_emit8(Z80_DEC_A);
         cb_emit8_8(Z80_JR_NZ, (u8)-11);
         cb_emit8(Z80_RET);
+        cb_patch_locally8(skip, (u8)(cb_pc() - (skip + 1)));
     }
     z80_call(rt_mul_addr);
 }

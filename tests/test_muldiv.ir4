@@ -15,6 +15,10 @@ fn check_self_divmod ( x :i code :i -> :i )
   0
 end
 
+fn mul_rt ( a :i b :i -> :i )
+  a b *
+end
+
 fn main ( -> :i )
   6 7 * 42 1 assert_eq
   dup 0 <> if return then drop
@@ -87,4 +91,22 @@ fn main ( -> :i )
   uq 0 > -1 29 assert_eq
   dup 0 <> if return then drop
   uq 10 * ur + -1 30 assert_eq
+  dup 0 <> if return then drop
+  0 12345 mul_rt 0 31 assert_eq
+  dup 0 <> if return then drop
+  12345 0 mul_rt 0 32 assert_eq
+  dup 0 <> if return then drop
+  255 255 mul_rt 0xFFFF and 65025 0xFFFF and 33 assert_eq
+  dup 0 <> if return then drop
+  256 7 mul_rt 1792 34 assert_eq
+  dup 0 <> if return then drop
+  7 256 mul_rt 1792 35 assert_eq
+  dup 0 <> if return then drop
+  -32768 2 mul_rt 0xFFFF and 0 36 assert_eq
+  dup 0 <> if return then drop
+  2 -32768 mul_rt 0xFFFF and 0 37 assert_eq
+  dup 0 <> if return then drop
+  300 200 mul_rt 0xFFFF and 60000 0xFFFF and 38 assert_eq
+  dup 0 <> if return then drop
+  200 300 mul_rt 0xFFFF and 60000 0xFFFF and 39 assert_eq
 end
