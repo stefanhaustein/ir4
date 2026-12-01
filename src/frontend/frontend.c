@@ -405,6 +405,7 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       /* Address (:a) arithmetic & comparisons (unsigned implied) */
                                       {"a+", OP_AADD, TY_W, TY_A, TY_A},
                                       {"a-", OP_ASUB, TY_W, TY_A, TY_A},
+                                      {"a32+", OP_AADD32, TY_I32, TY_A, TY_A},
                                       {"adiff", OP_ADIFF, TY_A, TY_A, TY_W},
                                       {"a=", OP_AEQ, TY_A, TY_A, TY_W},
                                       {"a<>", OP_ANE, TY_A, TY_A, TY_W},
@@ -780,6 +781,8 @@ static int handle_builtin(const char *tok, FnIR *w) {
         for (; cur_bi >= 0; cur_bi = builtin_next[cur_bi]) {
             int need;
             i = (size_t)cur_bi;
+            if (builtins[i].op == OP_AADD32 && strcmp(be->name, "65816") != 0)
+                continue;
             if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 &&
                 strcmp(be->name, "ez80") != 0 &&
                 (builtins[i].op == OP_MUL32 || builtins[i].op == OP_DIV32 ||

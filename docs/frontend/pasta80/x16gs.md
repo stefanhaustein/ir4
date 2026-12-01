@@ -97,23 +97,24 @@ Results of PASTA/80 version 1.00 tests
 
    Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
 --------  --------  --------  --------  --------  --------  --------  --------
-    core      1572      1572         0    161.4s    238.3s     10.9s    410.6s
-    heap        26        26         0     12.3s     32.6s     18.8s     63.7s
-   files       194       194         0     53.7s    119.0s     31.4s    204.1s
-    more        49        49         0     13.7s     27.2s      1.5s     42.4s
-  params         6         6         0      3.2s     22.6s      0.1s     25.9s
-   sound         4         4         0      3.0s     25.3s      4.7s     33.0s
-overlays        32        32         0     13.1s     29.8s      0.1s     43.0s
+    core      1572      1572         0    161.4s    215.3s     12.3s    389.0s
+    heap        26        26         0     12.3s     29.9s     18.5s     60.7s
+   files       194       194         0     53.7s    108.9s     31.4s    194.0s
+    more        49        49         0     13.7s     25.0s      1.5s     40.2s
+  params         6         6         0      3.3s     21.0s      0.1s     24.4s
+   sound         4         4         0      3.0s     23.2s      4.7s     30.9s
+overlays        32        32         0     13.1s     27.4s      0.1s     40.6s
 --------  --------  --------  --------  --------  --------  --------  --------
-   Total      1883      1883         0    260.4s    494.8s     67.5s    822.7s
+   Total      1883      1883         0    260.5s    450.7s     68.6s    779.8s
 
                              [  PASS  ]
 ```
 
 ## Performance Progression
 
-| Date | PASTA/80 | ir4c | Run | Total | Notes |
+| Date           | PASTA/80 | ir4c | Run | Total | Notes |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 2026-11-28 | 414.2s | 879.3s | 69.7s | 1363.2s |  |
-| 2026-11-29 | 289.4s | 435.5s | 75.0s | 799.9s | A ton of improvements |
-| 2026-12-01 | 260.4s | 494.8s | 67.5s | 822.7s | Direct-Page register-stack 65816 backend (smaller faster gencode but slower ir4c for now) |
+| 2026-11-28     | 414.2s | 879.3s | 69.7s | 1363.2s |  |
+| 2026-11-29     | 289.4s | 435.5s | 75.0s | 799.9s | A ton of improvements |
+| 2026-12-01 (1) | 260.4s | 494.8s | 67.5s | 822.7s | Direct-Page register-stack 65816 backend (smaller faster gencode but slower ir4c for now) |
+| 2026-12-01 (2) | 260.5s | 450.7s | 68.6s | 779.8s | Inline a32+ |

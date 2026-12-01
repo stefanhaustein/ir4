@@ -1,6 +1,8 @@
 \ test_i32.ir4 - 32-bit integer (:i32) tests across all targets
 \ Expected main() return value: 0
 
+require "i32.ir4"
+
 data g_val
   123456789 :i32
 end
@@ -130,6 +132,15 @@ fn main ( -> :i )
   100000 i>i32 8 i>i32 u32/ 12500 i>i32 54 check32 dup if return then drop
   100003 i>i32 16 i>i32 u32mod 3 i>i32 55 check32 dup if return then drop
   100000 i>i32 1 i32<< 200000 i>i32 56 check32 dup if return then drop
+
+  \ 9. Address + 32-bit offset (a32+): negative and >64KB offsets
+  g_buf 4 a+ -4 i>i32 a32+ g_buf a= -1 57 checkw dup if return then drop
+  g_buf 0x10000 i>i32 a32+ -0x10000 i>i32 a32+ g_buf a= -1 58 checkw dup if return then drop
+  size_a 3 >= if
+    g_buf 0x10004 i>i32 a32+ g_buf adiff32 0x10004 i>i32 59 check32 dup if return then drop
+    -4 i>i32 -> var neg_off :i32
+    g_buf 4 a+ neg_off a32+ g_buf a= -1 60 checkw dup if return then drop
+  then
 
   0
 end

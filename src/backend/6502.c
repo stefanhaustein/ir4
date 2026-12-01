@@ -1491,6 +1491,7 @@ static void m6502_op(IrOp op) {
         break;
     case OP_ADD:
     case OP_AADD:
+    case OP_AADD32:
     case OP_SUB:
     case OP_ASUB:
     case OP_ADIFF:

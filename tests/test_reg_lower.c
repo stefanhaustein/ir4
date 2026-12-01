@@ -45,6 +45,10 @@ typedef struct {
     u8 ext_called;
     u8 mov_log[16][3]; /* [dst, src, type] */
     size_t mov_cnt;
+    i32 load_mem_off;
+    u8 load_mem_cnt;
+    size_t data_mem_offs[4];
+    u8 data_mem_cnt;
 } MockLog;
 
 static MockLog g_log;
@@ -157,7 +161,15 @@ static void m_load_mem(IrOp op, u8 dst, u8 base, i32 off) {
     (void)op;
     (void)dst;
     (void)base;
-    (void)off;
+    g_log.load_mem_off = off;
+    g_log.load_mem_cnt++;
+}
+static int m_load_data_mem(IrOp op, u8 dst, size_t data_offset) {
+    (void)op;
+    (void)dst;
+    if (g_log.data_mem_cnt < 4)
+        g_log.data_mem_offs[g_log.data_mem_cnt++] = data_offset;
+    return 1;
 }
 static void m_store_mem(IrOp op, u8 src, u8 base, i32 off) {
     (void)op;
@@ -245,6 +257,98 @@ static void push_stk(FnIR *fn, StackOp op) {
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_STACK_OP;
     ins->u.stk.op = op;
+}
+
+static int test_aadd32_cases(void) {
+    FnSigVec fn_sigs;
+    FnIRVec fn_irs;
+    SizeVec jtab_targets;
+    RegFwdCallVec fwd_calls;
+    FnSig *sig;
+    FnIR *fn;
+    LocalVar *lv;
+    IrInstr *ins;
+    RegBackend rbe = mock_rbe;
+    rbe.load_data_mem = m_load_data_mem;
+
+    memset(&g_log, 0, sizeof(g_log));
+    memset(&fn_sigs, 0, sizeof(fn_sigs));
+    memset(&fn_irs, 0, sizeof(fn_irs));
+    memset(&jtab_targets, 0, sizeof(jtab_targets));
+    memset(&fwd_calls, 0, sizeof(fwd_calls));
+    cb_reset(0, false);
+
+    sig = (FnSig *)calloc(1, sizeof(FnSig));
+    sig->name = "aadd32_test";
+    sig->in_cnt = 1;
+    sig->types.inline_t[0] = TY_A;
+    VEC_PUSH(fn_sigs, sig);
+
+    fn = (FnIR *)calloc(1, sizeof(FnIR));
+    fn->param_cnt = 1;
+    lv = VEC_ADD(fn->locals);
+    memset(lv, 0, sizeof(*lv));
+    lv->type = TY_A;
+    VEC_PUSH(fn_irs, fn);
+
+    /* 1) VK_DATA(0x100) + >64KB positive i32 (0x10004) via OP_AADD32 + OP_FETCH */
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_PUSH_DATA;
+    ins->u.offset = 0x100;
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_PUSH_I32;
+    ins->u.w = 0x10004L;
+    push_ir(fn, IR_ALU_OP, OP_AADD32);
+    push_ir(fn, IR_ALU_OP, OP_FETCH);
+    push_stk(fn, OP_DROP);
+
+    /* 2) VK_DATA(0x100) + negative i32 (-4) via OP_AADD32 + OP_FETCH */
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_PUSH_DATA;
+    ins->u.offset = 0x100;
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_PUSH_I32;
+    ins->u.w = -4L;
+    push_ir(fn, IR_ALU_OP, OP_AADD32);
+    push_ir(fn, IR_ALU_OP, OP_FETCH);
+    push_stk(fn, OP_DROP);
+
+    /* 3) Runtime TY_A param + constant i32 (12) via OP_AADD32 + OP_FETCH (fused load_mem) */
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_LOCAL_OP;
+    ins->u.loc.op = LOCAL_GET;
+    ins->u.loc.slot = 0;
+    ins->u.loc.type = TY_A;
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_PUSH_I32;
+    ins->u.w = 12L;
+    push_ir(fn, IR_ALU_OP, OP_AADD32);
+    push_ir(fn, IR_ALU_OP, OP_FETCH);
+    push_stk(fn, OP_DROP);
+
+    push_ir(fn, IR_FN_END, 0);
+
+    reg_lower_fn(&rbe, sig, fn, &fn_sigs, &fn_irs, &jtab_targets, 0, &fwd_calls);
+
+    if (g_log.data_mem_cnt != 2 || g_log.data_mem_offs[0] != 0x10104UL ||
+        g_log.data_mem_offs[1] != 0xFCUL) {
+        fprintf(stderr, "FAIL aadd32 data folding: cnt=%u offs=[%lu,%lu]\n",
+                (unsigned)g_log.data_mem_cnt, (unsigned long)g_log.data_mem_offs[0],
+                (unsigned long)g_log.data_mem_offs[1]);
+        return 1;
+    }
+    if (g_log.load_mem_cnt != 1 || g_log.load_mem_off != 12) {
+        fprintf(stderr, "FAIL aadd32 fused load_mem: cnt=%u off=%ld\n",
+                (unsigned)g_log.load_mem_cnt, (long)g_log.load_mem_off);
+        return 1;
+    }
+    return 0;
 }
 
 int main(void) {
@@ -453,6 +557,9 @@ int main(void) {
         fprintf(stderr, "FAIL cross-bank SWAP moves\n");
         return 1;
     }
+
+    if (test_aadd32_cases() != 0)
+        return 1;
 
     printf("OK: test_reg_lower\n");
     return 0;

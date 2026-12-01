@@ -1826,6 +1826,17 @@ static void reg816_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         emit_rep_m();
         break;
     }
+    case OP_AADD32:
+        cb_emit8(M816_CLC);
+        cb_emit8_8(M816_LDA_DP, lhs);
+        cb_emit8_8(M816_ADC_DP, rhs);
+        cb_emit8_8(M816_STA_DP, dst);
+        emit_sep_m();
+        cb_emit8_8(M816_LDA_DP, (u8)(lhs + 2));
+        cb_emit8_8(M816_ADC_DP, (u8)(rhs + 2));
+        cb_emit8_8(M816_STA_DP, (u8)(dst + 2));
+        emit_rep_m();
+        break;
     case OP_ADIFF:
         cb_emit8(M816_SEC);
         cb_emit8_8(M816_LDA_DP, lhs);
@@ -2003,6 +2014,7 @@ static int reg816_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
         cb_emit8_8(M816_STA_DP, dst);
         return 1;
     case OP_AADD:
+    case OP_AADD32:
         reg816_dp_add24_imm(dst, lhs, imm);
         return 1;
     case OP_ASUB:

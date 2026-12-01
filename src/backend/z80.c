@@ -919,6 +919,7 @@ static void z80_int_alu(IrOp op) {
     switch (op) {
     case OP_ADD:
     case OP_AADD:
+    case OP_AADD32:
         cb_emit8(Z80_ADD_HL_DE);
         break;
     case OP_SUB:
@@ -1282,6 +1283,7 @@ static void z80_op(IrOp op) {
     switch (op) {
     case OP_ADD:
     case OP_AADD:
+    case OP_AADD32:
     case OP_SUB:
     case OP_ASUB:
     case OP_ADIFF:

@@ -107,6 +107,7 @@ typedef enum {
     OP_RSHIFT,
     OP_AADD,
     OP_ASUB,
+    OP_AADD32,
     OP_ADIFF,
     OP_FADD,
     OP_FSUB,

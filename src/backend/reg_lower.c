@@ -107,7 +107,7 @@ static StackType alu_result_type(IrOp op) {
         return TY_F;
     if (op == OP_W2F)
         return TY_F;
-    if (op == OP_W2A || op == OP_AADD || op == OP_ASUB)
+    if (op == OP_W2A || op == OP_AADD || op == OP_ASUB || op == OP_AADD32)
         return TY_A;
     if (op == OP_W2I32 || op == OP_U2I32 || (op >= OP_ADD32 && op <= OP_RSHR32))
         return TY_I32;
@@ -587,8 +587,8 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const u8 *br_tgt_map,
     size_t i = *ip;
     IrOp op = w->ir.data[i].u.op;
 
-    /* Fused base + offset memory access: [base, off, AADD/ASUB, mem] */
-    if (ir4_has_opt(IR4_OPT_ALU_IMM) && (op == OP_AADD || op == OP_ASUB) &&
+    /* Fused base + offset memory access: [base, off, AADD/ASUB/AADD32, mem] */
+    if (ir4_has_opt(IR4_OPT_ALU_IMM) && (op == OP_AADD || op == OP_ASUB || op == OP_AADD32) &&
         i + 1 < w->ir.len && !br_tgt_map[i + 1] &&
         w->ir.data[i + 1].kind == IR_ALU_OP &&
         st->stk[st->depth - 1].kind == VK_CONST &&
@@ -795,13 +795,13 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const u8 *br_tgt_map,
             st->stk[st->depth - 2].kind == VK_DATA &&
             st->stk[st->depth - 2].idx != CB_HEAP_START_OFF &&
             st->stk[st->depth - 1].kind == VK_CONST &&
-            ((op == OP_AADD && st->stk[st->depth - 1].imm >= 0) ||
+            (((op == OP_AADD || op == OP_AADD32) && st->stk[st->depth - 1].imm >= 0) ||
              (op == OP_ASUB && st->stk[st->depth - 1].imm >= 0 &&
               st->stk[st->depth - 2].idx >= (size_t)st->stk[st->depth - 1].imm))) {
             size_t off = (size_t)st->stk[st->depth - 1].imm;
-            st->stk[st->depth - 2].idx = (op == OP_AADD)
-                                             ? (st->stk[st->depth - 2].idx + off)
-                                             : (st->stk[st->depth - 2].idx - off);
+            st->stk[st->depth - 2].idx = (op == OP_ASUB)
+                                             ? (st->stk[st->depth - 2].idx - off)
+                                             : (st->stk[st->depth - 2].idx + off);
             st->depth--;
         } else {
             u8 lhs = read_slot_typed(st, st->depth - 2, 0);

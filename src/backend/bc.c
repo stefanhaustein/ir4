@@ -277,6 +277,7 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
     switch (op) {
     case OP_ADD:
     case OP_AADD:
+    case OP_AADD32:
         cb_emit8(BC_ADD);
         break;
     case OP_SUB:
