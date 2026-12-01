@@ -299,6 +299,14 @@ fn test_imm_peep ( x :i -> :i )
   x 0 + 3 + -2 + 0 << 1 << 2 <<
 end
 
+fn test_sp_local_sub ( n :i -> :i )
+  var dummy :bytes 2
+  n dummy i8!
+  -1 +-> n
+  -5 +-> n
+  n
+end
+
 fn main ( -> :i )
   10 1 hot_ladd 323 <> if 1 return then
   10 0 hot_ladd 11 <> if 2 return then
@@ -352,6 +360,7 @@ fn main ( -> :i )
 
   test_tail_locals 42 <> if 76 return then
   5 test_imm_peep 48 <> if 77 return then
+  260 test_sp_local_sub 254 <> if 78 return then
 
   0
 end

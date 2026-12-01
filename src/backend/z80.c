@@ -643,16 +643,17 @@ static int z80_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 i
         cb_emit16(0x0000);
         return 1;
     }
-    if (d > 0 && d <= 255) {
+    if ((d > 0 && d <= 255) || (d < 0 && d >= -255)) {
         u16 off = (u16)(z80_local_off.data[slot] + stack_bytes);
+        u8 mag = (u8)(d > 0 ? d : -d);
         cb_emit8_16(Z80_LD_HL_NN, off);
         cb_emit8(Z80_ADD_HL_SP);
         cb_emit8(Z80_LD_A_MHL);
-        cb_emit8_8(Z80_ADD_A_N, (u8)d);
+        cb_emit8_8((d > 0) ? Z80_ADD_A_N : Z80_SUB_N, mag);
         cb_emit8(Z80_LD_MHL_A);
         cb_emit8(Z80_INC_HL);
         cb_emit8_8(Z80_JR_NC, 1);
-        cb_emit8(Z80_INC_MHL);
+        cb_emit8((d > 0) ? Z80_INC_MHL : Z80_DEC_MHL);
         return 1;
     }
     return 0;

@@ -53,6 +53,7 @@ enum {
     Z80_DEC_C = 0x0D,
     Z80_INC_L = 0x2C,
     Z80_INC_MHL = 0x34,
+    Z80_DEC_MHL = 0x35,
     Z80_DEC_A = 0x3D,
     Z80_RLA = 0x17,
     Z80_CPL = 0x2F,
