@@ -453,6 +453,8 @@ static void sim816_step(Cpu816 *c) {
     case 0x98: if (m8) { c->a = (c->a & 0xFF00) | (c->y & 0xFF); set_nz8(c, (u8)c->a); } else { c->a = c->y; set_nz16(c, c->a); } break; /* TYA */
     case 0x9A: c->s = c->x; break; /* TXS */
     case 0xBA: c->x = x8 ? (c->s & 0xFF) : c->s; if (x8) set_nz8(c, (u8)c->x); else set_nz16(c, c->x); break; /* TSX */
+    case 0x1B: c->s = c->a; break; /* TCS */
+    case 0x3B: c->a = c->s; set_nz16(c, c->a); break; /* TSC */
     case 0x5B: c->d = c->a; set_nz16(c, c->d); break; /* TCD */
     case 0x7B: c->a = c->d; set_nz16(c, c->a); break; /* TDC */
     case 0xE8: c->x = x8 ? ((c->x + 1) & 0xFF) : (u16)(c->x + 1); if (x8) set_nz8(c, (u8)c->x); else set_nz16(c, c->x); break;
@@ -462,6 +464,7 @@ static void sim816_step(Cpu816 *c) {
 
     /* LDA */
     case 0xA9: if (m8) { c->a = (c->a & 0xFF00) | fetch8(c); set_nz8(c, (u8)c->a); } else { c->a = fetch16(c); set_nz16(c, c->a); } break;
+    case 0xA3: ea = (u32)(u16)(c->s + fetch8(c)); goto do_lda;
     case 0xA5: ea = addr_dp(c); goto do_lda;
     case 0xA7: ea = addr_idl(c); goto do_lda;
     case 0xB7: ea = addr_idly(c); goto do_lda;
@@ -482,6 +485,7 @@ static void sim816_step(Cpu816 *c) {
     case 0xA4: ea = addr_dp(c); if (x8) { c->y = cpu_r8(c, ea); set_nz8(c, (u8)c->y); } else { c->y = cpu_r16(c, ea); set_nz16(c, c->y); } break;
 
     /* STA */
+    case 0x83: ea = (u32)(u16)(c->s + fetch8(c)); goto do_sta;
     case 0x85: ea = addr_dp(c); goto do_sta;
     case 0x87: ea = addr_idl(c); goto do_sta;
     case 0x97: ea = addr_idly(c); goto do_sta;
@@ -691,6 +695,29 @@ static void sim816_run(int main_idx) {
             static const char prof_args[] =
                 "IR4A\x07-t\0x16gs\0-I\0lib\0-o\0build/x16gs-prof/spheres.prg\0examples/spheres.ir4\0";
             memcpy(cpu.mem + 0x0500, prof_args, sizeof(prof_args));
+        }
+    }
+    {
+        const char *env_args = getenv("SIM816_ARGS");
+        if (env_args && *env_args) {
+            u8 *dst = cpu.mem + 0x0500;
+            u8 argc_n = 1;
+            const char *p = env_args;
+            size_t pos = 5;
+            memcpy(dst, "IR4A", 4);
+            memcpy(dst + pos, "ir4c", 5);
+            pos += 5;
+            while (*p && argc_n < 31 && pos < 250) {
+                while (*p == ' ')
+                    p++;
+                if (!*p)
+                    break;
+                argc_n++;
+                while (*p && *p != ' ' && pos < 254)
+                    dst[pos++] = (u8)*p++;
+                dst[pos++] = 0;
+            }
+            dst[4] = argc_n;
         }
     }
 

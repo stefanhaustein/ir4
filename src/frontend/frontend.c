@@ -38,11 +38,14 @@ SizeVec cleanup_fns;
 /* Index of the compiler-provided `__cleanup` dispatcher (body synthesized in run_reachability_dce) */
 size_t cleanup_dispatch_idx;
 
-static int ir4_opt_level = 1;
+static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
 
-void ir4_set_opt_level(int level) { ir4_opt_level = level ? 1 : 0; }
-int ir4_get_opt_level(void) { return ir4_opt_level; }
+void ir4_set_opt_level(int level) { ir4_opt_mask = level ? IR4_OPT_ALL : 0; }
+int ir4_get_opt_level(void) { return ir4_opt_mask != 0; }
+void ir4_set_opt_mask(u32 mask) { ir4_opt_mask = mask & IR4_OPT_ALL; }
+u32 ir4_get_opt_mask(void) { return ir4_opt_mask; }
+int ir4_has_opt(u32 mask) { return (ir4_opt_mask & mask) != 0; }
 static BufVec buffers;
 static LocalVec locals;
 static StrVec local_names;
@@ -785,7 +788,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
                  builtins[i].op == OP_UDIVMOD32 || builtins[i].op == OP_SHL32 ||
                  builtins[i].op == OP_ASHR32 || builtins[i].op == OP_RSHR32)) {
                 int allow_816_imm = 0;
-                if (ir4_opt_level > 0 && strcmp(be->name, "65816") == 0 &&
+                if (ir4_has_opt(IR4_OPT_PEEPHOLE) && strcmp(be->name, "65816") == 0 &&
                     (builtins[i].op == OP_SHL32 || builtins[i].op == OP_RSHR32 ||
                      builtins[i].op == OP_ASHR32) &&
                     w->ir.len >= fold_fence + 1 && w->ir.data[w->ir.len - 1].kind == IR_PUSH_W) {
@@ -813,7 +816,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
                     builtins[i].op == OP_DIVMOD32 || builtins[i].op == OP_UDIVMOD32)
                     tpush(builtins[i].out);
             }
-            if (ir4_opt_level > 0) {
+            if (ir4_has_opt(IR4_OPT_PEEPHOLE)) {
                 if (builtins[i].op == OP_INVERT && w->ir.len >= fold_fence + 1) {
                     IrInstr *p1 = &w->ir.data[w->ir.len - 1];
                     if (p1->kind == IR_PUSH_W) {
@@ -1853,7 +1856,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
             if (lv->size > 0)
                 ir4_die("cannot assign to ':bytes' local");
             tpop_expect(lv->type);
-            if (ir4_opt_level > 0 && (lv->type == TY_W || lv->type == TY_A) &&
+            if (ir4_has_opt(IR4_OPT_PEEPHOLE) && (lv->type == TY_W || lv->type == TY_A) &&
                 w->ir.len >= fold_fence + 3) {
                 IrInstr *p0 = &w->ir.data[w->ir.len - 3];
                 IrInstr *p1 = &w->ir.data[w->ir.len - 2];

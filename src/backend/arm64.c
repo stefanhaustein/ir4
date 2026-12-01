@@ -743,4 +743,4 @@ const RegBackend reg_be_arm64 = {
     a64r_mov_uimm32, a64r_mov_fconst, a64r_load_data_addr, a64r_load_fn_addr,
     a64r_alu_reg, a64r_alu_imm, a64r_fp_op, a64r_load_mem, a64r_store_mem, a64r_bcopy,
     a64r_br_fwd, a64r_br_back, a64r_cmp_br_fwd, a64r_cmp_br_back, a64_patch_fwd,
-    a64r_emit_jtab, a64_patch_jtab, a64_call, a64r_icall, a64r_call_extern};
+    a64r_emit_jtab, a64_patch_jtab, a64_call, a64r_icall, a64r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};

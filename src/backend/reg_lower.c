@@ -37,13 +37,65 @@ typedef struct {
 VEC_OF(RegPendingBrVec, RegPendingBr);
 VEC_OF(RegPendingJtabVec, RegPendingJtab);
 
-#define MAX_VSTACK 256
+#ifdef __IR4_16__
+#define MAX_VSTACK 62
+#else
+#define MAX_VSTACK 254
+#endif
 
 typedef struct {
     u8 valid;
-    size_t depth;
-    StackType types[MAX_VSTACK];
+    u8 depth;
+    u8 types[MAX_VSTACK];
 } SavedStack;
+
+static SavedStack *s_saved = NULL;
+static u8 *s_br_tgt = NULL;
+static size_t *s_ir_addr = NULL;
+static size_t s_ir_cap = 0;
+static u8 *s_loc_addr_taken = NULL;
+static u8 *s_loc_is_reg = NULL;
+static u8 *s_loc_reg = NULL;
+static i32 *s_loc_off = NULL;
+static size_t s_loc_cap = 0;
+
+static void ensure_ir_scratch(size_t need) {
+    if (need > s_ir_cap) {
+        size_t ncap = s_ir_cap ? s_ir_cap * 2 : 256;
+        while (ncap < need)
+            ncap *= 2;
+        free(s_saved);
+        free(s_br_tgt);
+        free(s_ir_addr);
+        s_saved = (SavedStack *)malloc(ncap * sizeof(SavedStack));
+        s_br_tgt = (u8 *)malloc(ncap);
+        s_ir_addr = (size_t *)malloc(ncap * sizeof(size_t));
+        if (!s_saved || !s_br_tgt || !s_ir_addr)
+            ir4_die("out of memory in reg_lower");
+        s_ir_cap = ncap;
+    }
+}
+
+static void ensure_loc_scratch(size_t need) {
+    if (need < 1)
+        need = 1;
+    if (need > s_loc_cap) {
+        size_t ncap = s_loc_cap ? s_loc_cap * 2 : 32;
+        while (ncap < need)
+            ncap *= 2;
+        free(s_loc_addr_taken);
+        free(s_loc_is_reg);
+        free(s_loc_reg);
+        free(s_loc_off);
+        s_loc_addr_taken = (u8 *)malloc(ncap);
+        s_loc_is_reg = (u8 *)malloc(ncap);
+        s_loc_reg = (u8 *)malloc(ncap);
+        s_loc_off = (i32 *)malloc(ncap * sizeof(i32));
+        if (!s_loc_addr_taken || !s_loc_is_reg || !s_loc_reg || !s_loc_off)
+            ir4_die("out of memory in reg_lower");
+        s_loc_cap = ncap;
+    }
+}
 
 static void check_vstack_push(size_t depth) {
     if (depth >= MAX_VSTACK)
@@ -197,7 +249,10 @@ static void materialize_slot(RegState *st, size_t idx) {
 
     switch (v->kind) {
     case VK_CONST:
-        st->rbe->mov_imm(dst, v->imm);
+        if (v->type == TY_W && st->rbe->mov_imm_w && ir4_has_opt(IR4_OPT_ALU_IMM))
+            st->rbe->mov_imm_w(dst, v->imm);
+        else
+            st->rbe->mov_imm(dst, v->imm);
         break;
     case VK_UCONST:
         st->rbe->mov_uimm32(dst, v->uimm);
@@ -254,7 +309,10 @@ static u8 read_slot_to_reg(RegState *st, size_t idx, u8 fallback_reg) {
         return fallback_reg;
     }
     if (v->kind == VK_CONST) {
-        st->rbe->mov_imm(fallback_reg, v->imm);
+        if (v->type == TY_W && st->rbe->mov_imm_w)
+            st->rbe->mov_imm_w(fallback_reg, v->imm);
+        else
+            st->rbe->mov_imm(fallback_reg, v->imm);
         return fallback_reg;
     }
     if (v->kind == VK_UCONST) {
@@ -322,41 +380,68 @@ static void save_branch_state(SavedStack *saved, size_t target_ir, size_t ir_len
     if (target_ir > ir_len)
         return;
     saved[target_ir].valid = 1;
-    saved[target_ir].depth = st->depth;
+    saved[target_ir].depth = (u8)st->depth;
     for (i = 0; i < st->depth && i < MAX_VSTACK; i++)
-        saved[target_ir].types[i] = st->stk[i].type;
+        saved[target_ir].types[i] = (u8)st->stk[i].type;
 }
 
-static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
-                         const FnSigVec *fn_sigs, u8 *loc_addr_taken, size_t *out_max_depth) {
+static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
+                      const FnSigVec *fn_sigs, const SizeVec *jtab_targets,
+                      u8 *loc_addr_taken, size_t *out_max_depth, size_t *out_spill_depth) {
     size_t i;
-    size_t depth = 0;
+    size_t depth = 0, spill_depth = 0;
     size_t max_depth = sig->out_cnt;
+    size_t min_stk_regs = 16;
     StackType types[MAX_VSTACK];
-    SavedStack *saved = (SavedStack *)calloc(w->ir.len + 1, sizeof(SavedStack));
+    SavedStack *saved = s_saved;
+    u8 *br_tgt = s_br_tgt;
     int dead = 0;
 
-    if (!saved)
-        ir4_die("out of memory in reg_lower prescan");
+    memset(br_tgt, 0, w->ir.len + 1);
+
+    for (i = 0; i < RB_COUNT; i++) {
+        if (rbe->banks[i].enabled && rbe->banks[i].num_stk_regs < min_stk_regs)
+            min_stk_regs = rbe->banks[i].num_stk_regs;
+    }
 
     for (i = 0; i < w->ir.len; i++) {
         const IrInstr *ins = &w->ir.data[i];
         if (ins->kind == IR_LOCAL_OP && ins->u.loc.op == LOCAL_ADDR)
             loc_addr_taken[ins->u.loc.slot] = 1;
+        if ((ins->kind == IR_BR_FWD || ins->kind == IR_BR_BACK) &&
+            (size_t)ins->u.br.target <= w->ir.len)
+            br_tgt[ins->u.br.target] = 1;
+        if (ins->kind == IR_JTAB) {
+            size_t k;
+            for (k = 0; k < (size_t)ins->u.jtab.count; k++) {
+                size_t t = jtab_targets->data[ins->u.jtab.start + k];
+                if (t <= w->ir.len)
+                    br_tgt[t] = 1;
+            }
+        }
+    }
+    for (i = 0; i <= w->ir.len; i++) {
+        if (br_tgt[i])
+            saved[i].valid = 0;
     }
 
     for (i = 0; i <= w->ir.len; i++) {
-        if (saved[i].valid) {
+        if (br_tgt[i] && saved[i].valid) {
             size_t k;
             depth = saved[i].depth;
             for (k = 0; k < depth; k++)
-                types[k] = saved[i].types[k];
+                types[k] = (StackType)saved[i].types[k];
+            dead = 0;
+        } else if (br_tgt[i] && dead) {
+            depth = 0;
             dead = 0;
         }
         if (i == w->ir.len)
             break;
         if (dead)
             continue;
+        if (br_tgt[i] && depth > spill_depth)
+            spill_depth = depth;
         {
             const IrInstr *ins = &w->ir.data[i];
             switch (ins->kind) {
@@ -418,6 +503,8 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                 } else {
                     int ar = op_arity(ins->u.op);
                     depth -= (size_t)ar;
+                    if (!rbe->banks[RB_FP].enabled && is_fp_alu(ins->u.op) && depth > spill_depth)
+                        spill_depth = depth;
                     check_vstack_push(depth);
                     types[depth++] = alu_result_type(ins->u.op);
                 }
@@ -427,6 +514,8 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                 const FnSig *csig = fn_sigs->data[ins->u.fn_idx];
                 size_t k;
                 depth -= csig->in_cnt;
+                if (depth > spill_depth)
+                    spill_depth = depth;
                 for (k = 0; k < csig->out_cnt; k++) {
                     check_vstack_push(depth);
                     types[depth++] = FN_OUT_TYPE(csig, k);
@@ -436,6 +525,8 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
             case IR_ICALL: {
                 size_t k;
                 depth -= (size_t)ins->u.icall.in_cnt + 1;
+                if (depth > spill_depth)
+                    spill_depth = depth;
                 for (k = 0; k < ins->u.icall.out_cnt; k++) {
                     check_vstack_push(depth);
                     types[depth] = (StackType)ins->u.icall.out_types[k];
@@ -448,12 +539,14 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
             case IR_BR_FWD:
                 if (ins->u.br.cond == BR_JZ)
                     depth--;
+                if (depth > spill_depth)
+                    spill_depth = depth;
                 if ((size_t)ins->u.br.target <= w->ir.len) {
                     size_t k;
                     saved[ins->u.br.target].valid = 1;
-                    saved[ins->u.br.target].depth = depth;
+                    saved[ins->u.br.target].depth = (u8)depth;
                     for (k = 0; k < depth; k++)
-                        saved[ins->u.br.target].types[k] = types[k];
+                        saved[ins->u.br.target].types[k] = (u8)types[k];
                 }
                 if (ins->u.br.cond == BR_JMP)
                     dead = 1;
@@ -463,9 +556,13 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                     depth--;
                 else
                     dead = 1;
+                if (!dead && depth > spill_depth)
+                    spill_depth = depth;
                 break;
             case IR_JTAB:
                 depth--;
+                if (depth > spill_depth)
+                    spill_depth = depth;
                 dead = 1;
                 break;
             default:
@@ -473,28 +570,254 @@ static void prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
             }
             if (depth > max_depth)
                 max_depth = depth;
+            if (depth > min_stk_regs && depth > spill_depth)
+                spill_depth = depth;
         }
     }
-    (void)rbe;
-    free(saved);
     *out_max_depth = max_depth;
+    *out_spill_depth = spill_depth;
+    return br_tgt;
 }
 
-static int is_br_target(const FnIR *w, size_t ir_idx, const SizeVec *jtab_targets) {
-    size_t j;
-    for (j = 0; j < w->ir.len; j++) {
-        const IrInstr *bi = &w->ir.data[j];
-        if ((bi->kind == IR_BR_FWD || bi->kind == IR_BR_BACK) && (size_t)bi->u.br.target == ir_idx)
-            return 1;
-        if (bi->kind == IR_JTAB) {
-            size_t k;
-            for (k = 0; k < (size_t)bi->u.jtab.count; k++) {
-                if (jtab_targets->data[bi->u.jtab.start + k] == ir_idx)
-                    return 1;
+static void lower_alu_instr(RegState *st, const FnIR *w, const u8 *br_tgt_map,
+                            SavedStack *saved, const size_t *ir_addr, RegPendingBrVec *pending,
+                            size_t *ip) {
+    const RegBackend *rbe = st->rbe;
+    const i32 *loc_off = st->loc_off;
+    size_t i = *ip;
+    IrOp op = w->ir.data[i].u.op;
+
+    /* Fused base + offset memory access: [base, off, AADD/ASUB, mem] */
+    if (ir4_has_opt(IR4_OPT_ALU_IMM) && (op == OP_AADD || op == OP_ASUB) &&
+        i + 1 < w->ir.len && !br_tgt_map[i + 1] &&
+        w->ir.data[i + 1].kind == IR_ALU_OP &&
+        st->stk[st->depth - 1].kind == VK_CONST &&
+        (is_mem_load(w->ir.data[i + 1].u.op) ||
+         (is_mem_store(w->ir.data[i + 1].u.op) &&
+          !is_swapped_store(w->ir.data[i + 1].u.op)))) {
+        IrOp mop = w->ir.data[i + 1].u.op;
+        i32 off = (op == OP_ASUB) ? -st->stk[st->depth - 1].imm : st->stk[st->depth - 1].imm;
+        st->depth--; /* pop const off */
+        if (is_mem_load(mop)) {
+            StackType rty = alu_result_type(mop);
+            u8 dst = dst_reg_for(st, st->depth - 1, rty);
+            const VSlot *bs = &st->stk[st->depth - 1];
+            if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
+                bs->idx != CB_HEAP_START_OFF && rbe->load_data_mem &&
+                (off >= 0 || bs->idx >= (size_t)(-off)) &&
+                rbe->load_data_mem(mop, dst, (size_t)((long)bs->idx + (long)off))) {
+                commit_dst(st, st->depth - 1, rty, dst);
+            } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
+                       rbe->load_local_mem &&
+                       off >= 0 && off + 4 <= loc_off[bs->idx] &&
+                       rbe->load_local_mem(mop, dst, loc_off[bs->idx] - off)) {
+                commit_dst(st, st->depth - 1, rty, dst);
+            } else {
+                u8 base = read_slot_typed(st, st->depth - 1, 0);
+                rbe->load_mem(mop, dst, base, off);
+                commit_dst(st, st->depth - 1, rty, dst);
+            }
+        } else {
+            const VSlot *bs = &st->stk[st->depth - 1];
+            if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
+                bs->idx != CB_HEAP_START_OFF && rbe->store_data_mem &&
+                (off >= 0 || bs->idx >= (size_t)(-off))) {
+                u8 val = read_slot_typed(st, st->depth - 2, 1);
+                if (rbe->store_data_mem(mop, val,
+                                        (size_t)((long)bs->idx + (long)off))) {
+                    st->depth -= 2;
+                    *ip = i + 1;
+                    return;
+                }
+            } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
+                       rbe->store_local_mem &&
+                       off >= 0 && off + 4 <= loc_off[bs->idx]) {
+                u8 val = read_slot_typed(st, st->depth - 2, 1);
+                if (rbe->store_local_mem(mop, val, loc_off[bs->idx] - off)) {
+                    st->depth -= 2;
+                    *ip = i + 1;
+                    return;
+                }
+            }
+            {
+                u8 base = read_slot_typed(st, st->depth - 1, 0);
+                u8 val = read_slot_typed(st, st->depth - 2, 1);
+                rbe->store_mem(mop, val, base, off);
+                st->depth -= 2;
+            }
+        }
+        *ip = i + 1;
+        return;
+    }
+
+    /* Fused compare + conditional branch */
+    if (ir4_has_opt(IR4_OPT_CMP_BR) && op >= OP_EQ && op <= OP_AGT &&
+        i + 1 < w->ir.len && !br_tgt_map[i + 1]) {
+        const IrInstr *bins = &w->ir.data[i + 1];
+        if ((bins->kind == IR_BR_FWD || bins->kind == IR_BR_BACK) &&
+            bins->u.br.cond == BR_JZ) {
+            const VSlot *rs = &st->stk[st->depth - 1];
+            int has_imm = (rs->kind == VK_CONST) ||
+                          ((op == OP_AEQ || op == OP_ANE) && rs->kind == VK_UCONST &&
+                           rs->uimm == 0);
+            i32 imm = (rs->kind == VK_CONST) ? rs->imm : 0;
+            u8 lhs = read_slot_typed(st, st->depth - 2, 0);
+            u8 rhs = has_imm ? 0 : read_slot_typed(st, st->depth - 1, 1);
+            size_t old_depth = st->depth;
+            st->depth -= 2;
+            flush_all(st);
+            if (bins->kind == IR_BR_FWD) {
+                size_t patch_off = 0;
+                if (rbe->cmp_br_fwd(op, has_imm, imm, lhs, rhs, &patch_off)) {
+                    RegPendingBr *pb = VEC_ADD(*pending);
+                    pb->patch_offset = patch_off;
+                    pb->target_ir = bins->u.br.target;
+                    save_branch_state(saved, bins->u.br.target, w->ir.len, st);
+                    *ip = i + 1;
+                    return;
+                }
+            } else {
+                if (rbe->cmp_br_back(op, has_imm, imm, lhs, rhs,
+                                     ir_addr[bins->u.br.target])) {
+                    *ip = i + 1;
+                    return;
+                }
+            }
+            st->depth = old_depth;
+        }
+    }
+
+    if (op == OP_BCOPY) {
+        u8 len = read_slot_typed(st, st->depth - 1, 2);
+        u8 src = read_slot_typed(st, st->depth - 2, 1);
+        u8 dst = read_slot_typed(st, st->depth - 3, 0);
+        rbe->emit_bcopy(dst, src, len);
+        st->depth -= 3;
+    } else if (is_mem_load(op)) {
+        StackType rty = alu_result_type(op);
+        u8 dst = dst_reg_for(st, st->depth - 1, rty);
+        const VSlot *bs = &st->stk[st->depth - 1];
+        if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
+            bs->idx != CB_HEAP_START_OFF && rbe->load_data_mem &&
+            rbe->load_data_mem(op, dst, bs->idx)) {
+            commit_dst(st, st->depth - 1, rty, dst);
+        } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
+                   rbe->load_local_mem &&
+                   rbe->load_local_mem(op, dst, loc_off[bs->idx])) {
+            commit_dst(st, st->depth - 1, rty, dst);
+        } else {
+            u8 base = read_slot_typed(st, st->depth - 1, 0);
+            rbe->load_mem(op, dst, base, 0);
+            commit_dst(st, st->depth - 1, rty, dst);
+        }
+    } else if (is_mem_store(op)) {
+        int swapped = is_swapped_store(op);
+        size_t base_idx = swapped ? (st->depth - 2) : (st->depth - 1);
+        size_t val_idx = swapped ? (st->depth - 1) : (st->depth - 2);
+        const VSlot *bs = &st->stk[base_idx];
+        if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
+            bs->idx != CB_HEAP_START_OFF && rbe->store_data_mem) {
+            u8 val = read_slot_typed(st, val_idx, 1);
+            if (rbe->store_data_mem(op, val, bs->idx)) {
+                st->depth -= 2;
+                return;
+            }
+        } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
+                   rbe->store_local_mem) {
+            u8 val = read_slot_typed(st, val_idx, 1);
+            if (rbe->store_local_mem(op, val, loc_off[bs->idx])) {
+                st->depth -= 2;
+                return;
+            }
+        }
+        {
+            u8 base = read_slot_typed(st, base_idx, 0);
+            u8 val = read_slot_typed(st, val_idx, 1);
+            rbe->store_mem(op, val, base, 0);
+        }
+        st->depth -= 2;
+    } else if (is_fp_alu(op)) {
+        int ar = op_arity(op);
+        StackType rty = alu_result_type(op);
+        if (!rbe->banks[RB_FP].enabled) {
+            size_t base_d = st->depth - (size_t)ar;
+            u8 lhs, rhs = 0, dst;
+            save_live_below(st, base_d);
+            lhs = read_slot_typed(st, base_d, 0);
+            if (ar == 2)
+                rhs = read_slot_typed(st, base_d + 1, 1);
+            dst = dst_reg_for(st, base_d, rty);
+            rbe->fp_op(op, dst, lhs, rhs);
+            commit_dst(st, base_d, rty, dst);
+            restore_live_below(st, base_d);
+            st->depth = base_d + 1;
+        } else {
+            u8 lhs = read_slot_typed(st, st->depth - (size_t)ar, 0);
+            u8 rhs = (ar == 2) ? read_slot_typed(st, st->depth - 1, 1) : 0;
+            u8 dst = dst_reg_for(st, st->depth - (size_t)ar, rty);
+            rbe->fp_op(op, dst, lhs, rhs);
+            commit_dst(st, st->depth - (size_t)ar, rty, dst);
+            st->depth -= (size_t)(ar - 1);
+        }
+    } else if (is_divmod(op)) {
+        StackType rty = alu_result_type(op);
+        IrOp div_op = (op == OP_DIVMOD)     ? OP_DIV
+                      : (op == OP_UDIVMOD)  ? OP_UDIV
+                      : (op == OP_DIVMOD32) ? OP_DIV32
+                                            : OP_UDIV32;
+        IrOp mul_op = (rty == TY_I32) ? OP_MUL32 : OP_MUL;
+        IrOp sub_op = (rty == TY_I32) ? OP_SUB32 : OP_SUB;
+        u8 lhs = read_slot_typed(st, st->depth - 2, 0);
+        u8 rhs = read_slot_typed(st, st->depth - 1, 1);
+        u8 s0 = scratch_for(rbe, rty, 0);
+        u8 s1 = scratch_for(rbe, rty, 1);
+        u8 s2 = scratch_for(rbe, rty, 2);
+        rbe->alu_reg(div_op, s2, lhs, rhs);
+        rbe->alu_reg(mul_op, s1, s2, rhs);
+        rbe->alu_reg(sub_op, s0, lhs, s1);
+        store_to_slot(st, st->depth - 1, s2, rty);
+        store_to_slot(st, st->depth - 2, s0, rty);
+        st->stk[st->depth - 2].type = rty;
+        st->stk[st->depth - 2].kind = VK_REG;
+        st->stk[st->depth - 1].type = rty;
+        st->stk[st->depth - 1].kind = VK_REG;
+    } else if (op_arity(op) == 1) {
+        u8 lhs = read_slot_typed(st, st->depth - 1, 0);
+        StackType rty = alu_result_type(op);
+        u8 dst = dst_reg_for(st, st->depth - 1, rty);
+        rbe->alu_reg(op, dst, lhs, 0);
+        commit_dst(st, st->depth - 1, rty, dst);
+    } else {
+        /* Binary int/addr/i32 ALU or comparison */
+        StackType rty = alu_result_type(op);
+        if (ir4_has_opt(IR4_OPT_DATA_MEM) &&
+            (rbe->load_data_mem || rbe->store_data_mem) &&
+            st->stk[st->depth - 2].kind == VK_DATA &&
+            st->stk[st->depth - 2].idx != CB_HEAP_START_OFF &&
+            st->stk[st->depth - 1].kind == VK_CONST &&
+            ((op == OP_AADD && st->stk[st->depth - 1].imm >= 0) ||
+             (op == OP_ASUB && st->stk[st->depth - 1].imm >= 0 &&
+              st->stk[st->depth - 2].idx >= (size_t)st->stk[st->depth - 1].imm))) {
+            size_t off = (size_t)st->stk[st->depth - 1].imm;
+            st->stk[st->depth - 2].idx = (op == OP_AADD)
+                                             ? (st->stk[st->depth - 2].idx + off)
+                                             : (st->stk[st->depth - 2].idx - off);
+            st->depth--;
+        } else {
+            u8 lhs = read_slot_typed(st, st->depth - 2, 0);
+            u8 dst = dst_reg_for(st, st->depth - 2, rty);
+            if (ir4_has_opt(IR4_OPT_ALU_IMM) && st->stk[st->depth - 1].kind == VK_CONST &&
+                rbe->alu_imm(op, dst, lhs, st->stk[st->depth - 1].imm)) {
+                commit_dst(st, st->depth - 2, rty, dst);
+                st->depth--;
+            } else {
+                u8 rhs = read_slot_typed(st, st->depth - 1, 1);
+                rbe->alu_reg(op, dst, lhs, rhs);
+                commit_dst(st, st->depth - 2, rty, dst);
+                st->depth--;
             }
         }
     }
-    return 0;
 }
 
 void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
@@ -502,13 +825,15 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     const SizeVec *jtab_targets, size_t heap_start_off,
                     RegFwdCallVec *fwd_calls) {
     size_t i, p;
-    size_t max_depth = 0;
+    size_t max_depth = 0, spill_depth = 0;
     u8 used_loc_regs[RB_COUNT] = {0, 0, 0};
     u8 *loc_addr_taken;
     u8 *loc_is_reg;
     u8 *loc_reg;
     i32 *loc_off;
+    u8 *br_tgt_map;
     i32 local_bytes = 0;
+    int has_addr_local = 0;
     u32 frame_bytes;
     RegState st;
     SavedStack *saved;
@@ -517,12 +842,18 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     RegPendingJtabVec pending_jtab;
     int dead = 0;
 
-    loc_addr_taken = (u8 *)calloc(w->locals.len ? w->locals.len : 1, 1);
-    loc_is_reg = (u8 *)calloc(w->locals.len ? w->locals.len : 1, 1);
-    loc_reg = (u8 *)calloc(w->locals.len ? w->locals.len : 1, 1);
-    loc_off = (i32 *)calloc(w->locals.len ? w->locals.len : 1, sizeof(i32));
-    saved = (SavedStack *)calloc(w->ir.len + 1, sizeof(SavedStack));
-    ir_addr = (size_t *)calloc(w->ir.len + 1, sizeof(size_t));
+    ensure_ir_scratch(w->ir.len + 1);
+    ensure_loc_scratch(w->locals.len);
+    loc_addr_taken = s_loc_addr_taken;
+    loc_is_reg = s_loc_is_reg;
+    loc_reg = s_loc_reg;
+    loc_off = s_loc_off;
+    if (w->locals.len > 0) {
+        memset(loc_addr_taken, 0, w->locals.len);
+        memset(loc_is_reg, 0, w->locals.len);
+        memset(loc_reg, 0, w->locals.len);
+        memset(loc_off, 0, w->locals.len * sizeof(i32));
+    }
     pending.data = NULL;
     pending.len = 0;
     pending.cap = 0;
@@ -530,15 +861,20 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     pending_jtab.len = 0;
     pending_jtab.cap = 0;
 
-    if (!loc_addr_taken || !loc_is_reg || !loc_reg || !loc_off || !saved || !ir_addr)
-        ir4_die("out of memory in reg_lower_fn");
+    br_tgt_map = prescan_fn(rbe, sig, w, fn_sigs, jtab_targets, loc_addr_taken, &max_depth,
+                            &spill_depth);
 
-    prescan_fn(rbe, sig, w, fn_sigs, loc_addr_taken, &max_depth);
+    saved = s_saved;
+    ir_addr = s_ir_addr;
+    for (i = 0; i <= w->ir.len; i++) {
+        if (br_tgt_map[i])
+            saved[i].valid = 0;
+    }
 
     for (i = 0; i < w->locals.len; i++) {
         const RegBank *bk = bank_for(rbe, w->locals.data[i].type);
         size_t bi = (size_t)(bk - rbe->banks);
-        if (w->locals.data[i].size == 0 && !loc_addr_taken[i] &&
+        if (ir4_has_opt(IR4_OPT_LOC_REGS) && w->locals.data[i].size == 0 && !loc_addr_taken[i] &&
             used_loc_regs[bi] < bk->num_loc_regs) {
             loc_is_reg[i] = 1;
             loc_reg[i] = bk->loc_regs[used_loc_regs[bi]++];
@@ -549,10 +885,12 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                          : (i32)rbe->word_bytes;
             local_bytes += sz;
             loc_off[i] = local_bytes;
+            if (loc_addr_taken[i] || w->locals.data[i].size > 0)
+                has_addr_local = 1;
         }
     }
 
-    frame_bytes = (u32)(local_bytes + (i32)(max_depth * rbe->word_bytes));
+    frame_bytes = (u32)(local_bytes + (i32)(spill_depth * rbe->word_bytes));
     if (rbe->word_bytes == 8)
         frame_bytes = (frame_bytes + 15U) & ~15U;
 
@@ -562,34 +900,45 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     rbe->fn_begin(sig->name, used_loc_regs, frame_bytes, w->param_cnt, w->locals.data,
                   loc_is_reg, loc_reg, loc_off, w->locals.len);
 
-    memset(&st, 0, sizeof(st));
     st.rbe = rbe;
+    st.depth = 0;
     st.loc_is_reg = loc_is_reg;
     st.loc_reg = loc_reg;
     st.loc_off = loc_off;
     st.local_bytes = local_bytes;
 
     for (i = 0; i <= w->ir.len; i++) {
-        int br_tgt = (i < w->ir.len && is_br_target(w, i, jtab_targets));
+        int br_tgt = br_tgt_map[i];
         if (br_tgt && !dead)
             flush_all(&st);
 
-        for (p = 0; p < pending.len; p++) {
-            if (pending.data[p].target_ir == i)
-                rbe->patch_fwd(pending.data[p].patch_offset);
-        }
-        for (p = 0; p < pending_jtab.len; p++) {
-            if (pending_jtab.data[p].target_ir == i) {
-                rbe->patch_jtab(pending_jtab.data[p].patch_offset, pending_jtab.data[p].idx,
-                                pending_jtab.data[p].count, rbe->cur_addr());
+        if (br_tgt) {
+            p = 0;
+            while (p < pending.len) {
+                if (pending.data[p].target_ir == i) {
+                    rbe->patch_fwd(pending.data[p].patch_offset);
+                    pending.data[p] = pending.data[--pending.len];
+                } else {
+                    p++;
+                }
+            }
+            p = 0;
+            while (p < pending_jtab.len) {
+                if (pending_jtab.data[p].target_ir == i) {
+                    rbe->patch_jtab(pending_jtab.data[p].patch_offset, pending_jtab.data[p].idx,
+                                    pending_jtab.data[p].count, rbe->cur_addr());
+                    pending_jtab.data[p] = pending_jtab.data[--pending_jtab.len];
+                } else {
+                    p++;
+                }
             }
         }
 
-        if (saved[i].valid) {
+        if (br_tgt && saved[i].valid) {
             size_t k;
             st.depth = saved[i].depth;
             for (k = 0; k < st.depth; k++) {
-                st.stk[k].type = saved[i].types[k];
+                st.stk[k].type = (StackType)saved[i].types[k];
                 st.stk[k].kind = VK_REG;
             }
             dead = 0;
@@ -709,22 +1058,25 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                         rbe->spill_store(src, ins->u.loc.type, loc_off[slot]);
                     }
                 } else { /* LOCAL_ADD */
+                    IrOp add_op = (ins->u.loc.type == TY_A)     ? OP_AADD
+                                  : (ins->u.loc.type == TY_I32) ? OP_ADD32
+                                                                : OP_ADD;
                     flush_local_refs(&st, slot);
                     st.depth--;
                     if (loc_is_reg[slot]) {
-                        if (ir4_get_opt_level() > 0 && st.stk[st.depth].kind == VK_CONST &&
-                            rbe->alu_imm(OP_ADD, loc_reg[slot], loc_reg[slot],
+                        if (ir4_has_opt(IR4_OPT_ALU_IMM) && st.stk[st.depth].kind == VK_CONST &&
+                            rbe->alu_imm(add_op, loc_reg[slot], loc_reg[slot],
                                          st.stk[st.depth].imm)) {
                             /* fused in place */
                         } else {
                             u8 rhs = read_slot_typed(&st, st.depth, 0);
-                            rbe->alu_reg(OP_ADD, loc_reg[slot], loc_reg[slot], rhs);
+                            rbe->alu_reg(add_op, loc_reg[slot], loc_reg[slot], rhs);
                         }
                     } else {
                         u8 rhs = read_slot_typed(&st, st.depth, 0);
                         u8 ltmp = scratch_for(rbe, ins->u.loc.type, 1);
                         rbe->spill_load(ltmp, ins->u.loc.type, loc_off[slot]);
-                        rbe->alu_reg(OP_ADD, ltmp, ltmp, rhs);
+                        rbe->alu_reg(add_op, ltmp, ltmp, rhs);
                         rbe->spill_store(ltmp, ins->u.loc.type, loc_off[slot]);
                     }
                 }
@@ -777,162 +1129,9 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 }
                 break;
 
-            case IR_ALU_OP: {
-                IrOp op = ins->u.op;
-
-                /* Fused base + offset memory access: [base, off, AADD/ASUB, mem] */
-                if (ir4_get_opt_level() > 0 && (op == OP_AADD || op == OP_ASUB) &&
-                    i + 1 < w->ir.len && !is_br_target(w, i + 1, jtab_targets) &&
-                    w->ir.data[i + 1].kind == IR_ALU_OP &&
-                    st.stk[st.depth - 1].kind == VK_CONST &&
-                    (is_mem_load(w->ir.data[i + 1].u.op) ||
-                     (is_mem_store(w->ir.data[i + 1].u.op) &&
-                      !is_swapped_store(w->ir.data[i + 1].u.op)))) {
-                    IrOp mop = w->ir.data[i + 1].u.op;
-                    i32 off = (op == OP_ASUB) ? -st.stk[st.depth - 1].imm : st.stk[st.depth - 1].imm;
-                    st.depth--; /* pop const off */
-                    if (is_mem_load(mop)) {
-                        u8 base = read_slot_typed(&st, st.depth - 1, 0);
-                        StackType rty = alu_result_type(mop);
-                        u8 dst = dst_reg_for(&st, st.depth - 1, rty);
-                        rbe->load_mem(mop, dst, base, off);
-                        commit_dst(&st, st.depth - 1, rty, dst);
-                    } else {
-                        u8 base = read_slot_typed(&st, st.depth - 1, 0);
-                        u8 val = read_slot_typed(&st, st.depth - 2, 1);
-                        rbe->store_mem(mop, val, base, off);
-                        st.depth -= 2;
-                    }
-                    i++;
-                    break;
-                }
-
-                /* Fused compare + conditional branch */
-                if (ir4_get_opt_level() > 0 && op >= OP_EQ && op <= OP_AGT &&
-                    i + 1 < w->ir.len && !is_br_target(w, i + 1, jtab_targets)) {
-                    const IrInstr *bins = &w->ir.data[i + 1];
-                    if ((bins->kind == IR_BR_FWD || bins->kind == IR_BR_BACK) &&
-                        bins->u.br.cond == BR_JZ) {
-                        int has_imm = (st.stk[st.depth - 1].kind == VK_CONST);
-                        i32 imm = has_imm ? st.stk[st.depth - 1].imm : 0;
-                        u8 lhs = read_slot_typed(&st, st.depth - 2, 0);
-                        u8 rhs = has_imm ? 0 : read_slot_typed(&st, st.depth - 1, 1);
-                        size_t old_depth = st.depth;
-                        st.depth -= 2;
-                        flush_all(&st);
-                        if (bins->kind == IR_BR_FWD) {
-                            size_t patch_off = 0;
-                            if (rbe->cmp_br_fwd(op, has_imm, imm, lhs, rhs, &patch_off)) {
-                                RegPendingBr *pb = VEC_ADD(pending);
-                                pb->patch_offset = patch_off;
-                                pb->target_ir = bins->u.br.target;
-                                save_branch_state(saved, bins->u.br.target, w->ir.len, &st);
-                                i++;
-                                break;
-                            }
-                        } else {
-                            if (rbe->cmp_br_back(op, has_imm, imm, lhs, rhs,
-                                                 ir_addr[bins->u.br.target])) {
-                                i++;
-                                break;
-                            }
-                        }
-                        st.depth = old_depth;
-                    }
-                }
-
-                if (op == OP_BCOPY) {
-                    u8 len = read_slot_typed(&st, st.depth - 1, 2);
-                    u8 src = read_slot_typed(&st, st.depth - 2, 1);
-                    u8 dst = read_slot_typed(&st, st.depth - 3, 0);
-                    rbe->emit_bcopy(dst, src, len);
-                    st.depth -= 3;
-                } else if (is_mem_load(op)) {
-                    u8 base = read_slot_typed(&st, st.depth - 1, 0);
-                    StackType rty = alu_result_type(op);
-                    u8 dst = dst_reg_for(&st, st.depth - 1, rty);
-                    rbe->load_mem(op, dst, base, 0);
-                    commit_dst(&st, st.depth - 1, rty, dst);
-                } else if (is_mem_store(op)) {
-                    u8 base, val;
-                    if (is_swapped_store(op)) {
-                        val = read_slot_typed(&st, st.depth - 1, 1);
-                        base = read_slot_typed(&st, st.depth - 2, 0);
-                    } else {
-                        base = read_slot_typed(&st, st.depth - 1, 0);
-                        val = read_slot_typed(&st, st.depth - 2, 1);
-                    }
-                    rbe->store_mem(op, val, base, 0);
-                    st.depth -= 2;
-                } else if (is_fp_alu(op)) {
-                    int ar = op_arity(op);
-                    StackType rty = alu_result_type(op);
-                    if (!rbe->banks[RB_FP].enabled) {
-                        size_t base_d = st.depth - (size_t)ar;
-                        u8 lhs, rhs = 0, dst;
-                        save_live_below(&st, base_d);
-                        lhs = read_slot_typed(&st, base_d, 0);
-                        if (ar == 2)
-                            rhs = read_slot_typed(&st, base_d + 1, 1);
-                        dst = dst_reg_for(&st, base_d, rty);
-                        rbe->fp_op(op, dst, lhs, rhs);
-                        commit_dst(&st, base_d, rty, dst);
-                        restore_live_below(&st, base_d);
-                        st.depth = base_d + 1;
-                    } else {
-                        u8 lhs = read_slot_typed(&st, st.depth - (size_t)ar, 0);
-                        u8 rhs = (ar == 2) ? read_slot_typed(&st, st.depth - 1, 1) : 0;
-                        u8 dst = dst_reg_for(&st, st.depth - (size_t)ar, rty);
-                        rbe->fp_op(op, dst, lhs, rhs);
-                        commit_dst(&st, st.depth - (size_t)ar, rty, dst);
-                        st.depth -= (size_t)(ar - 1);
-                    }
-                } else if (is_divmod(op)) {
-                    StackType rty = alu_result_type(op);
-                    IrOp div_op = (op == OP_DIVMOD)     ? OP_DIV
-                                  : (op == OP_UDIVMOD)  ? OP_UDIV
-                                  : (op == OP_DIVMOD32) ? OP_DIV32
-                                                        : OP_UDIV32;
-                    IrOp mul_op = (rty == TY_I32) ? OP_MUL32 : OP_MUL;
-                    IrOp sub_op = (rty == TY_I32) ? OP_SUB32 : OP_SUB;
-                    u8 lhs = read_slot_typed(&st, st.depth - 2, 0);
-                    u8 rhs = read_slot_typed(&st, st.depth - 1, 1);
-                    u8 s0 = scratch_for(rbe, rty, 0);
-                    u8 s1 = scratch_for(rbe, rty, 1);
-                    u8 s2 = scratch_for(rbe, rty, 2);
-                    rbe->alu_reg(div_op, s2, lhs, rhs);
-                    rbe->alu_reg(mul_op, s1, s2, rhs);
-                    rbe->alu_reg(sub_op, s0, lhs, s1);
-                    store_to_slot(&st, st.depth - 1, s2, rty);
-                    store_to_slot(&st, st.depth - 2, s0, rty);
-                    st.stk[st.depth - 2].type = rty;
-                    st.stk[st.depth - 2].kind = VK_REG;
-                    st.stk[st.depth - 1].type = rty;
-                    st.stk[st.depth - 1].kind = VK_REG;
-                } else if (op_arity(op) == 1) {
-                    u8 lhs = read_slot_typed(&st, st.depth - 1, 0);
-                    StackType rty = alu_result_type(op);
-                    u8 dst = dst_reg_for(&st, st.depth - 1, rty);
-                    rbe->alu_reg(op, dst, lhs, 0);
-                    commit_dst(&st, st.depth - 1, rty, dst);
-                } else {
-                    /* Binary int/addr/i32 ALU or comparison */
-                    StackType rty = alu_result_type(op);
-                    u8 lhs = read_slot_typed(&st, st.depth - 2, 0);
-                    u8 dst = dst_reg_for(&st, st.depth - 2, rty);
-                    if (ir4_get_opt_level() > 0 && st.stk[st.depth - 1].kind == VK_CONST &&
-                        rbe->alu_imm(op, dst, lhs, st.stk[st.depth - 1].imm)) {
-                        commit_dst(&st, st.depth - 2, rty, dst);
-                        st.depth--;
-                    } else {
-                        u8 rhs = read_slot_typed(&st, st.depth - 1, 1);
-                        rbe->alu_reg(op, dst, lhs, rhs);
-                        commit_dst(&st, st.depth - 2, rty, dst);
-                        st.depth--;
-                    }
-                }
+            case IR_ALU_OP:
+                lower_alu_instr(&st, w, br_tgt_map, saved, ir_addr, &pending, &i);
                 break;
-            }
 
             case IR_CALL: {
                 size_t target = ins->u.fn_idx;
@@ -944,14 +1143,75 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 u32 out_arg_bytes;
                 size_t k, out_slot = 0, call_addr, call_pc;
 
-                if (fn_irs->data[target]->is_code)
-                    ir4_die("calling raw 'code' word is unsupported in register backend");
+                if (fn_irs->data[target]->is_code) {
+                    u8 arg_regs[8];
+                    if (!rbe->call_code)
+                        ir4_die("calling raw 'code' word is unsupported in register backend");
+                    if (in_cnt > 8)
+                        ir4_die("code word arg count exceeds limit");
+                    for (k = 0; k < in_cnt; k++) {
+                        if (!slot_in_reg(&st, k, FN_IN_TYPE(csig, k)))
+                            ir4_die("code word arg count exceeds register bank limit");
+                    }
+                    for (k = 0; k < out_cnt; k++) {
+                        if (!slot_in_reg(&st, k, FN_OUT_TYPE(csig, k)))
+                            ir4_die("code word return count exceeds register bank limit");
+                    }
+                    save_live_below(&st, base_d);
+                    for (k = 0; k < in_cnt; k++)
+                        materialize_slot(&st, base_d + k);
+                    for (k = 0; k < in_cnt; k++) {
+                        StackType aty = FN_IN_TYPE(csig, k);
+                        u8 dst = slot_reg(&st, k, aty);
+                        load_from_slot(&st, base_d + k, dst, aty);
+                        arg_regs[k] = dst;
+                    }
+                    rbe->call_code(csig, arg_regs);
+                    for (k = out_cnt; k > 0; k--) {
+                        size_t idx = k - 1;
+                        StackType ot = FN_OUT_TYPE(csig, idx);
+                        u8 src;
+                        check_vstack_push(base_d + idx);
+                        src = slot_reg(&st, idx, ot);
+                        store_to_slot(&st, base_d + idx, src, ot);
+                        st.stk[base_d + idx].type = ot;
+                        st.stk[base_d + idx].kind = VK_REG;
+                    }
+                    restore_live_below(&st, base_d);
+                    st.depth = base_d + out_cnt;
+                    break;
+                }
 
                 for (k = 0; k < in_cnt; k++) {
                     if (!slot_in_reg(&st, k, FN_IN_TYPE(csig, k)))
                         stk_cnt++;
                 }
                 out_arg_bytes = (u32)((stk_cnt * rbe->word_bytes + 15U) & ~15U);
+
+                if (ir4_has_opt(IR4_OPT_TAIL_CALL) && rbe->tail_call && !has_addr_local &&
+                    base_d == 0 && out_arg_bytes == 0 &&
+                    sig->out_cnt == csig->out_cnt && strcmp(sig->name, "main") != 0 &&
+                    i + 1 < w->ir.len && w->ir.data[i + 1].kind == IR_FN_END &&
+                    !br_tgt_map[i + 1]) {
+                    for (k = 0; k < in_cnt; k++)
+                        materialize_slot(&st, k);
+                    for (k = 0; k < in_cnt; k++) {
+                        StackType aty = FN_IN_TYPE(csig, k);
+                        load_from_slot(&st, k, slot_reg(&st, k, aty), aty);
+                    }
+                    call_pc = rbe->tail_call(csig->addr, used_loc_regs, frame_bytes);
+                    if (!FN_FLAG(csig, FN_FL_HAS_ADDR)) {
+                        RegFwdCall *fc = VEC_ADD(*fwd_calls);
+                        fc->call_pc = call_pc;
+                        fc->call_addr = rbe->cur_addr();
+                        fc->fn_idx = target;
+                        fc->is_fn_ptr = 0;
+                    }
+                    st.depth = out_cnt;
+                    dead = 1;
+                    i++;
+                    break;
+                }
 
                 save_live_below(&st, base_d);
                 for (k = 0; k < in_cnt; k++)
@@ -1163,12 +1423,6 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
         }
     }
 
-    free(loc_addr_taken);
-    free(loc_is_reg);
-    free(loc_reg);
-    free(loc_off);
-    free(saved);
-    free(ir_addr);
     free(pending.data);
     free(pending_jtab.data);
 }

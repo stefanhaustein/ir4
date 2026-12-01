@@ -86,7 +86,7 @@ SDL_VIDEODRIVER=dummy ./x16-emulator/build/x16emu -gs -mhz 12 \
 
 ## Test Results
 
-Via `MCP --selftest` in `x16emu -gs -mhz 12` (real time, no `-warp`):
+Via `MCP --selftest` in `x16emu -gs -mhz 12 -warp` (12 MHz cycle-counter timing):
 
 ```text
 ======================================
@@ -97,15 +97,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
 --------  --------  --------  --------  --------  --------  --------  --------
-    core      1572      1572         0    179.9s    203.3s     12.6s    395.8s
-    heap        26        26         0     13.5s     31.6s     19.4s     64.5s
-   files       194       194         0     59.4s    100.0s     35.8s    195.2s
-    more        49        49         0     15.1s     25.8s      2.2s     43.1s
-  params         6         6         0      3.7s     22.8s      0.1s     26.6s
-   sound         4         4         0      3.4s     24.7s      4.7s     32.8s
-overlays        32        32         0     14.4s     27.3s      0.2s     41.9s
+    core      1572      1572         0    161.4s    238.3s     10.9s    410.6s
+    heap        26        26         0     12.3s     32.6s     18.8s     63.7s
+   files       194       194         0     53.7s    119.0s     31.4s    204.1s
+    more        49        49         0     13.7s     27.2s      1.5s     42.4s
+  params         6         6         0      3.2s     22.6s      0.1s     25.9s
+   sound         4         4         0      3.0s     25.3s      4.7s     33.0s
+overlays        32        32         0     13.1s     29.8s      0.1s     43.0s
 --------  --------  --------  --------  --------  --------  --------  --------
-   Total      1883      1883         0    289.4s    435.5s     75.0s    799.9s
+   Total      1883      1883         0    260.4s    494.8s     67.5s    822.7s
 
                              [  PASS  ]
 ```
@@ -116,3 +116,4 @@ overlays        32        32         0     14.4s     27.3s      0.2s     41.9s
 | --- | ---: | ---: | ---: | ---: | --- |
 | 2026-11-28 | 414.2s | 879.3s | 69.7s | 1363.2s |  |
 | 2026-11-29 | 289.4s | 435.5s | 75.0s | 799.9s | A ton of improvements |
+| 2026-12-01 | 260.4s | 494.8s | 67.5s | 822.7s | Direct-Page register-stack 65816 backend (smaller faster gencode but slower ir4c for now) |

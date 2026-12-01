@@ -308,8 +308,25 @@ void ir4_status_prog(const char *prefix, int done, int total);
 void ir4_status_clear(void);
 
 /* Optimization control (implemented in frontend/frontend.c) */
+#define IR4_OPT_BIT(c)     ((u32)1 << ((c) - 'a'))
+#define IR4_OPT_ALL        ((u32)0x03FFFFFFUL)
+
+#define IR4_OPT_CMP_BR     IR4_OPT_BIT('b')
+#define IR4_OPT_CODE_INL   IR4_OPT_BIT('c')
+#define IR4_OPT_DATA_MEM   IR4_OPT_BIT('d')
+#define IR4_OPT_SHORT_BR   IR4_OPT_BIT('f')
+#define IR4_OPT_ALU_IMM    IR4_OPT_BIT('i')
+#define IR4_OPT_LOCAL_MEM  IR4_OPT_BIT('l')
+#define IR4_OPT_PEEPHOLE   IR4_OPT_BIT('p')
+#define IR4_OPT_LOC_REGS   IR4_OPT_BIT('r')
+#define IR4_OPT_FAST_FRM   IR4_OPT_BIT('s')
+#define IR4_OPT_TAIL_CALL  IR4_OPT_BIT('t')
+
 void ir4_set_opt_level(int level);
 int ir4_get_opt_level(void);
+void ir4_set_opt_mask(u32 mask);
+u32 ir4_get_opt_mask(void);
+int ir4_has_opt(u32 mask);
 void ir4_set_asm_check(int enable);
 void ir4_set_spill(int enable);
 

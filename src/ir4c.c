@@ -5,6 +5,9 @@
 #if IR4_TARGET_BC
 #include "backend/bc.h"
 #endif
+#if IR4_TARGET_65816
+#include "backend/65816.h"
+#endif
 
 static const Platform *const platforms[] = {
 #if IR4_TARGET_CPM
@@ -50,7 +53,7 @@ static const Platform *const platforms[] = {
 
 static void print_usage(void) {
     fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|rv32|bc|cpm|zx81|agon|sim65|c64|x16|x16-cart|virt|obj] "
-                    "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] "
+                    "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--run] <input.ir4> [-- <args...>]\n");
 }
 
@@ -232,10 +235,30 @@ int main(int argc, char **argv) {
             ir4_add_lib_root(argv[i]);
         } else if (strncmp(argv[i], "-I", 2) == 0 && argv[i][2] != '\0') {
             ir4_add_lib_root(argv[i] + 2);
-        } else if (strcmp(argv[i], "-O0") == 0) {
-            ir4_set_opt_level(0);
-        } else if (strcmp(argv[i], "-O1") == 0 || strcmp(argv[i], "-O") == 0) {
-            ir4_set_opt_level(1);
+        } else if (strncmp(argv[i], "-O", 2) == 0) {
+            const char *opt_s = argv[i] + 2;
+            if (strcmp(opt_s, "0") == 0) {
+                ir4_set_opt_mask(0);
+            } else if (opt_s[0] == '\0' || strcmp(opt_s, "1") == 0) {
+                ir4_set_opt_mask(IR4_OPT_ALL);
+            } else {
+                int neg = (opt_s[0] == '-');
+                const char *p = neg ? (opt_s + 1) : opt_s;
+                u32 mask = 0;
+                if (*p == '\0') {
+                    print_usage();
+                    return 1;
+                }
+                while (*p) {
+                    if (*p < 'a' || *p > 'z') {
+                        print_usage();
+                        return 1;
+                    }
+                    mask |= IR4_OPT_BIT(*p);
+                    p++;
+                }
+                ir4_set_opt_mask(neg ? (IR4_OPT_ALL & ~mask) : mask);
+            }
         } else if (strcmp(argv[i], "--no-asm-check") == 0) {
             ir4_set_asm_check(0);
         } else if (strcmp(argv[i], "--platform") == 0 && i + 1 < argc) {

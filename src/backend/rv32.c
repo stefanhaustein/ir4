@@ -889,4 +889,4 @@ const RegBackend reg_be_rv32 = {
     rvr_mov_uimm32, rvr_mov_fconst, rvr_load_data_addr, rvr_load_fn_addr,
     rvr_alu_reg, rvr_alu_imm, rvr_fp_op, rvr_load_mem, rvr_store_mem, rvr_bcopy,
     rvr_br_fwd, rvr_br_back, rvr_cmp_br_fwd, rvr_cmp_br_back, rv_patch_fwd,
-    rvr_emit_jtab, rv_patch_jtab, rv_call, rvr_icall, rvr_call_extern};
+    rvr_emit_jtab, rv_patch_jtab, rv_call, rvr_icall, rvr_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};

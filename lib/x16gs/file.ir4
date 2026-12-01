@@ -187,12 +187,12 @@ fn __x16_setlfs ( lfn :i dev :i sa :i )
   lfn dev sa 0xFFBA __x16gs_kernal_xyc drop
 end
 
-\ Copy name to Bank-0 Golden RAM ($00:0460) so emulation-mode SETNAM can read it
+\ Copy name to Bank-0 Golden RAM ($00:0700) so emulation-mode SETNAM can read it
 fn __x16_setnam ( addr :a len :i )
   len 0 > if
-    0x0460 i>a addr len memcpy
+    0x0700 i>a addr len memcpy
   then
-  len 0x60 0x04 0xFFBD __x16gs_kernal_xyc drop
+  len 0x00 0x07 0xFFBD __x16gs_kernal_xyc drop
 end
 
 fn __x16_open ( -> :i )

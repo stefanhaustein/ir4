@@ -515,8 +515,9 @@ agon: $(AGON_SRCS)
 	echo "Built $(BUILD)/ir4c_agon.bin"
 
 X16GS_SRCS = src/collections.c src/path.c src/codebuf.c \
-             src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c \
-             src/backend/65816.c src/platform/x16gs.c src/ir4c.c
+             src/frontend/frontend.c src/frontend/lexer.c \
+             src/backend/reg_lower.c src/backend/65816.c \
+             src/frontend/ir_emit.c src/platform/x16gs.c src/ir4c.c
 
 X16GS_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
                   -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_X16GS -DIR4_TARGETED \
@@ -524,7 +525,7 @@ X16GS_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fron
 
 x16gs: $(BUILD)/x16gs/ir4c.prg
 
-$(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/65816.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16gs/*.ir4
+$(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/reg_lower.h src/backend/65816.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16gs/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc BUILDDIR=build rcc; \

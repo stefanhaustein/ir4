@@ -67,6 +67,13 @@ typedef struct {
     void (*call)(size_t target_addr);
     void (*icall)(u8 reg);
     void (*call_extern)(const FnSig *sig, const u8 *arg_regs);
+    void (*call_code)(const FnSig *sig, const u8 *arg_regs);
+    void (*mov_imm_w)(u8 dst, i32 val);
+    size_t (*tail_call)(size_t target_addr, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes);
+    int (*load_data_mem)(IrOp op, u8 dst, size_t data_offset);
+    int (*store_data_mem)(IrOp op, u8 src, size_t data_offset);
+    int (*load_local_mem)(IrOp op, u8 dst, i32 frame_off);
+    int (*store_local_mem)(IrOp op, u8 src, i32 frame_off);
 } RegBackend;
 
 typedef struct {
@@ -86,5 +93,6 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 extern const RegBackend reg_be_arm64;
 extern const RegBackend reg_be_rv32;
 extern const RegBackend reg_be_m68k;
+extern const RegBackend reg_be_65816;
 
 #endif /* REG_LOWER_H */

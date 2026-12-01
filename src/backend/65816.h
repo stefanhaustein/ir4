@@ -31,6 +31,8 @@ enum {
     M816_TYA = 0x98,
     M816_TXS = 0x9A,
     M816_TSX = 0xBA,
+    M816_TCS = 0x1B,
+    M816_TSC = 0x3B,
     M816_TCD = 0x5B,
     M816_TDC = 0x7B,
     M816_INX = 0xE8,
@@ -107,6 +109,10 @@ enum {
     M816_LDA_LONGX = 0xBF,
     M816_STA_LONGX = 0x9F,
 
+    /* Stack-relative (sr,S) */
+    M816_LDA_SR = 0xA3,
+    M816_STA_SR = 0x83,
+
     /* Accumulator shifts & inc/dec */
     M816_INC_A = 0x1A,
     M816_DEC_A = 0x3A,
@@ -147,6 +153,7 @@ enum {
 #define M816_DP_LFP  0x10U  /* 4 bytes */
 #define M816_DP_TMP2 0x14U  /* 4 bytes */
 #define M816_DP_RET  0x18U  /* 4 bytes */
+#define M816_DP_RSP  0x80U  /* 4 bytes (register-mode frame/stack pointer, above $0400..$045F trampolines) */
 
 void be_65816_reset(void);
 void be_65816_invalidate_from(size_t addr);
@@ -154,5 +161,6 @@ void be_65816_relax_reset(void);
 int be_65816_need_relax(void);
 size_t be_65816_rstack_off(void);
 void be_65816_emit_zero_bss(void);
+void be_65816_set_cur_recursive(int is_rec);
 
 #endif /* BE_65816_H */

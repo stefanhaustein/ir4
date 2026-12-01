@@ -3,17 +3,13 @@
 #if IR4_TARGET_65816
 #include "backend/65816.h"
 #endif
-#if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K
+#if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K || IR4_TARGET_65816
 #include "backend/reg_lower.h"
 #endif
 #include "codebuf.h"
 
+#define IR4_HAS_STACK_BE (IR4_TARGET_Z80 || IR4_TARGET_EZ80 || IR4_TARGET_6502 || IR4_TARGET_BC)
 #define HOT_CODE_INLINE_MAX 16
-
-typedef struct {
-    size_t patch_offset;
-    size_t target_ir;
-} PendingBr;
 
 typedef struct {
     size_t call_pc;
@@ -22,6 +18,17 @@ typedef struct {
     Bool is_fn_ptr;
 } FwdCall;
 
+VEC_OF(FwdCallVec, FwdCall);
+
+static FwdCallVec fwd_calls;
+static size_t heap_start_off = 0;
+
+#if IR4_HAS_STACK_BE
+typedef struct {
+    size_t patch_offset;
+    size_t target_ir;
+} PendingBr;
+
 typedef struct {
     size_t patch_offset;
     size_t idx;
@@ -29,14 +36,12 @@ typedef struct {
     size_t target_ir;
 } PendingJtab;
 
-VEC_OF(FwdCallVec, FwdCall);
 VEC_OF(PendingBrVec, PendingBr);
 VEC_OF(PendingJtabVec, PendingJtab);
 VEC_OF(U8Vec, u8);
 
-static FwdCallVec fwd_calls;
 static U8Vec br_tgt;
-static size_t heap_start_off = 0;
+#endif
 
 void ir_emit_reset(void) {
     fwd_calls.len = 0;
@@ -95,11 +100,11 @@ static Bool can_reach_fn(size_t start, size_t target, Bool *visited, const Bool 
 static int can_inline_hot_code(size_t fidx, size_t *out_len) {
     FnSig *sig = fn_sigs.data[fidx];
     FnIR *cw = fn_irs.data[fidx];
-    if (!ir4_get_opt_level() || !cw->is_code || !FN_FLAG(sig, FN_FL_HOT) || cw->raw_len == 0 ||
-        cw->raw_len > HOT_CODE_INLINE_MAX)
+    if (!ir4_has_opt(IR4_OPT_CODE_INL) || !cw->is_code || !FN_FLAG(sig, FN_FL_HOT) ||
+        cw->raw_len == 0 || cw->raw_len > HOT_CODE_INLINE_MAX)
         return 0;
-    if (strcmp(be->name, "6502") != 0 && strcmp(be->name, "65816") != 0 &&
-        strcmp(be->name, "z80") != 0 && strcmp(be->name, "ez80") != 0)
+    if (strcmp(be->name, "6502") != 0 && strcmp(be->name, "z80") != 0 &&
+        strcmp(be->name, "ez80") != 0)
         return 0;
     *out_len = cw->raw_len;
     return 1;
@@ -173,6 +178,7 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
     }
 }
 
+#if IR4_HAS_STACK_BE
 static int ir_is_br_target(const FnIR *w, size_t ir_idx) {
     (void)w;
     return br_tgt.data[ir_idx] != 0;
@@ -230,7 +236,7 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
                 return;
             }
         } else if (aop >= OP_EQ && aop <= OP_AGT) {
-            if (ir_can_fuse(w, i, 2)) {
+            if (ir4_has_opt(IR4_OPT_CMP_BR) && ir_can_fuse(w, i, 2)) {
                 const IrInstr *bins = &w->ir.data[i + 2];
                 if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
                     size_t patch_off = 0;
@@ -278,7 +284,7 @@ static void emit_local_instr(const FnIR *w, size_t *ip) {
     int is_addr = (ins->u.loc.op == LOCAL_ADDR && be->local_mem != NULL);
     int is_deref = (ins->u.loc.op == LOCAL_GET && ins->u.loc.type == TY_A &&
                     be->local_deref != NULL);
-    if (is_addr || is_deref) {
+    if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && (is_addr || is_deref)) {
         int (*fn)(int, i32, IrOp, size_t) = is_addr ? be->local_mem : be->local_deref;
         if (ir_can_fuse(w, i, 3) && w->ir.data[i + 1].kind == IR_PUSH_W &&
             w->ir.data[i + 2].kind == IR_ALU_OP && w->ir.data[i + 3].kind == IR_ALU_OP) {
@@ -318,7 +324,8 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
                             fn_irs.data[target]->reloc_start, fn_irs.data[target]->reloc_cnt);
         return;
     }
-    if (FN_FLAG(fn_sigs.data[target], FN_FL_HAS_ADDR) && be->tail_call && ir_can_fuse(w, i, 1) &&
+    if (ir4_has_opt(IR4_OPT_TAIL_CALL) && FN_FLAG(fn_sigs.data[target], FN_FL_HAS_ADDR) &&
+        be->tail_call && ir_can_fuse(w, i, 1) &&
         w->ir.data[i + 1].kind == IR_FN_END &&
         sig->out_cnt == fn_sigs.data[target]->out_cnt) {
 #if IR4_TARGET_6502
@@ -350,11 +357,13 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
         }
     }
 }
+#endif /* IR4_HAS_STACK_BE */
 
 static void emit_fn(size_t fidx) {
-    static SizeVec ir_addr;
     FnSig *sig = fn_sigs.data[fidx];
     FnIR *w = fn_irs.data[fidx];
+#if IR4_HAS_STACK_BE
+    static SizeVec ir_addr;
     PendingBrVec pending;
     PendingJtabVec pending_jtab;
     size_t i, p;
@@ -365,6 +374,7 @@ static void emit_fn(size_t fidx) {
     pending_jtab.data = NULL;
     pending_jtab.len = 0;
     pending_jtab.cap = 0;
+#endif
 
     if (w->is_code) {
         if (strcmp(be->name, "65816") == 0) {
@@ -393,7 +403,7 @@ static void emit_fn(size_t fidx) {
 
     fn_ir_ensure(w);
 
-#if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K
+#if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K || IR4_TARGET_65816
     {
         const RegBackend *rbe = NULL;
 #if IR4_TARGET_ARM64
@@ -408,13 +418,72 @@ static void emit_fn(size_t fidx) {
         if (strcmp(be->name, "m68k") == 0)
             rbe = &reg_be_m68k;
 #endif
+#if IR4_TARGET_65816
+        if (strcmp(be->name, "65816") == 0)
+            rbe = &reg_be_65816;
+#endif
         if (rbe) {
             RegFwdCallVec reg_fwd;
             size_t rf;
+            int is_816 = (strcmp(be->name, "65816") == 0);
+            int relax_tries = 0;
+            int bank_padded = 0;
             reg_fwd.data = NULL;
             reg_fwd.len = 0;
             reg_fwd.cap = 0;
-            reg_lower_fn(rbe, sig, w, &fn_sigs, &fn_irs, &jtab_targets, heap_start_off, &reg_fwd);
+#if IR4_TARGET_65816
+            if (is_816) {
+                (void)be_65816_rstack_off();
+                be_65816_set_cur_recursive(FN_FLAG(sig, FN_FL_RECURSIVE));
+                be_65816_relax_reset();
+            }
+#endif
+        retry_reg_emit:
+            {
+                CbCheckpoint cp = cb_checkpoint();
+                size_t start_addr = be->cur_addr();
+                size_t fc_len = fwd_calls.len;
+                reg_fwd.len = 0;
+                reg_lower_fn(rbe, sig, w, &fn_sigs, &fn_irs, &jtab_targets,
+                             is_816 ? CB_HEAP_START_OFF : heap_start_off, &reg_fwd);
+#if IR4_TARGET_65816
+                if (is_816 && be_65816_need_relax()) {
+                    cb_restore(cp);
+                    be_65816_invalidate_from(start_addr);
+                    fwd_calls.len = fc_len;
+                    if (++relax_tries > 16)
+                        ir4_die("65816 branch relaxation did not converge");
+                    goto retry_reg_emit;
+                }
+                if (is_816 && !bank_padded && be->cur_addr() > start_addr &&
+                    ((start_addr >> 16) != (be->cur_addr() >> 16))) {
+                    size_t pad = 0x10000UL - (start_addr & 0xFFFFUL);
+                    cb_restore(cp);
+                    be_65816_invalidate_from(start_addr);
+                    be_65816_relax_reset();
+                    fwd_calls.len = fc_len;
+                    while (pad-- > 0)
+                        cb_emit8(0);
+                    bank_padded = 1;
+                    relax_tries = 0;
+                    goto retry_reg_emit;
+                }
+                if (is_816 && be->cur_addr() > start_addr &&
+                    ((start_addr >> 16) != (be->cur_addr() >> 16))) {
+                    char buf[300];
+                    sprintf(buf, "function '%.200s' (%lu bytes) exceeds 64 KB 65816 bank limit",
+                            sig->name, (unsigned long)(be->cur_addr() - start_addr));
+                    ir4_die(buf);
+                }
+#else
+                (void)cp;
+                (void)start_addr;
+                (void)fc_len;
+                (void)relax_tries;
+                (void)bank_padded;
+                (void)is_816;
+#endif
+            }
             for (rf = 0; rf < reg_fwd.len; rf++) {
                 FwdCall fc;
                 fc.call_pc = reg_fwd.data[rf].call_pc;
@@ -430,6 +499,7 @@ static void emit_fn(size_t fidx) {
     }
 #endif
 
+#if IR4_HAS_STACK_BE
     VEC_ENSURE(ir_addr, w->ir.len + 1);
     VEC_ENSURE(br_tgt, w->ir.len + 1);
     memset(br_tgt.data, 0, w->ir.len + 1);
@@ -446,24 +516,10 @@ static void emit_fn(size_t fidx) {
             }
         }
     }
-    {
-        int retried = 0;
-        int is_816 = (strcmp(be->name, "65816") == 0);
-#if IR4_TARGET_65816
-        if (is_816) {
-            (void)be_65816_rstack_off();
-            be_65816_relax_reset();
-        }
-#endif
-    retry_emit:
-        {
-            CbCheckpoint cp = cb_checkpoint();
-            size_t fc_len = fwd_calls.len;
-            size_t start_addr = be->cur_addr();
-            sig->addr = start_addr;
-            FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
-            be->fn_begin(sig->name, w->param_cnt, w->locals.data, (int)w->locals.len,
-                         FN_FLAG(sig, FN_FL_RECURSIVE));
+    sig->addr = be->cur_addr();
+    FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
+    be->fn_begin(sig->name, w->param_cnt, w->locals.data, (int)w->locals.len,
+                 FN_FLAG(sig, FN_FL_RECURSIVE));
 
     for (i = 0; i <= w->ir.len; i++) {
         if (be->peep_fence && ir_is_br_target(w, i))
@@ -509,7 +565,7 @@ static void emit_fn(size_t fidx) {
                 be->push_i32(ins->u.w);
                 break;
             case IR_PUSH_DATA:
-                if (ir_can_fuse(w, i, 1) &&
+                if (ir4_has_opt(IR4_OPT_DATA_MEM) && ir_can_fuse(w, i, 1) &&
                     w->ir.data[i + 1].kind == IR_ALU_OP &&
                     be->data_mem &&
                     be->data_mem(w->ir.data[i + 1].u.op, ins->u.offset)) {
@@ -536,7 +592,8 @@ static void emit_fn(size_t fidx) {
                 be->stack_op(ins->u.stk.op, ins->u.stk.t1, ins->u.stk.t2);
                 break;
             case IR_ALU_OP:
-                if (ins->u.op >= OP_EQ && ins->u.op <= OP_AGT && ir_can_fuse(w, i, 1)) {
+                if (ir4_has_opt(IR4_OPT_CMP_BR) && ins->u.op >= OP_EQ && ins->u.op <= OP_AGT &&
+                    ir_can_fuse(w, i, 1)) {
                     const IrInstr *bins = &w->ir.data[i + 1];
                     if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
                         size_t patch_off = 0;
@@ -610,43 +667,10 @@ static void emit_fn(size_t fidx) {
             }
         }
     }
-#if IR4_TARGET_65816
-            if (is_816 && be_65816_need_relax()) {
-                cb_restore(cp);
-                be_65816_invalidate_from(start_addr);
-                fwd_calls.len = fc_len;
-                pending.len = 0;
-                pending_jtab.len = 0;
-                goto retry_emit;
-            }
-#endif
-            if (is_816 && !retried && be->cur_addr() > start_addr &&
-                ((start_addr >> 16) != (be->cur_addr() >> 16))) {
-                size_t pad = 0x10000UL - (start_addr & 0xFFFFUL);
-                cb_restore(cp);
-#if IR4_TARGET_65816
-                be_65816_invalidate_from(start_addr);
-#endif
-                fwd_calls.len = fc_len;
-                pending.len = 0;
-                pending_jtab.len = 0;
-                while (pad-- > 0)
-                    cb_emit8(0);
-                retried = 1;
-                goto retry_emit;
-            }
-            if (is_816 && be->cur_addr() > start_addr &&
-                ((start_addr >> 16) != (be->cur_addr() >> 16))) {
-                char buf[300];
-                sprintf(buf, "function '%.200s' (%lu bytes) exceeds 64 KB 65816 bank limit",
-                        sig->name, (unsigned long)(be->cur_addr() - start_addr));
-                ir4_die(buf);
-            }
-        }
-    }
     free(pending.data);
     free(pending_jtab.data);
     fn_ir_drop(w);
+#endif /* IR4_HAS_STACK_BE */
 }
 
 void run_reachability_dce(void) {
@@ -949,6 +973,10 @@ void emit_program(void) {
 #if IR4_TARGET_6502
     if (be == &be_6502)
         (void)be_6502_stack_data_off();
+#endif
+#if IR4_TARGET_65816
+    if (strcmp(be->name, "65816") == 0)
+        (void)be_65816_rstack_off();
 #endif
     heap_start_off = cb_alloc_data(0, be->word_bytes);
 

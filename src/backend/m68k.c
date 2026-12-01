@@ -1103,4 +1103,4 @@ const RegBackend reg_be_m68k = {
     m68_patch_jtab,
     m68_call,
     m68r_icall,
-    m68r_call_extern};
+    m68r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};

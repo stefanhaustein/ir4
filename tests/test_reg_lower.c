@@ -11,6 +11,7 @@ void ir4_die(const char *msg) {
 }
 
 int ir4_get_opt_level(void) { return 1; }
+int ir4_has_opt(u32 mask) { (void)mask; return 1; }
 
 /* Mock 68k-like register numbering: D0..D7 = 0..7, A0..A5 = 10..15 */
 static const u8 mock_gp_stk[4] = {0, 1, 2, 3};
@@ -124,7 +125,12 @@ static size_t m_load_fn_addr(u8 dst, size_t target_addr) {
     return 0;
 }
 static void m_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
-    if (op == OP_AADD) {
+    if ((op == OP_ADD || op == OP_AADD) && lhs == 14) {
+        g_log.loc_add_dst = dst;
+        g_log.loc_add_lhs = lhs;
+        g_log.loc_add_rhs = rhs;
+        g_log.loc_add_seen = 1;
+    } else if (op == OP_AADD) {
         g_log.aadd_dst = dst;
         g_log.aadd_lhs = lhs;
         g_log.aadd_rhs = rhs;
@@ -132,11 +138,6 @@ static void m_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         g_log.aeq_dst = dst;
         g_log.aeq_lhs = lhs;
         g_log.aeq_rhs = rhs;
-    } else if (op == OP_ADD && lhs == 14) {
-        g_log.loc_add_dst = dst;
-        g_log.loc_add_lhs = lhs;
-        g_log.loc_add_rhs = rhs;
-        g_log.loc_add_seen = 1;
     }
 }
 static int m_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
@@ -230,7 +231,7 @@ static const RegBackend mock_rbe = {
     m_store_out_arg, m_mov_reg, m_mov_imm, m_mov_uimm32, m_mov_fconst, m_load_data_addr,
     m_load_fn_addr, m_alu_reg, m_alu_imm, m_fp_op, m_load_mem, m_store_mem, m_emit_bcopy,
     m_br_fwd, m_br_back, m_cmp_br_fwd, m_cmp_br_back, m_patch_fwd, m_emit_jtab, m_patch_jtab,
-    m_call, m_icall, m_call_extern};
+    m_call, m_icall, m_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 
 static void push_ir(FnIR *fn, IrKind kind, IrOp op) {
     IrInstr *ins = VEC_ADD(fn->ir);
