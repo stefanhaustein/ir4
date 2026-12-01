@@ -119,4 +119,4 @@ overlays        32        32         0     13.1s     23.8s      0.1s     37.0s
 | 2026-12-01 (1) |   260.4s | 494.8s | 67.5s |  822.7s | Direct-Page register-stack 65816 backend (smaller faster gencode but slower ir4c for now) |
 | 2026-12-01 (2) |   260.5s | 450.7s | 68.6s |  779.8s | Inline a32+ |
 | 2026-12-01 (3) |   260.5s | 406.3s | 68.6s |  735.4s | Single-pass call-graph SCC recursion analysis |
-| 2026-12-01 (4) | 260.5s | 390.2s | 68.6s | 719.3s | 8-byte VSlot union + sequential `ins++` IR iteration |
+| 2026-12-01 (4) |   260.5s | 390.2s | 68.6s |  719.3s | 8-byte VSlot union + sequential `ins++` IR iteration |
