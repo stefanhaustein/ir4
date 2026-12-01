@@ -1,23 +1,33 @@
 \ lib/c64/stdio.ir4 - Commodore 64 KERNAL console I/O (`$FFD2` / `$FFE4`)
 
 extern emit 0xFFD2 ( A :i )
-extern __c64_inkey 0xFFE4 ( -> A :i )
+extern __c64_getin 0xFFE4 ( -> A :i )
 
-fn inkey ( -> :i ) __c64_inkey end
+var __c64_keybuf :i
+
+fn keyavail ( -> :i )
+  __c64_keybuf 0 <> if 1 return then
+  __c64_getin -> __c64_keybuf
+  __c64_keybuf 0 <> if 1 else 0 then
+end
 
 fn key ( -> :i )
   0 -> var c :i
+  __c64_keybuf 0 <> if
+    __c64_keybuf -> c
+    0 -> __c64_keybuf
+    c return
+  then
   begin
-    inkey -> c
+    __c64_getin -> c
     c 0 =
   while repeat
   c
 end
 
-\ Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z).
-fn xinkey ( -> :i )
-  inkey -> var c :i
-  c 0 = if 0 return then
+\ Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or xkey_*.
+fn xkey ( -> :i )
+  key -> var c :i
   c 145 = if 0x4800 return then  \ xkey_up
   c 17 = if 0x5000 return then   \ xkey_down
   c 157 = if 0x4B00 return then  \ xkey_left
@@ -26,16 +36,6 @@ fn xinkey ( -> :i )
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
   c 20 = if 8 return then
-  c
-end
-
-\ Blocking read using xinkey.
-fn xkey ( -> :i )
-  0 -> var c :i
-  begin
-    xinkey -> c
-    c 0 =
-  while repeat
   c
 end
 

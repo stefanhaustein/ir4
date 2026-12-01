@@ -68,8 +68,16 @@ fn emit ( c :i )
   c 0xFFD2 __x16gs_kernal drop
 end
 
-fn inkey ( -> :i )
+var __x16gs_keybuf :i
+
+fn __x16gs_getin ( -> :i )
   0 0xFFE4 __x16gs_kernal
+end
+
+fn keyavail ( -> :i )
+  __x16gs_keybuf 0 <> if 1 return then
+  __x16gs_getin -> __x16gs_keybuf
+  __x16gs_keybuf 0 <> if 1 else 0 then
 end
 
 fn __x16gs_wai ( )
@@ -80,8 +88,13 @@ end
 
 fn key ( -> :i )
   0 -> var c :i
+  __x16gs_keybuf 0 <> if
+    __x16gs_keybuf -> c
+    0 -> __x16gs_keybuf
+    c return
+  then
   begin
-    inkey -> c
+    __x16gs_getin -> c
     c 0 =
   while
     __x16gs_wai
@@ -118,30 +131,14 @@ fn getcharset ( -> :i )
   __x16_charset
 end
 
-\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`).
-fn xinkey ( -> :i )
-  inkey -> var c :i
-  c 0 = if 0 return then
-  c 20 = if 8 return then
-  c 145 = if 0x4800 return then  \ xkey_up
-  c 17 = if 0x5000 return then   \ xkey_down
-  c 157 = if 0x4B00 return then  \ xkey_left
-  c 29 = if 0x4D00 return then   \ xkey_right
-  c 19 = if 0x4700 return then   \ xkey_home
-  getcharset 1 = if c return then
-  c 65 >= c 90 <= and if c 32 + return then
-  c 193 >= c 218 <= and if c 128 - return then
-  c
-end
-
-\ Blocking read using xinkey, blinking the text cursor when enabled by termcursor.
+\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*,
+\ blinking the text cursor while waiting when enabled by termcursor.
 fn xkey ( -> :i )
   0 -> var c :i
   0 -> var drawn :i
   0 -> var tick :i
   begin
-    xinkey -> c
-    c 0 =
+    keyavail 0 =
   while
     __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
       tick 15 and 0 = if
@@ -155,6 +152,16 @@ fn xkey ( -> :i )
   drawn 0 <> if
     __x16_cur_hook ( )
   then
+  key -> c
+  c 20 = if 8 return then
+  c 145 = if 0x4800 return then  \ xkey_up
+  c 17 = if 0x5000 return then   \ xkey_down
+  c 157 = if 0x4B00 return then  \ xkey_left
+  c 29 = if 0x4D00 return then   \ xkey_right
+  c 19 = if 0x4700 return then   \ xkey_home
+  getcharset 1 = if c return then
+  c 65 >= c 90 <= and if c 32 + return then
+  c 193 >= c 218 <= and if c 128 - return then
   c
 end
 

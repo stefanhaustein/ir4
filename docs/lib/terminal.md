@@ -53,7 +53,7 @@ Agon Light VDP text screen & cursor control
 
 ### amiga
 
-AmigaOS console.device terminal overrides for IR4th (CSI 0 q / CSI 6 n)
+AmigaOS console.device terminal overrides for IR4th (ACTION_DISK_INFO / CSI 6 n)
 
 ### c64
 

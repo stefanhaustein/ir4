@@ -877,7 +877,7 @@
       },
       externs: {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; termPutChar(c); vm.pushI32(c); },
-        web_inkey: function (vm) { vm.pushI32(keyQueue.length > 0 ? keyQueue.shift() : 0); },
+        web_keyavail: function (vm) { vm.pushI32(keyQueue.length); },
         web_key: function (vm) {
           if (keyQueue.length > 0) vm.pushI32(keyQueue.shift());
           else vm.retryExtern();
@@ -1204,7 +1204,7 @@
     var host = {
       externs: {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; emitChar(c); vm.pushI32(c); },
-        web_inkey: function (vm) { vm.pushI32(0); },
+        web_keyavail: function (vm) { vm.pushI32(0); },
         web_key: function (vm) { vm.pushI32(0); },
         web_termwidth: function (vm) { vm.pushI32(80); },
         web_termheight: function (vm) { vm.pushI32(30); },

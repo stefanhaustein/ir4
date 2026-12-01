@@ -1,14 +1,25 @@
 \ lib/x16/stdio.ir4 - Commander X16 KERNAL console I/O (`$FFD2` / `$FFE4` / `$FFF0`)
 
 extern emit 0xFFD2 ( A :i )
-extern __x16_inkey 0xFFE4 ( -> A :i )
+extern __x16_getin 0xFFE4 ( -> A :i )
 
-fn inkey ( -> :i ) __x16_inkey end
+var __x16_keybuf :i
+
+fn keyavail ( -> :i )
+  __x16_keybuf 0 <> if 1 return then
+  __x16_getin -> __x16_keybuf
+  __x16_keybuf 0 <> if 1 else 0 then
+end
 
 fn key ( -> :i )
   0 -> var c :i
+  __x16_keybuf 0 <> if
+    __x16_keybuf -> c
+    0 -> __x16_keybuf
+    c return
+  then
   begin
-    inkey -> c
+    __x16_getin -> c
     c 0 =
   while repeat
   c
@@ -16,10 +27,9 @@ end
 
 var __x16_charset :i
 
-\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`).
-fn xinkey ( -> :i )
-  inkey -> var c :i
-  c 0 = if 0 return then
+\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*.
+fn xkey ( -> :i )
+  key -> var c :i
   c 20 = if 8 return then
   c 145 = if 0x4800 return then  \ xkey_up
   c 17 = if 0x5000 return then   \ xkey_down
@@ -29,16 +39,6 @@ fn xinkey ( -> :i )
   __x16_charset 1 = if c return then
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
-  c
-end
-
-\ Blocking read using xinkey.
-fn xkey ( -> :i )
-  0 -> var c :i
-  begin
-    xinkey -> c
-    c 0 =
-  while repeat
   c
 end
 

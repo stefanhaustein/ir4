@@ -208,7 +208,7 @@ hot fn run_loop ( floor8 :i )
   0 -> var fcnt :i
   0 -> var base_dt :i
 
-  begin inkey 0 = while
+  begin keyavail 0 = while
     floor8 step_balls
     gfxvsync
     sfxtick

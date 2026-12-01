@@ -112,14 +112,13 @@ fn emit ( c :i )
   then
 end
 
-fn inkey ( -> :i )
-  var c :i
+fn keyavail ( -> :i )
+  var fh :a
   __ami_flush_out
-  __ami_q_pop -> c
-  c 0 <> if c return then
-  100 __ami_read_raw_timeout -> c
-  c 0 < if 0 return then
-  c
+  __ami_q_head __ami_q_tail <> if 1 return then
+  __ami_ensure_raw -> fh
+  fh 0 i>a a= if 0 return then
+  __ami_dos_base fh a>i 100 __ami_waitchar 0 <> if 1 else 0 then
 end
 
 fn key ( -> :i )
@@ -202,12 +201,6 @@ fn __ami_xkey_from ( c :i blocking :i -> :i )
   then
   c 127 = if 0x5300 return then  \ xkey_del
   c
-end
-
-fn xinkey ( -> :i )
-  inkey -> var c :i
-  c 0 = if 0 return then
-  c 0 __ami_xkey_from
 end
 
 fn xkey ( -> :i )

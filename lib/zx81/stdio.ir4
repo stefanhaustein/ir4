@@ -99,43 +99,32 @@ fn __zx81_to_ascii ( c :i -> :i )
   0
 end
 
-\ Returns raw 2-byte LAST_K (`$4025`) scan code (non-ASCII), or 0 if no key is pressed.
-fn inkey ( -> :i )
-  0x4025 i>a u16@ -> var k :i
-  k 0xFFFF = if 0 else k then
+\ Returns 1 if a key is currently pressed in LAST_K (`$4025`), 0 otherwise.
+fn keyavail ( -> :i )
+  0x4025 i>a u16@ 0xFFFF <> if 1 else 0 then
 end
 
-\ Decodes LAST_K (`$4025`) via ROM `$07BD` to normalized ASCII, or 0 if no key is pressed.
-fn xinkey ( -> :i )
-  0x4025 i>a u16@ -> var k :i
-  k 0xFFFF = if 0 return then
-  k __zx81_find_char u8@ __zx81_to_ascii
-end
-
-\ Blocking read using xinkey.
-fn xkey ( -> :i )
+\ Blocking read of raw 2-byte LAST_K (`$4025`) scan code.
+fn key ( -> :i )
   0 -> var k :i
   begin
-    xinkey -> k
-    k 0 =
+    0x4025 i>a u16@ -> k
+    k 0xFFFF =
   while
   repeat
   begin
-    xinkey 0 <>
+    0x4025 i>a u16@ 0xFFFF <>
   while
   repeat
   k
 end
 
-fn key ( -> :i )
+\ Blocking read decoded via ROM `$07BD` to normalized ASCII.
+fn xkey ( -> :i )
   0 -> var k :i
   begin
-    inkey -> k
+    key __zx81_find_char u8@ __zx81_to_ascii -> k
     k 0 =
-  while
-  repeat
-  begin
-    inkey 0 <>
   while
   repeat
   k

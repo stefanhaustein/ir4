@@ -142,8 +142,8 @@ fn typeb ( n :i )
   n w typebw
 end
 
-\ Non-blocking read of next buffered character; returns and consumes char code or 0 if none ready; default: 0
-default fn inkey ( -> :i )
+\ Number of queued/available input characters (0 if none, >0 if ready); default: 0
+default fn keyavail ( -> :i )
   0
 end
 
@@ -152,7 +152,7 @@ default fn key ( -> :i )
   0
 end
 
-\ Extended navigation key codes returned by xkey / xinkey (high byte = PC BIOS scan code, low byte = 0)
+\ Extended navigation key codes returned by xkey (high byte = PC BIOS scan code, low byte = 0)
 const xkey_home  0x4700 :i
 const xkey_up    0x4800 :i
 const xkey_pgup  0x4900 :i
@@ -162,11 +162,6 @@ const xkey_end   0x4F00 :i
 const xkey_down  0x5000 :i
 const xkey_pgdn  0x5100 :i
 const xkey_del   0x5300 :i
-
-\ Non-blocking read of next key: 0 if none, 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
-default fn xinkey ( -> :i )
-  inkey
-end
 
 \ Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
 default fn xkey ( -> :i )

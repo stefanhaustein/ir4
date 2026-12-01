@@ -6,9 +6,8 @@ data s_abc "ABC" 0 :i8 end
 data s_hi "Hi" end
 
 fn main ( -> :i )
-  \ Non-blocking input calls must return cleanly without blocking
-  inkey drop
-  xinkey drop
+  \ Non-blocking input availability check must return cleanly without blocking
+  keyavail drop
 
   \ Charset selection & query
   charset_native setcharset
