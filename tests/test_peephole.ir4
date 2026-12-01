@@ -284,6 +284,21 @@ fn test_long_branches ( sel :i -> :i )
   acc
 end
 
+fn tail_leaf ( -> :i )
+  42
+end
+
+fn test_tail_locals ( -> :i )
+  var buf :bytes 16
+  42 buf i8!
+  buf u8@ drop
+  tail_leaf
+end
+
+fn test_imm_peep ( x :i -> :i )
+  x 0 + 3 + -2 + 0 << 1 << 2 <<
+end
+
 fn main ( -> :i )
   10 1 hot_ladd 323 <> if 1 return then
   10 0 hot_ladd 11 <> if 2 return then
@@ -334,6 +349,9 @@ fn main ( -> :i )
   sb_err 0 <> if sb_err return then
   1 test_long_branches 210 <> if 74 return then
   0 test_long_branches 48 <> if 75 return then
+
+  test_tail_locals 42 <> if 76 return then
+  5 test_imm_peep 48 <> if 77 return then
 
   0
 end
