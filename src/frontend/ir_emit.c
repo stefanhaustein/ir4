@@ -319,7 +319,8 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
         return;
     }
     if (FN_FLAG(fn_sigs.data[target], FN_FL_HAS_ADDR) && be->tail_call && ir_can_fuse(w, i, 1) &&
-        w->ir.data[i + 1].kind == IR_FN_END) {
+        w->ir.data[i + 1].kind == IR_FN_END &&
+        sig->out_cnt == fn_sigs.data[target]->out_cnt) {
 #if IR4_TARGET_6502
         if (be == &be_6502) {
             be_6502_set_call_bank(fn_sigs.data[target]->bank);

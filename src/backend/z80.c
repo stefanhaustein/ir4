@@ -296,7 +296,8 @@ static int z80_tail_call(size_t target_addr, const FnSig *sig, const FnSig *call
                          const LocalVar *locals, int total_locals) {
     (void)locals;
     (void)total_locals;
-    if (sig->in_cnt != 0 || callee->in_cnt != 0 || z80_local_bytes > 0)
+    if (sig->in_cnt != 0 || callee->in_cnt != 0 || sig->out_cnt != callee->out_cnt ||
+        z80_local_bytes > 0)
         return 0;
     z80_peep_barrier();
     cb_emit8_16(Z80_JP, (u16)target_addr);
