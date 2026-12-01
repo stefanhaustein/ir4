@@ -82,7 +82,6 @@ static void mark_reachable(size_t root) {
     while (stack.len > 0) {
         size_t fidx = stack.data[--stack.len];
         FnIR *w = fn_irs.data[fidx];
-        size_t i;
         if (FN_FLAG(fn_sigs.data[fidx], FN_FL_EXTERN))
             continue;
         if (!FN_FLAG(fn_sigs.data[fidx], FN_FL_DEFINED))
@@ -93,14 +92,17 @@ static void mark_reachable(size_t root) {
         if (w->is_code)
             continue;
         fn_ir_ensure(w);
-        for (i = 0; i < w->ir.len; i++) {
-            const IrInstr *ins = &w->ir.data[i];
-            if (ins->kind == IR_CALL) {
-                size_t inl_len = 0;
-                if (!can_inline_hot_code(ins->u.fn_idx, &inl_len))
+        {
+            const IrInstr *ins = w->ir.data;
+            const IrInstr *end = ins + w->ir.len;
+            for (; ins < end; ins++) {
+                if (ins->kind == IR_CALL) {
+                    size_t inl_len = 0;
+                    if (!can_inline_hot_code(ins->u.fn_idx, &inl_len))
+                        VEC_PUSH(stack, ins->u.fn_idx);
+                } else if (ins->kind == IR_PUSH_FN) {
                     VEC_PUSH(stack, ins->u.fn_idx);
-            } else if (ins->kind == IR_PUSH_FN) {
-                VEC_PUSH(stack, ins->u.fn_idx);
+                }
             }
         }
         fn_ir_drop(w);
@@ -757,13 +759,14 @@ void run_reachability_dce(void) {
         }
         for (f = 0; f < n_fns; f++) {
             FnIR *w = fn_irs.data[f];
-            size_t i;
             u32 stamp = (u32)(f + 1);
+            const IrInstr *ins, *end;
             if (!w->reachable || FN_FLAG(fn_sigs.data[f], FN_FL_EXTERN) || w->is_code)
                 continue;
             fn_ir_ensure(w);
-            for (i = 0; i < w->ir.len; i++) {
-                const IrInstr *ins = &w->ir.data[i];
+            ins = w->ir.data;
+            end = ins + w->ir.len;
+            for (; ins < end; ins++) {
                 if (ins->kind == IR_PUSH_FN) {
                     if ((size_t)ins->u.fn_idx < n_fns)
                         addr_taken[ins->u.fn_idx] = true;
