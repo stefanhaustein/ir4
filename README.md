@@ -150,6 +150,8 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 
 | Sysinfo ([sysinfo.ir4](examples/sysinfo.ir4)) | Julia Set ([julia.ir4](examples/julia.ir4)) | TV Test Card ([testcard.ir4](examples/testcard.ir4)) |
 |---|---|---|
+| **Amiga** | | |
+| <img src="docs/img/sysinfo_amiga.png" alt="Amiga sysinfo" width="260"> | <img src="docs/img/julia_amiga.png" alt="Amiga Julia" width="260"> | <img src="docs/img/testcard_amiga.png" alt="Amiga testcard" width="260"> |
 | **Agon** | | |
 | <img src="docs/img/sysinfo_agon.png" alt="Agon sysinfo" width="260"> | <img src="docs/img/julia_agon.png" alt="Agon Julia" width="260"> | <img src="docs/img/testcard_agon.png" alt="Agon testcard" width="260"> |
 | **Commander X16** | | |

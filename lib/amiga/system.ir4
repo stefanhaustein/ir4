@@ -243,37 +243,6 @@ fn sysexit ( code :i )
   code __ami_exit_stub
 end
 
-fn sysexec ( prog :a plen :i args :a alen :i -> :i )
-  var dos :a
-  var out :i
-  var n :i
-  var i :i
-  plen 0 <= if -1 return then
-  __ami_ensure_sys_dos -> dos
-  dos 0 i>a a= if -1 return then
-  0 -> n
-  0 -> i
-  begin i plen < n 254 < and while
-    prog i a+ u8@ __ami_str_buf n a+ i8!
-    1 +-> n
-    1 +-> i
-  repeat
-  alen 0 > n 254 < and if
-    32 __ami_str_buf n a+ i8!
-    1 +-> n
-    0 -> i
-    begin i alen < n 255 < and while
-      args i a+ u8@ __ami_str_buf n a+ i8!
-      1 +-> n
-      1 +-> i
-    repeat
-  then
-  0 __ami_str_buf n a+ i8!
-  dos __ami_sys_output -> out
-  out 0 <> if dos out __ami_sys_flush drop then
-  dos __ami_str_buf a>i 0 __ami_systemtags
-end
-
 fn __heap_end ( -> :a )
   __heap_start
 end
