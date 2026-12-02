@@ -101,6 +101,18 @@ cleanup
 end
 
 fn emit ( c :i )
+  var dos :a
+  var fh :a
+  __ami_flush_out
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if return then
+  dos __ami_output -> fh
+  fh 0 i>a a= if return then
+  c & __ami_ch_buf i8!
+  dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
+end
+
+fn xemit ( c :i )
   \ Keep ESC sequences intact inside a single dos.library/Write packet
   c 27 = __ami_out_len 112 >= and if
     __ami_flush_out

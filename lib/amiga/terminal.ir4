@@ -19,7 +19,7 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
   fh 0 i>a a= if 0 return then
   __ami_dos_base dup __ami_output a>i __ami_isinteractive 0 = if 0 return then
 
-  27 emit 91 emit arg_ch emit cmd_ch emit
+  27 xemit 91 xemit arg_ch xemit cmd_ch xemit
   __ami_flush_out
 
   var found :i
@@ -146,26 +146,26 @@ end
 
 \ AmigaOS console.device clears screen and homes cursor on FF (12), and only supports SGR 30..37 / 40..47
 fn termclear ( )
-  12 emit
+  12 xemit
 end
 
 \ Map ANSI 0..15 color index to Amiga Workbench pen 0..3 (0=grey, 1=black, 2=white, 3=blue)
 fn __ami_ansi_to_pen ( c :i -> :i )
   c 7 and -> c
-  c 0 = if 1 return then
-  c 7 = if 2 return then
-  c 3 = if 0 return then
+  c 0 = c 1 = or if 1 return then
+  c 2 = c 3 = or c 7 = or if 2 return then
+  c 5 = c 6 = or if 0 return then
   3
 end
 
 fn termfg ( c :i )
-  27 emit 91 emit
+  27 xemit 91 xemit
   30 c __ami_ansi_to_pen + typeu
-  109 emit
+  109 xemit
 end
 
 fn termbg ( c :i )
-  27 emit 91 emit
+  27 xemit 91 xemit
   40 c __ami_ansi_to_pen + typeu
-  109 emit
+  109 xemit
 end
