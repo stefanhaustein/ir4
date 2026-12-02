@@ -1,0 +1,16 @@
+\ lib/sysexec.ir4 - Synchronous child process execution
+
+require "system.ir4"
+require "string.ir4"
+
+\ Execute program *prog* (*plen* bytes) with argument string *args* (*alen* bytes).
+\ Returns child exit code (>= 0) on success, or < 0 if unsupported or launch failed.
+default fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  prog drop plen drop args drop alen drop
+  -1
+end
+
+\ Execute NUL-terminated program *prog0* with NUL-terminated argument string *args0*.
+fn sysexec0 ( prog0 :a args0 :a -> :i )
+  prog0 str0>str args0 str0>str sysexec
+end

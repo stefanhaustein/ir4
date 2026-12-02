@@ -1,0 +1,55 @@
+\ lib/agon/sysexec.ir4 - Agon MOS synchronous child execution
+
+require "system.ir4"
+
+\ __agon_mos_oscli ( cmd :a -> :i )  MOS $10 (mos_oscli) in ADL=1 with NUL-terminated command string
+code agon __agon_mos_oscli ( cmd :a -> :i )
+  0xD1 :i8                             \\   POP DE
+  0xE1 :i8                             \\   POP HL
+  0xD5 :i8                             \\   PUSH DE
+  0xDD :i8 0xE5 :i8                    \\   PUSH IX
+  0xFD :i8 0xE5 :i8                    \\   PUSH IY
+  0x40 :i8 0x31 :i8 0x00 :i8 0x00 :i8  \\   LD.SIS SP, 0
+  0x3E :i8 0x10 :i8                    \\   LD A, 0x10
+  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xDD :i8 0xE1 :i8                    \\   POP IX
+  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
+  0x6F :i8                             \\   LD L, A
+  0xD1 :i8                             \\   POP DE
+  0xE5 :i8                             \\   PUSH HL
+  0xD5 :i8                             \\   PUSH DE
+end \\ 592f
+
+var __agon_exec_buf :bytes 256
+
+fn __agon_exec_put ( dst :a off :i src :a len :i -> :i )
+  0 -> var i :i
+  begin i len < off 255 < and while
+    src i a+ u8@ dst off a+ i8!
+    1 +-> off
+    1 +-> i
+  repeat
+  off
+end
+
+data __agon_load_pfx "load " end
+data __agon_load_sfx " 0x40000" end
+data __agon_run_pfx  "run 0x40000" end
+
+fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  plen 0 <= plen 240 > or if -1 return then
+  __agon_exec_buf 0 __agon_load_pfx 5 __agon_exec_put -> var n :i
+  __agon_exec_buf n prog plen __agon_exec_put -> n
+  __agon_exec_buf n __agon_load_sfx 8 __agon_exec_put -> n
+  0 __agon_exec_buf n a+ i8!
+  __agon_exec_buf __agon_mos_oscli 0 <> if -1 return then
+  __agon_exec_buf 0 __agon_run_pfx 11 __agon_exec_put -> n
+  alen 0 > n 254 < and if
+    32 __agon_exec_buf n a+ i8!
+    1 +-> n
+    __agon_exec_buf n args alen __agon_exec_put -> n
+  then
+  0 __agon_exec_buf n a+ i8!
+  __agon_exec_buf __agon_mos_oscli
+end
