@@ -2,20 +2,23 @@
 
 Automated results from running the PASTA/80 v1.00 test suites across IR4(th) targets with pasta84/selftest.py.
 
+Date: 2026-12-02
+
 ## Results Matrix (Passed Assertions)
 
 |  | Target | core | heap | files | more | params | sound | overlays | Total | Time |
 | :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 |  | Expected | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 |  |
-| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 35.64s |
-| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.69s |
-| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 998.94s |
-| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 0.95s |
-| 🟦 | [RV32](#rv32) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.42s |
-| 🟦 | [Web](#web) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 1.02s |
-| 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 57.46s |
-| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 76.31s |
-| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.50s |
+| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 34.08s |
+| 🟦 | [Amiga](#amiga) | ²⁾1545 | 26 | 194 | ²⁾45 | ²⁾5 | n/a | 32 | 1847 | 47.98s |
+| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.61s |
+| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 981.45s |
+| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 30.86s |
+| 🟦 | [RV32](#rv32) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.30s |
+| 🟦 | [Web](#web) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.70s |
+| 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 33.13s |
+| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 63.49s |
+| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.37s |
 
 ## Notes
 
@@ -59,7 +62,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (35.642s).
+Tests finished (34.080s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -89,6 +92,68 @@ Failed assertions:
   more.pas:222 (TestForByteLimit)
 ```
 
+### Amiga
+
+Target flag: -t amiga — m68k HUNK (32-bit int, 32-bit addr)
+
+```text
+======================================
+Results of PASTA/80 version 1.00 tests
+======================================
+
+      Darwin (arm64) ---> Amiga
+
+   Tests     Cases    Passed    Failed
+--------  --------  --------  --------
+    core      1572      1545        27
+    heap        26        26         0
+   files       194       194         0
+    more        49        45         4
+  params         6         5         1
+   sound       n/a       n/a       n/a
+overlays        32        32         0
+--------  --------  --------  --------
+   Total      1879      1847        32
+
+              [  FAIL  ]
+
+Tests finished (47.982s).
+
+Failed assertions:
+  core.pas:174 (TestConst)
+  core.pas:201 (TestAdd)
+  core.pas:216 (TestSubtract)
+  core.pas:276 (TestShift)
+  core.pas:282 (TestShift)
+  core.pas:524 (TestBitOps)
+  core.pas:525 (TestBitOps)
+  core.pas:926 (TestVariantRecords)
+  core.pas:934 (TestVariantRecords)
+  core.pas:943 (TestVariantRecords)
+  core.pas:944 (TestVariantRecords)
+  core.pas:951 (TestVariantRecords)
+  core.pas:961 (TestVariantRecords)
+  core.pas:964 (TestVariantRecords)
+  core.pas:973 (TestVariantRecords)
+  core.pas:974 (TestVariantRecords)
+  core.pas:975 (TestVariantRecords)
+  core.pas:976 (TestVariantRecords)
+  core.pas:977 (TestVariantRecords)
+  core.pas:2746 (TestReal)
+  core.pas:2749 (TestReal)
+  core.pas:2751 (TestReal)
+  core.pas:2315 (TestSizeOf)
+  core.pas:2320 (TestSizeOf)
+  core.pas:2321 (TestSizeOf)
+  core.pas:2323 (TestSizeOf)
+  core.pas:2329 (TestSizeOf)
+  more.pas:112 (TestSizeOfSubranges)
+  more.pas:114 (TestSizeOfSubranges)
+  more.pas:150 (TestNegativeLiteralBounds)
+  more.pas:222 (TestForByteLimit)
+  params.pas:27
+```
+
 ### ARM64
 
 Target flag: -t arm64 — AArch64 JIT (64-bit int, 64-bit addr)
@@ -114,7 +179,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (4.691s).
+Tests finished (4.615s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -172,7 +237,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (998.940s).
+Tests finished (981.449s).
 ```
 
 ### CP/M
@@ -200,7 +265,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (0.950s).
+Tests finished (30.863s).
 
 Failed assertions:
   files.pas:386 (TestTextWithStrings)
@@ -245,7 +310,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (0.419s).
+Tests finished (0.304s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -301,7 +366,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (1.017s).
+Tests finished (0.703s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -357,7 +422,7 @@ overlays        32        32         0
 
               [  PASS  ]
 
-Tests finished (57.464s).
+Tests finished (33.133s).
 ```
 
 ### X16GS
@@ -385,7 +450,7 @@ overlays        32        32         0
 
               [  PASS  ]
 
-Tests finished (76.315s).
+Tests finished (63.495s).
 ```
 
 ### ZX81
@@ -413,5 +478,5 @@ overlays       ???       ???       ???
 
               [  FAIL  ]
 
-Tests finished (661.499s).
+Tests finished (661.367s).
 ```

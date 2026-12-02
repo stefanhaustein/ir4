@@ -298,6 +298,11 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
             be_6502_set_call_bank(fn_sigs.data[target]->bank);
         }
 #endif
+#if IR4_TARGET_Z80
+        if (be == &be_z80) {
+            be_z80_set_call_bank(fn_sigs.data[target]->bank);
+        }
+#endif
         if (be->tail_call(fn_sigs.data[target]->addr, sig, fn_sigs.data[target], w->locals.data,
                           (int)w->locals.len)) {
             *ip = i + 1;
@@ -310,6 +315,11 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
 #if IR4_TARGET_6502
         if (be == &be_6502) {
             be_6502_set_call_bank(fn_sigs.data[target]->bank);
+        }
+#endif
+#if IR4_TARGET_Z80
+        if (be == &be_z80) {
+            be_z80_set_call_bank(fn_sigs.data[target]->bank);
         }
 #endif
         be->call(fn_sigs.data[target]->addr);
@@ -881,10 +891,21 @@ void run_reachability_dce(void) {
 
 static u16 assign_code_banks(void) {
     u16 max_bank = 0;
-    u32 soft_cap = (u32)(cb_bank_size() > 4096 ? cb_bank_size() - 4096 : cb_bank_size());
+    size_t margin = 4096;
+    u32 soft_cap;
+    u32 bytes_per_ir = 32;
     u16 cur_b = 1;
     u32 cur_sz = 0;
     size_t f;
+
+#if IR4_TARGET_Z80
+    if (be == &be_z80) {
+        bytes_per_ir = 8;
+        if (cb_bank_size() > 8192)
+            margin = 2048;
+    }
+#endif
+    soft_cap = (u32)(cb_bank_size() > margin ? cb_bank_size() - margin : cb_bank_size());
 
     for (f = 0; f < fn_sigs.len; f++) {
         FnSig *sig = fn_sigs.data[f];
@@ -893,11 +914,11 @@ static u16 assign_code_banks(void) {
             sig->bank = 0;
             continue;
         }
-        if (FN_FLAG(sig, FN_FL_HOT) || w->is_code || strcmp(sig->name, "main") == 0 ||
-            strcmp(sig->name, "init") == 0) {
+        if (FN_FLAG(sig, FN_FL_HOT) || FN_FLAG(sig, FN_FL_ADDR_TAKEN) || w->is_code ||
+            strcmp(sig->name, "main") == 0 || strcmp(sig->name, "init") == 0) {
             sig->bank = 0;
         } else {
-            u32 est_sz = (u32)(w->ir.len * 64);
+            u32 est_sz = (u32)(fn_ir_len(w) * bytes_per_ir);
             if (est_sz == 0)
                 est_sz = 16;
             if (cur_sz > 0 && cur_sz + est_sz > soft_cap) {
@@ -1089,8 +1110,20 @@ void emit_program(void) {
                     cb_flush();
                 }
             }
+#if IR4_TARGET_6502 || IR4_TARGET_Z80
+            if (b == 0 && max_bank > 0 && (
 #if IR4_TARGET_6502
-            if (b == 0 && max_bank > 0 && be == &be_6502) {
+                be == &be_6502
+#else
+                0
+#endif
+                ||
+#if IR4_TARGET_Z80
+                be == &be_z80
+#else
+                0
+#endif
+                )) {
                 int need_mul = 0, need_div = 0, need_icall = 0, need_fp = 0;
                 for (f = 0; f < fn_sigs.len; f++) {
                     FnIR *w = fn_irs.data[f];
@@ -1118,7 +1151,14 @@ void emit_program(void) {
                     }
                     fn_ir_drop(w);
                 }
-                be_6502_ensure_helpers(need_mul, need_div, need_icall, need_fp);
+#if IR4_TARGET_6502
+                if (be == &be_6502)
+                    be_6502_ensure_helpers(need_mul, need_div, need_icall, need_fp);
+#endif
+#if IR4_TARGET_Z80
+                if (be == &be_z80)
+                    be_z80_ensure_helpers(need_mul, need_div, need_icall, need_fp);
+#endif
                 cb_flush();
             }
 #endif

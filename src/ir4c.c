@@ -11,7 +11,7 @@
 
 static const Platform *const platforms[] = {
 #if IR4_TARGET_CPM
-    &plat_z80_cpm,
+    &plat_z80_cpm, &plat_z80_cpm_ovl,
 #endif
 #if IR4_TARGET_ZX81
     &plat_z80_zx81,
@@ -52,7 +52,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|rv32|bc|cpm|zx81|agon|sim65|c64|x16|x16-cart|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|rv32|bc|cpm|cpm-ovl|zx81|agon|sim65|c64|x16|x16-cart|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--run] <input.ir4> [-- <args...>]\n");
 }
@@ -478,6 +478,9 @@ int main(int argc, char **argv) {
     if (plat && plat->write) {
 #if IR4_TARGET_X16GS
         x16gs_set_out_path(out_path);
+#endif
+#if IR4_TARGET_CPM
+        cpm_ovl_set_out_path(out_path);
 #endif
         if (!plat->write(out_fp, base)) {
             ir4_status_clear();

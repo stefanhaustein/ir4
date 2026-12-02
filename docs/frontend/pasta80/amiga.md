@@ -33,8 +33,51 @@ You can also run the automated self-host verification target (`fs-uae` with `--a
 make test-amiga-selfhost
 ```
 
+## Running the IDE
+
+With `C:ir4c`, `C:pasta80`, `C:mcp`, and `C:pano` installed along with `DH0:lib/` and `DH0:rtl/`:
+
+```text
+Stack 65536
+C:mcp DH0:fibo.pas
+```
+
+See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+
 ## AmigaOS Runtime & Path Notes
 
 - **CLI stack size:** AmigaOS defaults to a 4 KB shell stack, which is too small for `ir4c` and `pasta80`. Set `Stack 32768` (or `Stack 65536`) before invoking them (for example in `S:Startup-Sequence`).
 - **Volume and device paths:** Use Amiga `:` prefixes such as `DH0:` or `RAM:` (e.g. `C:pasta80 DH0:fibo.pas` and `C:ir4c -t amiga -I DH0:lib -I DH0:rtl -o DH0:fibo DH0:fibo.ir4`).
 - **Parent directory and `T:`:** On AmigaOS, a leading `/` refers to the parent directory rather than the filesystem root, and AROS in `fs-uae` does not assign `T:` by default (use `RAM:` for temporary files).
+
+## Test Results
+
+Via `C:mcp --selftest` in `fs-uae --amiga_model=A1200 --warp_mode=1` (2 MB Chip RAM, no Fast RAM; `DateStamp` timer):
+
+```text
+======================================
+Results of PASTA/80 version 1.00 tests
+======================================
+
+                           Amiga ---> Amiga
+
+   Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
+--------  --------  --------  --------  --------  --------  --------  --------
+    core         -         -         -    399.6s    100.3s         -    499.9s
+    heap        26        26         0     39.2s     24.5s      8.0s     71.7s
+   files       194       194         0    148.9s     61.1s    292.0s    502.0s
+    more        49        45         4     48.5s     19.4s      1.0s     68.9s
+  params         6         5         1      9.2s     20.7s      0.5s     30.4s
+   sound         4         4         0      7.6s     19.0s      5.0s     31.6s
+overlays        32        32         0     40.5s     22.0s      0.4s     62.9s
+--------  --------  --------  --------  --------  --------  --------  --------
+   Total       311       306         5    693.5s    267.0s    306.9s   1267.4s
+```
+
+(`core` hit `ir4c: out of memory` at `208/236` under the default 2 MB Chip RAM configuration; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 16/32-bit assertion mismatches, and `params` fails 1 assertion at line 27.)
+
+## Performance Progression
+
+| Date       | PASTA/80 |   ir4c |   Run |   Total | Notes |
+| ---        |     ---: |   ---: |  ---: |    ---: | --- |
+| 2026-12-02 |   693.5s | 267.0s | 306.9s | 1267.4s | Baseline A1200 (`DateStamp` timing; `core` OOM in `ir4c` at 208/236 on 2 MB Chip RAM) |

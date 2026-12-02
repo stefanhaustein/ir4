@@ -113,4 +113,4 @@ For `ir4c`, `-O1` (constant folding, immediate lowering, static locals on 8-bit/
 
 ## Self-Hosted Targets
 
-For building and running the self-hosted Pascal toolchain/IDE on target hardware, see [Agon](agon.md), [X16GS](x16gs.md), and [Amiga](amiga.md).
+For the shared `mcp`/`pano` IDE workflow see [IDE](ide.md), and for target-specific toolchain builds, staging, and test results see [Agon](agon.md), [X16GS](x16gs.md), and [Amiga](amiga.md).

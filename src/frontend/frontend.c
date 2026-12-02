@@ -1764,6 +1764,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
                 ir4_die("cannot take address of 'extern' function");
             ins = emit_ir(IR_PUSH_FN, w);
             ins->u.fn_idx = (size_t)idx;
+            FN_SET_FLAG(fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             tpush(TY_A);
             return 1;
         }
@@ -2239,6 +2240,12 @@ static void compile_body(FnIR *w) {
             tpush(TY_A);
             continue;
         }
+        if (strcmp(tok, "__bank_base") == 0) {
+            ins = emit_ir(IR_PUSH_A, w);
+            ins->u.a = cb_is_banked() ? (u32)cb_bank_base() : 0;
+            tpush(TY_A);
+            continue;
+        }
 
         {
             /* Local variable read (or ':bytes' local base address) */
@@ -2447,6 +2454,7 @@ static void compile_data(void) {
                     ir4_die("cannot take address of 'extern' function in 'data'");
                 cb_emit_data_word(0, be->addr_bytes);
                 cb_add_data_init_reloc(patch_off, (size_t)idx, be->addr_bytes, true);
+                FN_SET_FLAG(fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             }
         } else if (strcmp(tok, ":i8") == 0) {
             if (!has_pending)

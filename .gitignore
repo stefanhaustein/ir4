@@ -10,3 +10,4 @@ __pycache__/
 /lcc/
 monitor.log
 AGENTS.md
+.DS_Store

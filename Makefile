@@ -190,8 +190,11 @@ test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/joystick.com tests/test_joystick.ir4
 	./$(TARGET) -t cpm -o build/sound.com    tests/test_sound.ir4
 	./$(TARGET) -t cpm -o build/sprite.com   tests/test_sprite.ir4
+	./$(TARGET) -t cpm-ovl -o build/coreovl.com   tests/test_core.ir4
+	./$(TARGET) -t cpm-ovl -o build/fnptrovl.com  tests/test_fnptr.ir4
+	./$(TARGET) -t cpm-ovl -o build/sysovl.com    tests/test_system.ir4
 	@if command -v tnylpo >/dev/null 2>&1; then \
-		for pair in "fib.com:0" "core.com:0" "muldiv.com:0" "mem.com:0" "float.com:0" "req.com:0" "data.com:0" "ext.com:OK0" "i32.com:0" "fnptr.com:0" "peephole.com:0" "file.com:0" "system.com:0" "joystick.com:0" "sound.com:0"; do \
+		for pair in "fib.com:0" "core.com:0" "muldiv.com:0" "mem.com:0" "float.com:0" "req.com:0" "data.com:0" "ext.com:OK0" "i32.com:0" "fnptr.com:0" "peephole.com:0" "file.com:0" "system.com:0" "joystick.com:0" "sound.com:0" "coreovl.com:0" "fnptrovl.com:0"; do \
 			f=$${pair%%:*}; exp=$${pair#*:}; \
 			out=$$(cd $(BUILD) && tnylpo $$f | tr -d '\r\n'); \
 			echo "tnylpo $$f -> $$out"; \
@@ -199,6 +202,9 @@ test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 		done; \
 		out=$$(cd $(BUILD) && tnylpo system.com ALPHA BETA | tr -d '\r\n'); \
 		echo "tnylpo system.com ALPHA BETA -> $$out"; \
+		test "$$out" = "0" || exit 1; \
+		out=$$(cd $(BUILD) && tnylpo sysovl.com ALPHA BETA | tr -d '\r\n'); \
+		echo "tnylpo sysovl.com ALPHA BETA -> $$out"; \
 		test "$$out" = "0" || exit 1; \
 		rm -f $(BUILD)/IR4TEST.TMP; \
 		for f in rtl.com stdio.com terminal.com graphics.com sprite.com; do \

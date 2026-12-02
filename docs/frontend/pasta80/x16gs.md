@@ -50,24 +50,11 @@ pasta84/tests/            <- pasta84/tests/
 
 ## Running the IDE
 
-`MCP fibo.pas` (with the arguments passed via the `"IR4A"` mailbox described below) loads the pano editor. Inside pano:
-
-- **^B** — Save and compile (Pascal or IR4th, by file extension)
-- **^R** — Save, compile, and run the resulting `.PRG`
-- **^O** — WriteOut (save file)
-- **^K / ^U** — Cut / uncut line
-- **^X** — Exit pano back to BASIC
-
-MCP passes `--errfile PANO.ERR` to both PASTA80 and IR4C. If compilation fails, the compiler writes the error location and message to PANO.ERR, and MCP re-opens pano with the cursor positioned at the error and the message in the status bar. When a file is loaded, the status bar also shows the free heap memory.
-
-`MCP --wait fibo.pas` pauses after each build (successful or not) until a key is pressed, so the compiler output can be read before returning to pano.
+`MCP fibo.pas` (with arguments passed via the `"IR4A"` mailbox described below) loads the `pano` editor. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 
 ## Running the Self-Test
 
-MCP stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child `.PRG` binaries in Banks `$01+` (`$01:1000+`). Command-line arguments are passed via the `"IR4A"` mailbox at `$00:0500`:
-
-- All suites: `MCP --selftest`
-- Single suite: `MCP --selftest sound` (or `core`, `heap`, `files`, `more`, `params`, `overlays`)
+MCP stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child `.PRG` binaries in Banks `$01+` (`$01:1000+`). Command-line arguments (`MCP --selftest` or `MCP --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
 
 To run `MCP --selftest` in `x16emu` from the command line, write `"IR4A"` + `argc` + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
 

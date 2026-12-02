@@ -17,8 +17,21 @@ VEC_OF(U16Vec, u16);
 VEC_OF(U8Vec, u8);
 static U16Vec z80_local_off;
 static u16 z80_local_bytes = 0;
-static u16 z80_last_push_pc = 0;
+static size_t z80_last_push_pc = 0;
 static u8 z80_last_push_op = 0;
+static u16 z80_call_target_bank = 0;
+static u16 z80_bank_call_addr = 0;
+
+void be_z80_set_call_bank(u16 bank) { z80_call_target_bank = bank; }
+
+void be_z80_set_trampoline(u16 bank_call_addr) {
+    z80_bank_call_addr = bank_call_addr;
+    rt_mul_addr = 0;
+    rt_udivmod_addr = 0;
+    rt_sdivmod_addr = 0;
+    rt_icall_addr = 0;
+    rt_math48_addr = 0;
+}
 
 static u8 z80_type_bytes(StackType t) {
     if (t == TY_F)
@@ -290,12 +303,27 @@ static void z80_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
     cb_emit8(Z80_JP_HL);
 }
 
-static void z80_call(size_t target_addr) { cb_emit8_16(Z80_CALL, (u16)target_addr); }
+static void z80_call(size_t target_addr) {
+    u16 tbank = z80_call_target_bank;
+    z80_call_target_bank = 0;
+    if (cb_is_banked() && tbank != 0 && tbank != cb_cur_bank() && z80_bank_call_addr != 0) {
+        z80_peep_barrier();
+        cb_emit8_16(Z80_CALL, z80_bank_call_addr);
+        cb_emit8((u8)tbank);
+        cb_emit16((u16)target_addr);
+        return;
+    }
+    cb_emit8_16(Z80_CALL, (u16)target_addr);
+}
 
 static int z80_tail_call(size_t target_addr, const FnSig *sig, const FnSig *callee,
                          const LocalVar *locals, int total_locals) {
+    u16 tbank = z80_call_target_bank;
+    z80_call_target_bank = 0;
     (void)locals;
     (void)total_locals;
+    if (cb_is_banked() && tbank != 0 && tbank != cb_cur_bank())
+        return 0;
     if (sig->in_cnt != 0 || callee->in_cnt != 0 || sig->out_cnt != callee->out_cnt ||
         z80_local_bytes > 0)
         return 0;
@@ -419,10 +447,21 @@ static void z80_push_f(double val) {
         double m = frexp(sign ? -val : val, &e);
         m += 0.5 / 1099511627776.0; /* round to 40-bit mantissa (2^-41) */
         if (m >= 1.0) {
-            m *= 0.5;
-            e++;
+            if (e == 127) {
+                /* Clamp values that round right up to 2^127 to max 48-bit Real */
+                bytes[0] = 255;
+                bytes[1] = bytes[2] = bytes[3] = bytes[4] = 0xFF;
+                bytes[5] = (u8)(0x7F | (sign ? 0x80 : 0x00));
+                m = 0.0;
+                e = -200;
+            } else {
+                m *= 0.5;
+                e++;
+            }
         }
-        if (e + 128 <= 0) {
+        if (e == -200) {
+            /* already encoded max real above */
+        } else if (e + 128 <= 0) {
             memset(bytes, 0, sizeof(bytes));
         } else if (e + 128 > 255) {
             ir4_die("Z80 float literal overflow");
@@ -737,16 +776,11 @@ static void z80_stack_op(StackOp op, StackType t1, StackType t2) {
     }
 }
 
-static void z80_emit_mul(void) {
-    if (rt_mul_addr == 0) {
-        size_t skip;
-        cb_emit8(Z80_JR);
-        skip = cb_pc();
-        cb_emit8(0);
-        rt_mul_addr = cb_cur_addr();
-        /* HL = HL * DE (16-bit); fast-path 8 iterations when H (B) == 0 */
-        cb_emit8(Z80_LD_B_H);
-        cb_emit8(Z80_LD_C_L);
+static void z80_emit_mul_helper(void) {
+    rt_mul_addr = cb_cur_addr();
+    /* HL = HL * DE (16-bit); fast-path 8 iterations when H (B) == 0 */
+    cb_emit8(Z80_LD_B_H);
+    cb_emit8(Z80_LD_C_L);
         cb_emit8_16(Z80_LD_HL_NN, 0);
         cb_emit8(Z80_LD_A_B);
         cb_emit8(Z80_OR_A);
@@ -763,7 +797,16 @@ static void z80_emit_mul(void) {
         cb_emit8(Z80_ADD_HL_DE);
         cb_emit8(Z80_DEC_A);
         cb_emit8_8(Z80_JR_NZ, (u8)-11);
-        cb_emit8(Z80_RET);
+    cb_emit8(Z80_RET);
+}
+
+static void z80_emit_mul(void) {
+    if (rt_mul_addr == 0) {
+        size_t skip;
+        cb_emit8(Z80_JR);
+        skip = cb_pc();
+        cb_emit8(0);
+        z80_emit_mul_helper();
         cb_patch_locally8(skip, (u8)(cb_pc() - (skip + 1)));
     }
     z80_call(rt_mul_addr);
@@ -814,17 +857,12 @@ static void z80_emit_udivmod(void) {
     z80_call(rt_udivmod_addr);
 }
 
-static void z80_emit_sdivmod(void) {
-    if (rt_sdivmod_addr == 0) {
-        u16 patch_over;
-        cb_emit8(Z80_JP);
-        patch_over = cb_pc();
-        cb_emit16(0x0000);
-        if (rt_udivmod_addr == 0) {
-            z80_emit_udivmod_helper();
-        }
-        rt_sdivmod_addr = cb_cur_addr();
-        /* Input: HL = a, DE = b. Output: HL = a / b, DE = a % b (trunc toward 0) */
+static void z80_emit_sdivmod_helper(void) {
+    if (rt_udivmod_addr == 0) {
+        z80_emit_udivmod_helper();
+    }
+    rt_sdivmod_addr = cb_cur_addr();
+    /* Input: HL = a, DE = b. Output: HL = a / b, DE = a % b (trunc toward 0) */
         cb_emit8(Z80_LD_A_H);
         cb_emit8(Z80_XOR_D); /* bit 7 = quot sign */
         cb_emit8(Z80_PUSH_AF);
@@ -850,7 +888,16 @@ static void z80_emit_sdivmod(void) {
         cb_emit8(Z80_OR_A);
         cb_emit8_16(Z80_JP_P, (u16)(cb_cur_addr() + 9));
         z80_neg_hl();
-        cb_emit8(Z80_RET);
+    cb_emit8(Z80_RET);
+}
+
+static void z80_emit_sdivmod(void) {
+    if (rt_sdivmod_addr == 0) {
+        size_t patch_over;
+        cb_emit8(Z80_JP);
+        patch_over = cb_pc();
+        cb_emit16(0x0000);
+        z80_emit_sdivmod_helper();
         cb_patch_locally16(patch_over, cb_cur_addr());
     }
     z80_call(rt_sdivmod_addr);
@@ -858,8 +905,8 @@ static void z80_emit_sdivmod(void) {
 
 static void z80_ensure_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *relocs,
                                u16 reloc_cnt) {
-    u16 skip_patch;
-    u16 base_off;
+    size_t skip_patch;
+    size_t base_off;
     u16 i;
 
     if (*addr != 0)
@@ -877,7 +924,7 @@ static void z80_ensure_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u1
     for (i = 0; i < reloc_cnt; i++) {
         u16 rel_off = relocs[i];
         u16 rel_val = (u16)(code[rel_off] | ((u16)code[rel_off + 1] << 8));
-        cb_patch_locally16((u16)(base_off + rel_off), (u16)(*addr + rel_val));
+        cb_patch_locally16(base_off + rel_off, (u16)(*addr + rel_val));
     }
 
     cb_patch_locally16(skip_patch, cb_cur_addr());
@@ -1583,7 +1630,7 @@ static int z80_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
 }
 
 static size_t z80_emit_br_fwd(BranchCond cond) {
-    u16 patch_pos;
+    size_t patch_pos;
     if (cond == BR_JZ) {
         z80_pop(Z80_POP_HL);
         cb_emit8(Z80_LD_A_H);
@@ -1880,6 +1927,16 @@ static int z80_bit_imm(IrOp op, i32 imm) {
 
 static void z80_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
     (void)call_addr;
+    if (cb_is_banked() && z80_bank_call_addr != 0) {
+        u8 op = cb_read_u8(call_pc);
+        if (op == Z80_CALL) {
+            u16 jmp_t = (u16)cb_read_u8(call_pc + 1) | ((u16)cb_read_u8(call_pc + 2) << 8);
+            if (jmp_t == z80_bank_call_addr) {
+                cb_patch_globally16(call_pc + 4, (u16)target_addr);
+                return;
+            }
+        }
+    }
     cb_patch_globally16(call_pc + 1, (u16)target_addr);
 }
 
@@ -1903,6 +1960,22 @@ static void z80_icall(void) {
         cb_emit8(Z80_JP_HL);
     }
     z80_call(rt_icall_addr);
+}
+
+void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp) {
+    if (need_mul && rt_mul_addr == 0) {
+        z80_emit_mul_helper();
+    }
+    if (need_div && rt_sdivmod_addr == 0) {
+        z80_emit_sdivmod_helper();
+    }
+    if (need_icall && rt_icall_addr == 0) {
+        rt_icall_addr = cb_cur_addr();
+        cb_emit8(Z80_JP_HL);
+    }
+    if (need_fp) {
+        z80_ensure_math48();
+    }
 }
 
 void be_z80_emit_zero_bss(void) {

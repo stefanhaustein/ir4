@@ -202,8 +202,9 @@ typedef struct {
 #define FN_FL_DEFINED   0x02
 #define FN_FL_DEFAULT   0x04
 #define FN_FL_HOT       0x08
-#define FN_FL_HAS_ADDR  0x10
-#define FN_FL_RECURSIVE 0x20
+#define FN_FL_HAS_ADDR   0x10
+#define FN_FL_RECURSIVE  0x20
+#define FN_FL_ADDR_TAKEN 0x40
 
 #define FN_INLINE_TYPES 8
 
@@ -354,6 +355,10 @@ extern const Backend be_rv32;
 extern const Backend be_m68k;
 
 extern const Platform plat_z80_cpm;
+extern const Platform plat_z80_cpm_ovl;
+#if IR4_TARGET_Z80
+void cpm_ovl_set_out_path(const char *path);
+#endif
 extern const Platform plat_z80_zx81;
 extern const Platform plat_ez80_agon;
 extern const Platform plat_6502_sim;
@@ -384,6 +389,9 @@ void be_6502_set_call_bank(u16 bank);
 void be_6502_peep_fence(void);
 void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr);
 void be_6502_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
+void be_z80_set_call_bank(u16 bank);
+void be_z80_set_trampoline(u16 bank_call_addr);
+void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_rv32_set_obj(int obj);
 void ir4_jit_set_args(const char *prog, int argc, char **argv);
 
