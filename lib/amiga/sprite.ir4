@@ -1,0 +1,221 @@
+\ lib/amiga/sprite.ir4 - Amiga custom-chip hardware sprites via Copper list
+
+require "graphics.ir4"
+
+extern __ami_s_allocmem 0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
+extern __ami_s_freemem  0xFF2E ( A6 :a A1 :a D0 :i )
+
+const sprcount 8 :i
+const sprdepth 2 :i
+const sprmaxw  16 :i
+const sprmaxh  64 :i
+const __ami_spr_buf_sz 264 :i
+
+var __ami_img_ptr  :bytes 64   \ 16 * 4 bytes (:a)
+var __ami_img_h    :bytes 64   \ 16 * 4 bytes (:i)
+var __ami_img_ncol :bytes 64   \ 16 * 4 bytes (:i)
+var __ami_img_pal  :bytes 48   \ 16 * 3 bytes (:i8)
+
+var __ami_spr_buf :bytes 32   \ 8 * 4 bytes (:a) Chip RAM sprite buffer
+var __ami_spr_img :bytes 32   \ 8 * 4 bytes (:i)
+var __ami_spr_x   :bytes 32   \ 8 * 4 bytes (:i)
+var __ami_spr_y   :bytes 32   \ 8 * 4 bytes (:i)
+var __ami_spr_vis :bytes 32   \ 8 * 4 bytes (:i)
+
+fn __ami_spr_init ( )
+  0 -> var i :i
+  begin i 8 < while
+    -1 __ami_spr_img i 2 << a+ !
+    1 +-> i
+  repeat
+end
+
+init
+  __ami_spr_init
+end
+
+fn __ami_ensure_spr_buf ( id :i -> :a )
+  __ami_spr_buf id 2 << a+ a@ -> var buf :a
+  buf 0 i>a a= if
+    4 i>a a@ __ami_spr_buf_sz 0x00010002 __ami_s_allocmem -> buf
+    buf __ami_spr_buf id 2 << a+ a!
+  then
+  buf
+end
+
+fn __ami_apply_spr_pal ( id :i img :i )
+  17 id 1 >> 4 * + -> var base_reg :i
+  __ami_img_ncol img 2 << a+ @ 1 = id 1 and 0 <> and if
+    __ami_img_pal img 3 * a+ u8@ 15 and 3 * -> var o1 :i
+    base_reg 1 +
+    __ami_cga16_rgb o1 a+ u8@
+    __ami_cga16_rgb o1 1 + a+ u8@
+    __ami_cga16_rgb o1 2 + a+ u8@
+    __ami_set_pal
+    return
+  then
+  0 -> var k :i
+  begin k 3 < while
+    __ami_img_pal img 3 * k + a+ u8@ 15 and -> var ci :i
+    ci 3 * -> var off :i
+    base_reg k +
+    __ami_cga16_rgb off a+ u8@
+    __ami_cga16_rgb off 1 + a+ u8@
+    __ami_cga16_rgb off 2 + a+ u8@
+    __ami_set_pal
+    1 +-> k
+  repeat
+end
+
+fn __ami_spr_write_pos ( buf :a x :i y :i h :i )
+  44 y + -> var vstart :i
+  vstart h + -> var vstop :i
+  __ami_gw 640 = if x 1 >> 128 + else x 128 + then -> var hpos :i
+  vstop 0 <= vstart 312 >= or hpos 0 < or hpos 455 >= or vstart 0 < or if
+    0 buf i16!
+    0 buf 2 a+ i16!
+    return
+  then
+  vstart 255 and 8 << hpos 1 >> 255 and or -> var pos :i
+  vstop 255 and 8 <<
+  vstart 8 >> 1 and 2 << or
+  vstop 8 >> 1 and 1 << or
+  hpos 1 and or -> var ctl :i
+  pos buf i16!
+  ctl buf 2 a+ i16!
+end
+
+fn __ami_spr_copy_img ( id :i buf :a img :i )
+  __ami_img_ptr img 2 << a+ a@ -> var src :a
+  __ami_img_h img 2 << a+ @ -> var h :i
+  __ami_img_ncol img 2 << a+ @ 1 = id 1 and 0 <> and -> var shift_p1 :i
+  0 -> var i :i
+  begin i h < while
+    shift_p1 0 <> if
+      src i 2 << a+ u16@ -> var p0 :i
+      0 buf i 2 << 4 + a+ i16!
+      p0 buf i 2 << 6 + a+ i16!
+    else
+      src i 2 << a+ @ buf i 2 << 4 + a+ !
+    then
+    1 +-> i
+  repeat
+  0 buf h 2 << 4 + a+ !
+end
+
+fn __ami_free_img ( img :i )
+  __ami_img_ptr img 2 << a+ a@ -> var p :a
+  p 0 i>a a<> if
+    4 i>a a@ p __ami_img_h img 2 << a+ @ 2 << __ami_s_freemem
+    0 i>a __ami_img_ptr img 2 << a+ a!
+    0 __ami_img_h img 2 << a+ !
+  then
+end
+
+fn __ami_spr_cleanup ( )
+  0 -> var i :i
+  begin i 8 < while
+    __ami_spr_buf i 2 << a+ a@ -> var buf :a
+    buf 0 i>a a<> if
+      4 i>a a@ buf __ami_spr_buf_sz __ami_s_freemem
+      0 i>a __ami_spr_buf i 2 << a+ a!
+    then
+    1 +-> i
+  repeat
+  0 -> i
+  begin i 16 < while
+    i __ami_free_img
+    1 +-> i
+  repeat
+end
+
+cleanup
+  __ami_spr_cleanup
+end
+
+fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
+  img 0 < img 16 >= or if 0 return then
+  w 1 < w 16 > or h 1 < or h 64 > or if 0 return then
+  ncolors 1 < ncolors 3 > or if 0 return then
+
+  img __ami_free_img
+  h 2 << -> var sz :i
+  4 i>a a@ sz 0x00010000 __ami_s_allocmem -> var buf :a
+  buf 0 i>a a= if 0 return then
+
+  buf __ami_img_ptr img 2 << a+ a!
+  h __ami_img_h img 2 << a+ !
+  ncolors __ami_img_ncol img 2 << a+ !
+
+  0 -> var r :i
+  begin r h < while
+    0 -> var p0 :i
+    0 -> var p1 :i
+    0 -> var c :i
+    begin c w < while
+      data r w * c + a+ u8@ -> var px :i
+      1 15 c - << -> var bit :i
+      px 1 and 0 <> if p0 bit or -> p0 then
+      px 2 and 0 <> if p1 bit or -> p1 then
+      1 +-> c
+    repeat
+    r 2 << -> var off :i
+    p0 buf off a+ i16!
+    p1 buf off 2 + a+ i16!
+    1 +-> r
+  repeat
+
+  0 -> var k :i
+  begin k 3 < while
+    k ncolors < if pal k a+ u8@ else 0 then
+    __ami_img_pal img 3 * k + a+ i8!
+    1 +-> k
+  repeat
+  -1
+end
+
+fn sprset ( id :i img :i )
+  id 0 < id 8 >= or if return then
+  img 0 < img 16 >= or if return then
+  __ami_img_ptr img 2 << a+ a@ 0 i>a a= if return then
+  img __ami_spr_img id 2 << a+ !
+  id __ami_ensure_spr_buf -> var buf :a
+  buf 0 i>a a= if return then
+  id buf img __ami_spr_copy_img
+  id img __ami_apply_spr_pal
+  __ami_spr_vis id 2 << a+ @ 0 <> if
+    buf __ami_spr_x id 2 << a+ @ __ami_spr_y id 2 << a+ @ __ami_img_h img 2 << a+ @ __ami_spr_write_pos
+    id buf __ami_cop_set_spr
+  then
+end
+
+fn sprpos ( id :i x :i y :i )
+  id 0 < id 8 >= or if return then
+  x __ami_spr_x id 2 << a+ !
+  y __ami_spr_y id 2 << a+ !
+  __ami_spr_vis id 2 << a+ @ 0 = if return then
+  __ami_spr_buf id 2 << a+ a@ -> var buf :a
+  buf 0 i>a a= if return then
+  __ami_spr_img id 2 << a+ @ -> var img :i
+  img 0 < if return then
+  buf x y __ami_img_h img 2 << a+ @ __ami_spr_write_pos
+end
+
+fn sprshow ( id :i on :i )
+  id 0 < id 8 >= or if return then
+  on 0 <> if 1 else 0 then -> var vis :i
+  vis __ami_spr_vis id 2 << a+ !
+  vis 0 <> if
+    __ami_spr_img id 2 << a+ @ -> var img :i
+    img 0 < if return then
+    __ami_img_ptr img 2 << a+ a@ 0 i>a a= if return then
+    id __ami_ensure_spr_buf -> var buf :a
+    buf 0 i>a a= if return then
+    id buf img __ami_spr_copy_img
+    id img __ami_apply_spr_pal
+    buf __ami_spr_x id 2 << a+ @ __ami_spr_y id 2 << a+ @ __ami_img_h img 2 << a+ @ __ami_spr_write_pos
+    id buf __ami_cop_set_spr
+  else
+    id 0 i>a __ami_cop_set_spr
+  then
+end
