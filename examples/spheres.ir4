@@ -143,7 +143,7 @@ fn add_ball ( )
   -672 5 >> -> var sy :i
   i i 7 and sprset
   i sx sy sprpos
-  i 1 sprshow
+  i 1 sprshow 0 = if return then
   1 +-> active
 end
 
@@ -183,7 +183,7 @@ end
 fn drop_ball ( )
   active 6 <= if return then
   -1 +-> active
-  active 0 sprshow
+  active 0 sprshow drop
 end
 
 hot fn run_loop ( floor8 :i )
@@ -246,7 +246,7 @@ fn main ( -> :i )
   0 sfxstop
   0 -> var i :i
   begin i active < while
-    i 0 sprshow
+    i 0 sprshow drop
     1 +-> i
   repeat
   gfxdone

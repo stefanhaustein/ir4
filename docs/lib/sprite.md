@@ -15,6 +15,7 @@ Hardware sprites
   Define sprite image/frame *img* of screen size *w* x *h*. *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index). *pal* holds *ncolors* unsigned bytes (color values returned by gfxrgb). Returns -1 on success, 0 if unsupported or out of sprite resources.
   - *c64:* Define sprite image img (0..47) in VIC Bank 3 (`$C000 + img*64`). ncolors = 1 uses hires (24x21); ncolors >= 2 uses multicolor (12x21, 1->`$D025`, 2->`$D027`+hw, 3->`$D026`). Pads any w < 24 or h < 21 with transparent pixels (0).
 
+- **sprimgcount** ( -> :i ) — Number of sprite image slots (0 = hardware sprites unsupported)
 - **sprmaxh** ( -> :i ) — Maximum sprite height in pixels (default: 0)
 - **sprmaxw** ( -> :i ) — Maximum sprite width in pixels (default: 0)
 - **sprpos** ( id :i x :i y :i )
@@ -25,9 +26,9 @@ Hardware sprites
 
   Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front; default: no-op).
 
-- **sprshow** ( id :i on :i )
+- **sprshow** ( id :i on :i -> :i )
 
-  Show (*on* <> 0) or hide (*on* = 0) sprite *id* (default: no-op)
+  Show (*on* <> 0) or hide (*on* = 0) sprite *id* (returns -1 on success, 0 on failure; default: 0)
 
 ## Platform Specifics
 

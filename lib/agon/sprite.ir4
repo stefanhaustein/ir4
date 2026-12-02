@@ -26,10 +26,11 @@ data __agon_spr_pal
 end
 
 \ 64 hardware sprites; mapped to VDP slots 63-id so sprite 0 renders in front.
-const sprcount 64 :i
-const sprdepth 8 :i
-const sprmaxw  256 :i
-const sprmaxh  256 :i
+const sprcount    64 :i
+const sprimgcount 256 :i
+const sprdepth    8 :i
+const sprmaxw     256 :i
+const sprmaxh     256 :i
 
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   img 0 < img 255 > or w 0 <= or h 0 <= or w 256 > or h 256 > or ncolors 0 <= or if 0 return then
@@ -96,10 +97,11 @@ fn sprpos ( id :i x :i y :i )
   23 emit 27 emit 13 emit x __vdu16 y __vdu16
 end
 
-fn sprshow ( id :i on :i )
-  id 0 < id 63 > or if return then
+fn sprshow ( id :i on :i -> :i )
+  id 0 < id 63 > or if 0 return then
   on 0 <> if 1 else 0 then __agon_spr_vis id a+ i8!
-  on 0 <> __agon_spr_cap id size_i * a+ @ 0 <= and if return then
+  on 0 <> __agon_spr_cap id size_i * a+ @ 0 <= and if 0 return then
   23 emit 27 emit 4 emit 63 id - emit
   23 emit 27 emit on 0 <> if 11 else 12 then emit
+  -1
 end

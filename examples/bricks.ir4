@@ -125,8 +125,8 @@ fn init_sprites ( )
   1 6 6 ball_pix ball_pal 1 sprimg 0 = if return then
   0 0 sprset
   1 1 sprset
-  0 1 sprshow
-  1 1 sprshow
+  0 1 sprshow 0 = if return then
+  1 1 sprshow 0 = if 0 0 sprshow drop return then
   pw -> pad_w
   ph -> pad_h
   6 -> ball_sz

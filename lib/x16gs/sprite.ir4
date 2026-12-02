@@ -7,10 +7,11 @@ var __x16gs_img_lo :bytes 64
 var __x16gs_img_hi :bytes 64
 var __x16gs_img_sz :bytes 64
 
-const sprcount 128 :i
-const sprdepth 8 :i
-const sprmaxw  64 :i
-const sprmaxh  64 :i
+const sprcount    128 :i
+const sprimgcount 64 :i
+const sprdepth    8 :i
+const sprmaxw     64 :i
+const sprmaxh     64 :i
 
 fn __x16gs_spr_size_code ( n :i -> :i )
   n 8 <= if 0 return then
@@ -96,8 +97,9 @@ fn sprpos ( id :i x :i y :i )
   y 8 u>> 255 and __VERA_DATA0 i8!
 end
 
-fn sprshow ( id :i on :i )
-  id 0 < id 127 > or if return then
+fn sprshow ( id :i on :i -> :i )
+  id 0 < id 127 > or if 0 return then
   id 6 __x16gs_spr_attr_addr
   on 0 <> if 0x0C else 0 then __VERA_DATA0 i8!
+  -1
 end

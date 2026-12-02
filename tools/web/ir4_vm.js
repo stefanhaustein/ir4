@@ -1089,8 +1089,9 @@
         },
         web_sprshow: function (vm) {
           var on = vm.popI32(), id = vm.popI32();
-          if (id < 0 || id >= 64) return;
+          if (id < 0 || id >= 64) { vm.pushI32(0); return; }
           sprCanvases[id].style.display = on ? "block" : "none";
+          vm.pushI32(-1);
         },
         web_sfxplay: function (vm) {
           var dur = vm.popI32(), wave = vm.popI32(), vol = vm.popI32(), freq = vm.popI32(), ch = vm.popI32();
@@ -1291,7 +1292,10 @@
         },
         web_sprset: function (vm) { vm.popI32(); vm.popI32(); },
         web_sprpos: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_sprshow: function (vm) { vm.popI32(); vm.popI32(); },
+        web_sprshow: function (vm) {
+          var on = vm.popI32(), id = vm.popI32();
+          vm.pushI32((id >= 0 && id < 64) ? -1 : 0);
+        },
         web_sfxplay: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
         web_sfxstop: function (vm) { vm.popI32(); },
         web_joycount: function (vm) { vm.pushI32(0); },

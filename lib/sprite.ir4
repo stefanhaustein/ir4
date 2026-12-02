@@ -5,6 +5,9 @@ require "graphics.ir4"
 \ Number of hardware sprite slots (0 = hardware sprites unsupported)
 default const sprcount 0 :i
 
+\ Number of sprite image slots (0 = hardware sprites unsupported)
+default const sprimgcount 0 :i
+
 \ Maximum sprite color depth in bits per pixel (default: 0)
 default const sprdepth 0 :i
 
@@ -26,5 +29,5 @@ default fn sprset ( id :i img :i ) end
 \ Move sprite *id* to screen position (*x*, *y*) (default: no-op)
 default fn sprpos ( id :i x :i y :i ) end
 
-\ Show (*on* <> 0) or hide (*on* = 0) sprite *id* (default: no-op)
-default fn sprshow ( id :i on :i ) end
+\ Show (*on* <> 0) or hide (*on* = 0) sprite *id* (returns -1 on success, 0 on failure; default: 0)
+default fn sprshow ( id :i on :i -> :i ) 0 end

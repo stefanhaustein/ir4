@@ -14,10 +14,11 @@ data __c64_spr_inv_tbl
   254 :i8 253 :i8 251 :i8 247 :i8 239 :i8 223 :i8 191 :i8 127 :i8
 end
 
-const sprcount 8 :i
-const sprdepth 2 :i
-const sprmaxw  24 :i
-const sprmaxh  21 :i
+const sprcount    8 :i
+const sprimgcount 48 :i
+const sprdepth    2 :i
+const sprmaxw     24 :i
+const sprmaxh     21 :i
 
 fn __c64_spr_bit ( reg :i bit :i on :i )
   reg i>a -> var r :a
@@ -116,12 +117,13 @@ hot fn sprpos ( id :i x :i y :i )
   msbreg i8!
 end
 
-fn sprshow ( id :i on :i )
-  id 0 < id 7 > or if return then
+fn sprshow ( id :i on :i -> :i )
+  id 0 < id 7 > or if 0 return then
   on 0 <> if
     __c64_spr_vis __c64_spr_bit_tbl id a+ u8@ or -> __c64_spr_vis
   else
     __c64_spr_vis __c64_spr_inv_tbl id a+ u8@ and -> __c64_spr_vis
   then
   __c64_spr_vis 0xD015 i>a i8!
+  -1
 end
