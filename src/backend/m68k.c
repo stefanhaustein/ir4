@@ -1046,12 +1046,40 @@ static u8 parse_m68k_ext_reg(const char *s) {
 
 static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
     size_t k;
+    int save_a2 = 0;
+    int save_d7 = 0;
+    u32 saved_bytes = 4;
+    u32 ovf_idx = 0;
     if (!FN_FLAG(sig, FN_FL_HAS_ADDR) || !sig->ext || !sig->ext->in_regs)
         ir4_die("m68k extern requires explicit LVO address and register mapping");
 
+    for (k = 0; k < sig->in_cnt; k++) {
+        u8 dst = parse_m68k_ext_reg(sig->ext->in_regs[k]);
+        if (dst == M68K_A2)
+            save_a2 = 1;
+        else if (dst == M68K_D7)
+            save_d7 = 1;
+    }
+
+    if (save_a2) {
+        m68_push_reg(M68K_A2);
+        saved_bytes += 4;
+    }
+    if (save_d7) {
+        m68_push_reg(M68K_D7);
+        saved_bytes += 4;
+    }
     m68_push_reg(M68K_FP); /* preserve A6 frame pointer */
-    for (k = 0; k < sig->in_cnt; k++)
-        m68_push_reg(arg_regs[k]);
+    for (k = 0; k < sig->in_cnt; k++) {
+        if (arg_regs[k] == 0xFFU) {
+            u32 disp = saved_bytes + (u32)(k * 4) + ovf_idx * 4U;
+            cb_emit_be16(0x2F2FU); /* MOVE.L d16(A7),-(A7) */
+            cb_emit_be16((u16)(i16)disp);
+            ovf_idx++;
+        } else {
+            m68_push_reg(arg_regs[k]);
+        }
+    }
     for (k = sig->in_cnt; k > 0; k--) {
         u8 dst = parse_m68k_ext_reg(sig->ext->in_regs[k - 1]);
         m68_pop_reg(dst);
@@ -1059,6 +1087,10 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
     cb_emit_be16(0x4EAEU); /* JSR d16(A6) */
     cb_emit_be16((u16)sig->addr);
     m68_pop_reg(M68K_FP); /* restore A6 frame pointer */
+    if (save_d7)
+        m68_pop_reg(M68K_D7);
+    if (save_a2)
+        m68_pop_reg(M68K_A2);
 
     if (sig->out_cnt == 1) {
         u8 out_r = (sig->ext->out_reg && sig->ext->out_reg[0])

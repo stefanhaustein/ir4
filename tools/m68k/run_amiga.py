@@ -18,6 +18,8 @@ DEFAULT_TESTS = [
     ("system", "build/system_amiga", "ALPHA BETA", None, None),
     ("system_noargs", "build/system_amiga", "", None, None),
     ("file", "build/file_amiga", "", None, None),
+    ("graphics", "build/graphics_amiga", "", None, None),
+    ("sprite", "build/sprite_amiga", "", None, None),
 ]
 
 

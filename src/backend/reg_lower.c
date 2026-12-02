@@ -1333,31 +1333,62 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 size_t base_d = st.depth - in_cnt;
                 u8 arg_regs[16];
                 size_t bank_idx[RB_COUNT] = {0, 0, 0};
+                u32 out_arg_bytes = 0;
+                u32 out_slot = 0;
                 size_t k;
 
+                if (in_cnt > 16)
+                    ir4_die("extern arg count exceeds limit");
                 if (out_cnt > 1)
                     ir4_die("extern supports at most 1 return value in register backend");
                 for (k = 0; k < in_cnt; k++) {
                     const RegBank *bk = bank_for(rbe, FN_IN_TYPE(csig, k));
                     size_t bi = (size_t)(bk - rbe->banks);
-                    if (bank_idx[bi] >= bk->num_stk_regs || bank_idx[bi] >= 8)
-                        ir4_die("extern arg count exceeds register bank limit");
-                    bank_idx[bi]++;
+                    if (bank_idx[bi] >= bk->num_stk_regs || bank_idx[bi] >= 8) {
+                        if (!rbe->store_out_arg)
+                            ir4_die("extern arg count exceeds register bank limit");
+                        out_arg_bytes += rbe->word_bytes;
+                    } else {
+                        bank_idx[bi]++;
+                    }
                 }
 
                 save_live_below(&st, base_d);
                 for (k = 0; k < in_cnt; k++)
                     materialize_slot(&st, base_d + k);
+                if (out_arg_bytes > 0) {
+                    rbe->sp_adj(-(i32)out_arg_bytes);
+                    memset(bank_idx, 0, sizeof(bank_idx));
+                    for (k = 0; k < in_cnt; k++) {
+                        StackType aty = FN_IN_TYPE(csig, k);
+                        const RegBank *bk = bank_for(rbe, aty);
+                        size_t bi = (size_t)(bk - rbe->banks);
+                        if (bank_idx[bi] >= bk->num_stk_regs || bank_idx[bi] >= 8) {
+                            u8 tmp = scratch_for(rbe, aty, 0);
+                            load_from_slot(&st, base_d + k, tmp, aty);
+                            rbe->store_out_arg(tmp, aty, (i32)(out_slot * rbe->word_bytes));
+                            out_slot++;
+                        } else {
+                            bank_idx[bi]++;
+                        }
+                    }
+                }
                 memset(bank_idx, 0, sizeof(bank_idx));
                 for (k = 0; k < in_cnt; k++) {
                     StackType aty = FN_IN_TYPE(csig, k);
                     const RegBank *bk = bank_for(rbe, aty);
                     size_t bi = (size_t)(bk - rbe->banks);
-                    u8 dst = bk->stk_regs[bank_idx[bi]++];
-                    load_from_slot(&st, base_d + k, dst, aty);
-                    arg_regs[k] = dst;
+                    if (bank_idx[bi] >= bk->num_stk_regs || bank_idx[bi] >= 8) {
+                        arg_regs[k] = 0xFFU;
+                    } else {
+                        u8 dst = bk->stk_regs[bank_idx[bi]++];
+                        load_from_slot(&st, base_d + k, dst, aty);
+                        arg_regs[k] = dst;
+                    }
                 }
                 rbe->call_extern(csig, arg_regs);
+                if (out_arg_bytes > 0)
+                    rbe->sp_adj((i32)out_arg_bytes);
                 if (out_cnt == 1) {
                     StackType ot = FN_OUT_TYPE(csig, 0);
                     u8 ret_reg;

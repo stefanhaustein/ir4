@@ -351,6 +351,67 @@ static int test_aadd32_cases(void) {
     return 0;
 }
 
+static int test_ext_overflow_cases(void) {
+    FnSigVec fn_sigs;
+    FnIRVec fn_irs;
+    SizeVec jtab_targets;
+    RegFwdCallVec fwd_calls;
+    FnSig *sig, *ext_sig;
+    FnIR *fn, *ext_fn;
+    IrInstr *ins;
+    int i;
+
+    memset(&g_log, 0, sizeof(g_log));
+    memset(&fn_sigs, 0, sizeof(fn_sigs));
+    memset(&fn_irs, 0, sizeof(fn_irs));
+    memset(&jtab_targets, 0, sizeof(jtab_targets));
+    memset(&fwd_calls, 0, sizeof(fwd_calls));
+    cb_reset(0, false);
+
+    sig = (FnSig *)calloc(1, sizeof(FnSig));
+    sig->name = "ext_ovf_test";
+    VEC_PUSH(fn_sigs, sig);
+    fn = (FnIR *)calloc(1, sizeof(FnIR));
+    VEC_PUSH(fn_irs, fn);
+
+    ext_sig = (FnSig *)calloc(1, sizeof(FnSig));
+    ext_sig->name = "ChangeSprite";
+    ext_sig->flags = FN_FL_EXTERN;
+    ext_sig->in_cnt = 4;
+    ext_sig->types.inline_t[0] = TY_A;
+    ext_sig->types.inline_t[1] = TY_A;
+    ext_sig->types.inline_t[2] = TY_A;
+    ext_sig->types.inline_t[3] = TY_A;
+    VEC_PUSH(fn_sigs, ext_sig);
+    ext_fn = (FnIR *)calloc(1, sizeof(FnIR));
+    VEC_PUSH(fn_irs, ext_fn);
+
+    for (i = 0; i < 4; i++) {
+        ins = VEC_ADD(fn->ir);
+        memset(ins, 0, sizeof(*ins));
+        ins->kind = IR_PUSH_DATA;
+        ins->u.offset = (size_t)(0x100 + i * 16);
+    }
+    ins = VEC_ADD(fn->ir);
+    memset(ins, 0, sizeof(*ins));
+    ins->kind = IR_CALL_EXTERN;
+    ins->u.fn_idx = 1;
+    push_ir(fn, IR_FN_END, 0);
+
+    reg_lower_fn(&mock_rbe, sig, fn, &fn_sigs, &fn_irs, &jtab_targets, 0, &fwd_calls);
+
+    if (g_log.ext_called != 1 || g_log.out_arg_called != 2 ||
+        g_log.ext_arg_regs[0] != 10 || g_log.ext_arg_regs[1] != 11 ||
+        g_log.ext_arg_regs[2] != 0xFFU || g_log.ext_arg_regs[3] != 0xFFU) {
+        fprintf(stderr, "FAIL CALL_EXTERN 4x :a overflow: ext=%d out_arg=%d regs=[%d,%d,%d,%d]\n",
+                g_log.ext_called, g_log.out_arg_called,
+                g_log.ext_arg_regs[0], g_log.ext_arg_regs[1],
+                g_log.ext_arg_regs[2], g_log.ext_arg_regs[3]);
+        return 1;
+    }
+    return 0;
+}
+
 int main(void) {
     FnSigVec fn_sigs;
     FnIRVec fn_irs;
@@ -559,6 +620,8 @@ int main(void) {
     }
 
     if (test_aadd32_cases() != 0)
+        return 1;
+    if (test_ext_overflow_cases() != 0)
         return 1;
 
     printf("OK: test_reg_lower\n");
