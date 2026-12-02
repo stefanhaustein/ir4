@@ -26,7 +26,12 @@ IR4(th) fills a niche similar to WebAssembly (Wasm) — a statically typed, mono
 
 - **Bare-metal access vs. sandbox:** Wasm runs in a sandboxed VM with imported host APIs; IR4(th) targets bare metal with direct flat-memory loads/stores and `extern` bindings.
 
-- **Minimal text format and direct emission:** Instead of Wasm's binary module sections, validation rules, and strictly structured control flow, IR4(th) is a simple Forth-like text IR supporting both structured blocks (`if`, `begin`/`while`/`repeat`) and unstructured jumps (`jmp`, `jz`, `jtab`). For simple projects targeting WebAssembly, it is generally recommended to emit C and compile it to Wasm rather than generating Wasm directly; IR4(th)'s simplicity makes workarounds where it is simpler to generate intermediate C unnecessary here, enabling frontends to target it directly.
+- **Minimal text format and direct emission:** Instead of Wasm's binary module sections, validation rules, and strictly structured control flow, IR4(th) is a simple Forth-like text IR supporting both structured blocks (`if`, `begin`/`while`/`repeat`) and unstructured jumps (`jmp`, `jz`, `jtab`).
+
+- **Batteries included:** While Wasm leaves runtime libraries and I/O bindings to the host environment, IR4(th) ships with a minimal portable runtime library (`lib/`) covering memory/heap, math, stdio, files, graphics, and sound across its targets so language frontends can get up and running immediately.
+
+- **Stepping stone to Wasm:** Because IR4(th) shares Wasm's core model — a statically typed, monomorphic stack IR with local variables, structured control flow, and flat-memory access — frontends targeting IR4(th) can later add or switch to a Wasm backend with minimal structural changes.
+
 
 ## Examples
 
