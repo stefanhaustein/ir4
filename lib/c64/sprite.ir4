@@ -71,6 +71,9 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
           0 -> var code :i
           x w < sy h < and if
             data sy w * x + a+ u8@ -> var c :i
+            c 0 = x 1 + w < and if
+              data sy w * x + 1 + a+ u8@ -> c
+            then
             c 3 > if 3 -> c then
             c -> code
           then

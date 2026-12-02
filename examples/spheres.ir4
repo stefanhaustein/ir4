@@ -1,15 +1,13 @@
-\ Bouncing Spheres demo using portable graphics.ir4 + sprite.ir4 (C64, X16, Agon)
-\ Draws unicolor 21x21 hires spheres (ncolors = 1, 24x21 native on C64) with a separate
-\ full-resolution white specular highlight sprite.
+\ Bouncing Spheres demo using portable graphics.ir4 + sprite.ir4 (C64, Amiga, X16, X16GS, Agon, Web)
+\ Draws 16x16 3-color spheres (1 = white specular highlight, 2 = ball color, 3 = dark shadow)
+\ using 1 hardware sprite per ball.
 
 require "stdio.ir4"
 require "sprite.ir4"
 require "sound.ir4"
 
-var spr_buf  :bytes 441
-var spec_buf :bytes 25
-var pal_buf  :bytes 1
-var spec_pal :bytes 1
+var spr_buf  :bytes 256
+var pal_buf  :bytes 3
 
 var bx  :bytes 64
 var by8 :bytes 64
@@ -19,18 +17,38 @@ var bbounce :bytes 64
 var max_balls :i
 var active    :i
 var rng_state :i
-var ball_off  :i
-var hl_off    :i
 
 data sphere_rgb
-  255 :i8   0 :i8   0 :i8   \ red
-    0 :i8 128 :i8 255 :i8   \ blue
-    0 :i8 200 :i8   0 :i8   \ green
-  255 :i8 200 :i8   0 :i8   \ yellow
-  200 :i8   0 :i8 255 :i8   \ purple
-    0 :i8 220 :i8 220 :i8   \ cyan
   255 :i8 128 :i8   0 :i8   \ orange
+  255 :i8   0 :i8   0 :i8   \ red
+    0 :i8 220 :i8 220 :i8   \ cyan
+    0 :i8  64 :i8 255 :i8   \ blue
+  200 :i8   0 :i8 255 :i8   \ purple
+  255 :i8 200 :i8   0 :i8   \ yellow
   255 :i8  85 :i8 170 :i8   \ pink
+    0 :i8 200 :i8   0 :i8   \ green
+end
+
+\ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=body, 3=shadow).
+\ Even columns (0,2,..,14) form a centered 8x16 C64 multicolor sphere; odd columns
+\ refine the 16x16 hires silhouette for Amiga/X16/Agon/Web.
+data sphere_16x16
+  0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8
+  0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8
+  0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8
+  0 :i8 2 :i8 2 :i8 2 :i8 1 :i8 1 :i8 1 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8
+  0 :i8 2 :i8 2 :i8 2 :i8 1 :i8 1 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8
+  2 :i8 2 :i8 2 :i8 2 :i8 1 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8
+  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 2 :i8
+  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 2 :i8 2 :i8
+  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 2 :i8
+  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8
+  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 2 :i8
+  0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 2 :i8 0 :i8
+  0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 0 :i8
+  0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 0 :i8 0 :i8
+  0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8
+  0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8
 end
 
 fn rng_next ( -> :i )
@@ -74,57 +92,34 @@ fn draw_grid_step ( step :i )
   then
 end
 
-fn build_sphere_mask ( )
-  0 -> var idx :i
-  0 -> var py :i
-  begin py 16 < while
-    py 1 << 15 - -> var dy :i
-    0 -> var px :i
-    begin px 16 < while
-      px 1 << 15 - -> var dx :i
-      dx dx * dy dy * + 250 <= if 1 else 0 then spr_buf idx a+ i8!
-      1 +-> idx
-      1 +-> px
-    repeat
-    py 1 and 0 = if py 1 >> draw_h_step then
-    1 +-> py
-  repeat
-  8 draw_h_step
-  9 draw_h_step
-  10 draw_h_step
-  11 draw_h_step
-end
-
-fn build_spec_sprite ( )
-  0 -> var idx :i
-  0 -> var py :i
-  begin py 5 < while
-    py 2 - -> var dy :i
-    0 -> var px :i
-    begin px 5 < while
-      px 2 - -> var dx :i
-      dx dx * dy dy * + 5 <= if 1 else 0 then spec_buf idx a+ i8!
-      1 +-> idx
-      1 +-> px
-    repeat
-    1 +-> py
-  repeat
-  255 255 255 gfxrgb spec_pal i8!
-  0 5 5 spec_buf spec_pal 1 sprimg drop
-end
-
 fn setup_sprites ( )
-  sprcount 1 >> -> max_balls
+  sprcount -> max_balls
   max_balls 32 > if 32 -> max_balls then
-  build_sphere_mask
-  build_spec_sprite
+  0 -> var idx :i
+  begin idx 256 < while
+    sphere_16x16 idx a+ u8@ spr_buf idx a+ i8!
+    1 +-> idx
+  repeat
+  0 -> var h :i
+  begin h 12 < while
+    h draw_h_step
+    1 +-> h
+  repeat
+  255 255 255 gfxrgb pal_buf i8!
+  85 85 85 gfxrgb pal_buf 2 a+ i8!
   max_balls 8 < if max_balls else 8 then -> var ncols :i
   0 -> var s :i
   0 -> var i :i
   begin i ncols < while
     sphere_rgb i 3 * a+ -> var p :a
-    p u8@ p 1 a+ u8@ p 2 a+ u8@ gfxrgb pal_buf i8!
-    i 1 + 16 16 spr_buf pal_buf 1 sprimg drop
+    p u8@ -> var r :i
+    p 1 a+ u8@ -> var g :i
+    p 2 a+ u8@ -> var b :i
+    r g b gfxrgb pal_buf 1 a+ i8!
+    sprdepth 2 > if
+      r 1 >> g 1 >> b 1 >> gfxrgb pal_buf 2 a+ i8!
+    then
+    i 16 16 spr_buf pal_buf 3 sprimg drop
     i 1 + 3 << -> var target_s :i
     begin s ncols * target_s < while
       s draw_grid_step
@@ -144,15 +139,11 @@ fn add_ball ( )
   rng_next 5 mod 7 + rng_next 1 and 0 = if 0 swap - then bvx off a+ i16!
   0 bvy off a+ i16!
   rng_next 12 mod 95 - bbounce off a+ i16!
-  i 1 << -> var sid :i
   x8 4 >> -> var sx :i
   -672 5 >> -> var sy :i
-  sid ball_off + i 7 and 1 + sprset
-  sid hl_off + 0 sprset
-  sid ball_off + sx sy sprpos
-  sid hl_off + sx 6 + sy 2 + sprpos
-  sid 1 sprshow
-  sid 1 + 1 sprshow
+  i i 7 and sprset
+  i sx sy sprpos
+  i 1 sprshow
   1 +-> active
 end
 
@@ -184,24 +175,15 @@ hot fn step_balls ( floor8 :i )
 
     x8 4 >> -> var sx :i
     y8 5 >> -> var sy :i
-    sx 100 < if 7 else sx 200 > if 5 else 6 then then -> var hx :i
-    ball_off 0 <> if
-      off 1 + sx sy sprpos
-      off sx hx + sy 2 + sprpos
-    else
-      off sx sy sprpos
-      off 1 + sx hx + sy 2 + sprpos
-    then
+    i sx sy sprpos
     1 +-> i
   repeat
 end
 
 fn drop_ball ( )
-  active 4 <= if return then
+  active 6 <= if return then
   -1 +-> active
-  active 1 << -> var sid :i
-  sid 0 sprshow
-  sid 1 + 0 sprshow
+  active 0 sprshow
 end
 
 hot fn run_loop ( floor8 :i )
@@ -223,10 +205,10 @@ hot fn run_loop ( floor8 :i )
     1 +-> fcnt
     fcnt 4 >= if
       base_dt 0 = if
-        sum_dt -> base_dt
+        sum_dt 4 < if 4 else sum_dt then -> base_dt
       else
-        sum_dt base_dt < if sum_dt -> base_dt then
-        sum_dt base_dt 1 + > if
+        sum_dt base_dt < sum_dt 4 >= and if sum_dt -> base_dt then
+        active 6 > sum_dt base_dt 2 + > and if
           drop_ball
           0 -> elapsed
         then
@@ -244,16 +226,14 @@ hot fn run_loop ( floor8 :i )
 end
 
 data err_msg
-  "Insufficient sprite size/count (need 16x16, 2 sprites)\n" 0 :i8
+  "Insufficient sprite size/count (need 16x16, 1 sprite, 2bpp)\n" 0 :i8
 end
 
 fn main ( -> :i )
-  sprmaxw 16 < sprmaxh 16 < or sprcount 2 < or if
+  sprmaxw 16 < sprmaxh 16 < or sprcount 1 < or sprdepth 2 < or if
     err_msg type0
     1 return
   then
-  1 -> ball_off
-  0 -> hl_off
   320 240 6 gfxinit
   draw_grid_bg
   setup_sprites
@@ -265,7 +245,7 @@ fn main ( -> :i )
   floor8 run_loop
   0 sfxstop
   0 -> var i :i
-  begin i active 1 << < while
+  begin i active < while
     i 0 sprshow
     1 +-> i
   repeat
