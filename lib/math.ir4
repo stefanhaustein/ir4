@@ -84,13 +84,15 @@ fn sin ( x :f -> :f )
   x -1.5707963267948966 f< if
     -3.141592653589793 x f- -> x
   then
+  x 3.0 f/ -> x
   x x f* -> var x2 :f
   1.0 x2 110.0 f/ f-
   1.0 swap x2 72.0 f/ f* f-
   1.0 swap x2 42.0 f/ f* f-
   1.0 swap x2 20.0 f/ f* f-
   1.0 swap x2 6.0 f/ f* f-
-  x f*
+  x f* -> var s :f
+  0.75 s f* s dup f* s f* f- 4.0 f*
 end
 
 \ Cosine of *x* (radians)

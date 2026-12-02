@@ -9,20 +9,20 @@ Date: 2026-12-02
 |  | Target | core | heap | files | more | params | sound | overlays | Total | Time |
 | :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 |  | Expected | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 |  |
-| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 34.08s |
-| 🟦 | [Amiga](#amiga) | ²⁾1545 | 26 | 194 | ²⁾45 | ²⁾5 | n/a | 32 | 1847 | 47.98s |
-| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.61s |
-| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 981.45s |
-| 🟥 | [CP/M](#cpm) | ¹⁾n/a | ⁴⁾??? | ⁴⁾180 | 49 | 6 | 4 | 32 | 271 | 30.86s |
-| 🟦 | [RV32](#rv32) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.30s |
-| 🟦 | [Web](#web) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.70s |
+| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 34.05s |
+| 🟦 | [Amiga](#amiga) | ²⁾1545 | 26 | 194 | ²⁾45 | ²⁾5 | n/a | 32 | 1847 | 48.69s |
+| 🟦 | [ARM64](#arm64) | ²⁾1549 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1855 | 4.62s |
+| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 981.19s |
+| 🟥 | [CP/M](#cpm) | 1569 | 26 | ⁴⁾180 | 49 | 6 | 4 | 32 | 1866 | 15.88s |
+| 🟦 | [RV32](#rv32) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.29s |
+| 🟦 | [Web](#web) | ²⁾1550 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1657 | 0.69s |
 | 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 33.13s |
-| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 63.49s |
-| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.37s |
+| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 63.48s |
+| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.43s |
 
 ## Notes
 
-1. 64 KB RAM targets (C64, CP/M, X16, ZX81): core exceeds the 64 KB address space without bank switching or disk overlays.
+1. 64 KB RAM targets (C64, X16, ZX81): core exceeds the 64 KB address space without bank switching or disk overlays (CP/M uses `-t cpm-ovl`).
 2. 24/32/64-bit integer targets (Agon, ARM64, RV32, Web): Pascal Integer maps to IR4(th)'s native :i cell (3, 4, or 8 bytes), which accounts for the core and more assertions checking SizeOf(Integer) = 2 or 16-bit overflow wraparound (plus ParamStr(0) = '' on POSIX ARM64).
 3. No host filesystem or CLI argument vector exposed for these targets/suites.
 4. Incomplete or mismatched suite assertion counts (including CP/M files 180/195 and timed-out ??? suites).
@@ -62,7 +62,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (34.080s).
+Tests finished (34.055s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -117,7 +117,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (47.982s).
+Tests finished (48.693s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -237,12 +237,12 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (981.449s).
+Tests finished (981.186s).
 ```
 
 ### CP/M
 
-Target flag: -t cpm — Z80 (16-bit int, 16-bit addr)
+Target flag: -t cpm — Z80 (16-bit int, 16-bit addr, overlays)
 
 ```text
 ======================================
@@ -253,21 +253,26 @@ Results of PASTA/80 version 1.00 tests
 
    Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-    core       n/a       n/a       n/a
-    heap       ???       ???       ???
+    core      1572      1569         3
+    heap        26        26         0
    files       195       180        15
     more        49        49         0
   params         6         6         0
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total       286       271        15
+   Total      1884      1866        18
+
+Wrong number of tests (1883 expected)!
 
               [  FAIL  ]
 
-Tests finished (30.863s).
+Tests finished (15.882s).
 
 Failed assertions:
+  core.pas:2749 (TestReal)
+  core.pas:2751 (TestReal)
+  core.pas:3297 (TestVal)
   files.pas:386 (TestTextWithStrings)
   files.pas:402 (TestTextWithStrings)
   files.pas:919 (TestTypedFileIO)
@@ -310,7 +315,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (0.304s).
+Tests finished (0.289s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -366,7 +371,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (0.703s).
+Tests finished (0.691s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -422,7 +427,7 @@ overlays        32        32         0
 
               [  PASS  ]
 
-Tests finished (33.133s).
+Tests finished (33.131s).
 ```
 
 ### X16GS
@@ -450,7 +455,7 @@ overlays        32        32         0
 
               [  PASS  ]
 
-Tests finished (63.495s).
+Tests finished (63.481s).
 ```
 
 ### ZX81
@@ -478,5 +483,5 @@ overlays       ???       ???       ???
 
               [  FAIL  ]
 
-Tests finished (661.367s).
+Tests finished (661.430s).
 ```
