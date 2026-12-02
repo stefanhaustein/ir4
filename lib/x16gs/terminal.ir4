@@ -5,20 +5,14 @@ require "stdio.ir4"
 \ Call Bank-0 KERNAL routine at addr with Carry = (c_in != 0), 8-bit X = x_in, 8-bit Y = y_in;
 \ returns 16-bit (Y_out << 8) | X_out.
 code x16gs __x16gs_kernal_xy_out ( c_in :i x_in :i y_in :i addr :i -> :i )
-  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X         ; addr
+  0xA5 :i8 0x90 :i8                    \\   LDA addr
   0x8F :i8 0x55 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000455       ; 16-bit addr at $0455..$0456
-  0xBD :i8 0x02 :i8 0x02 :i8           \\   LDA $0202,X         ; y_in
+  0xA5 :i8 0x8C :i8                    \\   LDA y_in
   0x85 :i8 0x20 :i8                    \\   STA $20             ; $0420
-  0xBD :i8 0x04 :i8 0x02 :i8           \\   LDA $0204,X         ; x_in
+  0xA5 :i8 0x88 :i8                    \\   LDA x_in
   0x85 :i8 0x22 :i8                    \\   STA $22             ; $0422
-  0xBD :i8 0x06 :i8 0x02 :i8           \\   LDA $0206,X         ; c_in
+  0xA5 :i8 0x84 :i8                    \\   LDA c_in
   0x85 :i8 0x24 :i8                    \\   STA $24             ; $0424
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX                 ; pop 4 words, leave 1 result slot
   0x86 :i8 0x1E :i8                    \\   STX $1E             ; save data stack X
   0x3B :i8                             \\   TSC
   0x85 :i8 0x1C :i8                    \\   STA $1C             ; save native S
@@ -76,8 +70,8 @@ code x16gs __x16gs_kernal_xy_out ( c_in :i x_in :i y_in :i addr :i -> :i )
   0xA5 :i8 0x1C :i8                    \\   LDA $1C
   0x1B :i8                             \\   TCS                 ; restore native S
   0xA5 :i8 0x20 :i8                    \\   LDA $20             ; (Y_out << 8) | X_out
-  0x9D :i8 0x00 :i8 0x02 :i8           \\   STA $0200,X
-end \\ a346
+  0x85 :i8 0x84 :i8                    \\   STA RET
+end \\ ede6
 
 \ Query KERNAL screen size via SCREEN ($FFED: X=cols, Y=rows)
 fn __x16gs_screen ( -> :i )

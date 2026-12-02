@@ -1,194 +1,168 @@
 \ lib/65816/i32.ir4 - 32-bit multiply, divide, modulo, and shifts for 65816
 
-code 65816 i32<< ( a :i32 cnt :i -> :i32 )
-  0xBD :i8 0x00 :i8 0x02 :i8    \\   LDA $0200,X
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
+code 65816 i32<< ( a0 :i32 cnt :i -> :i32 )
+  0xA5 :i8 0x88 :i8             \\   LDA cnt
   0x29 :i8 0x1F :i8 0x00 :i8    \\   AND #$001F
-  0xF0 :i8 0x0A :i8             \\   BEQ done
+  0xF0 :i8 0x08 :i8             \\   BEQ done
   0xA8 :i8                      \\   TAY
                                 \\ loop:
-  0x1E :i8 0x00 :i8 0x02 :i8    \\   ASL $0200,X
-  0x3E :i8 0x02 :i8 0x02 :i8    \\   ROL $0202,X
+  0x06 :i8 0x84 :i8             \\   ASL a0
+  0x26 :i8 0x86 :i8             \\   ROL a0+2
   0x88 :i8                      \\   DEY
-  0xD0 :i8 0xF7 :i8             \\   BNE loop
+  0xD0 :i8 0xF9 :i8             \\   BNE loop
                                 \\ done:
-end \\ 20ce
+end \\ 9022
 
-code 65816 u32>> ( a :i32 cnt :i -> :i32 )
-  0xBD :i8 0x00 :i8 0x02 :i8    \\   LDA $0200,X
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
+code 65816 u32>> ( a0 :i32 cnt :i -> :i32 )
+  0xA5 :i8 0x88 :i8             \\   LDA cnt
   0x29 :i8 0x1F :i8 0x00 :i8    \\   AND #$001F
-  0xF0 :i8 0x3B :i8             \\   BEQ done
+  0xF0 :i8 0x32 :i8             \\   BEQ done
   0xC9 :i8 0x10 :i8 0x00 :i8    \\   CMP #$0010
-  0x90 :i8 0x10 :i8             \\   BCC no16
+  0x90 :i8 0x0D :i8             \\   BCC no16
   0x48 :i8                      \\   PHA
-  0xBD :i8 0x02 :i8 0x02 :i8    \\   LDA $0202,X
-  0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
-  0x9E :i8 0x02 :i8 0x02 :i8    \\   STZ $0202,X
+  0xA5 :i8 0x86 :i8             \\   LDA a0+2
+  0x85 :i8 0x84 :i8             \\   STA a0
+  0x64 :i8 0x86 :i8             \\   STZ a0+2
   0x68 :i8                      \\   PLA
   0x29 :i8 0x0F :i8 0x00 :i8    \\   AND #$000F
-  0xF0 :i8 0x26 :i8             \\   BEQ done
+  0xF0 :i8 0x20 :i8             \\   BEQ done
                                 \\ no16:
   0xC9 :i8 0x08 :i8 0x00 :i8    \\   CMP #$0008
-  0x90 :i8 0x17 :i8             \\   BCC no8
+  0x90 :i8 0x13 :i8             \\   BCC no8
   0x48 :i8                      \\   PHA
-  0xBD :i8 0x01 :i8 0x02 :i8    \\   LDA $0201,X
-  0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
-  0xBD :i8 0x02 :i8 0x02 :i8    \\   LDA $0202,X
+  0xA5 :i8 0x85 :i8             \\   LDA a0+1
+  0x85 :i8 0x84 :i8             \\   STA a0
+  0xA5 :i8 0x86 :i8             \\   LDA a0+2
   0xEB :i8                      \\   XBA
   0x29 :i8 0xFF :i8 0x00 :i8    \\   AND #$00FF
-  0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
+  0x85 :i8 0x86 :i8             \\   STA a0+2
   0x68 :i8                      \\   PLA
   0x29 :i8 0x07 :i8 0x00 :i8    \\   AND #$0007
-  0xF0 :i8 0x0A :i8             \\   BEQ done
+  0xF0 :i8 0x08 :i8             \\   BEQ done
                                 \\ no8:
   0xA8 :i8                      \\   TAY
                                 \\ loop:
-  0x5E :i8 0x02 :i8 0x02 :i8    \\   LSR $0202,X
-  0x7E :i8 0x00 :i8 0x02 :i8    \\   ROR $0200,X
+  0x46 :i8 0x86 :i8             \\   LSR a0+2
+  0x66 :i8 0x84 :i8             \\   ROR a0
   0x88 :i8                      \\   DEY
-  0xD0 :i8 0xF7 :i8             \\   BNE loop
+  0xD0 :i8 0xF9 :i8             \\   BNE loop
                                 \\ done:
-end \\ ab85
+end \\ 4ed3
 
-code 65816 i32>> ( a :i32 cnt :i -> :i32 )
-  0xBD :i8 0x00 :i8 0x02 :i8    \\   LDA $0200,X
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
+code 65816 i32>> ( a0 :i32 cnt :i -> :i32 )
+  0xA5 :i8 0x88 :i8             \\   LDA cnt
   0x29 :i8 0x1F :i8 0x00 :i8    \\   AND #$001F
-  0xF0 :i8 0x10 :i8             \\   BEQ done
+  0xF0 :i8 0x0D :i8             \\   BEQ done
   0xA8 :i8                      \\   TAY
                                 \\ loop:
-  0xBD :i8 0x02 :i8 0x02 :i8    \\   LDA $0202,X
+  0xA5 :i8 0x86 :i8             \\   LDA a0+2
   0xC9 :i8 0x00 :i8 0x80 :i8    \\   CMP #$8000
-  0x7E :i8 0x02 :i8 0x02 :i8    \\   ROR $0202,X
-  0x7E :i8 0x00 :i8 0x02 :i8    \\   ROR $0200,X
+  0x66 :i8 0x86 :i8             \\   ROR a0+2
+  0x66 :i8 0x84 :i8             \\   ROR a0
   0x88 :i8                      \\   DEY
-  0xD0 :i8 0xF1 :i8             \\   BNE loop
+  0xD0 :i8 0xF4 :i8             \\   BNE loop
                                 \\ done:
-end \\ 611b
+end \\ f706
 
-code 65816 i32* ( a :i32 b :i32 -> :i32 )
-  0xBD :i8 0x00 :i8 0x02 :i8    \\   LDA $0200,X
-  0x85 :i8 0x00 :i8             \\   STA $00
-  0xBD :i8 0x02 :i8 0x02 :i8    \\   LDA $0202,X
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0xBD :i8 0x04 :i8 0x02 :i8    \\   LDA $0204,X
-  0x85 :i8 0x04 :i8             \\   STA $04
-  0xBD :i8 0x06 :i8 0x02 :i8    \\   LDA $0206,X
-  0x85 :i8 0x06 :i8             \\   STA $06
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
+code 65816 i32* ( a0 :i32 b0 :i32 -> :i32 )
   0x64 :i8 0x08 :i8             \\   STZ $08
   0x64 :i8 0x0A :i8             \\   STZ $0A
-  0xA5 :i8 0x06 :i8             \\   LDA $06
-  0xC5 :i8 0x02 :i8             \\   CMP $02
+  0xA5 :i8 0x86 :i8             \\   LDA a0+2
+  0xC5 :i8 0x8A :i8             \\   CMP b0+2
   0x90 :i8 0x08 :i8             \\   BCC swap
   0xD0 :i8 0x16 :i8             \\   BNE no_swap
-  0xA5 :i8 0x04 :i8             \\   LDA $04
-  0xC5 :i8 0x00 :i8             \\   CMP $00
+  0xA5 :i8 0x84 :i8             \\   LDA a0
+  0xC5 :i8 0x88 :i8             \\   CMP b0
   0xB0 :i8 0x10 :i8             \\   BCS no_swap
                                 \\ swap:
-  0xA4 :i8 0x00 :i8             \\   LDY $00
-  0xA5 :i8 0x04 :i8             \\   LDA $04
-  0x85 :i8 0x00 :i8             \\   STA $00
-  0x84 :i8 0x04 :i8             \\   STY $04
-  0xA4 :i8 0x02 :i8             \\   LDY $02
-  0xA5 :i8 0x06 :i8             \\   LDA $06
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0x84 :i8 0x06 :i8             \\   STY $06
+  0xA4 :i8 0x88 :i8             \\   LDY b0
+  0xA5 :i8 0x84 :i8             \\   LDA a0
+  0x85 :i8 0x88 :i8             \\   STA b0
+  0x84 :i8 0x84 :i8             \\   STY a0
+  0xA4 :i8 0x8A :i8             \\   LDY b0+2
+  0xA5 :i8 0x86 :i8             \\   LDA a0+2
+  0x85 :i8 0x8A :i8             \\   STA b0+2
+  0x84 :i8 0x86 :i8             \\   STY a0+2
                                 \\ no_swap:
-  0xA5 :i8 0x02 :i8             \\   LDA $02
+  0xA5 :i8 0x8A :i8             \\   LDA b0+2
   0xD0 :i8 0x1F :i8             \\   BNE loop32
-  0xA5 :i8 0x00 :i8             \\   LDA $00
+  0xA5 :i8 0x88 :i8             \\   LDA b0
   0xF0 :i8 0x38 :i8             \\   BEQ done
                                 \\ loop16:
-  0x46 :i8 0x00 :i8             \\   LSR $00
+  0x46 :i8 0x88 :i8             \\   LSR b0
   0x90 :i8 0x0D :i8             \\   BCC skip16
   0x18 :i8                      \\   CLC
   0xA5 :i8 0x08 :i8             \\   LDA $08
-  0x65 :i8 0x04 :i8             \\   ADC $04
+  0x65 :i8 0x84 :i8             \\   ADC a0
   0x85 :i8 0x08 :i8             \\   STA $08
   0xA5 :i8 0x0A :i8             \\   LDA $0A
-  0x65 :i8 0x06 :i8             \\   ADC $06
+  0x65 :i8 0x86 :i8             \\   ADC a0+2
   0x85 :i8 0x0A :i8             \\   STA $0A
                                 \\ skip16:
-  0x06 :i8 0x04 :i8             \\   ASL $04
-  0x26 :i8 0x06 :i8             \\   ROL $06
-  0xA5 :i8 0x00 :i8             \\   LDA $00
+  0x06 :i8 0x84 :i8             \\   ASL a0
+  0x26 :i8 0x86 :i8             \\   ROL a0+2
+  0xA5 :i8 0x88 :i8             \\   LDA b0
   0xD0 :i8 0xE7 :i8             \\   BNE loop16
   0x80 :i8 0x1D :i8             \\   BRA done
                                 \\ loop32:
-  0x46 :i8 0x02 :i8             \\   LSR $02
-  0x66 :i8 0x00 :i8             \\   ROR $00
+  0x46 :i8 0x8A :i8             \\   LSR b0+2
+  0x66 :i8 0x88 :i8             \\   ROR b0
   0x90 :i8 0x0D :i8             \\   BCC skip32
   0x18 :i8                      \\   CLC
   0xA5 :i8 0x08 :i8             \\   LDA $08
-  0x65 :i8 0x04 :i8             \\   ADC $04
+  0x65 :i8 0x84 :i8             \\   ADC a0
   0x85 :i8 0x08 :i8             \\   STA $08
   0xA5 :i8 0x0A :i8             \\   LDA $0A
-  0x65 :i8 0x06 :i8             \\   ADC $06
+  0x65 :i8 0x86 :i8             \\   ADC a0+2
   0x85 :i8 0x0A :i8             \\   STA $0A
                                 \\ skip32:
-  0x06 :i8 0x04 :i8             \\   ASL $04
-  0x26 :i8 0x06 :i8             \\   ROL $06
-  0xA5 :i8 0x00 :i8             \\   LDA $00
-  0x05 :i8 0x02 :i8             \\   ORA $02
+  0x06 :i8 0x84 :i8             \\   ASL a0
+  0x26 :i8 0x86 :i8             \\   ROL a0+2
+  0xA5 :i8 0x88 :i8             \\   LDA b0
+  0x05 :i8 0x8A :i8             \\   ORA b0+2
   0xD0 :i8 0xE3 :i8             \\   BNE loop32
                                 \\ done:
   0xA5 :i8 0x08 :i8             \\   LDA $08
-  0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
+  0x85 :i8 0x84 :i8             \\   STA RET
   0xA5 :i8 0x0A :i8             \\   LDA $0A
-  0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
-end \\ 94ad
+  0x85 :i8 0x86 :i8             \\   STA RET+2
+end \\ 4742
 
-code 65816 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
-  0xBD :i8 0x04 :i8 0x02 :i8    \\   LDA $0204,X
-  0x85 :i8 0x00 :i8             \\   STA $00
-  0xBD :i8 0x06 :i8 0x02 :i8    \\   LDA $0206,X
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0xBD :i8 0x00 :i8 0x02 :i8    \\   LDA $0200,X
-  0x85 :i8 0x04 :i8             \\   STA $04
-  0xBD :i8 0x02 :i8 0x02 :i8    \\   LDA $0202,X
-  0x85 :i8 0x06 :i8             \\   STA $06
+code 65816 u32/mod ( a0 :i32 b0 :i32 -> :i32 :i32 )
   0x64 :i8 0x08 :i8             \\   STZ $08
   0x64 :i8 0x0A :i8             \\   STZ $0A
   0xA0 :i8 0x20 :i8 0x00 :i8    \\   LDY #$0020
                                 \\ loop:
-  0x06 :i8 0x00 :i8             \\   ASL $00
-  0x26 :i8 0x02 :i8             \\   ROL $02
+  0x06 :i8 0x84 :i8             \\   ASL a0
+  0x26 :i8 0x86 :i8             \\   ROL a0+2
   0x26 :i8 0x08 :i8             \\   ROL $08
   0x26 :i8 0x0A :i8             \\   ROL $0A
   0x38 :i8                      \\   SEC
   0xA5 :i8 0x08 :i8             \\   LDA $08
-  0xE5 :i8 0x04 :i8             \\   SBC $04
+  0xE5 :i8 0x88 :i8             \\   SBC b0
   0x48 :i8                      \\   PHA
   0xA5 :i8 0x0A :i8             \\   LDA $0A
-  0xE5 :i8 0x06 :i8             \\   SBC $06
+  0xE5 :i8 0x8A :i8             \\   SBC b0+2
   0x90 :i8 0x09 :i8             \\   BCC no_sub
   0x85 :i8 0x0A :i8             \\   STA $0A
   0x68 :i8                      \\   PLA
   0x85 :i8 0x08 :i8             \\   STA $08
-  0xE6 :i8 0x00 :i8             \\   INC $00
+  0xE6 :i8 0x84 :i8             \\   INC a0
   0x80 :i8 0x01 :i8             \\   BRA next
                                 \\ no_sub:
   0x68 :i8                      \\   PLA
                                 \\ next:
   0x88 :i8                      \\   DEY
   0xD0 :i8 0xDF :i8             \\   BNE loop
+  0xA4 :i8 0x84 :i8             \\   LDY a0
   0xA5 :i8 0x08 :i8             \\   LDA $08
-  0x9D :i8 0x04 :i8 0x02 :i8    \\   STA $0204,X
+  0x85 :i8 0x84 :i8             \\   STA RET0
+  0x84 :i8 0x88 :i8             \\   STY RET1
+  0xA4 :i8 0x86 :i8             \\   LDY a0+2
   0xA5 :i8 0x0A :i8             \\   LDA $0A
-  0x9D :i8 0x06 :i8 0x02 :i8    \\   STA $0206,X
-  0xA5 :i8 0x00 :i8             \\   LDA $00
-  0x9D :i8 0x00 :i8 0x02 :i8    \\   STA $0200,X
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
-end \\ b210
+  0x85 :i8 0x86 :i8             \\   STA RET0+2
+  0x84 :i8 0x8A :i8             \\   STY RET1+2
+end \\ a787
 
 fn u32/ ( a :i32 b :i32 -> :i32 )
   a b u32/mod swap drop
@@ -199,21 +173,17 @@ fn u32mod ( a :i32 b :i32 -> :i32 )
 end
 
 \ Subtract two 24-bit addresses yielding a 32-bit signed byte difference
-code 65816 adiff32 ( a :a b :a -> :i32 )
+code 65816 adiff32 ( a0 :a b0 :a -> :i32 )
   0x38 :i8                      \\   SEC
-  0xBD :i8 0x03 :i8 0x02 :i8    \\   LDA $0203,X
-  0xFD :i8 0x00 :i8 0x02 :i8    \\   SBC $0200,X
-  0x48 :i8                      \\   PHA
+  0xA5 :i8 0x84 :i8             \\   LDA a0
+  0xE5 :i8 0x88 :i8             \\   SBC b0
+  0x85 :i8 0x84 :i8             \\   STA RET
   0xE2 :i8 0x20 :i8             \\   SEP #$20
-  0xBD :i8 0x05 :i8 0x02 :i8    \\   LDA $0205,X
-  0xFD :i8 0x02 :i8 0x02 :i8    \\   SBC $0202,X
-  0x9D :i8 0x04 :i8 0x02 :i8    \\   STA $0204,X
+  0xA5 :i8 0x86 :i8             \\   LDA a0+2
+  0xE5 :i8 0x8A :i8             \\   SBC b0+2
+  0x85 :i8 0x86 :i8             \\   STA RET+2
   0xA9 :i8 0x00 :i8             \\   LDA #$00
   0xE9 :i8 0x00 :i8             \\   SBC #$00
-  0x9D :i8 0x05 :i8 0x02 :i8    \\   STA $0205,X
+  0x85 :i8 0x87 :i8             \\   STA RET+3
   0xC2 :i8 0x20 :i8             \\   REP #$20
-  0x68 :i8                      \\   PLA
-  0x9D :i8 0x02 :i8 0x02 :i8    \\   STA $0202,X
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-end \\ 2d55
+end \\ dc71

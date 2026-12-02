@@ -2669,71 +2669,10 @@ static void reg816_call_extern(const FnSig *sig, const u8 *arg_regs) {
 }
 
 static void reg816_call_code(const FnSig *sig, const u8 *arg_regs) {
-    size_t k;
+    (void)arg_regs;
     if (sig->in_cnt > 8 || sig->out_cnt > 8)
         ir4_die("reg816_call_code: arg/return count exceeds register limit");
-    for (k = 0; k < sig->in_cnt; k++) {
-        StackType ty = FN_IN_TYPE(sig, k);
-        u8 r = arg_regs[k];
-        if (ty == TY_W) {
-            cb_emit8(M816_DEX);
-            cb_emit8(M816_DEX);
-            cb_emit8_8(M816_LDA_DP, r);
-            emit8_16(M816_STA_ABSX, M816_STACK_BASE);
-        } else if (ty == TY_A) {
-            cb_emit8(M816_DEX);
-            cb_emit8(M816_DEX);
-            cb_emit8(M816_DEX);
-            cb_emit8_8(M816_LDA_DP, r);
-            emit8_16(M816_STA_ABSX, M816_STACK_BASE);
-            emit_sep_m();
-            cb_emit8_8(M816_LDA_DP, (u8)(r + 2));
-            emit8_16(M816_STA_ABSX, M816_STACK_BASE + 2);
-            emit_rep_m();
-        } else {
-            cb_emit8(M816_DEX);
-            cb_emit8(M816_DEX);
-            cb_emit8(M816_DEX);
-            cb_emit8(M816_DEX);
-            cb_emit8_8(M816_LDA_DP, r);
-            emit8_16(M816_STA_ABSX, M816_STACK_BASE);
-            cb_emit8_8(M816_LDA_DP, (u8)(r + 2));
-            emit8_16(M816_STA_ABSX, M816_STACK_BASE + 2);
-        }
-    }
-
     emit8_24(M816_JSL, (u32)sig->addr);
-
-    for (k = sig->out_cnt; k > 0; k--) {
-        size_t idx = k - 1;
-        StackType ty = FN_OUT_TYPE(sig, idx);
-        u8 dst = reg816_gp_stk[idx];
-        if (ty == TY_W) {
-            emit8_16(M816_LDA_ABSX, M816_STACK_BASE);
-            cb_emit8_8(M816_STA_DP, dst);
-            cb_emit8(M816_INX);
-            cb_emit8(M816_INX);
-        } else if (ty == TY_A) {
-            emit8_16(M816_LDA_ABSX, M816_STACK_BASE);
-            cb_emit8_8(M816_STA_DP, dst);
-            emit_sep_m();
-            emit8_16(M816_LDA_ABSX, M816_STACK_BASE + 2);
-            cb_emit8_8(M816_STA_DP, (u8)(dst + 2));
-            emit_rep_m();
-            cb_emit8(M816_INX);
-            cb_emit8(M816_INX);
-            cb_emit8(M816_INX);
-        } else {
-            emit8_16(M816_LDA_ABSX, M816_STACK_BASE);
-            cb_emit8_8(M816_STA_DP, dst);
-            emit8_16(M816_LDA_ABSX, M816_STACK_BASE + 2);
-            cb_emit8_8(M816_STA_DP, (u8)(dst + 2));
-            cb_emit8(M816_INX);
-            cb_emit8(M816_INX);
-            cb_emit8(M816_INX);
-            cb_emit8(M816_INX);
-        }
-    }
 }
 
 static int reg816_load_data_mem(IrOp op, u8 dst, size_t data_offset) {

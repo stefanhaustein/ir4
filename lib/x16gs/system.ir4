@@ -60,60 +60,46 @@ code x16gs __x16gs_rdtim32 ( -> :i32 )
   0xA6 :i8 0x1E :i8                    \\   LDX $1E             ; restore data stack X
   0xA5 :i8 0x1C :i8                    \\   LDA $1C             ; restore native S
   0x1B :i8                             \\   TCS
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
   0xA5 :i8 0x20 :i8                    \\   LDA $20             ; $0420..$0421: LSB+mid
-  0x9D :i8 0x00 :i8 0x02 :i8           \\   STA $0200,X
+  0x85 :i8 0x84 :i8                    \\   STA RET
   0xA5 :i8 0x22 :i8                    \\   LDA $22             ; $0422..$0423: MSB+0
-  0x9D :i8 0x02 :i8 0x02 :i8           \\   STA $0202,X
-end \\ cbee
+  0x85 :i8 0x86 :i8                    \\   STA RET+2
+end \\ 5a58
 
 code x16gs __x16gs_is_emu ( -> :i )
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
   0xAF :i8 0xBE :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FBE
   0xC9 :i8 0x31 :i8 0x36 :i8           \\   CMP #$3631
-  0xF0 :i8 0x05 :i8                    \\   BEQ yes
-  0x9E :i8 0x00 :i8 0x02 :i8           \\   STZ $0200,X
-  0x80 :i8 0x06 :i8                    \\   BRA done
+  0xF0 :i8 0x04 :i8                    \\   BEQ yes
+  0x64 :i8 0x84 :i8                    \\   STZ RET
+  0x80 :i8 0x05 :i8                    \\   BRA done
                                        \\ yes:
   0xA9 :i8 0x01 :i8 0x00 :i8           \\   LDA #$0001
-  0x9D :i8 0x00 :i8 0x02 :i8           \\   STA $0200,X
+  0x85 :i8 0x84 :i8                    \\   STA RET
                                        \\ done:
-end \\ 6a85
+end \\ 946c
 
 code x16gs __x16gs_emu_cycles ( -> :i32 )
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
-  0xCA :i8                             \\   DEX
   0xE2 :i8 0x20 :i8                    \\   SEP #$20
                                        \\   .a8
   0xAF :i8 0xB8 :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FB8
-  0x9D :i8 0x00 :i8 0x02 :i8           \\   STA $0200,X
+  0x85 :i8 0x84 :i8                    \\   STA RET
   0xAF :i8 0xB9 :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FB9
-  0x9D :i8 0x01 :i8 0x02 :i8           \\   STA $0201,X
+  0x85 :i8 0x85 :i8                    \\   STA RET+1
   0xAF :i8 0xBA :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FBA
-  0x9D :i8 0x02 :i8 0x02 :i8           \\   STA $0202,X
+  0x85 :i8 0x86 :i8                    \\   STA RET+2
   0xAF :i8 0xBB :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FBB
-  0x9D :i8 0x03 :i8 0x02 :i8           \\   STA $0203,X
+  0x85 :i8 0x87 :i8                    \\   STA RET+3
   0xC2 :i8 0x20 :i8                    \\   REP #$20
                                        \\   .a16
-end \\ 4a0d
+end \\ 016b
 
 \ I2C RTC helper via Bank-0 KERNAL $FEC6 (i2c_read_byte) / $FEC9 (i2c_write_byte)
 code x16gs __x16gs_rtc_i2c ( val :i reg :i addr :i -> :i )
-  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X         ; addr ($FEC6 or $FEC9)
+  0xA5 :i8 0x8C :i8                    \\   LDA addr
   0x8F :i8 0x54 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000454
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX
-  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X         ; reg
+  0xA5 :i8 0x88 :i8                    \\   LDA reg
   0x85 :i8 0x20 :i8                    \\   STA $20             ; $0420
-  0xE8 :i8                             \\   INX
-  0xE8 :i8                             \\   INX
-  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X         ; val
+  0xA5 :i8 0x84 :i8                    \\   LDA val
   0x85 :i8 0x22 :i8                    \\   STA $22             ; $0422
   0x86 :i8 0x1E :i8                    \\   STX $1E             ; save data stack X
   0x3B :i8                             \\   TSC
@@ -163,8 +149,8 @@ code x16gs __x16gs_rtc_i2c ( val :i reg :i addr :i -> :i )
   0x1B :i8                             \\   TCS                 ; restore native S
   0xA5 :i8 0x20 :i8                    \\   LDA $20
   0x29 :i8 0xFF :i8 0x00 :i8           \\   AND #$00FF
-  0x9D :i8 0x00 :i8 0x02 :i8           \\   STA $0200,X
-end \\ 2304
+  0x85 :i8 0x84 :i8                    \\   STA RET
+end \\ 5be0
 
 var __x16gs_c_per_ms :i32
 var __x16gs_last_cyc :i32
@@ -305,7 +291,7 @@ end
 
 \ Terminate program immediately with exit status code, returning to loader/MCP via $00:044E.
 code x16gs __x16gs_sysexit ( code :i )
-  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X
+  0xA5 :i8 0x84 :i8                    \\   LDA code
   0x8F :i8 0x4E :i8 0x04 :i8 0x00 :i8  \\   STA f:$00044E
   0xAF :i8 0x40 :i8 0x04 :i8 0x00 :i8  \\   LDA f:$000440
   0x1B :i8                             \\   TCS
@@ -317,7 +303,7 @@ code x16gs __x16gs_sysexit ( code :i )
   0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
   0x5B :i8                             \\   TCD
   0x6B :i8                             \\   RTL
-end \\ f5e0
+end \\ ff27
 
 \ Run `cleanup` blocks, then terminate with exit status code
 fn sysexit ( code :i )

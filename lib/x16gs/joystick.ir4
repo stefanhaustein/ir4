@@ -64,7 +64,7 @@ end
 \ Calls Bank-0 KERNAL JOYSTICK_GET ($FF56).
 \ Returns active-high (byte1 << 8) | byte0, or 0 if not present (Y == $FF).
 code x16gs __x16gs_joy_get ( port :i -> :i )
-  0xBD :i8 0x00 :i8 0x02 :i8           \\   LDA $0200,X         ; port
+  0xA5 :i8 0x84 :i8                    \\   LDA port
   0xA8 :i8                             \\   TAY                 ; hold port in Y across trampoline setup
   0x86 :i8 0x1E :i8                    \\   STX $1E             ; save data stack X
   0x3B :i8                             \\   TSC
@@ -130,8 +130,8 @@ code x16gs __x16gs_joy_get ( port :i -> :i )
                                        \\ present:
   0xA5 :i8 0x20 :i8                    \\   LDA $20
                                        \\ store:
-  0x9D :i8 0x00 :i8 0x02 :i8           \\   STA $0200,X
-end \\ 2ca9
+  0x85 :i8 0x84 :i8                    \\   STA RET
+end \\ 2971
 
 fn joycount ( -> :i ) 5 end
 

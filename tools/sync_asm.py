@@ -26,7 +26,7 @@ CPU_FAMILY = {
     "agon": "ez80",
 }
 
-CODE_HDR_RE = re.compile(r"^(\s*(?:(?:default|hot)\s+)*code\s+(\S+)\s+\S+\s*\([^)]*\))(.*)$")
+CODE_HDR_RE = re.compile(r"^(\s*(?:(?:default|hot)\s+)*code\s+(\S+)\s+\S+\s*\(([^)]*)\))(.*)$")
 VAR_DATA_RE = re.compile(r"^\s*(?:var|data)\s+(\S+)(?:\s|$)")
 END_RE = re.compile(r"^(\s*end)(?:\s+\\\\\s*([0-9a-fA-F]{4})\s*|\s*(\\(?!\\).*)?|\s*)$")
 LABEL_RE = re.compile(r"^[A-Za-z_.@][A-Za-z0-9_.$@]*:")
@@ -383,6 +383,7 @@ def process_file(path: Path, check_only: bool, force: bool) -> bool:
             continue
 
         target = m_code.group(2)
+        sig_inner = m_code.group(3)
         block_start = i
         i += 1
         block_lines = []
@@ -443,7 +444,21 @@ def process_file(path: Path, check_only: bool, force: bool) -> bool:
             continue
 
         asm_src_lines = [ae[1].strip(" \t\r") for ae in asm_entries]
-        per_line_toks = assemble_block(fam, header_asm, asm_src_lines, syms)
+        extra_hdr = []
+        if fam == "65816":
+            in_part = sig_inner.split("->", 1)[0]
+            pnames = [t for t in in_part.split() if not t.startswith(":")]
+            defined = set()
+            for idx, pname in enumerate(pnames[:8]):
+                extra_hdr.append(f"{pname} = ${0x84 + idx * 4:02X}")
+                defined.add(pname)
+            if "RET" not in defined:
+                extra_hdr.append("RET = $84")
+            for idx in range(8):
+                rname = f"RET{idx}"
+                if rname not in defined:
+                    extra_hdr.append(f"{rname} = ${0x84 + idx * 4:02X}")
+        per_line_toks = assemble_block(fam, header_asm + extra_hdr, asm_src_lines, syms)
         if per_line_toks is None:
             if cur_tag_ok:
                 out_lines.append(ln)
