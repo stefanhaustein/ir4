@@ -20,11 +20,15 @@ default fn heaptail ( -> :i32 )
   ceil cur adiff32
 end
 
+default fn __heap_need ( bytes :i32 -> :i32 )
+  bytes 8 i>i32 i32< if 8 i>i32 -> bytes then
+  bytes 7 i>i32 i32+ -8 i>i32 i32and 8 i>i32 i32+
+end
+
 \ Allocate at least *bytes* bytes on the heap; returns block address or 0 on OOM
 default fn heapalloc ( bytes :i32 -> :a )
   __heap_ptr 0 i>a a= if __heap_start -> __heap_ptr then
-  bytes 8 i>i32 i32< if 8 i>i32 -> bytes then
-  bytes 7 i>i32 i32+ -8 i>i32 i32and 8 i>i32 i32+ -> var need :i32
+  bytes __heap_need -> var need :i32
   0 i>a -> var prev :a
   __heap_free -> var cur :a
   begin
@@ -89,6 +93,74 @@ default fn heapfree ( p :a )
     prev 0 i>a a= if nxt -> __heap_free else nxt prev 8 a+ a! then
     blk -> __heap_ptr
   then
+end
+
+\ Resize heap block *p* to *bytes*, growing/shrinking in place when possible
+default fn heaprealloc ( p :a bytes :i32 -> :a )
+  p 0 i>a a= if bytes heapalloc return then
+  bytes 0 i>i32 i32<= if p heapfree 0 i>a return then
+  bytes __heap_need -> var need :i32
+  p 8 a- -> var blk :a
+  blk i32@ -> var bsz :i32
+  need bsz i32<= if
+    bsz need i32- -> var rem :i32
+    rem 16 i>i32 i32>= if
+      need blk i32!
+      blk need a32+ -> var tail :a
+      rem tail i32!
+      tail 8 a+ heapfree
+    then
+    p return
+  then
+  blk bsz a32+ -> var endp :a
+  endp __heap_ptr a= if
+    need bsz i32- -> var grow :i32
+    heaptail grow i32>= if
+      need blk i32!
+      __heap_ptr grow a32+ -> __heap_ptr
+      p return
+    then
+  else
+    0 i>a -> var prev :a
+    __heap_free -> var cur :a
+    begin
+      cur 0 i>a a<> if cur endp a< else 0 then
+    while
+      cur -> prev
+      cur 8 a+ a@ -> cur
+    repeat
+    cur endp a= if
+      cur i32@ -> var csz :i32
+      bsz csz i32+ -> var comb :i32
+      comb need i32>= if
+        cur 8 a+ a@ -> var nxt :a
+        comb need i32- -> var rem2 :i32
+        rem2 16 i>i32 i32>= if
+          cur need bsz i32- a32+ -> var split :a
+          rem2 split i32!
+          nxt split 8 a+ a!
+          need blk i32!
+          split -> nxt
+        else
+          comb blk i32!
+        then
+        prev 0 i>a a= if nxt -> __heap_free else nxt prev 8 a+ a! then
+        p return
+      then
+    then
+  then
+  bytes heapalloc -> var np :a
+  np 0 i>a a= if 0 i>a return then
+  bsz 8 i>i32 i32- -> var n :i32
+  0 i>i32 -> var k :i32
+  begin
+    k n i32<
+  while
+    p k a32+ u8@ np k a32+ i8!
+    k 1 i>i32 i32+ -> k
+  repeat
+  p heapfree
+  np
 end
 
 \ Return ( total_free max_block ) in bytes by walking __heap_free once

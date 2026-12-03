@@ -174,6 +174,89 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   heapreset
 
+  \ heaprealloc: NULL -> alloc, top-of-heap grow, shrink, adjacent-free grow, move, 0 -> free
+  0 i>a 16 i>i32 heaprealloc -> p1
+  p1 0 i>a a<> -1 24 assert_eq
+  dup 0 <> if return then drop
+  0x5A p1 i8!
+  0xA5 p1 15 a+ i8!
+  \ grow at top of heap in place
+  p1 40 i>i32 heaprealloc -> p2
+  p2 p1 a= -1 25 assert_eq
+  dup 0 <> if return then drop
+  p2 u8@ 0x5A 26 assert_eq
+  dup 0 <> if return then drop
+  p2 15 a+ u8@ 0xA5 27 assert_eq
+  dup 0 <> if return then drop
+  \ shrink in place at top of heap (reclaims tail into __heap_ptr)
+  p2 16 i>i32 heaprealloc -> p2
+  p2 p1 a= -1 28 assert_eq
+  dup 0 <> if return then drop
+  \ allocate p2 after p1, then p3 after p2; free p2 and grow p1 into p2 in place
+  16 i>i32 heapalloc -> p2
+  16 i>i32 heapalloc -> var p3 :a
+  p2 heapfree
+  p1 32 i>i32 heaprealloc -> p2
+  p2 p1 a= -1 29 assert_eq
+  dup 0 <> if return then drop
+  \ grow p1 past p3 (must move and preserve bytes)
+  p1 64 i>i32 heaprealloc -> p2
+  p2 p1 a<> -1 30 assert_eq
+  dup 0 <> if return then drop
+  p2 u8@ 0x5A 31 assert_eq
+  dup 0 <> if return then drop
+  p2 15 a+ u8@ 0xA5 32 assert_eq
+  dup 0 <> if return then drop
+  \ size 0 frees block and returns 0
+  p2 0 i>i32 heaprealloc 0 i>a a= -1 33 assert_eq
+  dup 0 <> if return then drop
+  p3 heapfree
+  heapinfo drop av0 i32= -1 34 assert_eq
+  dup 0 <> if return then drop
+  heapreset
+
+  \ OOM on grow: p1 must stay valid with original bytes and still be freeable
+  16 i>i32 heapalloc -> p1
+  0x5A p1 i8!
+  0xA5 p1 15 a+ i8!
+  p1 1000000000 i>i32 heaprealloc 0 i>a a= -1 35 assert_eq
+  dup 0 <> if return then drop
+  p1 u8@ 0x5A 36 assert_eq
+  dup 0 <> if return then drop
+  p1 15 a+ u8@ 0xA5 37 assert_eq
+  dup 0 <> if return then drop
+  p1 heapfree
+  heapreset
+
+  \ shrink with remainder < 16 (24 -> 16): no split, returns p1, free bytes unchanged
+  24 i>i32 heapalloc -> p1
+  16 i>i32 heapalloc -> p2
+  heapinfo drop -> av1
+  p1 16 i>i32 heaprealloc p1 a= -1 38 assert_eq
+  dup 0 <> if return then drop
+  heapinfo drop av1 i32= -1 39 assert_eq
+  dup 0 <> if return then drop
+  p1 heapfree
+  p2 heapfree
+  heapreset
+
+  \ shrink in middle of heap (48 -> 16, splits 32) followed by coalescing with freed p2 (24) -> 56-byte block (48 payload)
+  48 i>i32 heapalloc -> p1
+  16 i>i32 heapalloc -> p2
+  16 i>i32 heapalloc -> p3
+  p2 heapfree
+  p1 16 i>i32 heaprealloc p1 a= -1 40 assert_eq
+  dup 0 <> if return then drop
+  48 i>i32 heapalloc -> p2
+  p2 p1 24 a+ a= -1 41 assert_eq
+  dup 0 <> if return then drop
+  p1 heapfree
+  p2 heapfree
+  p3 heapfree
+  heapinfo drop av0 i32= -1 42 assert_eq
+  dup 0 <> if return then drop
+  heapreset
+
   cr
 
   \ :bytes parameter (copy-by-value into callee frame)
