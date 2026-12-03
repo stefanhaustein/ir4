@@ -725,7 +725,7 @@ static void a64r_call_extern(const FnSig *sig, const u8 *arg_regs) {
             int_idx++;
         }
     }
-    cb_add_extern_reloc(cb_pc(), sig->name);
+    cb_add_extern_reloc(cb_pc(), FN_NAME(sig));
     cb_emit32(0xD2800009UL); /* MOVZ X9, #0 */
     cb_emit32(0xF2A00009UL); /* MOVK X9, #0, LSL #16 */
     cb_emit32(0xF2C00009UL); /* MOVK X9, #0, LSL #32 */

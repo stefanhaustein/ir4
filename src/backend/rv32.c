@@ -875,7 +875,7 @@ static void rvr_call_extern(const FnSig *sig, const u8 *arg_regs) {
         rv_li(RV_T0, (u32)sig->addr);
         cb_emit32(enc_i(0, RV_T0, 0, RV_RA, 0x67UL));
     } else {
-        rv_emit_extern_call(sig->name);
+        rv_emit_extern_call(FN_NAME(sig));
     }
 }
 

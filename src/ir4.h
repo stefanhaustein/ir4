@@ -208,26 +208,29 @@ typedef struct {
 
 VEC_OF(TypeVec, StackType);
 VEC_OF(StrVec, const char *);
+VEC_OF(U32Vec, u32);
 
 typedef struct {
-    const char **in_regs; /* NULL or in_cnt entries */
-    const char *out_reg;
-} ExternRegs;
-
-typedef struct {
-    const char *name;
+    u32 name_off;
     size_t addr;
     u32 type_off;
+    u32 ext_off;
     u8 flags;
     u8 req_rank;
     u16 req_group;
     u16 bank;
     u8 in_cnt;
     u8 out_cnt;
-    ExternRegs *ext;
 } FnSig;
 
 extern const u8 *ir4_type_pool;
+extern const char *ir4_str_pool;
+extern const u32 *ir4_ext_pool;
+
+#define FN_NAME(s)          (ir4_str_pool + (s)->name_off)
+#define FN_HAS_EXT(s)       ((s)->ext_off != 0)
+#define FN_EXT_OUT_REG(s)   ((s)->ext_off ? (ir4_str_pool + ir4_ext_pool[(s)->ext_off]) : "")
+#define FN_EXT_IN_REG(s, i) ((s)->ext_off ? (ir4_str_pool + ir4_ext_pool[(s)->ext_off + 1 + (i)]) : "")
 
 #define FN_FLAG(s, f)      (((s)->flags & (f)) != 0)
 #define FN_SET_FLAG(s, f)  ((s)->flags |= (u8)(f))

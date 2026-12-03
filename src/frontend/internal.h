@@ -94,7 +94,7 @@ VEC_OF(FnIRVec, FnIR);
 VEC_OF(CodeRelocVec, CodeReloc);
 
 typedef struct {
-    const char *name;
+    u32 name_off;
     size_t offset;
     StackType type; /* TY_NONE for :bytes / data buffers; TY_W/TY_A/TY_F for typed globals */
 } BufferSym;
@@ -102,7 +102,7 @@ typedef struct {
 VEC_OF(BufVec, BufferSym);
 
 typedef struct {
-    const char *name;
+    u32 name_off;
     StackType type;
     i32 w_val;
     u32 a_val;
@@ -128,6 +128,8 @@ typedef struct {
     ByteVec type_pool;
     IrVec ir_pool;
     LocalVec local_pool;
+    ByteVec str_pool;
+    U32Vec ext_pool;
 } IrUnit;
 
 extern IrInstr *ir4_ir_pool;
@@ -135,6 +137,8 @@ extern LocalVar *ir4_local_pool;
 
 #define FN_IR_PTR(w)     (ir4_ir_pool + (w)->ir_start)
 #define FN_LOCALS_PTR(w) (ir4_local_pool + (w)->loc_start)
+#define BUF_NAME(b)      (ir4_str_pool + (b)->name_off)
+#define CONST_NAME(c)    (ir4_str_pool + (c)->name_off)
 
 #define IR4_MAX_TOK 256
 
@@ -158,6 +162,7 @@ extern const char *platform_name;
 extern IrUnit ir_unit;
 
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out);
+u32 ir_unit_add_str(const char *s);
 void free_sig_vecs(FnSig *s);
 void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt);
 void register_fn_sym(const char *interned_name, size_t idx);

@@ -456,7 +456,7 @@ static void m6502_call_extern_native(const FnSig *sig) {
         ir4_die("6502 extern supports at most 1 return value");
 
     for (i = sig->in_cnt; i > 0; i--) {
-        const char *r = (sig->ext && sig->ext->in_regs) ? sig->ext->in_regs[i - 1] : "";
+        const char *r = FN_EXT_IN_REG(sig, i - 1);
         m6502_lda_stk(0);
         if (strcmp(r, "A") == 0) {
             cb_emit8_8(M6502_STA_ZP, zp_scratch);
@@ -492,7 +492,7 @@ static void m6502_call_extern_native(const FnSig *sig) {
     }
 
     if (sig->out_cnt == 1) {
-        const char *r = sig->ext ? sig->ext->out_reg : "";
+        const char *r = FN_EXT_OUT_REG(sig);
         if (strcmp(r, "X") == 0) {
             cb_emit8(M6502_TXA);
         } else if (strcmp(r, "Y") == 0) {

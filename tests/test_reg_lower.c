@@ -6,12 +6,23 @@
 #include <string.h>
 
 const u8 *ir4_type_pool = NULL;
+const char *ir4_str_pool = NULL;
 IrInstr *ir4_ir_pool = NULL;
 LocalVar *ir4_local_pool = NULL;
 static u8 mock_type_pool[64];
 static size_t mock_type_len = 0;
+static char mock_str_pool[256];
+static size_t mock_str_len = 0;
 static IrVec mock_ir_pool;
 static LocalVec mock_local_pool;
+
+static void set_mock_name(FnSig *s, const char *name) {
+    size_t n = strlen(name) + 1;
+    s->name_off = (u32)mock_str_len;
+    memcpy(mock_str_pool + mock_str_len, name, n);
+    mock_str_len += n;
+    ir4_str_pool = mock_str_pool;
+}
 
 static IrInstr *add_mock_ir(FnIR *fn) {
     IrInstr *ins;
@@ -319,11 +330,12 @@ static int test_aadd32_cases(void) {
     cb_reset(0, false);
 
     mock_type_len = 0;
+    mock_str_len = 0;
     mock_ir_pool.len = 0;
     mock_local_pool.len = 0;
     sig = VEC_ADD(fn_sigs);
     memset(sig, 0, sizeof(*sig));
-    sig->name = "aadd32_test";
+    set_mock_name(sig, "aadd32_test");
     {
         u8 t[1] = {TY_A};
         set_mock_types(sig, t, 1, 0);
@@ -415,13 +427,13 @@ static int test_ext_overflow_cases(void) {
 
     sig = VEC_ADD(fn_sigs);
     memset(sig, 0, sizeof(*sig));
-    sig->name = "ext_ovf_test";
+    set_mock_name(sig, "ext_ovf_test");
     fn = VEC_ADD(fn_irs);
     memset(fn, 0, sizeof(*fn));
 
     ext_sig = VEC_ADD(fn_sigs);
     memset(ext_sig, 0, sizeof(*ext_sig));
-    ext_sig->name = "ChangeSprite";
+    set_mock_name(ext_sig, "ChangeSprite");
     ext_sig->flags = FN_FL_EXTERN;
     {
         u8 t[4] = {TY_A, TY_A, TY_A, TY_A};
@@ -476,11 +488,12 @@ int main(void) {
     cb_reset(0, false);
 
     mock_type_len = 0;
+    mock_str_len = 0;
     mock_ir_pool.len = 0;
     mock_local_pool.len = 0;
     sig_callee = VEC_ADD(fn_sigs);
     memset(sig_callee, 0, sizeof(*sig_callee));
-    sig_callee->name = "callee";
+    set_mock_name(sig_callee, "callee");
     {
         u8 t[3] = {TY_A, TY_A, TY_A};
         set_mock_types(sig_callee, t, 3, 0);
@@ -490,7 +503,7 @@ int main(void) {
 
     sig_ext = VEC_ADD(fn_sigs);
     memset(sig_ext, 0, sizeof(*sig_ext));
-    sig_ext->name = "ext_fn";
+    set_mock_name(sig_ext, "ext_fn");
     {
         u8 t[4] = {TY_W, TY_A, TY_W, TY_A};
         set_mock_types(sig_ext, t, 4, 0);
@@ -500,7 +513,7 @@ int main(void) {
 
     sig_main = VEC_ADD(fn_sigs);
     memset(sig_main, 0, sizeof(*sig_main));
-    sig_main->name = "main";
+    set_mock_name(sig_main, "main");
     ir_main = VEC_ADD(fn_irs);
     memset(ir_main, 0, sizeof(*ir_main));
     ir_callee = &fn_irs.data[0];

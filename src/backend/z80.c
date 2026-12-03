@@ -345,7 +345,7 @@ static void z80_call_extern(const FnSig *sig) {
 
     z80_peep_barrier();
     for (i = sig->in_cnt; i > 0; i--) {
-        const char *r = (sig->ext && sig->ext->in_regs) ? sig->ext->in_regs[i - 1] : "";
+        const char *r = FN_EXT_IN_REG(sig, i - 1);
         if (strcmp(r, "BC") == 0 || strcmp(r, "C") == 0) {
             cb_emit8(Z80_POP_BC);
             used_bc = 1;
@@ -387,7 +387,7 @@ static void z80_call_extern(const FnSig *sig) {
     z80_call(sig->addr);
 
     if (sig->out_cnt == 1) {
-        const char *r = sig->ext ? sig->ext->out_reg : "";
+        const char *r = FN_EXT_OUT_REG(sig);
         if (strcmp(r, "HL") == 0) {
             z80_push(Z80_PUSH_HL);
         } else if (strcmp(r, "DE") == 0) {

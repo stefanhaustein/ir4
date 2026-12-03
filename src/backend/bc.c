@@ -132,13 +132,13 @@ static void bc32_call(size_t target_addr) {
 static void bc_call_extern(const FnSig *sig) {
     size_t i;
     for (i = 0; i < extern_names.len; i++) {
-        if (strcmp(extern_names.data[i], sig->name) == 0) {
+        if (strcmp(extern_names.data[i], FN_NAME(sig)) == 0) {
             cb_emit8(BC_CALL_EXTERN);
             cb_emit16((u16)i);
             return;
         }
     }
-    VEC_PUSH(extern_names, sig->name);
+    VEC_PUSH(extern_names, FN_NAME(sig));
     cb_emit8(BC_CALL_EXTERN);
     cb_emit16((u16)(extern_names.len - 1));
 }

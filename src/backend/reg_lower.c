@@ -900,7 +900,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     sig->addr = rbe->cur_addr();
     FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
 
-    rbe->fn_begin(sig->name, used_loc_regs, frame_bytes, w->param_cnt, FN_LOCALS_PTR(w),
+    rbe->fn_begin(FN_NAME(sig), used_loc_regs, frame_bytes, w->param_cnt, FN_LOCALS_PTR(w),
                   loc_is_reg, loc_reg, loc_off, w->loc_len);
 
     st.rbe = rbe;
@@ -1196,7 +1196,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 
                 if (ir4_has_opt(IR4_OPT_TAIL_CALL) && rbe->tail_call && !has_addr_local &&
                     base_d == 0 && out_arg_bytes == 0 &&
-                    sig->out_cnt == csig->out_cnt && strcmp(sig->name, "main") != 0 &&
+                    sig->out_cnt == csig->out_cnt && strcmp(FN_NAME(sig), "main") != 0 &&
                     i + 1 < w->ir_len && ins[1].kind == IR_FN_END &&
                     !br_tgt_map[i + 1]) {
                     for (k = 0; k < in_cnt; k++)

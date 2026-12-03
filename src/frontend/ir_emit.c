@@ -447,7 +447,7 @@ static void emit_fn(size_t fidx) {
                     ((start_addr >> 16) != (be->cur_addr() >> 16))) {
                     char buf[300];
                     sprintf(buf, "function '%.200s' (%lu bytes) exceeds 64 KB 65816 bank limit",
-                            sig->name, (unsigned long)(be->cur_addr() - start_addr));
+                            FN_NAME(sig), (unsigned long)(be->cur_addr() - start_addr));
                     ir4_die(buf);
                 }
 #else
@@ -493,7 +493,7 @@ static void emit_fn(size_t fidx) {
     }
     sig->addr = be->cur_addr();
     FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
-    be->fn_begin(sig->name, w->param_cnt, FN_LOCALS_PTR(w), (int)w->loc_len,
+    be->fn_begin(FN_NAME(sig), w->param_cnt, FN_LOCALS_PTR(w), (int)w->loc_len,
                  FN_FLAG(sig, FN_FL_RECURSIVE));
 
     for (i = 0; i <= w->ir_len; i++) {
@@ -671,12 +671,12 @@ void run_reachability_dce(void) {
         FnIR *ww;
         IrInstr *ins;
         size_t k;
-        ir_unit.fn_sigs.data[main_idx].name = intern_str("__main_body");
-        register_fn_sym(ir_unit.fn_sigs.data[main_idx].name, (size_t)main_idx);
+        ir_unit.fn_sigs.data[main_idx].name_off = ir_unit_add_str("__main_body");
+        register_fn_sym(intern_str("__main_body"), (size_t)main_idx);
         wrap_idx = alloc_fn(&wsig, &ww);
-        wsig->name = intern_str("main");
+        wsig->name_off = ir_unit_add_str("main");
         FN_SET_FLAG(wsig, FN_FL_DEFINED);
-        register_fn_sym(wsig->name, wrap_idx);
+        register_fn_sym(intern_str("main"), wrap_idx);
         {
             FnSig *msig = &ir_unit.fn_sigs.data[main_idx];
             fn_sig_set_types(wsig, NULL, 0,
@@ -909,7 +909,7 @@ static u16 assign_code_banks(void) {
             continue;
         }
         if (FN_FLAG(sig, FN_FL_HOT) || FN_FLAG(sig, FN_FL_ADDR_TAKEN) || w->is_code ||
-            strcmp(sig->name, "main") == 0 || strcmp(sig->name, "init") == 0) {
+            strcmp(FN_NAME(sig), "main") == 0 || strcmp(FN_NAME(sig), "init") == 0) {
             sig->bank = 0;
         } else {
             u32 est_sz = (u32)(fn_ir_len(w) * bytes_per_ir);
