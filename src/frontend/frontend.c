@@ -23,6 +23,9 @@ const char *platform_name = NULL;
 SrcFile cur_src;
 IrUnit ir_unit;
 const u8 *ir4_type_pool = NULL;
+IrInstr *ir4_ir_pool = NULL;
+LocalVar *ir4_local_pool = NULL;
+static IrVec ir_spill_buf;
 
 static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
@@ -247,48 +250,56 @@ void fn_ir_cleanup(void) {
 #endif
     }
     ir_spill_end = 0;
+    free(ir_spill_buf.data);
+    ir_spill_buf.data = NULL;
+    ir_spill_buf.len = 0;
+    ir_spill_buf.cap = 0;
+    ir4_ir_pool = ir_unit.ir_pool.data;
 }
 
 size_t fn_ir_len(const FnIR *w) {
-    return (w->spill_off >= 0) ? w->spill_len : w->ir.len;
+    return w->ir_len;
 }
 
 void fn_ir_ensure(FnIR *w) {
-    if (w->spill_off >= 0 && !w->ir.data && w->spill_len > 0) {
+    if (w->spill_off >= 0 && w->ir_len > 0) {
         if (!ir_spill_fp || fseek(ir_spill_fp, w->spill_off, SEEK_SET) != 0)
             ir4_die("failed to seek IR spill file");
-        w->ir.data = (IrInstr *)malloc(w->spill_len * sizeof(IrInstr));
-        if (!w->ir.data)
-            ir4_die("out of memory loading spilled IR");
-        if (fread(w->ir.data, sizeof(IrInstr), w->spill_len, ir_spill_fp) != w->spill_len)
+        if (ir_spill_buf.cap < w->ir_len) {
+            free(ir_spill_buf.data);
+            ir_spill_buf.data = (IrInstr *)malloc((size_t)w->ir_len * sizeof(IrInstr));
+            if (!ir_spill_buf.data)
+                ir4_die("out of memory loading spilled IR");
+            ir_spill_buf.cap = w->ir_len;
+        }
+        if (fread(ir_spill_buf.data, sizeof(IrInstr), w->ir_len, ir_spill_fp) != w->ir_len)
             ir4_die("failed to read IR spill file");
-        w->ir.len = w->spill_len;
-        w->ir.cap = w->spill_len;
+        ir_spill_buf.len = w->ir_len;
+        w->ir_start = 0;
+        ir4_ir_pool = ir_spill_buf.data;
     }
 }
 
 void fn_ir_drop(FnIR *w) {
-    if (w->spill_off >= 0 && w->ir.data) {
-        free(w->ir.data);
-        w->ir.data = NULL;
-        w->ir.len = 0;
-        w->ir.cap = 0;
+    if (w->spill_off >= 0) {
+        ir_spill_buf.len = 0;
+        ir4_ir_pool = ir_unit.ir_pool.data;
     }
 }
 
 static void fn_ir_spill(FnIR *w, const IrInstr *data, size_t len) {
     long off;
+    size_t i;
     if (len == 0)
         return;
     if (!ir_spill_enabled) {
-        w->ir.data = (IrInstr *)malloc(len * sizeof(IrInstr));
-        if (w->ir.data) {
-            memcpy(w->ir.data, data, len * sizeof(IrInstr));
-            w->ir.len = len;
-            w->ir.cap = len;
-            w->spill_off = -1;
-            return;
-        }
+        w->ir_start = (u32)ir_unit.ir_pool.len;
+        w->ir_len = (u32)len;
+        w->spill_off = -1;
+        for (i = 0; i < len; i++)
+            VEC_PUSH(ir_unit.ir_pool, data[i]);
+        ir4_ir_pool = ir_unit.ir_pool.data;
+        return;
     }
     if (!ir_spill_fp) {
 #if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA) || \
@@ -308,12 +319,27 @@ static void fn_ir_spill(FnIR *w, const IrInstr *data, size_t len) {
         ir4_die("failed to write IR spill file");
     ir_spill_end = off + (long)(len * sizeof(IrInstr));
     w->spill_off = off;
-    w->spill_len = len;
+    w->ir_start = 0;
+    w->ir_len = (u32)len;
+}
+
+static void fn_ir_commit(FnIR *w, const IrVec *ir, const LocalVec *locs) {
+    size_t i;
+    if (locs && locs->len > 0) {
+        w->loc_start = (u32)ir_unit.local_pool.len;
+        w->loc_len = (u16)locs->len;
+        for (i = 0; i < locs->len; i++)
+            VEC_PUSH(ir_unit.local_pool, locs->data[i]);
+        ir4_local_pool = ir_unit.local_pool.data;
+    } else {
+        w->loc_start = 0;
+        w->loc_len = 0;
+    }
+    if (ir && ir->len > 0)
+        fn_ir_spill(w, ir->data, ir->len);
 }
 
 static void reset_word_ir(FnIR *w) {
-    free(w->ir.data);
-    free(w->locals.data);
     memset(w, 0, sizeof(FnIR));
     w->spill_off = -1;
 }
@@ -321,10 +347,6 @@ static void reset_word_ir(FnIR *w) {
 static void emit_const_fn_body(FnIR *w, const ConstSym *cs) {
     IrInstr *ins;
     reset_word_ir(w);
-    w->ir.data = (IrInstr *)malloc(2 * sizeof(IrInstr));
-    if (!w->ir.data)
-        ir4_die("out of memory");
-    w->ir.cap = 2;
     ins = emit_ir(
         (cs->type == TY_A) ? IR_PUSH_A
         : (cs->type == TY_I32) ? IR_PUSH_I32
@@ -466,7 +488,19 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"i32>i", OP_I322W, TY_I32, TY_NONE, TY_W}};
 
 IrInstr *emit_ir(IrKind kind, FnIR *w) {
-    IrInstr *ins = VEC_ADD(w->ir);
+    IrInstr *ins;
+    if (w->ir_len == 0)
+        w->ir_start = (u32)ir_unit.ir_pool.len;
+    ins = VEC_ADD(ir_unit.ir_pool);
+    memset(ins, 0, sizeof(IrInstr));
+    ins->kind = (u8)kind;
+    w->ir_len++;
+    ir4_ir_pool = ir_unit.ir_pool.data;
+    return ins;
+}
+
+static IrInstr *emit_build_ir(IrKind kind, IrVec *ir) {
+    IrInstr *ins = VEC_ADD(*ir);
     memset(ins, 0, sizeof(IrInstr));
     ins->kind = (u8)kind;
     return ins;
@@ -706,7 +740,7 @@ static void init_builtin_ht(void) {
     builtin_ht_init = 1;
 }
 
-static int handle_builtin(const char *tok, FnIR *w) {
+static int handle_builtin(const char *tok, IrVec *ir) {
     StackType a, b;
     size_t i;
     IrInstr *ins;
@@ -717,7 +751,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
             a = tpop();
             tpush(a);
             tpush(a);
-            ins = emit_ir(IR_STACK_OP, w);
+            ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_DUP;
             ins->u.stk.t1 = (StackType)a;
             ins->u.stk.t2 = TY_NONE;
@@ -725,7 +759,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
         }
         if (strcmp(tok, "drop") == 0) {
             a = tpop();
-            ins = emit_ir(IR_STACK_OP, w);
+            ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_DROP;
             ins->u.stk.t1 = (StackType)a;
             ins->u.stk.t2 = TY_NONE;
@@ -736,7 +770,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
         a = tpop();
         tpush(b);
         tpush(a);
-        ins = emit_ir(IR_STACK_OP, w);
+        ins = emit_build_ir(IR_STACK_OP, ir);
         ins->u.stk.op = OP_SWAP;
         ins->u.stk.t1 = (StackType)b;
         ins->u.stk.t2 = (StackType)a;
@@ -771,8 +805,8 @@ static int handle_builtin(const char *tok, FnIR *w) {
                 if (ir4_has_opt(IR4_OPT_PEEPHOLE) && be_is_65816 &&
                     (builtins[i].op == OP_SHL32 || builtins[i].op == OP_RSHR32 ||
                      builtins[i].op == OP_ASHR32) &&
-                    w->ir.len >= fold_fence + 1 && w->ir.data[w->ir.len - 1].kind == IR_PUSH_W) {
-                    i32 sh = w->ir.data[w->ir.len - 1].u.w;
+                    ir->len >= fold_fence + 1 && ir->data[ir->len - 1].kind == IR_PUSH_W) {
+                    i32 sh = ir->data[ir->len - 1].u.w;
                     if (sh == 0 || sh == 1 ||
                         (builtins[i].op != OP_ASHR32 && (sh == 2 || sh == 16)))
                         allow_816_imm = 1;
@@ -797,8 +831,8 @@ static int handle_builtin(const char *tok, FnIR *w) {
                     tpush(builtins[i].out);
             }
             if (ir4_has_opt(IR4_OPT_PEEPHOLE)) {
-                if (builtins[i].op == OP_INVERT && w->ir.len >= fold_fence + 1) {
-                    IrInstr *p1 = &w->ir.data[w->ir.len - 1];
+                if (builtins[i].op == OP_INVERT && ir->len >= fold_fence + 1) {
+                    IrInstr *p1 = &ir->data[ir->len - 1];
                     if (p1->kind == IR_PUSH_W) {
                         p1->u.w = ~p1->u.w;
                         return 1;
@@ -806,8 +840,8 @@ static int handle_builtin(const char *tok, FnIR *w) {
                 }
                 if ((builtins[i].op == OP_W2A || builtins[i].op == OP_W2I32 ||
                      builtins[i].op == OP_U2I32) &&
-                    w->ir.len >= fold_fence + 1) {
-                    IrInstr *p1 = &w->ir.data[w->ir.len - 1];
+                    ir->len >= fold_fence + 1) {
+                    IrInstr *p1 = &ir->data[ir->len - 1];
                     if (p1->kind == IR_PUSH_W) {
                         if (builtins[i].op == OP_W2A) {
                             p1->kind = IR_PUSH_A;
@@ -818,10 +852,10 @@ static int handle_builtin(const char *tok, FnIR *w) {
                         return 1;
                     }
                 }
-                if (w->ir.len >= fold_fence + 1) {
+                if (ir->len >= fold_fence + 1) {
                     IrOp sop = swapped_store_op(builtins[i].op);
                     if (sop != builtins[i].op) {
-                        IrInstr *p1 = &w->ir.data[w->ir.len - 1];
+                        IrInstr *p1 = &ir->data[ir->len - 1];
                         if (p1->kind == IR_STACK_OP && p1->u.stk.op == OP_SWAP) {
                             p1->kind = IR_ALU_OP;
                             p1->u.op = (u8)sop;
@@ -829,14 +863,14 @@ static int handle_builtin(const char *tok, FnIR *w) {
                         }
                     }
                 }
-                if (w->ir.len >= fold_fence + 2) {
-                    IrInstr *p1 = &w->ir.data[w->ir.len - 2];
-                    IrInstr *p2 = &w->ir.data[w->ir.len - 1];
+                if (ir->len >= fold_fence + 2) {
+                    IrInstr *p1 = &ir->data[ir->len - 2];
+                    IrInstr *p2 = &ir->data[ir->len - 1];
                     i32 folded;
                     if (p1->kind == IR_PUSH_W && p2->kind == IR_PUSH_W &&
                         try_fold_const_w(builtins[i].op, p1->u.w, p2->u.w, &folded)) {
                         p1->u.w = folded;
-                        w->ir.len--;
+                        ir->len--;
                         return 1;
                     }
                     if (p1->kind == IR_PUSH_DATA && p2->kind == IR_PUSH_W &&
@@ -846,29 +880,29 @@ static int handle_builtin(const char *tok, FnIR *w) {
                         if (delta >= 0) {
                             if ((u32)delta <= 0xFFFFUL) {
                                 p1->u.offset += (size_t)delta;
-                                w->ir.len--;
+                                ir->len--;
                                 return 1;
                             }
                         } else {
                             size_t mag = (size_t)(0UL - (u32)delta);
                             if (mag <= p1->u.offset) {
                                 p1->u.offset -= mag;
-                                w->ir.len--;
+                                ir->len--;
                                 return 1;
                             }
                         }
                     }
                 }
-                if (w->ir.len >= fold_fence + 1) {
+                if (ir->len >= fold_fence + 1) {
                     IrOp rop = builtins[i].op;
-                    IrInstr *p1 = &w->ir.data[w->ir.len - 1];
+                    IrInstr *p1 = &ir->data[ir->len - 1];
                     if (p1->kind == IR_PUSH_W) {
                         if ((p1->u.w == 0 &&
                              (rop == OP_ADD || rop == OP_SUB || rop == OP_AADD || rop == OP_ASUB ||
                               rop == OP_OR || rop == OP_XOR || rop == OP_LSHIFT ||
                               rop == OP_RSHIFT || rop == OP_ARSHIFT)) ||
                             (p1->u.w == -1 && rop == OP_AND)) {
-                            w->ir.len--;
+                            ir->len--;
                             return 1;
                         }
                         if (p1->u.w == 0 && (rop == OP_MUL || rop == OP_AND)) {
@@ -876,14 +910,14 @@ static int handle_builtin(const char *tok, FnIR *w) {
                             p1->u.stk.op = OP_DROP;
                             p1->u.stk.t1 = TY_W;
                             p1->u.stk.t2 = TY_NONE;
-                            ins = emit_ir(IR_PUSH_W, w);
+                            ins = emit_build_ir(IR_PUSH_W, ir);
                             ins->u.w = 0;
                             return 1;
                         }
                     }
                     if (rop == OP_MUL || rop == OP_UDIV || rop == OP_UMOD || rop == OP_MUL32 ||
                         rop == OP_UDIV32 || rop == OP_UMOD32) {
-                        IrInstr *p1 = &w->ir.data[w->ir.len - 1];
+                        IrInstr *p1 = &ir->data[ir->len - 1];
                         u8 is32 = (rop == OP_MUL32 || rop == OP_UDIV32 || rop == OP_UMOD32);
                         if ((!is32 && p1->kind == IR_PUSH_W) ||
                             (is32 && p1->kind == IR_PUSH_I32)) {
@@ -894,7 +928,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
                                                                   : (u32)p1->u.w;
                             if (v == 1 && (rop == OP_MUL || rop == OP_UDIV || rop == OP_MUL32 ||
                                            rop == OP_UDIV32)) {
-                                w->ir.len--;
+                                ir->len--;
                                 return 1;
                             }
                             if (v >= 2 && (v & (v - 1)) == 0 &&
@@ -904,13 +938,13 @@ static int handle_builtin(const char *tok, FnIR *w) {
                                     sh++;
                                 if (rop == OP_UMOD || rop == OP_UMOD32) {
                                     p1->u.w = (i32)(v - 1);
-                                    ins = emit_ir(IR_ALU_OP, w);
+                                    ins = emit_build_ir(IR_ALU_OP, ir);
                                     ins->u.op = is32 ? OP_AND32 : OP_AND;
                                     return 1;
                                 }
                                 p1->kind = IR_PUSH_W;
                                 p1->u.w = (i32)sh;
-                                ins = emit_ir(IR_ALU_OP, w);
+                                ins = emit_build_ir(IR_ALU_OP, ir);
                                 ins->u.op = (rop == OP_MUL)     ? OP_LSHIFT
                                             : (rop == OP_UDIV)  ? OP_RSHIFT
                                             : (rop == OP_MUL32) ? OP_SHL32
@@ -921,7 +955,7 @@ static int handle_builtin(const char *tok, FnIR *w) {
                     }
                 }
             }
-            ins = emit_ir(IR_ALU_OP, w);
+            ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = builtins[i].op;
             return 1;
         }
@@ -1174,9 +1208,9 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
     ir4_die("unexpected EOF in signature (missing ')')");
 }
 
-static void compile_body(FnIR *w);
+static void compile_body(IrVec *ir);
 
-static void emit_bytes_param_copies(FnIR *w) {
+static void emit_bytes_param_copies(IrVec *ir) {
     size_t k;
     for (k = 0; k < cur_bytes_copies.len; k++) {
         IrInstr *ins;
@@ -1184,24 +1218,24 @@ static void emit_bytes_param_copies(FnIR *w) {
         size_t dst = cur_bytes_copies.data[k].dst_slot;
         size_t sz = cur_bytes_copies.data[k].size;
 
-        ins = emit_ir(IR_LOCAL_OP, w);
+        ins = emit_build_ir(IR_LOCAL_OP, ir);
         ins->u.loc.op = LOCAL_ADDR;
         ins->u.loc.slot = dst;
         ins->u.loc.type = TY_A;
         ins->u.loc.stack_bytes = 0;
 
-        ins = emit_ir(IR_LOCAL_OP, w);
+        ins = emit_build_ir(IR_LOCAL_OP, ir);
         ins->u.loc.op = LOCAL_GET;
         ins->u.loc.slot = src;
         ins->u.loc.type = TY_A;
         ins->u.loc.stack_bytes = be->addr_bytes;
 
-        ins = emit_ir(IR_PUSH_W, w);
+        ins = emit_build_ir(IR_PUSH_W, ir);
         ins->u.w = (i32)sz;
 
-        ins = emit_ir(IR_ALU_OP, w);
+        ins = emit_build_ir(IR_ALU_OP, ir);
         ins->u.op = OP_BCOPY;
-        fold_fence = w->ir.len;
+        fold_fence = ir->len;
     }
 }
 
@@ -1363,25 +1397,14 @@ static void compile_fn(int is_default, int is_hot) {
         }
     }
 
-    {
-        FnIR build_fn;
-        memset(&build_fn, 0, sizeof(build_fn));
-        cur_ir.len = 0;
-        build_fn.ir = cur_ir;
-        build_fn.param_cnt = (int)param_cnt;
-        emit_bytes_param_copies(&build_fn);
-        compile_body(&build_fn);
-        cur_ir = build_fn.ir;
-        if (!discard_body) {
-            w->param_cnt = (int)param_cnt;
-            if (build_fn.ir.len > 0) {
-                fn_ir_spill(w, build_fn.ir.data, build_fn.ir.len);
-            }
-            w->locals = build_fn.locals;
-        } else {
-            free(build_fn.locals.data);
-            reset_word_ir(&discard_w);
-        }
+    cur_ir.len = 0;
+    emit_bytes_param_copies(&cur_ir);
+    compile_body(&cur_ir);
+    if (!discard_body) {
+        w->param_cnt = (int)param_cnt;
+        fn_ir_commit(w, &cur_ir, &locals);
+    } else {
+        reset_word_ir(&discard_w);
     }
 }
 
@@ -1571,7 +1594,9 @@ static void compile_init(void) {
     blocks.len = 0;
     cur_outs.len = 0;
     locals.len = 0;
-    compile_body(w);
+    cur_ir.len = 0;
+    compile_body(&cur_ir);
+    fn_ir_commit(w, &cur_ir, &locals);
 }
 
 static void compile_cleanup(void) {
@@ -1591,7 +1616,9 @@ static void compile_cleanup(void) {
     blocks.len = 0;
     cur_outs.len = 0;
     locals.len = 0;
-    compile_body(w);
+    cur_ir.len = 0;
+    compile_body(&cur_ir);
+    fn_ir_commit(w, &cur_ir, &locals);
 }
 
 typedef struct {
@@ -1652,21 +1679,21 @@ static size_t find_or_add_label(LabelVec *labels, const char *name) {
     return labels->len - 1;
 }
 
-static void emit_label_br(FnIR *w, LabelVec *labels, LabelRefVec *refs, size_t lidx,
+static void emit_label_br(IrVec *ir, LabelVec *labels, LabelRefVec *refs, size_t lidx,
                           BranchCond cond) {
     IrInstr *ins;
     if (labels->data[lidx].defined) {
-        ins = emit_ir(IR_BR_BACK, w);
+        ins = emit_build_ir(IR_BR_BACK, ir);
         ins->u.br.cond = (u8)cond;
         ins->u.br.target = labels->data[lidx].target_ir;
     } else {
         LabelRef *ref = VEC_ADD(*refs);
-        ref->ir_idx = w->ir.len;
+        ref->ir_idx = ir->len;
         ref->label_idx = lidx;
-        ins = emit_ir(IR_BR_FWD, w);
+        ins = emit_build_ir(IR_BR_FWD, ir);
         ins->u.br.cond = (u8)cond;
     }
-    fold_fence = w->ir.len;
+    fold_fence = ir->len;
 }
 
 /* Parse a local 'var <name> :<type>' declaration and return its local slot. */
@@ -1710,7 +1737,7 @@ static int parse_local_var(int allow_bytes) {
     return (int)slot;
 }
 
-static int handle_var_op(const char *tok, FnIR *w) {
+static int handle_var_op(const char *tok, IrVec *ir) {
     IrInstr *ins;
     const char *sym;
     int idx;
@@ -1724,7 +1751,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
             LocalVar *lv = &locals.data[idx];
             if (lv->size > 0)
                 ir4_die("':bytes' local is already an address");
-            ins = emit_ir(IR_LOCAL_OP, w);
+            ins = emit_build_ir(IR_LOCAL_OP, ir);
             ins->u.loc.op = LOCAL_ADDR;
             ins->u.loc.slot = lv->slot;
             ins->u.loc.type = lv->type;
@@ -1738,7 +1765,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
             const BufferSym *bs = &ir_unit.buffers.data[idx];
             if (bs->type == TY_NONE)
                 ir4_die("':bytes' or 'data' symbol is already an address");
-            ins = emit_ir(IR_PUSH_DATA, w);
+            ins = emit_build_ir(IR_PUSH_DATA, ir);
             ins->u.offset = bs->offset;
             tpush(TY_A);
             return 1;
@@ -1749,7 +1776,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         if (idx >= 0) {
             if (FN_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_EXTERN))
                 ir4_die("cannot take address of 'extern' function");
-            ins = emit_ir(IR_PUSH_FN, w);
+            ins = emit_build_ir(IR_PUSH_FN, ir);
             ins->u.fn_idx = (size_t)idx;
             FN_SET_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             tpush(TY_A);
@@ -1770,20 +1797,20 @@ static int handle_var_op(const char *tok, FnIR *w) {
                 ir4_die("cannot '+->' to ':bytes' local");
             tpop_expect(dt);
             if (lv->type == TY_W || lv->type == TY_A) {
-                ins = emit_ir(IR_LOCAL_OP, w);
+                ins = emit_build_ir(IR_LOCAL_OP, ir);
                 ins->u.loc.op = LOCAL_ADD;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
                 ins->u.loc.stack_bytes = tstack_bytes();
             } else {
-                ins = emit_ir(IR_LOCAL_OP, w);
+                ins = emit_build_ir(IR_LOCAL_OP, ir);
                 ins->u.loc.op = LOCAL_GET;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
                 ins->u.loc.stack_bytes = tstack_bytes() + tstack_type_bytes(lv->type);
-                ins = emit_ir(IR_ALU_OP, w);
+                ins = emit_build_ir(IR_ALU_OP, ir);
                 ins->u.op = (lv->type == TY_F) ? OP_FADD : OP_ADD32;
-                ins = emit_ir(IR_LOCAL_OP, w);
+                ins = emit_build_ir(IR_LOCAL_OP, ir);
                 ins->u.loc.op = LOCAL_SET;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
@@ -1802,33 +1829,33 @@ static int handle_var_op(const char *tok, FnIR *w) {
                 ir4_die("cannot '+->' to ':bytes' or 'data' symbol");
             dt = (bs->type == TY_A) ? TY_W : bs->type;
             tpop_expect(dt);
-            ins = emit_ir(IR_PUSH_DATA, w);
+            ins = emit_build_ir(IR_PUSH_DATA, ir);
             ins->u.offset = bs->offset;
-            ins = emit_ir(IR_STACK_OP, w);
+            ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_SWAP;
             ins->u.stk.t1 = dt;
             ins->u.stk.t2 = TY_A;
-            ins = emit_ir(IR_PUSH_DATA, w);
+            ins = emit_build_ir(IR_PUSH_DATA, ir);
             ins->u.offset = bs->offset;
-            ins = emit_ir(IR_ALU_OP, w);
+            ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = (bs->type == TY_F) ? OP_FETCH :
                         (bs->type == TY_I32) ? OP_FETCH :
                         (bs->type == TY_A) ? OP_AFETCH : OP_FETCH;
             if (bs->type == TY_A) {
-                ins = emit_ir(IR_STACK_OP, w);
+                ins = emit_build_ir(IR_STACK_OP, ir);
                 ins->u.stk.op = OP_SWAP;
                 ins->u.stk.t1 = TY_W;
                 ins->u.stk.t2 = TY_A;
             }
-            ins = emit_ir(IR_ALU_OP, w);
+            ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = (bs->type == TY_F) ? OP_FADD :
                         (bs->type == TY_I32) ? OP_ADD32 :
                         (bs->type == TY_A) ? OP_AADD : OP_ADD;
-            ins = emit_ir(IR_STACK_OP, w);
+            ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_SWAP;
             ins->u.stk.t1 = TY_A;
             ins->u.stk.t2 = bs->type;
-            ins = emit_ir(IR_ALU_OP, w);
+            ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = global_store_op(bs->type);
         }
         return 1;
@@ -1851,10 +1878,10 @@ static int handle_var_op(const char *tok, FnIR *w) {
                 ir4_die("cannot assign to ':bytes' local");
             tpop_expect(lv->type);
             if (ir4_has_opt(IR4_OPT_PEEPHOLE) && (lv->type == TY_W || lv->type == TY_A) &&
-                w->ir.len >= fold_fence + 3) {
-                IrInstr *p0 = &w->ir.data[w->ir.len - 3];
-                IrInstr *p1 = &w->ir.data[w->ir.len - 2];
-                IrInstr *p2 = &w->ir.data[w->ir.len - 1];
+                ir->len >= fold_fence + 3) {
+                IrInstr *p0 = &ir->data[ir->len - 3];
+                IrInstr *p1 = &ir->data[ir->len - 2];
+                IrInstr *p2 = &ir->data[ir->len - 1];
                 if (p0->kind == IR_LOCAL_OP && p0->u.loc.op == LOCAL_GET &&
                     (int)p0->u.loc.slot == lv->slot && p1->kind == IR_PUSH_W &&
                     p2->kind == IR_ALU_OP &&
@@ -1870,11 +1897,11 @@ static int handle_var_op(const char *tok, FnIR *w) {
                     p1->u.loc.slot = lv->slot;
                     p1->u.loc.type = (u8)lv->type;
                     p1->u.loc.stack_bytes = (u16)tstack_bytes();
-                    w->ir.len--;
+                    ir->len--;
                     return 1;
                 }
             }
-            ins = emit_ir(IR_LOCAL_OP, w);
+            ins = emit_build_ir(IR_LOCAL_OP, ir);
             ins->u.loc.op = LOCAL_SET;
             ins->u.loc.slot = lv->slot;
             ins->u.loc.type = lv->type;
@@ -1890,9 +1917,9 @@ static int handle_var_op(const char *tok, FnIR *w) {
             if (bs->type == TY_NONE)
                 ir4_die("cannot assign to ':bytes' or 'data' symbol");
             tpop_expect(bs->type);
-            ins = emit_ir(IR_PUSH_DATA, w);
+            ins = emit_build_ir(IR_PUSH_DATA, ir);
             ins->u.offset = bs->offset;
-            ins = emit_ir(IR_ALU_OP, w);
+            ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = global_store_op(bs->type);
         }
         return 1;
@@ -1901,7 +1928,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
     return 0;
 }
 
-static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
+static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
                                LabelVec *labels, LabelRefVec *label_refs) {
     IrInstr *ins;
 
@@ -1910,7 +1937,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
         if (strcmp(tok, "return") == 0) {
             if (!*unreachable) {
                 check_return_stack();
-                emit_ir(IR_FN_END, w);
+                emit_build_ir(IR_FN_END, ir);
                 *unreachable = 1;
             }
             return 1;
@@ -1922,12 +1949,12 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             b = &blocks.data[--blocks.len];
             if (!stack_eq(&tstack, &b->saved_stack))
                 ir4_die("loop body must leave stack even at 'repeat'");
-            ins = emit_ir(IR_BR_BACK, w);
+            ins = emit_build_ir(IR_BR_BACK, ir);
             ins->u.br.cond = BR_JMP;
             ins->u.br.target = b->loop_addr;
-            w->ir.data[b->patch_end].u.br.target = w->ir.len;
+            ir->data[b->patch_end].u.br.target = ir->len;
             free_block(b);
-            fold_fence = w->ir.len;
+            fold_fence = ir->len;
             return 1;
         }
         return 0;
@@ -1944,8 +1971,8 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             b->saved_unreach = *unreachable;
             b->if_unreach = 0;
             stack_copy(&b->saved_stack, &tstack);
-            b->patch_else = w->ir.len;
-            ins = emit_ir(IR_BR_FWD, w);
+            b->patch_else = ir->len;
+            ins = emit_build_ir(IR_BR_FWD, ir);
             ins->u.br.cond = BR_JZ;
             return 1;
         }
@@ -1961,11 +1988,11 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             stack_copy(&b->else_stack, &tstack);
             stack_copy(&tstack, &b->saved_stack);
             *unreachable = b->saved_unreach;
-            b->patch_end = w->ir.len;
-            ins = emit_ir(IR_BR_FWD, w);
+            b->patch_end = ir->len;
+            ins = emit_build_ir(IR_BR_FWD, ir);
             ins->u.br.cond = BR_JMP;
-            w->ir.data[b->patch_else].u.br.target = w->ir.len;
-            fold_fence = w->ir.len;
+            ir->data[b->patch_else].u.br.target = ir->len;
+            fold_fence = ir->len;
             return 1;
         }
         return 0;
@@ -1980,7 +2007,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                     ir4_die("unbalanced stack in 'if ... then'");
                 stack_copy(&tstack, &b->saved_stack);
                 *unreachable = b->saved_unreach;
-                w->ir.data[b->patch_else].u.br.target = w->ir.len;
+                ir->data[b->patch_else].u.br.target = ir->len;
             } else {
                 if (!b->if_unreach && !*unreachable) {
                     if (!stack_eq(&tstack, &b->else_stack))
@@ -1989,10 +2016,10 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                     stack_copy(&tstack, &b->else_stack);
                     *unreachable = 0;
                 }
-                w->ir.data[b->patch_end].u.br.target = w->ir.len;
+                ir->data[b->patch_end].u.br.target = ir->len;
             }
             free_block(b);
-            fold_fence = w->ir.len;
+            fold_fence = ir->len;
             return 1;
         }
         return 0;
@@ -2004,8 +2031,8 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             VEC_PUSH(blocks, b_init);
             b = &blocks.data[blocks.len - 1];
             b->kind = BLOCK_BEGIN;
-            b->loop_addr = w->ir.len;
-            fold_fence = w->ir.len;
+            b->loop_addr = ir->len;
+            fold_fence = ir->len;
             stack_copy(&b->saved_stack, &tstack);
             return 1;
         }
@@ -2017,8 +2044,8 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                 ir4_die("'while' without 'begin'");
             b = &blocks.data[blocks.len - 1];
             tpop_expect(TY_W);
-            b->patch_end = w->ir.len;
-            ins = emit_ir(IR_BR_FWD, w);
+            b->patch_end = ir->len;
+            ins = emit_build_ir(IR_BR_FWD, ir);
             ins->u.br.cond = BR_JZ;
             return 1;
         }
@@ -2039,8 +2066,8 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             if (labels->data[lidx].defined)
                 ir4_die("duplicate label");
             labels->data[lidx].defined = 1;
-            labels->data[lidx].target_ir = w->ir.len;
-            fold_fence = w->ir.len;
+            labels->data[lidx].target_ir = ir->len;
+            fold_fence = ir->len;
             return 1;
         }
         return 0;
@@ -2054,7 +2081,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                 ir4_die("stack must be empty at 'jmp'");
             lidx = find_or_add_label(labels, tok);
             if (!*unreachable) {
-                emit_label_br(w, labels, label_refs, lidx, BR_JMP);
+                emit_label_br(ir, labels, label_refs, lidx, BR_JMP);
                 *unreachable = 1;
             }
             return 1;
@@ -2069,7 +2096,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                 ir4_die("stack must be empty after condition at 'jz'");
             lidx = find_or_add_label(labels, tok);
             if (!*unreachable) {
-                emit_label_br(w, labels, label_refs, lidx, BR_JZ);
+                emit_label_br(ir, labels, label_refs, lidx, BR_JZ);
             }
             return 1;
         }
@@ -2094,7 +2121,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             if (count == 0)
                 ir4_die("empty 'jtab'");
             if (!*unreachable) {
-                ins = emit_ir(IR_JTAB, w);
+                ins = emit_build_ir(IR_JTAB, ir);
                 ins->u.jtab.start = start;
                 ins->u.jtab.count = count;
                 *unreachable = 1;
@@ -2107,7 +2134,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
     }
 }
 
-static void resolve_word_labels(FnIR *w, LabelVec *labels, LabelRefVec *label_refs,
+static void resolve_word_labels(IrVec *ir, LabelVec *labels, LabelRefVec *label_refs,
                                 size_t jtab_start) {
     size_t r;
 
@@ -2115,7 +2142,7 @@ static void resolve_word_labels(FnIR *w, LabelVec *labels, LabelRefVec *label_re
         size_t lidx = label_refs->data[r].label_idx;
         if (!labels->data[lidx].defined)
             ir4_die("undefined label");
-        w->ir.data[label_refs->data[r].ir_idx].u.br.target =
+        ir->data[label_refs->data[r].ir_idx].u.br.target =
             labels->data[lidx].target_ir;
     }
     for (r = jtab_start; r < ir_unit.jtab_targets.len; r++) {
@@ -2130,7 +2157,7 @@ static void resolve_word_labels(FnIR *w, LabelVec *labels, LabelRefVec *label_re
     free(label_refs->data);
 }
 
-static void compile_body(FnIR *w) {
+static void compile_body(IrVec *ir) {
     const char *tok;
     IrInstr *ins;
     Bool unreachable = false;
@@ -2146,7 +2173,7 @@ static void compile_body(FnIR *w) {
     label_refs.len = 0;
     label_refs.cap = 0;
 
-    fold_fence = w->ir.len;
+    fold_fence = ir->len;
 
     while ((tok = next_tok()) != NULL) {
         int idx;
@@ -2154,20 +2181,12 @@ static void compile_body(FnIR *w) {
         if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             if (blocks.len != 0)
                 ir4_die("unclosed control block at 'end'");
-            resolve_word_labels(w, &labels, &label_refs, jtab_start);
+            resolve_word_labels(ir, &labels, &label_refs, jtab_start);
             if (!unreachable) {
                 check_return_stack();
-                emit_ir(IR_FN_END, w);
+                emit_build_ir(IR_FN_END, ir);
             }
             free_local_names();
-            if (locals.len > 0) {
-                w->locals.data = (LocalVar *)malloc(locals.len * sizeof(LocalVar));
-                if (!w->locals.data)
-                    ir4_die("out of memory");
-                memcpy(w->locals.data, locals.data, locals.len * sizeof(LocalVar));
-                w->locals.len = locals.len;
-                w->locals.cap = locals.len;
-            }
             return;
         }
 
@@ -2176,13 +2195,13 @@ static void compile_body(FnIR *w) {
             continue;
         }
 
-        if (handle_control_flow(tok, w, &unreachable, &labels, &label_refs))
+        if (handle_control_flow(tok, ir, &unreachable, &labels, &label_refs))
             continue;
 
         /* Bare integer literal defaults to :i, bare float literal defaults to :f */
         if (parse_int(tok, &num_val)) {
             tpush(TY_W);
-            ins = emit_ir(IR_PUSH_W, w);
+            ins = emit_build_ir(IR_PUSH_W, ir);
             ins->u.w = num_val;
             continue;
         }
@@ -2190,13 +2209,13 @@ static void compile_body(FnIR *w) {
             double fval;
             if (parse_float(tok, &fval)) {
                 tpush(TY_F);
-                ins = emit_ir(IR_PUSH_F, w);
+                ins = emit_build_ir(IR_PUSH_F, ir);
                 ins->u.f = fval;
                 continue;
             }
         }
 
-        if (handle_var_op(tok, w))
+        if (handle_var_op(tok, ir))
             continue;
 
         if (tok[0] == '(' && tok[1] == '\0') {
@@ -2212,7 +2231,7 @@ static void compile_body(FnIR *w) {
             if (sig_in_buf.len > 255 || sig_out_buf.len > IR4_MAX_OUTS)
                 ir4_die("too many arguments or return values in indirect call");
             {
-                IrInstr *ins = emit_ir(IR_ICALL, w);
+                IrInstr *ins = emit_build_ir(IR_ICALL, ir);
                 ins->u.icall.in_cnt = (u8)sig_in_buf.len;
                 ins->u.icall.out_cnt = (u8)sig_out_buf.len;
                 for (k = 0; k < sig_out_buf.len; k++)
@@ -2221,16 +2240,16 @@ static void compile_body(FnIR *w) {
             continue;
         }
 
-        if (handle_builtin(tok, w))
+        if (handle_builtin(tok, ir))
             continue;
 
         if (strcmp(tok, "__heap_start") == 0) {
-            emit_ir(IR_PUSH_HEAP_START, w);
+            emit_build_ir(IR_PUSH_HEAP_START, ir);
             tpush(TY_A);
             continue;
         }
         if (strcmp(tok, "__bank_base") == 0) {
-            ins = emit_ir(IR_PUSH_A, w);
+            ins = emit_build_ir(IR_PUSH_A, ir);
             ins->u.a = cb_is_banked() ? (u32)cb_bank_base() : 0;
             tpush(TY_A);
             continue;
@@ -2241,7 +2260,7 @@ static void compile_body(FnIR *w) {
             idx = find_local(tok);
             if (idx >= 0) {
                 LocalVar *lv = &locals.data[idx];
-                ins = emit_ir(IR_LOCAL_OP, w);
+                ins = emit_build_ir(IR_LOCAL_OP, ir);
                 ins->u.loc.op = (lv->size > 0) ? LOCAL_ADDR : LOCAL_GET;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
@@ -2259,13 +2278,13 @@ static void compile_body(FnIR *w) {
                     const BufferSym *bs = &ir_unit.buffers.data[idx];
                     if (bs->type == TY_NONE) {
                         tpush(TY_A);
-                        ins = emit_ir(IR_PUSH_DATA, w);
+                        ins = emit_build_ir(IR_PUSH_DATA, ir);
                         ins->u.offset = bs->offset;
                     } else {
                         tpush(bs->type);
-                        ins = emit_ir(IR_PUSH_DATA, w);
+                        ins = emit_build_ir(IR_PUSH_DATA, ir);
                         ins->u.offset = bs->offset;
-                        ins = emit_ir(IR_ALU_OP, w);
+                        ins = emit_build_ir(IR_ALU_OP, ir);
                         ins->u.op = global_fetch_op(bs->type);
                     }
                     continue;
@@ -2276,16 +2295,16 @@ static void compile_body(FnIR *w) {
                     const ConstSym *cs = &ir_unit.consts.data[idx];
                     tpush(cs->type);
                     if (cs->type == TY_W) {
-                        ins = emit_ir(IR_PUSH_W, w);
+                        ins = emit_build_ir(IR_PUSH_W, ir);
                         ins->u.w = cs->w_val;
                     } else if (cs->type == TY_A) {
-                        ins = emit_ir(IR_PUSH_A, w);
+                        ins = emit_build_ir(IR_PUSH_A, ir);
                         ins->u.a = cs->a_val;
                     } else if (cs->type == TY_I32) {
-                        ins = emit_ir(IR_PUSH_I32, w);
+                        ins = emit_build_ir(IR_PUSH_I32, ir);
                         ins->u.w = cs->w_val;
                     } else {
-                        ins = emit_ir(IR_PUSH_F, w);
+                        ins = emit_build_ir(IR_PUSH_F, ir);
                         ins->u.f = cs->f_val;
                     }
                     continue;
@@ -2302,9 +2321,9 @@ static void compile_body(FnIR *w) {
                         tpush(FN_OUT_TYPE(callee, i));
                     }
                     if (FN_FLAG(callee, FN_FL_EXTERN)) {
-                        ins = emit_ir(IR_CALL_EXTERN, w);
+                        ins = emit_build_ir(IR_CALL_EXTERN, ir);
                     } else {
-                        ins = emit_ir(IR_CALL, w);
+                        ins = emit_build_ir(IR_CALL, ir);
                     }
                     ins->u.fn_idx = (size_t)idx;
                     continue;
@@ -2625,6 +2644,10 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     ir_unit.jtab_targets.len = 0;
     ir_unit.type_pool.len = 0;
     ir4_type_pool = ir_unit.type_pool.data;
+    ir_unit.ir_pool.len = 0;
+    ir4_ir_pool = ir_unit.ir_pool.data;
+    ir_unit.local_pool.len = 0;
+    ir4_local_pool = ir_unit.local_pool.data;
     sym_ht_clear(&fn_ht);
     sym_ht_clear(&buf_ht);
     sym_ht_clear(&const_ht);

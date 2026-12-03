@@ -76,15 +76,16 @@ typedef struct {
 VEC_OF(IrVec, IrInstr);
 
 typedef struct {
-    IrVec ir;
     long spill_off;
-    size_t spill_len;
+    u32 ir_start;
+    u32 ir_len;
+    u32 loc_start;
+    u16 loc_len;
     size_t raw_start;
     size_t raw_len;
     size_t reloc_start;
     size_t reloc_cnt;
     int param_cnt;
-    LocalVec locals;
     Bool reachable;
     Bool is_code;
 } FnIR;
@@ -125,7 +126,15 @@ typedef struct {
     BufVec buffers;
     ConstVec consts;
     ByteVec type_pool;
+    IrVec ir_pool;
+    LocalVec local_pool;
 } IrUnit;
+
+extern IrInstr *ir4_ir_pool;
+extern LocalVar *ir4_local_pool;
+
+#define FN_IR_PTR(w)     (ir4_ir_pool + (w)->ir_start)
+#define FN_LOCALS_PTR(w) (ir4_local_pool + (w)->loc_start)
 
 #define IR4_MAX_TOK 256
 

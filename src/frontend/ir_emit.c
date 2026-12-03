@@ -93,8 +93,8 @@ static void mark_reachable(size_t root) {
             continue;
         fn_ir_ensure(w);
         {
-            const IrInstr *ins = w->ir.data;
-            const IrInstr *end = ins + w->ir.len;
+            const IrInstr *ins = FN_IR_PTR(w);
+            const IrInstr *end = ins + w->ir_len;
             for (; ins < end; ins++) {
                 if (ins->kind == IR_CALL) {
                     size_t inl_len = 0;
@@ -153,7 +153,7 @@ static int ir_can_fuse(const FnIR *w, size_t i, size_t extra) {
     size_t k;
     if (!ir4_get_opt_level())
         return 0;
-    if (i + extra >= w->ir.len)
+    if (i + extra >= w->ir_len)
         return 0;
     for (k = 1; k <= extra; k++) {
         if (ir_is_br_target(w, i + k))
@@ -165,9 +165,9 @@ static int ir_can_fuse(const FnIR *w, size_t i, size_t extra) {
 static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
                               const SizeVec *ir_addr) {
     size_t i = *ip;
-    const IrInstr *ins = &w->ir.data[i];
-    if (ir_can_fuse(w, i, 1) && w->ir.data[i + 1].kind == IR_LOCAL_OP) {
-        const IrInstr *nins = &w->ir.data[i + 1];
+    const IrInstr *ins = &FN_IR_PTR(w)[i];
+    if (ir_can_fuse(w, i, 1) && FN_IR_PTR(w)[i + 1].kind == IR_LOCAL_OP) {
+        const IrInstr *nins = &FN_IR_PTR(w)[i + 1];
         if (nins->u.loc.op == LOCAL_ADD && be->local_add_imm &&
             be->local_add_imm(nins->u.loc.slot, nins->u.loc.type, nins->u.loc.stack_bytes,
                               ins->u.w)) {
@@ -175,10 +175,10 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
             return;
         }
     }
-    if (ir_can_fuse(w, i, 2) && w->ir.data[i + 1].kind == IR_ALU_OP &&
-        w->ir.data[i + 2].kind == IR_ALU_OP) {
-        IrOp aop = w->ir.data[i + 1].u.op;
-        IrOp mop = w->ir.data[i + 2].u.op;
+    if (ir_can_fuse(w, i, 2) && FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP &&
+        FN_IR_PTR(w)[i + 2].kind == IR_ALU_OP) {
+        IrOp aop = FN_IR_PTR(w)[i + 1].u.op;
+        IrOp mop = FN_IR_PTR(w)[i + 2].u.op;
         if ((aop == OP_AADD || aop == OP_ASUB) && mop >= OP_I8FETCH && mop <= OP_I32STORE &&
             be->mem_imm) {
             i32 w_imm = (be->word_bytes == 2) ? (i32)(i16)(u16)ins->u.w : ins->u.w;
@@ -189,8 +189,8 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
             }
         }
     }
-    if (ir_can_fuse(w, i, 1) && w->ir.data[i + 1].kind == IR_ALU_OP) {
-        IrOp aop = w->ir.data[i + 1].u.op;
+    if (ir_can_fuse(w, i, 1) && FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP) {
+        IrOp aop = FN_IR_PTR(w)[i + 1].u.op;
         i32 imm = ins->u.w;
         if (aop == OP_ADD || aop == OP_SUB || aop == OP_AADD || aop == OP_ASUB) {
             int is_addr = (aop == OP_AADD || aop == OP_ASUB);
@@ -202,7 +202,7 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
             }
         } else if (aop >= OP_EQ && aop <= OP_AGT) {
             if (ir4_has_opt(IR4_OPT_CMP_BR) && ir_can_fuse(w, i, 2)) {
-                const IrInstr *bins = &w->ir.data[i + 2];
+                const IrInstr *bins = &FN_IR_PTR(w)[i + 2];
                 if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
                     size_t patch_off = 0;
                     if (be->cmp_br_fwd(aop, 1, imm, &patch_off)) {
@@ -245,18 +245,18 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
 
 static void emit_local_instr(const FnIR *w, size_t *ip) {
     size_t i = *ip;
-    const IrInstr *ins = &w->ir.data[i];
+    const IrInstr *ins = &FN_IR_PTR(w)[i];
     int is_addr = (ins->u.loc.op == LOCAL_ADDR && be->local_mem != NULL);
     int is_deref = (ins->u.loc.op == LOCAL_GET && ins->u.loc.type == TY_A &&
                     be->local_deref != NULL);
     if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && (is_addr || is_deref)) {
         int (*fn)(int, i32, IrOp, size_t) = is_addr ? be->local_mem : be->local_deref;
-        if (ir_can_fuse(w, i, 3) && w->ir.data[i + 1].kind == IR_PUSH_W &&
-            w->ir.data[i + 2].kind == IR_ALU_OP && w->ir.data[i + 3].kind == IR_ALU_OP) {
-            IrOp aop = w->ir.data[i + 2].u.op;
-            IrOp mop = w->ir.data[i + 3].u.op;
+        if (ir_can_fuse(w, i, 3) && FN_IR_PTR(w)[i + 1].kind == IR_PUSH_W &&
+            FN_IR_PTR(w)[i + 2].kind == IR_ALU_OP && FN_IR_PTR(w)[i + 3].kind == IR_ALU_OP) {
+            IrOp aop = FN_IR_PTR(w)[i + 2].u.op;
+            IrOp mop = FN_IR_PTR(w)[i + 3].u.op;
             if ((aop == OP_AADD || aop == OP_ASUB) && mop >= OP_I8FETCH && mop <= OP_I32STORE) {
-                i32 imm = w->ir.data[i + 1].u.w;
+                i32 imm = FN_IR_PTR(w)[i + 1].u.w;
                 i32 w_imm = (be->word_bytes == 2) ? (i32)(i16)(u16)imm : imm;
                 i32 off = (aop == OP_ASUB) ? (i32)(0UL - (u32)w_imm) : w_imm;
                 if (fn(ins->u.loc.slot, off, mop, ins->u.loc.stack_bytes)) {
@@ -264,8 +264,8 @@ static void emit_local_instr(const FnIR *w, size_t *ip) {
                     return;
                 }
             }
-        } else if (ir_can_fuse(w, i, 1) && w->ir.data[i + 1].kind == IR_ALU_OP) {
-            IrOp mop = w->ir.data[i + 1].u.op;
+        } else if (ir_can_fuse(w, i, 1) && FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP) {
+            IrOp mop = FN_IR_PTR(w)[i + 1].u.op;
             if (mop >= OP_I8FETCH && mop <= OP_I32STORE &&
                 fn(ins->u.loc.slot, 0, mop, ins->u.loc.stack_bytes)) {
                 *ip = i + 1;
@@ -278,7 +278,7 @@ static void emit_local_instr(const FnIR *w, size_t *ip) {
 
 static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
     size_t i = *ip;
-    size_t target = w->ir.data[i].u.fn_idx;
+    size_t target = FN_IR_PTR(w)[i].u.fn_idx;
     size_t inl_len = 0;
     if (FN_FLAG(&ir_unit.fn_sigs.data[target], FN_FL_EXTERN)) {
         be->call_extern(&ir_unit.fn_sigs.data[target]);
@@ -291,7 +291,7 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
     }
     if (ir4_has_opt(IR4_OPT_TAIL_CALL) && FN_FLAG(&ir_unit.fn_sigs.data[target], FN_FL_HAS_ADDR) &&
         be->tail_call && ir_can_fuse(w, i, 1) &&
-        w->ir.data[i + 1].kind == IR_FN_END &&
+        FN_IR_PTR(w)[i + 1].kind == IR_FN_END &&
         sig->out_cnt == ir_unit.fn_sigs.data[target].out_cnt) {
 #if IR4_TARGET_6502
         if (be == &be_6502) {
@@ -303,8 +303,8 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
             be_z80_set_call_bank(ir_unit.fn_sigs.data[target].bank);
         }
 #endif
-        if (be->tail_call(ir_unit.fn_sigs.data[target].addr, sig, &ir_unit.fn_sigs.data[target], w->locals.data,
-                          (int)w->locals.len)) {
+        if (be->tail_call(ir_unit.fn_sigs.data[target].addr, sig, &ir_unit.fn_sigs.data[target], FN_LOCALS_PTR(w),
+                          (int)w->loc_len)) {
             *ip = i + 1;
             return;
         }
@@ -475,28 +475,28 @@ static void emit_fn(size_t fidx) {
 #endif
 
 #if IR4_HAS_STACK_BE
-    VEC_ENSURE(ir_addr, w->ir.len + 1);
-    VEC_ENSURE(br_tgt, w->ir.len + 1);
-    memset(br_tgt.data, 0, w->ir.len + 1);
-    for (i = 0; i < w->ir.len; i++) {
-        const IrInstr *bi = &w->ir.data[i];
-        if ((bi->kind == IR_BR_FWD || bi->kind == IR_BR_BACK) && (size_t)bi->u.br.target <= w->ir.len) {
+    VEC_ENSURE(ir_addr, w->ir_len + 1);
+    VEC_ENSURE(br_tgt, w->ir_len + 1);
+    memset(br_tgt.data, 0, w->ir_len + 1);
+    for (i = 0; i < w->ir_len; i++) {
+        const IrInstr *bi = &FN_IR_PTR(w)[i];
+        if ((bi->kind == IR_BR_FWD || bi->kind == IR_BR_BACK) && (size_t)bi->u.br.target <= w->ir_len) {
             br_tgt.data[bi->u.br.target] = 1;
         } else if (bi->kind == IR_JTAB) {
             size_t k;
             for (k = 0; k < (size_t)bi->u.jtab.count; k++) {
                 size_t tir = ir_unit.jtab_targets.data[bi->u.jtab.start + k];
-                if (tir <= w->ir.len)
+                if (tir <= w->ir_len)
                     br_tgt.data[tir] = 1;
             }
         }
     }
     sig->addr = be->cur_addr();
     FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
-    be->fn_begin(sig->name, w->param_cnt, w->locals.data, (int)w->locals.len,
+    be->fn_begin(sig->name, w->param_cnt, FN_LOCALS_PTR(w), (int)w->loc_len,
                  FN_FLAG(sig, FN_FL_RECURSIVE));
 
-    for (i = 0; i <= w->ir.len; i++) {
+    for (i = 0; i <= w->ir_len; i++) {
         if (be->peep_fence && ir_is_br_target(w, i))
             be->peep_fence();
         p = 0;
@@ -518,14 +518,14 @@ static void emit_fn(size_t fidx) {
                 p++;
             }
         }
-        if (i == w->ir.len)
+        if (i == w->ir_len)
             break;
         ir_addr.data[i] = be->cur_addr();
         {
-            const IrInstr *ins = &w->ir.data[i];
+            const IrInstr *ins = &FN_IR_PTR(w)[i];
             switch (ins->kind) {
             case IR_FN_END:
-                be->fn_end(sig, w->locals.data, (int)w->locals.len);
+                be->fn_end(sig, FN_LOCALS_PTR(w), (int)w->loc_len);
                 break;
             case IR_PUSH_W:
                 emit_push_w_instr(w, &i, &pending, &ir_addr);
@@ -541,9 +541,9 @@ static void emit_fn(size_t fidx) {
                 break;
             case IR_PUSH_DATA:
                 if (ir4_has_opt(IR4_OPT_DATA_MEM) && ir_can_fuse(w, i, 1) &&
-                    w->ir.data[i + 1].kind == IR_ALU_OP &&
+                    FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP &&
                     be->data_mem &&
-                    be->data_mem(w->ir.data[i + 1].u.op, ins->u.offset)) {
+                    be->data_mem(FN_IR_PTR(w)[i + 1].u.op, ins->u.offset)) {
                     i++;
                     break;
                 }
@@ -569,7 +569,7 @@ static void emit_fn(size_t fidx) {
             case IR_ALU_OP:
                 if (ir4_has_opt(IR4_OPT_CMP_BR) && ins->u.op >= OP_EQ && ins->u.op <= OP_AGT &&
                     ir_can_fuse(w, i, 1)) {
-                    const IrInstr *bins = &w->ir.data[i + 1];
+                    const IrInstr *bins = &FN_IR_PTR(w)[i + 1];
                     if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
                         size_t patch_off = 0;
                         if (be->cmp_br_fwd(ins->u.op, 0, 0, &patch_off)) {
@@ -720,14 +720,10 @@ void run_reachability_dce(void) {
         FnIR *w = &ir_unit.fn_irs.data[f];
         if (!w->reachable && !w->is_code && !FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN)) {
             free_sig_vecs(&ir_unit.fn_sigs.data[f]);
-            free(w->ir.data);
-            w->ir.data = NULL;
-            w->ir.len = 0;
-            w->ir.cap = 0;
-            free(w->locals.data);
-            w->locals.data = NULL;
-            w->locals.len = 0;
-            w->locals.cap = 0;
+            w->ir_start = 0;
+            w->ir_len = 0;
+            w->loc_start = 0;
+            w->loc_len = 0;
         }
     }
 
@@ -774,8 +770,8 @@ void run_reachability_dce(void) {
             if (!w->reachable || FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) || w->is_code)
                 continue;
             fn_ir_ensure(w);
-            ins = w->ir.data;
-            end = ins + w->ir.len;
+            ins = FN_IR_PTR(w);
+            end = ins + w->ir_len;
             for (; ins < end; ins++) {
                 if (ins->kind == IR_PUSH_FN) {
                     if ((size_t)ins->u.fn_idx < n_fns)
@@ -999,9 +995,9 @@ static Bool *select_compact_fns(void) {
                 heat[f] += 10000;
             if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_RECURSIVE))
                 heat[f] += 100;
-            memset(depth, 0, w->ir.len);
-            for (i = 0; i < w->ir.len; i++) {
-                const IrInstr *ins = &w->ir.data[i];
+            memset(depth, 0, w->ir_len);
+            for (i = 0; i < w->ir_len; i++) {
+                const IrInstr *ins = &FN_IR_PTR(w)[i];
                 if (ins->kind == IR_BR_BACK) {
                     size_t k;
                     for (k = ins->u.br.target; k <= i; k++) {
@@ -1010,8 +1006,8 @@ static Bool *select_compact_fns(void) {
                     }
                 }
             }
-            for (i = 0; i < w->ir.len; i++) {
-                const IrInstr *ins = &w->ir.data[i];
+            for (i = 0; i < w->ir_len; i++) {
+                const IrInstr *ins = &FN_IR_PTR(w)[i];
                 u32 wgt = (depth[i] == 0) ? 0 : (depth[i] == 1 ? 10 : 100);
                 heat[f] += wgt;
                 if (ins->kind == IR_CALL && wgt > 0) {
@@ -1029,8 +1025,8 @@ static Bool *select_compact_fns(void) {
                     heat[f] == 0)
                     continue;
                 fn_ir_ensure(w);
-                for (i = 0; i < w->ir.len; i++) {
-                    const IrInstr *ins = &w->ir.data[i];
+                for (i = 0; i < w->ir_len; i++) {
+                    const IrInstr *ins = &FN_IR_PTR(w)[i];
                     if (ins->kind == IR_CALL && heat[ins->u.fn_idx] < heat[f]) {
                         heat[ins->u.fn_idx] += heat[f] / 2;
                     }
@@ -1130,8 +1126,8 @@ void emit_program(void) {
                         ir_unit.fn_sigs.data[f].bank == 0)
                         continue;
                     fn_ir_ensure(w);
-                    for (i = 0; i < w->ir.len; i++) {
-                        const IrInstr *ins = &w->ir.data[i];
+                    for (i = 0; i < w->ir_len; i++) {
+                        const IrInstr *ins = &FN_IR_PTR(w)[i];
                         if (ins->kind == IR_ICALL) {
                             need_icall = 1;
                         } else if (ins->kind == IR_ALU_OP) {

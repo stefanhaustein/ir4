@@ -6,8 +6,34 @@
 #include <string.h>
 
 const u8 *ir4_type_pool = NULL;
+IrInstr *ir4_ir_pool = NULL;
+LocalVar *ir4_local_pool = NULL;
 static u8 mock_type_pool[64];
 static size_t mock_type_len = 0;
+static IrVec mock_ir_pool;
+static LocalVec mock_local_pool;
+
+static IrInstr *add_mock_ir(FnIR *fn) {
+    IrInstr *ins;
+    if (fn->ir_len == 0)
+        fn->ir_start = (u32)mock_ir_pool.len;
+    ins = VEC_ADD(mock_ir_pool);
+    memset(ins, 0, sizeof(*ins));
+    fn->ir_len++;
+    ir4_ir_pool = mock_ir_pool.data;
+    return ins;
+}
+
+static LocalVar *add_mock_local(FnIR *fn) {
+    LocalVar *lv;
+    if (fn->loc_len == 0)
+        fn->loc_start = (u32)mock_local_pool.len;
+    lv = VEC_ADD(mock_local_pool);
+    memset(lv, 0, sizeof(*lv));
+    fn->loc_len++;
+    ir4_local_pool = mock_local_pool.data;
+    return lv;
+}
 
 static void set_mock_types(FnSig *s, const u8 *types, u8 in_cnt, u8 out_cnt) {
     u8 total = (u8)(in_cnt + out_cnt);
@@ -262,15 +288,13 @@ static const RegBackend mock_rbe = {
     m_call, m_icall, m_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 
 static void push_ir(FnIR *fn, IrKind kind, IrOp op) {
-    IrInstr *ins = VEC_ADD(fn->ir);
-    memset(ins, 0, sizeof(*ins));
+    IrInstr *ins = add_mock_ir(fn);
     ins->kind = kind;
     ins->u.op = op;
 }
 
 static void push_stk(FnIR *fn, StackOp op) {
-    IrInstr *ins = VEC_ADD(fn->ir);
-    memset(ins, 0, sizeof(*ins));
+    IrInstr *ins = add_mock_ir(fn);
     ins->kind = IR_STACK_OP;
     ins->u.stk.op = op;
 }
@@ -295,6 +319,8 @@ static int test_aadd32_cases(void) {
     cb_reset(0, false);
 
     mock_type_len = 0;
+    mock_ir_pool.len = 0;
+    mock_local_pool.len = 0;
     sig = VEC_ADD(fn_sigs);
     memset(sig, 0, sizeof(*sig));
     sig->name = "aadd32_test";
@@ -306,16 +332,16 @@ static int test_aadd32_cases(void) {
     fn = VEC_ADD(fn_irs);
     memset(fn, 0, sizeof(*fn));
     fn->param_cnt = 1;
-    lv = VEC_ADD(fn->locals);
+    lv = add_mock_local(fn);
     memset(lv, 0, sizeof(*lv));
     lv->type = TY_A;
 
     /* 1) VK_DATA(0x100) + >64KB positive i32 (0x10004) via OP_AADD32 + OP_FETCH */
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
     ins->u.offset = 0x100;
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_I32;
     ins->u.w = 0x10004L;
@@ -324,11 +350,11 @@ static int test_aadd32_cases(void) {
     push_stk(fn, OP_DROP);
 
     /* 2) VK_DATA(0x100) + negative i32 (-4) via OP_AADD32 + OP_FETCH */
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
     ins->u.offset = 0x100;
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_I32;
     ins->u.w = -4L;
@@ -337,13 +363,13 @@ static int test_aadd32_cases(void) {
     push_stk(fn, OP_DROP);
 
     /* 3) Runtime TY_A param + constant i32 (12) via OP_AADD32 + OP_FETCH (fused load_mem) */
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_LOCAL_OP;
     ins->u.loc.op = LOCAL_GET;
     ins->u.loc.slot = 0;
     ins->u.loc.type = TY_A;
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_I32;
     ins->u.w = 12L;
@@ -407,12 +433,12 @@ static int test_ext_overflow_cases(void) {
     fn = &fn_irs.data[0];
 
     for (i = 0; i < 4; i++) {
-        ins = VEC_ADD(fn->ir);
+        ins = add_mock_ir(fn);
         memset(ins, 0, sizeof(*ins));
         ins->kind = IR_PUSH_DATA;
         ins->u.offset = (size_t)(0x100 + i * 16);
     }
-    ins = VEC_ADD(fn->ir);
+    ins = add_mock_ir(fn);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_CALL_EXTERN;
     ins->u.fn_idx = 1;
@@ -450,6 +476,8 @@ int main(void) {
     cb_reset(0, false);
 
     mock_type_len = 0;
+    mock_ir_pool.len = 0;
+    mock_local_pool.len = 0;
     sig_callee = VEC_ADD(fn_sigs);
     memset(sig_callee, 0, sizeof(*sig_callee));
     sig_callee->name = "callee";
@@ -479,34 +507,34 @@ int main(void) {
     ir_ext = &fn_irs.data[1];
 
     /* Locals: [0]=TY_W (D4), [1]=TY_A (A2), [2]=TY_A (spilled) */
-    lv = VEC_ADD(ir_main->locals);
+    lv = add_mock_local(ir_main);
     memset(lv, 0, sizeof(*lv));
     lv->type = TY_W;
-    lv = VEC_ADD(ir_main->locals);
+    lv = add_mock_local(ir_main);
     memset(lv, 0, sizeof(*lv));
     lv->type = TY_A;
-    lv = VEC_ADD(ir_main->locals);
+    lv = add_mock_local(ir_main);
     memset(lv, 0, sizeof(*lv));
     lv->type = TY_A;
 
     /* 1) AADD: [A0(10), D1(1)] -> A0(10) */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_W;
     ins->u.w = 4;
     push_ir(ir_main, IR_ALU_OP, OP_AADD);
 
     /* 2) AEQ: [A0(10), A1(11)] -> D0(0) */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
     push_ir(ir_main, IR_ALU_OP, OP_AEQ);
 
     /* 3) Cross-bank SWAP: [D0(0), A1(11)] -> [A0(10), D1(1)] */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
     push_stk(ir_main, OP_SWAP);
@@ -514,45 +542,45 @@ int main(void) {
     push_stk(ir_main, OP_DROP);
 
     /* 4) Asymmetric CALL(3 x TY_A): arg 2 must spill via addr_scratch(13) */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_CALL;
     ins->u.fn_idx = 0;
 
     /* 5) ICALL with 3 x TY_A args (arg 2 spills via addr_scratch 13) + target (13) */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_ICALL;
     ins->u.icall.in_cnt = 3;
     ins->u.icall.out_cnt = 0;
 
     /* 6) LOCAL_ADD on spilled TY_A local (slot 2) */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_W;
     ins->u.w = 8;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_LOCAL_OP;
     ins->u.loc.op = LOCAL_ADD;
@@ -560,21 +588,21 @@ int main(void) {
     ins->u.loc.slot = 2;
 
     /* 7) CALL_EXTERN with mixed (TY_W, TY_A, TY_W, TY_A) -> D0(0), A0(10), D1(1), A1(11) */
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_W;
     ins->u.w = 1;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_W;
     ins->u.w = 2;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_PUSH_DATA;
-    ins = VEC_ADD(ir_main->ir);
+    ins = add_mock_ir(ir_main);
     memset(ins, 0, sizeof(*ins));
     ins->kind = IR_CALL_EXTERN;
     ins->u.fn_idx = 1;
