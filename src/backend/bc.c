@@ -635,6 +635,7 @@ size_t bc_emit_jtab_op(size_t count, u8 addr_bytes) {
 
 void bc_patch_jtab_op(size_t patch_offset, size_t idx, size_t target_addr, u8 addr_bytes) {
     bc_patch_addr(patch_offset + idx * addr_bytes, target_addr, addr_bytes);
+    cb_add_sec_reloc(addr_bytes, patch_offset + idx * addr_bytes, target_addr);
 }
 
 void bc_patch_call_op(size_t call_pc, size_t target_addr, u8 addr_bytes) {
@@ -754,7 +755,8 @@ const Backend be_bc = {"bc",
                        bc_stack_data_off,
                        NULL,
                        false,
-                       1};
+                       1,
+                       NULL};
 
 const Backend be_bc32 = {"bc32",
                          4,
@@ -797,4 +799,5 @@ const Backend be_bc32 = {"bc32",
                          bc_stack_data_off,
                          NULL,
                          false,
-                         1};
+                         1,
+                         NULL};

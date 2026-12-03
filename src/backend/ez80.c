@@ -20,9 +20,27 @@ static size_t ez_vm_enter_addr = 0;
 
 void be_ez80_set_compact(int compact) { ez_compact = compact; }
 int be_ez80_get_compact(void) { return ez_compact; }
-static void ez_ensure_bc_vm(void);
 static void ez_op(IrOp op);
 static void ez_stack_op(StackOp op, StackType t1, StackType t2);
+
+enum {
+    HEZ_VM = 0,
+    HEZ_MUL24,
+    HEZ_UDIVMOD24,
+    HEZ_SDIVMOD24,
+    HEZ_SHL24,
+    HEZ_SHR24,
+    HEZ_ASHR24,
+    HEZ_RT,
+    HEZ_FCMP
+};
+
+static void emit8_24(u8 op, u32 val);
+
+static void ez_call_helper(u16 hid, u16 entry_off) {
+    cb_add_helper_reloc(hid, entry_off, cb_pc(), cb_cur_addr());
+    emit8_24(EZ80_CALL, 0);
+}
 
 static size_t ez_mul24_addr = 0;
 static size_t ez_udivmod24_addr = 0;
@@ -33,16 +51,12 @@ static size_t ez_ashr24_addr = 0;
 static size_t ez_rt_addr = 0;
 static size_t ez_fcmp_addr = 0;
 
-static void ez_ensure_fcmp(void) {
-    size_t skip;
+static void ez_emit_fcmp_helper(void) {
     size_t jnz1, jnz2, jnz3, jp_diff, jnz_c, jz_eq, jz_pos1, jnc_pos, jz_pos2;
     size_t not_both_zero, got_c, ret_eq, ret_c, ret_pos, diff_sign, ret_pos1;
-    if (ez_fcmp_addr != 0)
-        return;
-    cb_emit8(EZ80_JP);
-    skip = cb_pc();
-    cb_emit24(0);
+    cb_begin_sec(cb_cur_addr());
     ez_fcmp_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_FCMP, ez_fcmp_addr);
     /* Inputs: E:HL = a, A:BC = b. Output: Z=1,S=0 (eq); Z=0,S=1 (lt); Z=0,S=0 (gt) */
     cb_emit8(0x57); /* LD D, A */
     cb_emit8(0x7B); /* LD A, E */
@@ -119,19 +133,14 @@ static void ez_ensure_fcmp(void) {
     cb_emit8_8(0x3E, 0x01); /* LD A, 1 */
     cb_emit8(0xB7); /* OR A -> S=0, Z=0 */
     cb_emit8(0xC9); /* RET */
-
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ez_ensure_rt(void) {
-    size_t skip;
+static void ez_emit_rt_helper(void) {
     size_t base_pc, i;
-    if (ez_rt_addr != 0)
-        return;
-    cb_emit8(EZ80_JP);
-    skip = cb_pc();
-    cb_emit24(0);
+    cb_begin_sec(cb_cur_addr());
     ez_rt_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_RT, ez_rt_addr);
     base_pc = cb_pc();
     for (i = 0; i < sizeof(ez80_rt_code); i++)
         cb_emit8(ez80_rt_code[i]);
@@ -141,7 +150,7 @@ static void ez_ensure_rt(void) {
                 ((u32)ez80_rt_code[rel + 2] << 16);
         cb_patch_locally24(base_pc + rel, v + (u32)ez_rt_addr);
     }
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
 static void ez_ensure_rt_data(void) {
@@ -414,8 +423,7 @@ static void ez_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
     ez_ensure_rt_data();
 
     if (ez_compact) {
-        ez_ensure_bc_vm();
-        emit8_24(EZ80_CALL, (u32)ez_vm_enter_addr);
+        ez_call_helper(HEZ_VM, 0);
     } else {
         /* Save 3-byte return address from SP onto BSS rstack */
         cb_emit8(EZ80_POP_DE);
@@ -714,14 +722,10 @@ static void ez_stack_op(StackOp op, StackType t1, StackType t2) {
     }
 }
 
-static void ez_ensure_mul24(void) {
-    size_t loop_pc;
-    if (ez_mul24_addr != 0)
-        return;
-    cb_emit8(EZ80_JP);
-    loop_pc = cb_pc();
-    cb_emit24(0);
+static void ez_emit_mul24_helper(void) {
+    cb_begin_sec(cb_cur_addr());
     ez_mul24_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_MUL24, ez_mul24_addr);
     /* HL = DE * BC (24-bit) */
     emit8_24(EZ80_LD_HL_N24, 0);
     cb_emit8_8(EZ80_LD_A_N, 24);
@@ -741,17 +745,13 @@ static void ez_ensure_mul24(void) {
         emit8_24(EZ80_JP_NZ, (u32)l);
         cb_emit8(EZ80_RET);
     }
-    cb_patch_locally24(loop_pc, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ez_ensure_udivmod24(void) {
-    size_t skip;
-    if (ez_udivmod24_addr != 0)
-        return;
-    cb_emit8(EZ80_JP);
-    skip = cb_pc();
-    cb_emit24(0);
+static void ez_emit_udivmod24_helper(void) {
+    cb_begin_sec(cb_cur_addr());
     ez_udivmod24_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_UDIVMOD24, ez_udivmod24_addr);
     /* DE = dividend, BC = divisor -> DE = quotient, HL = remainder */
     emit8_24(EZ80_LD_HL_N24, 0);
     cb_emit8_8(EZ80_LD_A_N, 24);
@@ -783,18 +783,14 @@ static void ez_ensure_udivmod24(void) {
         emit8_24(EZ80_JP_NZ, (u32)l);
         cb_emit8(EZ80_RET);
     }
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ez_ensure_sdivmod24(void) {
-    size_t skip, pos_a, pos_b, pos_q;
-    ez_ensure_udivmod24();
-    if (ez_sdivmod24_addr != 0)
-        return;
-    cb_emit8(EZ80_JP);
-    skip = cb_pc();
-    cb_emit24(0);
+static void ez_emit_sdivmod24_helper(void) {
+    size_t pos_a, pos_b, pos_q;
+    cb_begin_sec(cb_cur_addr());
     ez_sdivmod24_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_SDIVMOD24, ez_sdivmod24_addr);
     /* HL = dividend, DE = divisor -> DE = quotient, HL = remainder */
     ez_ensure_rt_data();
     /* HL=dividend, DE=divisor */
@@ -877,20 +873,17 @@ static void ez_ensure_sdivmod24(void) {
         cb_patch_locally24(pos_r, (u32)cb_cur_addr());
     }
     cb_emit8(EZ80_RET);
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ez_ensure_shifts(void) {
-    size_t skip, done1, done2, done3;
-    if (ez_shl24_addr != 0)
-        return;
+static void ez_emit_shifts_helper(void) {
+    size_t done1, done2, done3;
     ez_ensure_rt_data();
-    cb_emit8(EZ80_JP);
-    skip = cb_pc();
-    cb_emit24(0);
+    cb_begin_sec(cb_cur_addr());
 
     /* shl24: HL << A */
     ez_shl24_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_SHL24, ez_shl24_addr);
     cb_emit8(EZ80_OR_A);
     cb_emit8(EZ80_JP_Z);
     done1 = cb_pc();
@@ -906,6 +899,7 @@ static void ez_ensure_shifts(void) {
 
     /* shr24: HL >> A (unsigned) */
     ez_shr24_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_SHR24, ez_shr24_addr);
     cb_emit8(EZ80_OR_A);
     cb_emit8(EZ80_JP_Z);
     done2 = cb_pc();
@@ -929,6 +923,7 @@ static void ez_ensure_shifts(void) {
 
     /* ashr24: HL >> A (signed) */
     ez_ashr24_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_ASHR24, ez_ashr24_addr);
     cb_emit8(EZ80_OR_A);
     cb_emit8(EZ80_JP_Z);
     done3 = cb_pc();
@@ -949,8 +944,7 @@ static void ez_ensure_shifts(void) {
     ez_ld_hl_ind_data(ez_tmp_off);
     cb_patch_locally24(done3, (u32)cb_cur_addr());
     cb_emit8(EZ80_RET);
-
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
 static void ez_op(IrOp op) {
@@ -977,46 +971,41 @@ static void ez_op(IrOp op) {
         ez_push_hl();
         break;
     case OP_MUL:
-        ez_ensure_mul24();
         cb_emit8(EZ80_POP_BC);
         cb_emit8(EZ80_POP_DE);
-        emit8_24(EZ80_CALL, (u32)ez_mul24_addr);
+        ez_call_helper(HEZ_MUL24, 0);
         ez_push_hl();
         break;
     case OP_UDIV:
     case OP_UMOD:
-        ez_ensure_udivmod24();
         cb_emit8(EZ80_POP_BC); /* BC = divisor */
         cb_emit8(EZ80_POP_DE); /* DE = dividend */
-        emit8_24(EZ80_CALL, (u32)ez_udivmod24_addr);
+        ez_call_helper(HEZ_UDIVMOD24, 0);
         if (op == OP_UDIV)
             cb_emit8(EZ80_EX_DE_HL);
         ez_push_hl();
         break;
     case OP_DIV:
     case OP_MOD:
-        ez_ensure_sdivmod24();
         ez_pop_de();
         ez_pop_hl();
-        emit8_24(EZ80_CALL, (u32)ez_sdivmod24_addr);
+        ez_call_helper(HEZ_SDIVMOD24, 0);
         if (op == OP_DIV)
             cb_emit8(EZ80_EX_DE_HL);
         ez_push_hl();
         break;
     case OP_UDIVMOD:
-        ez_ensure_udivmod24();
         cb_emit8(EZ80_POP_BC); /* BC = divisor */
         cb_emit8(EZ80_POP_DE); /* DE = dividend */
-        emit8_24(EZ80_CALL, (u32)ez_udivmod24_addr);
+        ez_call_helper(HEZ_UDIVMOD24, 0);
         cb_emit8(EZ80_PUSH_HL); /* rem (deeper) */
         cb_emit8(EZ80_EX_DE_HL);
         ez_push_hl(); /* quot (top) */
         break;
     case OP_DIVMOD:
-        ez_ensure_sdivmod24();
         ez_pop_de();
         ez_pop_hl();
-        emit8_24(EZ80_CALL, (u32)ez_sdivmod24_addr);
+        ez_call_helper(HEZ_SDIVMOD24, 0);
         cb_emit8(EZ80_PUSH_HL); /* rem (deeper) */
         cb_emit8(EZ80_EX_DE_HL);
         ez_push_hl(); /* quot (top) */
@@ -1062,13 +1051,13 @@ static void ez_op(IrOp op) {
     case OP_LSHIFT:
     case OP_RSHIFT:
     case OP_ARSHIFT:
-        ez_ensure_shifts();
         ez_pop_de();
         ez_pop_hl();
         cb_emit8(EZ80_LD_A_E);
         cb_emit8_8(EZ80_AND_N, 31);
-        emit8_24(EZ80_CALL, (u32)(op == OP_LSHIFT ? ez_shl24_addr
-                                              : (op == OP_RSHIFT ? ez_shr24_addr : ez_ashr24_addr)));
+        ez_call_helper((u16)(op == OP_LSHIFT ? HEZ_SHL24
+                                             : (op == OP_RSHIFT ? HEZ_SHR24 : HEZ_ASHR24)),
+                       0);
         ez_push_hl();
         break;
     case OP_EQ:
@@ -1607,7 +1596,6 @@ static void ez_op(IrOp op) {
                     : (op == OP_FSUB) ? EZ80_RT_FSUB
                     : (op == OP_FMUL) ? EZ80_RT_FMUL
                                       : EZ80_RT_FDIV;
-        ez_ensure_rt();
         /* Pop b into E:HL, a into A:BC */
         ez_pop_de();
         ez_pop_hl();
@@ -1616,7 +1604,7 @@ static void ez_op(IrOp op) {
         cb_emit8(EZ80_EX_SP_HL); /* HL = a_hi, [SP] = b_lo */
         cb_emit8(EZ80_LD_A_L); /* a_hi */
         cb_emit8(EZ80_POP_HL); /* b_lo */
-        emit8_24(EZ80_CALL, (u32)(ez_rt_addr + entry));
+        ez_call_helper(HEZ_RT, entry);
         emit8_24(EZ80_LD_HL_N24, 0);
         cb_emit8(EZ80_LD_L_A);
         ez_push_hl();
@@ -1629,7 +1617,6 @@ static void ez_op(IrOp op) {
     case OP_FGT: {
         size_t skip_t;
         u8 jcc = (op == OP_FEQ) ? EZ80_JP_Z : ((op == OP_FNE) ? EZ80_JP_NZ : EZ80_JP_M);
-        ez_ensure_fcmp();
         if (op == OP_FLT) {
             /* ez_fcmp compares E:HL vs A:BC; for FLT we want E:HL=a, A:BC=b */
             cb_emit8(EZ80_POP_BC); /* BC = b_lo */
@@ -1647,7 +1634,7 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_LD_A_L);
             cb_emit8(EZ80_POP_HL);
         }
-        emit8_24(EZ80_CALL, (u32)ez_fcmp_addr);
+        ez_call_helper(HEZ_FCMP, 0);
         emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
         cb_emit8(jcc);
         skip_t = cb_pc();
@@ -1658,28 +1645,25 @@ static void ez_op(IrOp op) {
         break;
     }
     case OP_W2F:
-        ez_ensure_rt();
         ez_pop_hl();
         cb_emit8(EZ80_PUSH_HL);
         cb_emit8(EZ80_POP_BC); /* BC = HL */
         cb_emit8(EZ80_ADD_HL_HL); /* C = sign */
         cb_emit8(EZ80_SBC_A_A);
-        emit8_24(EZ80_CALL, (u32)(ez_rt_addr + EZ80_RT_LTOF));
+        ez_call_helper(HEZ_RT, EZ80_RT_LTOF);
         emit8_24(EZ80_LD_HL_N24, 0);
         cb_emit8(EZ80_LD_L_A);
         ez_push_hl();
         cb_emit8(EZ80_PUSH_BC);
         break;
     case OP_F2W:
-        ez_ensure_rt();
         cb_emit8(EZ80_POP_BC); /* BC = lo */
         ez_pop_hl(); /* L = hi */
         cb_emit8(EZ80_LD_A_L);
-        emit8_24(EZ80_CALL, (u32)(ez_rt_addr + EZ80_RT_FTOL));
+        ez_call_helper(HEZ_RT, EZ80_RT_FTOL);
         cb_emit8(EZ80_PUSH_BC);
         break;
     case OP_MUL32:
-        ez_ensure_rt();
         ez_pop_de();
         ez_pop_hl();
         cb_emit8(EZ80_EX_DE_HL);
@@ -1687,7 +1671,7 @@ static void ez_op(IrOp op) {
         cb_emit8(EZ80_EX_SP_HL);
         cb_emit8(EZ80_LD_A_L);
         cb_emit8(EZ80_POP_HL);
-        emit8_24(EZ80_CALL, (u32)(ez_rt_addr + EZ80_RT_LMULS));
+        ez_call_helper(HEZ_RT, EZ80_RT_LMULS);
         /* Result in E:HL */
         cb_emit8(EZ80_LD_BC_N24);
         cb_emit24(0);
@@ -1703,7 +1687,6 @@ static void ez_op(IrOp op) {
                     : (op == OP_UMOD32) ? EZ80_RT_LREMU
                     : (op == OP_DIV32)  ? EZ80_RT_LDIVS
                                         : EZ80_RT_LREMS;
-        ez_ensure_rt();
         /* E:HL = a, A:BC = b */
         cb_emit8(EZ80_POP_BC); /* BC = b_lo */
         ez_pop_hl(); /* L = b_hi */
@@ -1711,7 +1694,7 @@ static void ez_op(IrOp op) {
         ez_pop_de(); /* DE = a_lo */
         ez_pop_hl(); /* L = a_hi */
         cb_emit8(EZ80_EX_DE_HL); /* HL = a_lo, E = a_hi */
-        emit8_24(EZ80_CALL, (u32)(ez_rt_addr + entry));
+        ez_call_helper(HEZ_RT, entry);
         cb_emit8(EZ80_LD_BC_N24);
         cb_emit24(0);
         cb_emit8(EZ80_LD_C_E);
@@ -1724,7 +1707,6 @@ static void ez_op(IrOp op) {
         u16 rem_entry = (op == OP_UDIVMOD32) ? EZ80_RT_LREMU : EZ80_RT_LREMS;
         u16 div_entry = (op == OP_UDIVMOD32) ? EZ80_RT_LDIVU : EZ80_RT_LDIVS;
         u8 pass;
-        ez_ensure_rt();
         ez_ensure_rt_data();
         ez_pop_hl();
         ez_ld_data_hl(ez_tmp_off); /* b_lo */
@@ -1746,7 +1728,7 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_LD_A_NN);
             cb_add_data_reloc24(cb_pc(), ez_tmp_off + 3);
             cb_emit24(0); /* A = b_hi */
-            emit8_24(EZ80_CALL, (u32)(ez_rt_addr + entry));
+            ez_call_helper(HEZ_RT, entry);
             cb_emit8(EZ80_LD_BC_N24);
             cb_emit24(0);
             cb_emit8(EZ80_LD_C_E);
@@ -2073,6 +2055,7 @@ static size_t ez_emit_jtab(size_t count) {
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
     cb_emit8(EZ80_JP_MHL);
     cb_patch_locally24(tbl_addr_pc, (u32)cb_cur_addr());
+    cb_add_sec_reloc(3, tbl_addr_pc, cb_cur_addr());
     tbl_off = cb_pc();
     for (k = 0; k < count; k++)
         cb_emit24(0);
@@ -2082,6 +2065,7 @@ static size_t ez_emit_jtab(size_t count) {
 static void ez_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
     (void)count;
     cb_patch_locally24(patch_offset + idx * 3, (u32)target_addr);
+    cb_add_sec_reloc(3, patch_offset + idx * 3, target_addr);
 }
 
 static void ez_patch_fwd(size_t patch_offset) { cb_patch_locally24(patch_offset, (u32)cb_cur_addr()); }
@@ -2134,26 +2118,21 @@ static void ez_vm_emit_read_a_ip(void) {
     ez_ld_data_hl(ez_vm_ip_off);
 }
 
-static void ez_ensure_bc_vm(void) {
+static void ez_emit_bc_vm_helper(void) {
     int saved = ez_compact;
-    size_t skip_vm, vm_tbl_pc, vm_tbl_addr;
+    size_t vm_tbl_pc, vm_tbl_addr;
     size_t rpush_addr, rpop_addr, read_u24_addr;
     size_t vm_next_addr, vm_restore_ip_addr, vm_call_tmp_addr;
     size_t bmi_imm7_pc;
     size_t handlers[BC_UDIVMOD32 + 1];
     size_t i;
 
-    if (ez_vm_enter_addr != 0)
-        return;
-
     ez_compact = 0;
     ez_ensure_rt_data();
     for (i = 0; i <= BC_UDIVMOD32; i++)
         handlers[i] = 0;
 
-    cb_emit8(EZ80_JP);
-    skip_vm = cb_pc();
-    cb_emit24(0);
+    cb_begin_sec(cb_cur_addr());
 
     /* rpush_addr: push DE onto ez_rstack (clobbers HL) */
     rpush_addr = cb_cur_addr();
@@ -2188,6 +2167,7 @@ static void ez_ensure_bc_vm(void) {
 
     /* vm_enter: SP = [new_ip, caller_ret, ...] */
     ez_vm_enter_addr = cb_cur_addr();
+    cb_set_helper_addr(HEZ_VM, ez_vm_enter_addr);
     cb_emit8(EZ80_POP_HL);
     ez_ld_data_hl(ez_vm_ip_off);
     cb_emit8(EZ80_POP_DE);
@@ -2607,8 +2587,28 @@ static void ez_ensure_bc_vm(void) {
 
     for (i = 0; i <= BC_UDIVMOD32; i++)
         cb_patch_locally24(vm_tbl_pc + i * 3, (u32)handlers[i]);
-    cb_patch_locally24(skip_vm, (u32)cb_cur_addr());
+    cb_end_sec();
     ez_compact = saved;
+}
+
+static void ez_emit_helpers(void) {
+    if (cb_helper_needed(HEZ_VM) && cb_helper_addr(HEZ_VM) == 0)
+        ez_emit_bc_vm_helper();
+    if (cb_helper_needed(HEZ_MUL24) && cb_helper_addr(HEZ_MUL24) == 0)
+        ez_emit_mul24_helper();
+    if ((cb_helper_needed(HEZ_UDIVMOD24) || cb_helper_needed(HEZ_SDIVMOD24)) &&
+        cb_helper_addr(HEZ_UDIVMOD24) == 0)
+        ez_emit_udivmod24_helper();
+    if (cb_helper_needed(HEZ_SDIVMOD24) && cb_helper_addr(HEZ_SDIVMOD24) == 0)
+        ez_emit_sdivmod24_helper();
+    if ((cb_helper_needed(HEZ_SHL24) || cb_helper_needed(HEZ_SHR24) ||
+         cb_helper_needed(HEZ_ASHR24)) &&
+        cb_helper_addr(HEZ_SHL24) == 0)
+        ez_emit_shifts_helper();
+    if (cb_helper_needed(HEZ_RT) && cb_helper_addr(HEZ_RT) == 0)
+        ez_emit_rt_helper();
+    if (cb_helper_needed(HEZ_FCMP) && cb_helper_addr(HEZ_FCMP) == 0)
+        ez_emit_fcmp_helper();
 }
 
 const Backend be_ez80 = {"ez80",
@@ -2652,4 +2652,5 @@ const Backend be_ez80 = {"ez80",
                          ez_stack_data_off,
                          ez_peep_fence,
                          false,
-                         1};
+                         1,
+                         ez_emit_helpers};

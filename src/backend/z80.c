@@ -776,6 +776,19 @@ static void z80_stack_op(StackOp op, StackType t1, StackType t2) {
     }
 }
 
+enum {
+    HZ80_MUL = 0,
+    HZ80_UDIVMOD,
+    HZ80_SDIVMOD,
+    HZ80_ICALL,
+    HZ80_MATH48
+};
+
+static void z80_call_helper(u16 hid, u16 entry_off) {
+    cb_add_helper_reloc(hid, entry_off, cb_pc(), cb_cur_addr());
+    z80_call(0);
+}
+
 static void z80_emit_mul_helper(void) {
     rt_mul_addr = cb_cur_addr();
     /* HL = HL * DE (16-bit); fast-path 8 iterations when H (B) == 0 */
@@ -800,17 +813,7 @@ static void z80_emit_mul_helper(void) {
     cb_emit8(Z80_RET);
 }
 
-static void z80_emit_mul(void) {
-    if (rt_mul_addr == 0) {
-        size_t skip;
-        cb_emit8(Z80_JR);
-        skip = cb_pc();
-        cb_emit8(0);
-        z80_emit_mul_helper();
-        cb_patch_locally8(skip, (u8)(cb_pc() - (skip + 1)));
-    }
-    z80_call(rt_mul_addr);
-}
+static void z80_emit_mul(void) { z80_call_helper(HZ80_MUL, 0); }
 
 static void z80_emit_udivmod_helper(void) {
     rt_udivmod_addr = cb_cur_addr();
@@ -845,22 +848,9 @@ static void z80_emit_udivmod_helper(void) {
     cb_emit8(Z80_RET);
 }
 
-static void z80_emit_udivmod(void) {
-    if (rt_udivmod_addr == 0) {
-        size_t jr_off;
-        cb_emit8(Z80_JR);
-        jr_off = cb_pc();
-        cb_emit8(0);
-        z80_emit_udivmod_helper();
-        cb_patch_locally8(jr_off, (u8)(cb_pc() - (jr_off + 1)));
-    }
-    z80_call(rt_udivmod_addr);
-}
+static void z80_emit_udivmod(void) { z80_call_helper(HZ80_UDIVMOD, 0); }
 
 static void z80_emit_sdivmod_helper(void) {
-    if (rt_udivmod_addr == 0) {
-        z80_emit_udivmod_helper();
-    }
     rt_sdivmod_addr = cb_cur_addr();
     /* Input: HL = a, DE = b. Output: HL = a / b, DE = a % b (trunc toward 0) */
         cb_emit8(Z80_LD_A_H);
@@ -891,30 +881,12 @@ static void z80_emit_sdivmod_helper(void) {
     cb_emit8(Z80_RET);
 }
 
-static void z80_emit_sdivmod(void) {
-    if (rt_sdivmod_addr == 0) {
-        size_t patch_over;
-        cb_emit8(Z80_JP);
-        patch_over = cb_pc();
-        cb_emit16(0x0000);
-        z80_emit_sdivmod_helper();
-        cb_patch_locally16(patch_over, cb_cur_addr());
-    }
-    z80_call(rt_sdivmod_addr);
-}
+static void z80_emit_sdivmod(void) { z80_call_helper(HZ80_SDIVMOD, 0); }
 
-static void z80_ensure_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *relocs,
-                               u16 reloc_cnt) {
-    size_t skip_patch;
+static void z80_emit_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *relocs,
+                             u16 reloc_cnt) {
     size_t base_off;
     u16 i;
-
-    if (*addr != 0)
-        return;
-
-    cb_emit8(Z80_JP);
-    skip_patch = cb_pc();
-    cb_emit16(0x0000);
 
     *addr = cb_cur_addr();
     base_off = cb_pc();
@@ -926,19 +898,9 @@ static void z80_ensure_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u1
         u16 rel_val = (u16)(code[rel_off] | ((u16)code[rel_off + 1] << 8));
         cb_patch_locally16(base_off + rel_off, (u16)(*addr + rel_val));
     }
-
-    cb_patch_locally16(skip_patch, cb_cur_addr());
 }
 
-static void z80_ensure_math48(void) {
-    z80_ensure_rt_blob(&rt_math48_addr, be_z80_math48, (u16)sizeof(be_z80_math48),
-                       be_z80_math48_relocs, (u16)BE_Z80_MATH48_RELOC_CNT);
-}
-
-static void z80_call_math48(u16 entry_offset) {
-    z80_ensure_math48();
-    z80_call((u16)(rt_math48_addr + entry_offset));
-}
+static void z80_call_math48(u16 entry_offset) { z80_call_helper(HZ80_MATH48, entry_offset); }
 
 static void z80_alu_hl_de(u8 op_e, u8 op_d) {
     cb_emit8(Z80_LD_A_L);
@@ -1768,12 +1730,14 @@ static int z80_cmp_br_back(IrOp op, int has_imm, i32 imm, size_t target_addr) {
 }
 
 static size_t z80_emit_jtab(size_t count) {
-    size_t tbl_off, k;
+    size_t tbl_addr_pc, tbl_off, k;
     u16 tbl_addr;
     z80_pop(Z80_POP_HL);
     cb_emit8(Z80_ADD_HL_HL);
     tbl_addr = (u16)(cb_cur_addr() + 9);
+    tbl_addr_pc = cb_pc() + 1;
     cb_emit8_16(Z80_LD_DE_NN, tbl_addr);
+    cb_add_sec_reloc(2, tbl_addr_pc, tbl_addr);
     cb_emit8(Z80_ADD_HL_DE);
     cb_emit8(0x5E); /* LD E, (HL) */
     cb_emit8(Z80_INC_HL);
@@ -1789,6 +1753,7 @@ static size_t z80_emit_jtab(size_t count) {
 static void z80_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
     (void)count;
     cb_patch_locally16(patch_offset + idx * 2, (u16)target_addr);
+    cb_add_sec_reloc(2, patch_offset + idx * 2, target_addr);
 }
 
 static void z80_patch_fwd(size_t patch_offset) {
@@ -1954,27 +1919,53 @@ static void z80_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr)
 
 static void z80_icall(void) {
     z80_pop(Z80_POP_HL);
-    if (rt_icall_addr == 0) {
-        cb_emit8_8(Z80_JR, 1);
-        rt_icall_addr = cb_cur_addr();
-        cb_emit8(Z80_JP_HL);
-    }
-    z80_call(rt_icall_addr);
+    z80_call_helper(HZ80_ICALL, 0);
 }
 
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp) {
-    if (need_mul && rt_mul_addr == 0) {
+    if (need_mul)
+        cb_require_helper(HZ80_MUL);
+    if (need_div)
+        cb_require_helper(HZ80_SDIVMOD);
+    if (need_icall)
+        cb_require_helper(HZ80_ICALL);
+    if (need_fp)
+        cb_require_helper(HZ80_MATH48);
+}
+
+static void z80_emit_helpers(void) {
+    if (cb_helper_needed(HZ80_MUL) && cb_helper_addr(HZ80_MUL) == 0) {
+        cb_begin_sec(cb_cur_addr());
         z80_emit_mul_helper();
+        cb_set_helper_addr(HZ80_MUL, rt_mul_addr);
+        cb_end_sec();
     }
-    if (need_div && rt_sdivmod_addr == 0) {
+    if ((cb_helper_needed(HZ80_UDIVMOD) || cb_helper_needed(HZ80_SDIVMOD)) &&
+        cb_helper_addr(HZ80_UDIVMOD) == 0) {
+        cb_begin_sec(cb_cur_addr());
+        z80_emit_udivmod_helper();
+        cb_set_helper_addr(HZ80_UDIVMOD, rt_udivmod_addr);
+        cb_end_sec();
+    }
+    if (cb_helper_needed(HZ80_SDIVMOD) && cb_helper_addr(HZ80_SDIVMOD) == 0) {
+        cb_begin_sec(cb_cur_addr());
         z80_emit_sdivmod_helper();
+        cb_set_helper_addr(HZ80_SDIVMOD, rt_sdivmod_addr);
+        cb_end_sec();
     }
-    if (need_icall && rt_icall_addr == 0) {
+    if (cb_helper_needed(HZ80_ICALL) && cb_helper_addr(HZ80_ICALL) == 0) {
+        cb_begin_sec(cb_cur_addr());
         rt_icall_addr = cb_cur_addr();
+        cb_set_helper_addr(HZ80_ICALL, rt_icall_addr);
         cb_emit8(Z80_JP_HL);
+        cb_end_sec();
     }
-    if (need_fp) {
-        z80_ensure_math48();
+    if (cb_helper_needed(HZ80_MATH48) && cb_helper_addr(HZ80_MATH48) == 0) {
+        cb_begin_sec(cb_cur_addr());
+        z80_emit_rt_blob(&rt_math48_addr, be_z80_math48, (u16)sizeof(be_z80_math48),
+                         be_z80_math48_relocs, (u16)BE_Z80_MATH48_RELOC_CNT);
+        cb_set_helper_addr(HZ80_MATH48, rt_math48_addr);
+        cb_end_sec();
     }
 }
 
@@ -2044,4 +2035,5 @@ const Backend be_z80 = {"z80",
                         NULL,
                         z80_peep_barrier,
                         false,
-                        1};
+                        1,
+                        z80_emit_helpers};

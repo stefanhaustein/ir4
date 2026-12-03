@@ -39,6 +39,8 @@ typedef struct {
     size_t data_init_relocs_len;
     size_t ext_relocs_len;
     size_t code_relocs_len;
+    size_t sec_relocs_len;
+    size_t helper_relocs_len;
     size_t secs_len;
     u32 cur_sec_id;
     size_t cur_sec_start;
@@ -111,6 +113,22 @@ void cb_end_sec(void);
 u32 cb_cur_sec_id(void);
 size_t cb_sec_pc(u32 sec_id);
 size_t cb_sec_addr(u32 sec_id);
+
+void cb_add_sec_reloc(u8 width, size_t patch_offset, size_t target_addr);
+void cb_add_sec_reloc_split(size_t lo_offset, size_t hi_offset, size_t target_addr);
+size_t cb_sec_reloc_count(void);
+void cb_patch_sec_relocs(u32 sec_id);
+
+#define CB_MAX_HELPERS 16
+
+void cb_add_helper_reloc(u16 helper_id, u16 entry_off, size_t call_pc, size_t call_addr);
+void cb_require_helper(u16 helper_id);
+Bool cb_helper_needed(u16 helper_id);
+void cb_set_helper_addr(u16 helper_id, size_t addr);
+size_t cb_helper_addr(u16 helper_id);
+size_t cb_helper_reloc_count(void);
+void cb_get_helper_reloc(size_t idx, size_t *abs_pc, size_t *abs_addr, u16 *helper_id,
+                         u16 *entry_off);
 
 void cb_set_bank_config(size_t bank_base, size_t bank_size);
 Bool cb_is_banked(void);

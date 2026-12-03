@@ -23,6 +23,23 @@ typedef struct {
 } CodeReloc;
 
 typedef struct {
+    u32 sec_id;
+    u8 width;
+    Bool split;
+    size_t off1;
+    size_t off2;
+    size_t target_sec_off;
+} SecCodeReloc;
+
+typedef struct {
+    u32 sec_id;
+    size_t call_pc;
+    size_t call_addr;
+    u16 helper_id;
+    u16 entry_off;
+} HelperReloc;
+
+typedef struct {
     size_t start_pc;
     size_t start_addr;
     size_t len;
@@ -40,6 +57,8 @@ VEC_OF(DataRelocVec, DataReloc);
 VEC_OF(DataInitRelocVec, DataInitReloc);
 VEC_OF(ExternRelocVec, ExternReloc);
 VEC_OF(CodeRelocVec, CodeReloc);
+VEC_OF(SecCodeRelocVec, SecCodeReloc);
+VEC_OF(HelperRelocVec, HelperReloc);
 VEC_OF(BankDescVec, BankDesc);
 VEC_OF(CodeSecVec, CodeSec);
 
@@ -55,6 +74,10 @@ static DataRelocVec relocs;
 static DataInitRelocVec data_init_relocs;
 static ExternRelocVec ext_relocs;
 static CodeRelocVec code_relocs;
+static SecCodeRelocVec sec_relocs;
+static HelperRelocVec helper_relocs;
+static u8 helper_forced[CB_MAX_HELPERS];
+static size_t helper_addrs[CB_MAX_HELPERS];
 static BankDescVec banks;
 static CodeSecVec secs;
 static u32 cur_sec_id = CB_NO_SEC;
@@ -88,6 +111,10 @@ void cb_reset(size_t base, Bool big_endian) {
     data_init_relocs.len = 0;
     ext_relocs.len = 0;
     code_relocs.len = 0;
+    sec_relocs.len = 0;
+    helper_relocs.len = 0;
+    memset(helper_forced, 0, sizeof(helper_forced));
+    memset(helper_addrs, 0, sizeof(helper_addrs));
     banks.len = 0;
     secs.len = 0;
     cur_sec_id = CB_NO_SEC;
@@ -287,6 +314,8 @@ CbCheckpoint cb_checkpoint(void) {
     cp.data_init_relocs_len = data_init_relocs.len;
     cp.ext_relocs_len = ext_relocs.len;
     cp.code_relocs_len = code_relocs.len;
+    cp.sec_relocs_len = sec_relocs.len;
+    cp.helper_relocs_len = helper_relocs.len;
     cp.secs_len = secs.len;
     cp.cur_sec_id = cur_sec_id;
     cp.cur_sec_start = cur_sec_start;
@@ -302,6 +331,8 @@ void cb_restore(CbCheckpoint cp) {
     data_init_relocs.len = cp.data_init_relocs_len;
     ext_relocs.len = cp.ext_relocs_len;
     code_relocs.len = cp.code_relocs_len;
+    sec_relocs.len = cp.sec_relocs_len;
+    helper_relocs.len = cp.helper_relocs_len;
     secs.len = cp.secs_len;
     cur_sec_id = cp.cur_sec_id;
     cur_sec_start = cp.cur_sec_start;
@@ -724,6 +755,118 @@ size_t cb_code_reloc_count(void) { return code_relocs.len; }
 void cb_get_code_reloc(size_t idx, size_t *patch_offset, u8 *target_hunk) {
     *patch_offset = cb_sec_pc(code_relocs.data[idx].sec_id) + code_relocs.data[idx].patch_offset;
     *target_hunk = code_relocs.data[idx].target_hunk;
+}
+
+void cb_add_sec_reloc(u8 width, size_t patch_offset, size_t target_addr) {
+    SecCodeReloc *r;
+    if (cur_sec_id == CB_NO_SEC)
+        return;
+    r = VEC_ADD(sec_relocs);
+    r->sec_id = cur_sec_id;
+    r->width = width;
+    r->split = false;
+    r->off1 = patch_offset - cur_sec_start;
+    r->off2 = 0;
+    r->target_sec_off = target_addr - cb_sec_addr(cur_sec_id);
+}
+
+void cb_add_sec_reloc_split(size_t lo_offset, size_t hi_offset, size_t target_addr) {
+    SecCodeReloc *r;
+    if (cur_sec_id == CB_NO_SEC)
+        return;
+    r = VEC_ADD(sec_relocs);
+    r->sec_id = cur_sec_id;
+    r->width = 2;
+    r->split = true;
+    r->off1 = lo_offset - cur_sec_start;
+    r->off2 = hi_offset - cur_sec_start;
+    r->target_sec_off = target_addr - cb_sec_addr(cur_sec_id);
+}
+
+size_t cb_sec_reloc_count(void) { return sec_relocs.len; }
+
+void cb_patch_sec_relocs(u32 sec_id) {
+    size_t i;
+    size_t base_pc = cb_sec_pc(sec_id);
+    size_t base_addr = cb_sec_addr(sec_id);
+    for (i = 0; i < sec_relocs.len; i++) {
+        SecCodeReloc *r = &sec_relocs.data[i];
+        size_t target_addr;
+        if (r->sec_id != sec_id)
+            continue;
+        target_addr = base_addr + r->target_sec_off;
+        if (r->split) {
+            cb_patch_locally8(base_pc + r->off1, (u8)(target_addr & 0xFFU));
+            cb_patch_locally8(base_pc + r->off2, (u8)((target_addr >> 8) & 0xFFU));
+        } else if (r->width == 2) {
+            if (target_big_endian)
+                cb_patch_locally_be16(base_pc + r->off1, (u16)(target_addr & 0xFFFFU));
+            else
+                cb_patch_locally16(base_pc + r->off1, (u16)(target_addr & 0xFFFFU));
+        } else if (r->width == 3) {
+            cb_patch_locally24(base_pc + r->off1, (u32)target_addr);
+        } else if (r->width == 4) {
+            if (target_big_endian)
+                cb_patch_locally_be32(base_pc + r->off1, (u32)target_addr);
+            else
+                cb_patch_locally32(base_pc + r->off1, (u32)target_addr);
+        }
+    }
+}
+
+void cb_add_helper_reloc(u16 helper_id, u16 entry_off, size_t call_pc, size_t call_addr) {
+    HelperReloc *r = VEC_ADD(helper_relocs);
+    r->sec_id = cur_sec_id;
+    if (cur_sec_id == CB_NO_SEC) {
+        r->call_pc = call_pc;
+        r->call_addr = call_addr;
+    } else {
+        r->call_pc = call_pc - cur_sec_start;
+        r->call_addr = call_addr - cb_sec_addr(cur_sec_id);
+    }
+    r->helper_id = helper_id;
+    r->entry_off = entry_off;
+}
+
+void cb_require_helper(u16 helper_id) {
+    if (helper_id < CB_MAX_HELPERS)
+        helper_forced[helper_id] = 1;
+}
+
+Bool cb_helper_needed(u16 helper_id) {
+    size_t i;
+    if (helper_id < CB_MAX_HELPERS && helper_forced[helper_id])
+        return true;
+    for (i = 0; i < helper_relocs.len; i++) {
+        if (helper_relocs.data[i].helper_id == helper_id)
+            return true;
+    }
+    return false;
+}
+
+void cb_set_helper_addr(u16 helper_id, size_t addr) {
+    if (helper_id < CB_MAX_HELPERS)
+        helper_addrs[helper_id] = addr;
+}
+
+size_t cb_helper_addr(u16 helper_id) {
+    return (helper_id < CB_MAX_HELPERS) ? helper_addrs[helper_id] : 0;
+}
+
+size_t cb_helper_reloc_count(void) { return helper_relocs.len; }
+
+void cb_get_helper_reloc(size_t idx, size_t *abs_pc, size_t *abs_addr, u16 *helper_id,
+                         u16 *entry_off) {
+    HelperReloc *r = &helper_relocs.data[idx];
+    if (r->sec_id == CB_NO_SEC) {
+        *abs_pc = r->call_pc;
+        *abs_addr = r->call_addr;
+    } else {
+        *abs_pc = cb_sec_pc(r->sec_id) + r->call_pc;
+        *abs_addr = cb_sec_addr(r->sec_id) + r->call_addr;
+    }
+    *helper_id = r->helper_id;
+    *entry_off = r->entry_off;
 }
 
 /* Banked code */

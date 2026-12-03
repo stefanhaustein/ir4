@@ -40,17 +40,18 @@ static u32 read32(size_t offset) {
     return (u32)d[0] | ((u32)d[1] << 8) | ((u32)d[2] << 16) | ((u32)d[3] << 24);
 }
 
-static void ensure_rv32_fp(void) {
-    size_t skip_pos;
+enum { HRV_FP = 0 };
+
+static void rv_emit_helpers(void) {
     size_t base_pc;
     size_t i;
-    if (rv_fp_addr != 0)
+    if (!cb_helper_needed(HRV_FP) || cb_helper_addr(HRV_FP) != 0)
         return;
 
-    skip_pos = cb_pc();
-    cb_emit32(0); /* JAL x0, skip */
+    cb_begin_sec(cb_cur_addr());
     base_pc = cb_pc();
     rv_fp_addr = cb_cur_addr();
+    cb_set_helper_addr(HRV_FP, rv_fp_addr);
     for (i = 0; i < sizeof(be_rv32_fp); i++) {
         cb_emit8(be_rv32_fp[i]);
     }
@@ -71,10 +72,12 @@ static void ensure_rv32_fp(void) {
         cb_patch_locally32(base_pc + hi_off, (hi_ins & 0x00000FFFUL) | hi);
         cb_patch_locally32(base_pc + lo_off, (lo_ins & 0x000FFFFFUL) | (lo << 20));
     }
-    cb_patch_locally32(skip_pos, ((((u32)((i32)cb_pc() - (i32)skip_pos) >> 20) & 1UL) << 31) |
-                          ((((u32)((i32)cb_pc() - (i32)skip_pos) >> 1) & 0x3FFUL) << 21) |
-                          ((((u32)((i32)cb_pc() - (i32)skip_pos) >> 11) & 1UL) << 20) |
-                          ((((u32)((i32)cb_pc() - (i32)skip_pos) >> 12) & 0xFFUL) << 12) | 0x6FUL);
+    cb_end_sec();
+}
+
+static void rv_call_fp_helper(u16 entry) {
+    cb_add_helper_reloc(HRV_FP, entry, cb_pc(), cb_cur_addr());
+    cb_emit32(0);
 }
 
 u32 enc_r(u32 f7, u32 rs2, u32 rs1, u32 f3, u32 rd, u32 op) {
@@ -254,7 +257,8 @@ const Backend be_rv32 = {"rv32",
                          NULL,
                          NULL,
                          false,
-                         4};
+                         4,
+                         rv_emit_helpers};
 
 /* --- Register-Stack Backend (reg_be_rv32) --- */
 static const u8 rvr_stk_regs[12] = {10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
@@ -653,8 +657,7 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
                         : (op == OP_FSUB) ? RT_FP_SUB
                         : (op == OP_FMUL) ? RT_FP_MUL
                                           : RT_FP_DIV;
-            ensure_rv32_fp();
-            cb_emit32(enc_j((i32)(rv_fp_addr + entry) - (i32)cb_cur_addr(), RV_RA));
+            rv_call_fp_helper(entry);
         }
         rvr_mov_reg(dst, RV_A0, TY_W);
     } else if (op >= OP_FEQ && op <= OP_FGT) {
@@ -665,8 +668,7 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
                                               : "__gtsf2";
             rv_emit_extern_call(fn);
         } else {
-            ensure_rv32_fp();
-            cb_emit32(enc_j((i32)(rv_fp_addr + RT_FP_CMP) - (i32)cb_cur_addr(), RV_RA));
+            rv_call_fp_helper(RT_FP_CMP);
         }
         if (op == OP_FEQ)
             cb_emit32(enc_i(1, RV_A0, 3, dst, 0x13UL));
@@ -681,16 +683,14 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         if (rv_obj_mode) {
             rv_emit_extern_call("__floatsisf");
         } else {
-            ensure_rv32_fp();
-            cb_emit32(enc_j((i32)(rv_fp_addr + RT_FP_ITOF) - (i32)cb_cur_addr(), RV_RA));
+            rv_call_fp_helper(RT_FP_ITOF);
         }
         rvr_mov_reg(dst, RV_A0, TY_W);
     } else if (op == OP_F2W) {
         if (rv_obj_mode) {
             rv_emit_extern_call("__fixsfsi");
         } else {
-            ensure_rv32_fp();
-            cb_emit32(enc_j((i32)(rv_fp_addr + RT_FP_FTOI) - (i32)cb_cur_addr(), RV_RA));
+            rv_call_fp_helper(RT_FP_FTOI);
         }
         rvr_mov_reg(dst, RV_A0, TY_W);
     }

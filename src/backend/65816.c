@@ -207,14 +207,33 @@ void be_65816_emit_zero_bss(void) {
 
 /* ---- Runtime math & memory helpers (emitted on demand, skipped by JML) ---- */
 
-static void ensure_mul16(void) {
-    size_t skip, done_br, loop_pc, skip_add;
-    if (m816_mul16_addr)
-        return;
-    cb_emit8(M816_JML);
-    skip = cb_pc();
-    cb_emit24(0);
+enum {
+    H816_MUL16 = 0,
+    H816_UDIVMOD16,
+    H816_SDIVMOD16,
+    H816_SHL16,
+    H816_SHR16,
+    H816_ASHR16,
+    H816_BCOPY,
+    H816_FP_FADD,
+    H816_FP_FSUB,
+    H816_FP_FMUL,
+    H816_FP_FDIV,
+    H816_FP_W2F,
+    H816_FP_F2W,
+    H816_FP_FCMP
+};
+
+static void m816_call_helper(u16 hid) {
+    cb_add_helper_reloc(hid, 0, cb_pc(), cb_cur_addr());
+    emit8_24(M816_JSL, 0);
+}
+
+static void emit_mul16_helper(void) {
+    size_t done_br, loop_pc, skip_add;
+    cb_begin_sec(cb_cur_addr());
     m816_mul16_addr = cb_cur_addr();
+    cb_set_helper_addr(H816_MUL16, m816_mul16_addr);
     /* DP_TMP0 * DP_TMP1 -> A (16-bit). Early-exits as soon as DP_TMP1 reaches 0. */
     cb_emit8_8(M816_STZ_DP, M816_DP_TMP2);
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP1);
@@ -235,17 +254,14 @@ static void ensure_mul16(void) {
     cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP2);
     cb_emit8(M816_RTL);
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_udivmod16(void) {
-    size_t skip, loop_pc, skip_sub, full16_patch;
-    if (m816_udivmod16_addr)
-        return;
-    cb_emit8(M816_JML);
-    skip = cb_pc();
-    cb_emit24(0);
+static void emit_udivmod16_helper(void) {
+    size_t loop_pc, skip_sub, full16_patch;
+    cb_begin_sec(cb_cur_addr());
     m816_udivmod16_addr = cb_cur_addr();
+    cb_set_helper_addr(H816_UDIVMOD16, m816_udivmod16_addr);
     /* DP_TMP0 (dividend) / DP_TMP1 (divisor) -> quotient in DP_TMP0 (and A), rem in DP_TMP2 */
     cb_emit8_8(M816_STZ_DP, M816_DP_TMP2);
     emit8_16(M816_LDY_IMM, 16);
@@ -273,18 +289,14 @@ static void ensure_udivmod16(void) {
     cb_emit8_8(M816_BNE, (u8)((i8)((i32)loop_pc - (i32)(cb_cur_addr() + 2))));
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
     cb_emit8(M816_RTL);
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_sdivmod16(void) {
-    size_t skip, b1, b2, b3, b4;
-    ensure_udivmod16();
-    if (m816_sdivmod16_addr)
-        return;
-    cb_emit8(M816_JML);
-    skip = cb_pc();
-    cb_emit24(0);
+static void emit_sdivmod16_helper(void) {
+    size_t b1, b2, b3, b4;
+    cb_begin_sec(cb_cur_addr());
     m816_sdivmod16_addr = cb_cur_addr();
+    cb_set_helper_addr(H816_SDIVMOD16, m816_sdivmod16_addr);
     /* DP_TMP0 = dividend, DP_TMP1 = divisor.
        DP_PTR0[0] = quot sign (bit 15), DP_PTR0[2] = rem sign (bit 15). */
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
@@ -328,20 +340,17 @@ static void ensure_sdivmod16(void) {
     cb_patch_locally8(b4 + 1, (u8)(cb_pc() - (b4 + 2)));
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
     cb_emit8(M816_RTL);
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_shift16(IrOp op) {
+static void emit_shift16_helper(IrOp op, u16 hid) {
     size_t *addr = (op == OP_LSHIFT) ? &m816_shl16_addr
                    : (op == OP_RSHIFT) ? &m816_shr16_addr
                                        : &m816_ashr16_addr;
-    size_t skip, done_br, loop_pc;
-    if (*addr)
-        return;
-    cb_emit8(M816_JML);
-    skip = cb_pc();
-    cb_emit24(0);
+    size_t done_br, loop_pc;
+    cb_begin_sec(cb_cur_addr());
     *addr = cb_cur_addr();
+    cb_set_helper_addr(hid, *addr);
     /* A = value, Y = count (masked & 15) */
     cb_emit8(M816_CPY_IMM);
     cb_emit16(0);
@@ -360,17 +369,14 @@ static void ensure_shift16(IrOp op) {
     cb_emit8_8(M816_BNE, (u8)((i8)((i32)loop_pc - (i32)(cb_cur_addr() + 2))));
     cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
     cb_emit8(M816_RTL);
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_bcopy(void) {
-    size_t skip, done_br, tail_br, odd_done, loop_pc;
-    if (m816_bcopy_addr)
-        return;
-    cb_emit8(M816_JML);
-    skip = cb_pc();
-    cb_emit24(0);
+static void emit_bcopy_helper(void) {
+    size_t done_br, tail_br, odd_done, loop_pc;
+    cb_begin_sec(cb_cur_addr());
     m816_bcopy_addr = cb_cur_addr();
+    cb_set_helper_addr(H816_BCOPY, m816_bcopy_addr);
     /* DP_PTR0 = src (24-bit), DP_PTR1 = dst (24-bit), DP_TMP0 = count (16-bit) */
     cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
     done_br = cb_pc();
@@ -399,7 +405,7 @@ static void ensure_bcopy(void) {
     cb_patch_locally8(odd_done + 1, (u8)(cb_pc() - (odd_done + 2)));
     cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
     cb_emit8(M816_RTL);
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_end_sec();
 }
 
 /* ---- Software IEEE-754 single-precision float runtime (32-bit in DP_TMP0/1) ----
@@ -1022,18 +1028,43 @@ static void emit_fp_fmul_fdiv(void) {
     }
 }
 
-static void ensure_fp(void) {
-    size_t skip;
-    if (m816_fp_fadd_addr)
-        return;
-
-    cb_emit8(M816_JML);
-    skip = cb_pc();
-    cb_emit24(0);
+static void emit_fp_helpers(void) {
+    cb_begin_sec(cb_cur_addr());
     emit_fp_conv_cmp();
     emit_fp_fadd_fsub();
     emit_fp_fmul_fdiv();
-    cb_patch_locally24(skip, (u32)cb_cur_addr());
+    cb_set_helper_addr(H816_FP_FADD, m816_fp_fadd_addr);
+    cb_set_helper_addr(H816_FP_FSUB, m816_fp_fsub_addr);
+    cb_set_helper_addr(H816_FP_FMUL, m816_fp_fmul_addr);
+    cb_set_helper_addr(H816_FP_FDIV, m816_fp_fdiv_addr);
+    cb_set_helper_addr(H816_FP_W2F, m816_fp_w2f_addr);
+    cb_set_helper_addr(H816_FP_F2W, m816_fp_f2w_addr);
+    cb_set_helper_addr(H816_FP_FCMP, m816_fp_fcmp_addr);
+    cb_end_sec();
+}
+
+static void m816_emit_helpers(void) {
+    if (cb_helper_needed(H816_MUL16) && cb_helper_addr(H816_MUL16) == 0)
+        emit_mul16_helper();
+    if ((cb_helper_needed(H816_UDIVMOD16) || cb_helper_needed(H816_SDIVMOD16)) &&
+        cb_helper_addr(H816_UDIVMOD16) == 0)
+        emit_udivmod16_helper();
+    if (cb_helper_needed(H816_SDIVMOD16) && cb_helper_addr(H816_SDIVMOD16) == 0)
+        emit_sdivmod16_helper();
+    if (cb_helper_needed(H816_SHL16) && cb_helper_addr(H816_SHL16) == 0)
+        emit_shift16_helper(OP_LSHIFT, H816_SHL16);
+    if (cb_helper_needed(H816_SHR16) && cb_helper_addr(H816_SHR16) == 0)
+        emit_shift16_helper(OP_RSHIFT, H816_SHR16);
+    if (cb_helper_needed(H816_ASHR16) && cb_helper_addr(H816_ASHR16) == 0)
+        emit_shift16_helper(OP_ARSHIFT, H816_ASHR16);
+    if (cb_helper_needed(H816_BCOPY) && cb_helper_addr(H816_BCOPY) == 0)
+        emit_bcopy_helper();
+    if ((cb_helper_needed(H816_FP_FADD) || cb_helper_needed(H816_FP_FSUB) ||
+         cb_helper_needed(H816_FP_FMUL) || cb_helper_needed(H816_FP_FDIV) ||
+         cb_helper_needed(H816_FP_W2F) || cb_helper_needed(H816_FP_F2W) ||
+         cb_helper_needed(H816_FP_FCMP)) &&
+        cb_helper_addr(H816_FP_FADD) == 0)
+        emit_fp_helpers();
 }
 
 
@@ -1738,42 +1769,35 @@ static void reg816_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         break;
     }
     case OP_MUL:
-        ensure_mul16();
         cb_emit8_8(M816_LDA_DP, lhs);
         cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
         cb_emit8_8(M816_LDA_DP, rhs);
         cb_emit8_8(M816_STA_DP, M816_DP_TMP1);
-        emit8_24(M816_JSL, (u32)m816_mul16_addr);
+        m816_call_helper(H816_MUL16);
         cb_emit8_8(M816_STA_DP, dst);
         break;
     case OP_DIV:
     case OP_MOD:
     case OP_UDIV:
     case OP_UMOD:
-        if (op == OP_DIV || op == OP_MOD)
-            ensure_sdivmod16();
-        else
-            ensure_udivmod16();
         cb_emit8_8(M816_LDA_DP, lhs);
         cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
         cb_emit8_8(M816_LDA_DP, rhs);
         cb_emit8_8(M816_STA_DP, M816_DP_TMP1);
-        emit8_24(M816_JSL,
-                 (u32)((op == OP_DIV || op == OP_MOD) ? m816_sdivmod16_addr : m816_udivmod16_addr));
+        m816_call_helper((op == OP_DIV || op == OP_MOD) ? H816_SDIVMOD16 : H816_UDIVMOD16);
         cb_emit8_8(M816_LDA_DP, (op == OP_MOD || op == OP_UMOD) ? M816_DP_TMP2 : M816_DP_TMP0);
         cb_emit8_8(M816_STA_DP, dst);
         break;
     case OP_LSHIFT:
     case OP_RSHIFT:
     case OP_ARSHIFT:
-        ensure_shift16(op);
         cb_emit8_8(M816_LDA_DP, rhs);
         emit8_16(M816_AND_IMM, 31);
         cb_emit8(M816_TAY);
         cb_emit8_8(M816_LDA_DP, lhs);
-        emit8_24(M816_JSL, (u32)((op == OP_LSHIFT)   ? m816_shl16_addr
-                                 : (op == OP_RSHIFT) ? m816_shr16_addr
-                                                     : m816_ashr16_addr));
+        m816_call_helper((u16)((op == OP_LSHIFT)   ? H816_SHL16
+                               : (op == OP_RSHIFT) ? H816_SHR16
+                                                   : H816_ASHR16));
         cb_emit8_8(M816_STA_DP, dst);
         break;
     case OP_EQ:
@@ -2108,21 +2132,20 @@ static void reg816_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit8_8(M816_STA_DP, (u8)(dst + 2));
         return;
     }
-    ensure_fp();
     reg816_mov_reg(M816_DP_TMP0, lhs, TY_F);
     if (op != OP_W2F && op != OP_F2W)
         reg816_mov_reg(M816_DP_TMP1, rhs, TY_F);
 
     if (op == OP_W2F) {
-        emit8_24(M816_JSL, (u32)m816_fp_w2f_addr);
+        m816_call_helper(H816_FP_W2F);
         reg816_mov_reg(dst, M816_DP_TMP0, TY_F);
     } else if (op == OP_F2W) {
-        emit8_24(M816_JSL, (u32)m816_fp_f2w_addr);
+        m816_call_helper(H816_FP_F2W);
         cb_emit8_8(M816_STA_DP, dst);
     } else if (op == OP_FEQ || op == OP_FNE || op == OP_FLT || op == OP_FGT) {
         size_t t_br;
         u8 br_op;
-        emit8_24(M816_JSL, (u32)m816_fp_fcmp_addr);
+        m816_call_helper(H816_FP_FCMP);
         if (op == OP_FEQ) {
             cb_emit8(M816_CMP_IMM);
             cb_emit16(0);
@@ -2144,11 +2167,11 @@ static void reg816_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit8_8(br_op, 0);
         reg816_emit_bool_from_branch(dst, t_br);
     } else {
-        size_t fn = (op == OP_FADD)   ? m816_fp_fadd_addr
-                    : (op == OP_FSUB) ? m816_fp_fsub_addr
-                    : (op == OP_FMUL) ? m816_fp_fmul_addr
-                                      : m816_fp_fdiv_addr;
-        emit8_24(M816_JSL, (u32)fn);
+        u16 hid = (op == OP_FADD)   ? H816_FP_FADD
+                  : (op == OP_FSUB) ? H816_FP_FSUB
+                  : (op == OP_FMUL) ? H816_FP_FMUL
+                                    : H816_FP_FDIV;
+        m816_call_helper(hid);
         reg816_mov_reg(dst, M816_DP_TMP0, TY_F);
     }
 }
@@ -2422,12 +2445,11 @@ static int reg816_store_local_mem(IrOp op, u8 src, i32 frame_off) {
 }
 
 static void reg816_emit_bcopy(u8 dst, u8 src, u8 len) {
-    ensure_bcopy();
     reg816_mov_reg(M816_DP_PTR1, dst, TY_A);
     reg816_mov_reg(M816_DP_PTR0, src, TY_A);
     cb_emit8_8(M816_LDA_DP, len);
     cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
-    emit8_24(M816_JSL, (u32)m816_bcopy_addr);
+    m816_call_helper(H816_BCOPY);
 }
 
 static size_t reg816_br_fwd(BranchCond cond, u8 reg) {
@@ -2620,7 +2642,9 @@ static size_t reg816_emit_jtab(u8 reg, size_t count) {
     tbl_addr = cb_cur_addr();
     tbl_off = cb_pc();
     cb_patch_locally16(lda_lo, (u16)(tbl_addr & 0xFFFF));
+    cb_add_sec_reloc(2, lda_lo, tbl_addr);
     cb_patch_locally16(lda_bk, (u16)((tbl_addr + 2) & 0xFFFF));
+    cb_add_sec_reloc(2, lda_bk, tbl_addr + 2);
     for (i = 0; i < count; i++)
         cb_emit24(0);
     jp.key_pc = def_patch;
@@ -2638,6 +2662,7 @@ static void reg816_patch_jtab(size_t patch_offset, size_t idx, size_t count, siz
         for (k = 0; k < m816_jtab_list.len; k++) {
             if (m816_jtab_list.data[k].key_pc == patch_offset) {
                 cb_patch_locally24(m816_jtab_list.data[k].val_off + idx * 3, (u32)target_addr);
+                cb_add_sec_reloc(3, m816_jtab_list.data[k].val_off + idx * 3, target_addr);
                 return;
             }
         }
@@ -2798,7 +2823,8 @@ const Backend be_65816 = {"65816",
                          0,
                          0,
                          false,
-                         1};
+                         1,
+                         m816_emit_helpers};
 
 const RegBackend reg_be_65816 = {
     4,

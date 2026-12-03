@@ -44,7 +44,6 @@ void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr) {
     m6502_kernal_call_addr = kernal_call_addr;
 }
 
-static void ensure_6502_vm(void);
 static void m6502_bc_local_op(LocalOp op, int slot, StackType type);
 static void m6502_pop2(void);
 static void m6502_push2(void);
@@ -113,19 +112,6 @@ static void patch_br8_here(size_t br_pc) {
 
 static void emit_br_back8(u8 op, size_t target_addr) {
     cb_emit8_8(op, (u8)((i8)((i32)target_addr - (i32)(cb_cur_addr() + 2))));
-}
-
-static size_t begin_rt_helper(u16 *addr_out) {
-    size_t skip;
-    cb_emit8(M6502_JMP);
-    skip = cb_pc();
-    cb_emit16(0x0000);
-    *addr_out = (u16)cb_cur_addr();
-    return skip;
-}
-
-static void end_rt_helper(size_t skip) {
-    cb_patch_locally16(skip, (u16)cb_cur_addr());
 }
 
 static u16 slot_bytes(StackType type) {
@@ -206,13 +192,26 @@ static void emit_bfp_leave(void) {
     emit_sta_bfp(0);
 }
 
-static void ensure_icall(void) {
-    size_t skip;
-    if (icall_addr != 0)
-        return;
-    skip = begin_rt_helper(&icall_addr);
+enum {
+    H6502_VM = 0,
+    H6502_MUL16,
+    H6502_UDIVMOD16,
+    H6502_SDIVMOD16,
+    H6502_ICALL,
+    H6502_WOZFP
+};
+
+static void m6502_call_helper(u16 hid, u16 entry_off) {
+    cb_add_helper_reloc(hid, entry_off, cb_pc(), cb_cur_addr());
+    cb_emit8_16(M6502_JSR, 0);
+}
+
+static void emit_icall_helper(void) {
+    cb_begin_sec(cb_cur_addr());
+    icall_addr = cb_cur_addr();
+    cb_set_helper_addr(H6502_ICALL, icall_addr);
     cb_emit8_16(M6502_JMP_IND, (u16)zp_scratch);
-    end_rt_helper(skip);
+    cb_end_sec();
 }
 
 size_t be_6502_stack_data_off(void) {
@@ -309,8 +308,7 @@ static void m6502_fn_begin(const char *name, int param_cnt, const LocalVar *loca
     m6502_static_base = 0;
 
     if (m6502_compact) {
-        ensure_6502_vm();
-        cb_emit8_16(M6502_JSR, vm_enter_addr);
+        m6502_call_helper(H6502_VM, 0);
         if (m6502_static_frame) {
             if (m6502_frame_bytes > 0)
                 m6502_static_base = cb_alloc_data(m6502_frame_bytes, 1);
@@ -998,14 +996,11 @@ static void emit_neg_zp(u8 zp) {
     cb_emit8_8(M6502_STA_ZP, (u8)(zp + 1));
 }
 
-static void ensure_mul16(void) {
-    u16 skip_patch, loop_pc, bcc_patch, bne_patch;
-    if (mul16_addr)
-        return;
-    cb_emit8(M6502_JMP);
-    skip_patch = cb_pc();
-    cb_emit16(0x0000);
+static void emit_mul16_helper(void) {
+    u16 loop_pc, bcc_patch, bne_patch;
+    cb_begin_sec(cb_cur_addr());
     mul16_addr = cb_cur_addr();
+    cb_set_helper_addr(H6502_MUL16, mul16_addr);
 
     /* prod (zp0/zp1) = 0, Y = 16 (or 8 if multiplier high byte is 0) */
     cb_emit8_8(M6502_LDA_IMM, 0x00);
@@ -1048,18 +1043,14 @@ static void ensure_mul16(void) {
     cb_emit8(M6502_INX);
     cb_emit8(M6502_INX);
     cb_emit8(M6502_RTS);
-
-    cb_patch_locally16(skip_patch, cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_udivmod16(void) {
-    u16 skip_patch, loop_pc, bcc_patch, bne_patch;
-    if (udivmod16_addr)
-        return;
-    cb_emit8(M6502_JMP);
-    skip_patch = cb_pc();
-    cb_emit16(0x0000);
+static void emit_udivmod16_helper(void) {
+    u16 loop_pc, bcc_patch, bne_patch;
+    cb_begin_sec(cb_cur_addr());
     udivmod16_addr = cb_cur_addr();
+    cb_set_helper_addr(H6502_UDIVMOD16, udivmod16_addr);
 
     /* rem (zp0/zp1) = 0, Y = 16; quotient in stack+2/3,X */
     cb_emit8_8(M6502_LDA_IMM, 0x00);
@@ -1104,19 +1095,14 @@ static void ensure_udivmod16(void) {
     cb_emit8(M6502_DEY);
     cb_emit8_8(M6502_BNE, (u8)(loop_pc - (cb_pc() + 2)));
     cb_emit8(M6502_RTS);
-
-    cb_patch_locally16(skip_patch, cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_sdivmod16(void) {
-    u16 skip_patch, p1, p2, p3, p4;
-    if (sdivmod16_addr)
-        return;
-    ensure_udivmod16();
-    cb_emit8(M6502_JMP);
-    skip_patch = cb_pc();
-    cb_emit16(0x0000);
+static void emit_sdivmod16_helper(void) {
+    u16 p1, p2, p3, p4;
+    cb_begin_sec(cb_cur_addr());
     sdivmod16_addr = cb_cur_addr();
+    cb_set_helper_addr(H6502_SDIVMOD16, sdivmod16_addr);
 
     /* Save dividend sign (zp3) and quotient sign (HW stack) */
     m6502_lda_stk(3);
@@ -1161,20 +1147,14 @@ static void ensure_sdivmod16(void) {
     cb_patch_locally8(p4, (u8)(cb_pc() - (p4 + 1)));
 
     cb_emit8(M6502_RTS);
-    cb_patch_locally16(skip_patch, cb_cur_addr());
+    cb_end_sec();
 }
 
-static void ensure_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *relocs,
-                           u16 reloc_cnt) {
-    u16 jmp_skip;
+static void emit_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *relocs,
+                         u16 reloc_cnt) {
     u16 base_pc;
     u16 i;
-    if (*addr != 0)
-        return;
 
-    cb_emit8(M6502_JMP);
-    jmp_skip = cb_pc();
-    cb_emit16(0x0000); /* JMP skip */
     base_pc = cb_pc();
     *addr = cb_cur_addr();
     for (i = 0; i < code_len; i++) {
@@ -1185,12 +1165,14 @@ static void ensure_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *r
         u16 orig = (u16)code[r] | ((u16)code[r + 1] << 8);
         cb_patch_locally16((u16)(base_pc + r), (u16)(orig + *addr));
     }
-    cb_patch_locally16(jmp_skip, cb_cur_addr());
 }
 
-static void ensure_wozfp(void) {
-    ensure_rt_blob(&wozfp_addr, be_6502_wozfp, (u16)sizeof(be_6502_wozfp), be_6502_wozfp_relocs,
-                   (u16)BE_6502_WOZFP_RELOC_CNT);
+static void emit_wozfp_helper(void) {
+    cb_begin_sec(cb_cur_addr());
+    emit_rt_blob(&wozfp_addr, be_6502_wozfp, (u16)sizeof(be_6502_wozfp), be_6502_wozfp_relocs,
+                 (u16)BE_6502_WOZFP_RELOC_CNT);
+    cb_set_helper_addr(H6502_WOZFP, wozfp_addr);
+    cb_end_sec();
 }
 
 static void wozfp_pop_to(u8 zp_base) {
@@ -1215,7 +1197,7 @@ static void wozfp_push_from(u8 zp_base) {
 
 static void wozfp_call_keep_x(u16 entry_off) {
     cb_emit8_8(M6502_STX_ZP, zp_scratch);
-    cb_emit8_16(M6502_JSR, (u16)(wozfp_addr + entry_off));
+    m6502_call_helper(H6502_WOZFP, entry_off);
     cb_emit8_8(M6502_LDX_ZP, zp_scratch); /* LDX zp_scratch (preserves A) */
 }
 
@@ -1780,18 +1762,15 @@ static void m6502_op(IrOp op) {
         /* Zero-cost no-op on 6502 */
         break;
     case OP_MUL:
-        ensure_mul16();
-        cb_emit8_16(M6502_JSR, mul16_addr);
+        m6502_call_helper(H6502_MUL16, 0);
         break;
     case OP_UDIV:
-        ensure_udivmod16();
-        cb_emit8_16(M6502_JSR, udivmod16_addr);
+        m6502_call_helper(H6502_UDIVMOD16, 0);
         cb_emit8(M6502_INX);
         cb_emit8(M6502_INX);
         break;
     case OP_UMOD:
-        ensure_udivmod16();
-        cb_emit8_16(M6502_JSR, udivmod16_addr);
+        m6502_call_helper(H6502_UDIVMOD16, 0);
         cb_emit8(M6502_INX);
         cb_emit8(M6502_INX);
         cb_emit8_8(M6502_LDA_ZP, zp_scratch);
@@ -1800,14 +1779,12 @@ static void m6502_op(IrOp op) {
         m6502_sta_stk(1);
         break;
     case OP_DIV:
-        ensure_sdivmod16();
-        cb_emit8_16(M6502_JSR, sdivmod16_addr);
+        m6502_call_helper(H6502_SDIVMOD16, 0);
         cb_emit8(M6502_INX);
         cb_emit8(M6502_INX);
         break;
     case OP_MOD:
-        ensure_sdivmod16();
-        cb_emit8_16(M6502_JSR, sdivmod16_addr);
+        m6502_call_helper(H6502_SDIVMOD16, 0);
         cb_emit8(M6502_INX);
         cb_emit8(M6502_INX);
         cb_emit8_8(M6502_LDA_ZP, zp_scratch);
@@ -1818,11 +1795,9 @@ static void m6502_op(IrOp op) {
     case OP_UDIVMOD:
     case OP_DIVMOD:
         if (op == OP_UDIVMOD) {
-            ensure_udivmod16();
-            cb_emit8_16(M6502_JSR, udivmod16_addr);
+            m6502_call_helper(H6502_UDIVMOD16, 0);
         } else {
-            ensure_sdivmod16();
-            cb_emit8_16(M6502_JSR, sdivmod16_addr);
+            m6502_call_helper(H6502_SDIVMOD16, 0);
         }
         m6502_lda_stk(2);
         m6502_sta_stk(0);
@@ -1841,7 +1816,6 @@ static void m6502_op(IrOp op) {
                     : (op == OP_FSUB) ? RT_FP_SUB
                     : (op == OP_FMUL) ? RT_FP_MUL
                                       : RT_FP_DIV;
-        ensure_wozfp();
         wozfp_pop_to(WOZFP_ZP_X1); /* rhs -> X1/M1 */
         wozfp_pop_to(WOZFP_ZP_X2); /* lhs -> X2/M2 */
         wozfp_call_keep_x(entry);
@@ -1849,7 +1823,6 @@ static void m6502_op(IrOp op) {
         break;
     }
     case OP_FNEG:
-        ensure_wozfp();
         wozfp_pop_to(WOZFP_ZP_X1);
         wozfp_call_keep_x(RT_FP_NEG);
         wozfp_push_from(WOZFP_ZP_X1);
@@ -1861,7 +1834,6 @@ static void m6502_op(IrOp op) {
         static const u8 fp_cmp_imm[4] = {0x00, 0x00, 0xFF, 0x01};
         static const u8 fp_cmp_br[4] = {M6502_BEQ, M6502_BNE, M6502_BEQ, M6502_BEQ};
         int fi = (int)(op - OP_FEQ);
-        ensure_wozfp();
         wozfp_pop_to(WOZFP_ZP_X1); /* rhs -> X1/M1 */
         wozfp_pop_to(WOZFP_ZP_X2); /* lhs -> X2/M2 */
         wozfp_call_keep_x(RT_FP_CMP);
@@ -1876,7 +1848,6 @@ static void m6502_op(IrOp op) {
         m6502_mem_imm(op, 0);
         break;
     case OP_W2F:
-        ensure_wozfp();
         /* Pop 16-bit signed (lo, hi) -> M1+1 (lo), M1 (hi) */
         m6502_lda_stk(0);
         cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 1));
@@ -1890,7 +1861,6 @@ static void m6502_op(IrOp op) {
     case OP_F2W: {
         u16 skip_neg1;
         u16 skip_neg2;
-        ensure_wozfp();
         wozfp_pop_to(WOZFP_ZP_X1);
         /* Truncate toward zero: if M1 < 0, negate before FIX and negate result */
         cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
@@ -2012,7 +1982,9 @@ static size_t m6502_emit_jtab(size_t count) {
     cb_emit8_16(0x6C, (u16)zp_scratch); /* JMP (zp_scratch) */
     tbl_addr = cb_cur_addr();
     cb_patch_locally16(lo_pc, tbl_addr);
+    cb_add_sec_reloc(2, lo_pc, tbl_addr);
     cb_patch_locally16(hi_pc, (u16)(tbl_addr + count));
+    cb_add_sec_reloc(2, hi_pc, tbl_addr + count);
     tbl_off = cb_pc();
     for (k = 0; k < count * 2; k++)
         cb_emit8(0);
@@ -2026,6 +1998,7 @@ static void m6502_patch_jtab(size_t patch_offset, size_t idx, size_t count, size
     }
     cb_patch_locally8(patch_offset + idx, (u8)(target_addr & 0xFF));
     cb_patch_locally8(patch_offset + count + idx, (u8)(target_addr >> 8));
+    cb_add_sec_reloc_split(patch_offset + idx, patch_offset + count + idx, target_addr);
 }
 
 static void m6502_patch_fwd(size_t patch_offset) {
@@ -2239,21 +2212,20 @@ static void m6502_icall(void) {
     m6502_lda_stk(1);
     cb_emit8_8(M6502_STA_ZP, (u8)(zp_scratch + 1));
     m6502_pop2();
-    ensure_icall();
-    cb_emit8_16(M6502_JSR, icall_addr);
+    m6502_call_helper(H6502_ICALL, 0);
 }
 
 void be_6502_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp) {
     if (need_mul)
-        ensure_mul16();
+        cb_require_helper(H6502_MUL16);
     if (need_div) {
-        ensure_udivmod16();
-        ensure_sdivmod16();
+        cb_require_helper(H6502_UDIVMOD16);
+        cb_require_helper(H6502_SDIVMOD16);
     }
     if (need_icall)
-        ensure_icall();
+        cb_require_helper(H6502_ICALL);
     if (need_fp)
-        ensure_wozfp();
+        cb_require_helper(H6502_WOZFP);
 }
 
 static void m6502_bc_local_op(LocalOp op, int slot, StackType type) {
@@ -2302,12 +2274,11 @@ static void emit_vm_save_ip(u8 ip_lo, u8 ip_hi) {
     cb_emit8(M6502_PHA);
 }
 
-static void ensure_6502_vm(void) {
+static void emit_6502_vm_helper(void) {
     u8 ip_lo = zp_scratch;
     u8 ip_hi = (u8)(zp_scratch + 1);
     u8 tmp_lo = (u8)(zp_scratch + 2);
     u8 tmp_hi = (u8)(zp_scratch + 3);
-    u16 skip_vm;
     u16 vm_next_addr;
     u16 vm_restore_ip_addr;
     u16 vm_call_tmp_addr;
@@ -2317,21 +2288,17 @@ static void ensure_6502_vm(void) {
 
     int saved_compact;
 
-    if (vm_enter_addr != 0)
-        return;
-
     saved_compact = m6502_compact;
     m6502_compact = 0;
     ensure_data_alloc();
     for (i = 0; i <= BC_UDIVMOD; i++)
         handlers[i] = 0;
 
-    cb_emit8(M6502_JMP);
-    skip_vm = cb_pc();
-    cb_emit16(0x0000);
+    cb_begin_sec(cb_cur_addr());
 
     /* vm_enter: pop return addr (fn+2), increment by 1 to point at bytecode */
     vm_enter_addr = cb_cur_addr();
+    cb_set_helper_addr(H6502_VM, vm_enter_addr);
     cb_emit8(M6502_PLA);
     cb_emit8_8(M6502_STA_ZP, ip_lo);
     cb_emit8(M6502_PLA);
@@ -2797,8 +2764,24 @@ static void ensure_6502_vm(void) {
     for (i = 0; i <= BC_UDIVMOD; i++) {
         cb_patch_locally16((u16)(vm_tbl_pc + i * 2), handlers[i] ? handlers[i] : handlers[BC_RET]);
     }
-    cb_patch_locally16(skip_vm, cb_cur_addr());
+    cb_end_sec();
     m6502_compact = saved_compact;
+}
+
+static void m6502_emit_helpers(void) {
+    if (cb_helper_needed(H6502_VM) && cb_helper_addr(H6502_VM) == 0)
+        emit_6502_vm_helper();
+    if (cb_helper_needed(H6502_MUL16) && cb_helper_addr(H6502_MUL16) == 0)
+        emit_mul16_helper();
+    if ((cb_helper_needed(H6502_UDIVMOD16) || cb_helper_needed(H6502_SDIVMOD16)) &&
+        cb_helper_addr(H6502_UDIVMOD16) == 0)
+        emit_udivmod16_helper();
+    if (cb_helper_needed(H6502_SDIVMOD16) && cb_helper_addr(H6502_SDIVMOD16) == 0)
+        emit_sdivmod16_helper();
+    if (cb_helper_needed(H6502_ICALL) && cb_helper_addr(H6502_ICALL) == 0)
+        emit_icall_helper();
+    if (cb_helper_needed(H6502_WOZFP) && cb_helper_addr(H6502_WOZFP) == 0)
+        emit_wozfp_helper();
 }
 
 void be_6502_emit_zero_bss(u8 zp_lo, u8 zp_hi) {
@@ -2886,4 +2869,5 @@ const Backend be_6502 = {"6502",
                          be_6502_stack_data_off,
                          be_6502_peep_fence,
                          false,
-                         1};
+                         1,
+                         m6502_emit_helpers};

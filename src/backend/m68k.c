@@ -137,19 +137,22 @@ static void m68_jsr_abs(u32 abs_addr) {
 
 /* --- Runtime helpers for 32-bit mul & divmod (plain 68000 lacks MULS.L/DIVS.L) --- */
 
-static void ensure_m68k_rt(void) {
-    size_t skip_pos;
-    size_t udiv_loop, udiv_skip, udiv_done;
-    size_t sdiv_a_pos, sdiv_b_pos, sdiv_q_pos, sdiv_r_pos;
-    if (m68k_mul32_addr != 0)
-        return;
+enum {
+    HM68_MUL32 = 0,
+    HM68_UDIVMOD32,
+    HM68_SDIVMOD32,
+    HM68_FP
+};
 
-    skip_pos = cb_pc();
-    cb_emit_be16(0x6000U); /* BRA.W skip */
-    cb_emit_be16(0);
+static void m68_call_helper(u16 hid, u16 entry) {
+    cb_add_helper_reloc(hid, entry, cb_pc(), cb_cur_addr());
+    m68_jsr_abs(0);
+}
 
-    /* __m68k_mul32: stack [ret, b, a] -> replaces a with (a*b) */
+static void m68_emit_mul32(void) {
+    cb_begin_sec(cb_cur_addr());
     m68k_mul32_addr = m68k_load_base + cb_cur_addr();
+    cb_set_helper_addr(HM68_MUL32, cb_cur_addr());
     cb_emit_be16(0x48E7U); cb_emit_be16(0xF000U); /* MOVEM.L D0-D3, -(SP) */
     m68_load_disp(M68K_D0, M68K_SP, 24);           /* D0 = a */
     m68_load_disp(M68K_D1, M68K_SP, 20);           /* D1 = b */
@@ -167,9 +170,15 @@ static void ensure_m68k_rt(void) {
     m68_store_disp(M68K_D2, M68K_SP, 24);
     cb_emit_be16(0x4CDFU); cb_emit_be16(0x000FU); /* MOVEM.L (SP)+, D0-D3 */
     m68_rts();
+    cb_end_sec();
+}
 
+static void m68_emit_udivmod32(void) {
+    size_t udiv_loop, udiv_skip, udiv_done;
+    cb_begin_sec(cb_cur_addr());
     /* __m68k_udivmod32: stack [ret, b, a] -> a_slot=quot, b_slot=rem */
     m68k_udivmod32_addr = m68k_load_base + cb_cur_addr();
+    cb_set_helper_addr(HM68_UDIVMOD32, cb_cur_addr());
     cb_emit_be16(0x48E7U); cb_emit_be16(0xF000U); /* MOVEM.L D0-D3, -(SP) */
     m68_load_disp(M68K_D0, M68K_SP, 24);           /* D0 = dividend */
     m68_load_disp(M68K_D1, M68K_SP, 20);           /* D1 = divisor */
@@ -194,9 +203,15 @@ static void ensure_m68k_rt(void) {
     m68_store_disp(M68K_D2, M68K_SP, 20);          /* rem */
     cb_emit_be16(0x4CDFU); cb_emit_be16(0x000FU); /* MOVEM.L (SP)+, D0-D3 */
     m68_rts();
+    cb_end_sec();
+}
 
+static void m68_emit_sdivmod32(void) {
+    size_t sdiv_a_pos, sdiv_b_pos, sdiv_q_pos, sdiv_r_pos;
+    cb_begin_sec(cb_cur_addr());
     /* __m68k_sdivmod32: stack [ret, b, a] -> a_slot=quot, b_slot=rem */
     m68k_sdivmod32_addr = m68k_load_base + cb_cur_addr();
+    cb_set_helper_addr(HM68_SDIVMOD32, cb_cur_addr());
     cb_emit_be16(0x48E7U); cb_emit_be16(0xF000U); /* MOVEM.L D0-D3, -(SP) */
     m68_load_disp(M68K_D0, M68K_SP, 24);           /* D0 = a */
     m68_load_disp(M68K_D1, M68K_SP, 20);           /* D1 = b */
@@ -232,13 +247,13 @@ static void ensure_m68k_rt(void) {
     m68_store_disp(M68K_D1, M68K_SP, 20);
     cb_emit_be16(0x4CDFU); cb_emit_be16(0x000FU); /* MOVEM.L (SP)+, D0-D3 */
     m68_rts();
-
-    cb_patch_locally_be16(skip_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(skip_pos + 2)));
+    cb_end_sec();
 }
 
 /* --- Backend interface --- */
 
 static size_t m68_cur_addr(void) { return cb_cur_addr(); }
+static void m68_emit_helpers(void);
 
 static void m68_call(size_t target_addr) { m68_jsr_abs((u32)(m68k_load_base + target_addr)); }
 
@@ -251,7 +266,7 @@ static void m68_patch_fwd(size_t patch_offset) {
 
 static void m68_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
     (void)count;
-    cb_patch_locally_be32(patch_offset + idx * 4, (u32)(m68k_load_base + target_addr));
+    cb_patch_locally_be32(patch_offset + idx * 4, (u32)((i32)target_addr - (i32)patch_offset));
 }
 
 static void m68_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
@@ -305,7 +320,8 @@ const Backend be_m68k = {"m68k",
                          NULL,
                          NULL,
                          true,
-                         2};
+                         2,
+                         m68_emit_helpers};
 
 /* --- Register-Stack Backend (reg_be_m68k) --- */
 
@@ -593,19 +609,17 @@ static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         }
         break;
     case OP_MUL:
-        ensure_m68k_rt();
         m68_push_reg(lhs);
         m68_push_reg(rhs);
-        m68_jsr_abs((u32)m68k_mul32_addr);
+        m68_call_helper(HM68_MUL32, 0);
         m68_adda_imm32(M68K_SP, 4);
         m68_pop_reg(dst);
         break;
     case OP_DIV:
     case OP_MOD:
-        ensure_m68k_rt();
         m68_push_reg(lhs);
         m68_push_reg(rhs);
-        m68_jsr_abs((u32)m68k_sdivmod32_addr);
+        m68_call_helper(HM68_SDIVMOD32, 0);
         if (op == OP_DIV) {
             m68_adda_imm32(M68K_SP, 4);
             m68_pop_reg(dst);
@@ -616,10 +630,9 @@ static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         break;
     case OP_UDIV:
     case OP_UMOD:
-        ensure_m68k_rt();
         m68_push_reg(lhs);
         m68_push_reg(rhs);
-        m68_jsr_abs((u32)m68k_udivmod32_addr);
+        m68_call_helper(HM68_UDIVMOD32, 0);
         if (op == OP_UDIV) {
             m68_adda_imm32(M68K_SP, 4);
             m68_pop_reg(dst);
@@ -723,17 +736,12 @@ static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
     }
 }
 
-static void ensure_m68k_fp(void) {
-    size_t skip_pos, base_pc, i;
-    if (m68k_fp_addr != 0)
-        return;
-
-    skip_pos = cb_pc();
-    cb_emit_be16(0x6000U); /* BRA.W skip */
-    cb_emit_be16(0);
-
+static void m68_emit_fp_helper(void) {
+    size_t base_pc, i;
+    cb_begin_sec(cb_cur_addr());
     base_pc = cb_pc();
     m68k_fp_addr = cb_cur_addr();
+    cb_set_helper_addr(HM68_FP, m68k_fp_addr);
     for (i = 0; i < sizeof(be_m68k_fp); i++)
         cb_emit8(be_m68k_fp[i]);
 
@@ -744,7 +752,19 @@ static void ensure_m68k_fp(void) {
             cb_add_code_reloc32(base_pc + off, 0);
         cb_patch_locally_be32(base_pc + off, (u32)(m68k_load_base + m68k_fp_addr + tgt));
     }
-    cb_patch_locally_be16(skip_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(skip_pos + 2)));
+    cb_end_sec();
+}
+
+static void m68_emit_helpers(void) {
+    if (cb_helper_needed(HM68_MUL32) && cb_helper_addr(HM68_MUL32) == 0)
+        m68_emit_mul32();
+    if ((cb_helper_needed(HM68_UDIVMOD32) || cb_helper_needed(HM68_SDIVMOD32)) &&
+        cb_helper_addr(HM68_UDIVMOD32) == 0)
+        m68_emit_udivmod32();
+    if (cb_helper_needed(HM68_SDIVMOD32) && cb_helper_addr(HM68_SDIVMOD32) == 0)
+        m68_emit_sdivmod32();
+    if (cb_helper_needed(HM68_FP) && cb_helper_addr(HM68_FP) == 0)
+        m68_emit_fp_helper();
 }
 
 static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
@@ -758,7 +778,6 @@ static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         return;
     }
 
-    ensure_m68k_fp();
     switch (op) {
     case OP_FADD: entry = RT_FP_ADD; break;
     case OP_FSUB: entry = RT_FP_SUB; break;
@@ -778,7 +797,7 @@ static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     if (ar == 2)
         m68_push_reg(rhs);
     m68_push_reg(lhs);
-    m68_jsr_abs((u32)(m68k_load_base + m68k_fp_addr + entry));
+    m68_call_helper(HM68_FP, entry);
     m68_adda_imm32(M68K_SP, ar * 4);
 
     if (op >= OP_FEQ && op <= OP_FGT) {
@@ -1017,15 +1036,13 @@ static size_t m68r_emit_jtab(u8 reg, size_t count) {
     /* LEA table(PC), A3 (table is 8 bytes after LEA ext word) */
     cb_emit_be16(0x47FAU);
     cb_emit_be16(8);
-    /* MOVEA.L 0(A3, Dn.L), A3 */
-    cb_emit_be16(0x2673U);
+    /* ADDA.L 0(A3, Dn.L), A3 */
+    cb_emit_be16(0xD7F3U);
     cb_emit_be16((u16)(((u16)REG3(reg) << 12) | 0x0800U));
     /* JMP (A3) */
     cb_emit_be16(0x4ED3U);
     tbl_off = cb_pc();
     for (i = 0; i < count; i++) {
-        if (m68k_hunk_mode)
-            cb_add_code_reloc32(tbl_off + i * 4, 0);
         cb_emit_be32(0);
     }
     return tbl_off;

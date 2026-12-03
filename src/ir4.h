@@ -290,6 +290,7 @@ typedef struct {
     void (*peep_fence)(void);
     Bool big_endian;
     u8 code_align; /* Required code alignment in bytes; base_addr must be a multiple. */
+    void (*emit_helpers)(void);
 } Backend;
 
 /* Maximum number of return values in a function or indirect call signature. */

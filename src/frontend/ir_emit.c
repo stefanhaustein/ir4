@@ -290,10 +290,12 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
                             ir_unit.fn_irs.data[target].reloc_start, ir_unit.fn_irs.data[target].reloc_cnt);
         return;
     }
-    if (ir4_has_opt(IR4_OPT_TAIL_CALL) && FN_FLAG(&ir_unit.fn_sigs.data[target], FN_FL_HAS_ADDR) &&
+    if (ir4_has_opt(IR4_OPT_TAIL_CALL) &&
         be->tail_call && ir_can_fuse(w, i, 1) &&
         FN_IR_PTR(w)[i + 1].kind == IR_FN_END &&
         sig->out_cnt == ir_unit.fn_sigs.data[target].out_cnt) {
+        size_t call_addr = be->cur_addr();
+        size_t call_pc = cb_pc();
 #if IR4_TARGET_6502
         if (be == &be_6502) {
             be_6502_set_call_bank(ir_unit.fn_sigs.data[target].bank);
@@ -304,8 +306,15 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
             be_z80_set_call_bank(ir_unit.fn_sigs.data[target].bank);
         }
 #endif
-        if (be->tail_call(ir_unit.fn_sigs.data[target].addr, sig, &ir_unit.fn_sigs.data[target], FN_LOCALS_PTR(w),
+        if (be->tail_call(0, sig, &ir_unit.fn_sigs.data[target], FN_LOCALS_PTR(w),
                           (int)w->loc_len)) {
+            u32 sec = cb_cur_sec_id();
+            FwdCall *fc = VEC_ADD(fwd_calls);
+            fc->sec_id = sec;
+            fc->call_pc = call_pc - cb_sec_pc(sec);
+            fc->call_addr = call_addr - cb_sec_addr(sec);
+            fc->fn_idx = target;
+            fc->is_fn_ptr = 0;
             *ip = i + 1;
             return;
         }
@@ -1165,9 +1174,12 @@ void emit_program(void) {
                 if (be == &be_z80)
                     be_z80_ensure_helpers(need_mul, need_div, need_icall, need_fp);
 #endif
-                cb_flush();
             }
 #endif
+            if (b == 0 && be->emit_helpers) {
+                be->emit_helpers();
+                cb_flush();
+            }
         }
         cb_end_banks();
     } else {
@@ -1201,6 +1213,9 @@ void emit_program(void) {
 #endif
     free(fn_compact);
 
+    if (be->emit_helpers)
+        be->emit_helpers();
+
     ir4_status("Patching relocations...");
     for (c = 0; c < fwd_calls.len; c++) {
         size_t abs_pc = cb_sec_pc(fwd_calls.data[c].sec_id) + fwd_calls.data[c].call_pc;
@@ -1212,6 +1227,15 @@ void emit_program(void) {
             be->patch_call(abs_pc, abs_addr,
                            ir_unit.fn_sigs.data[fwd_calls.data[c].fn_idx].addr);
         }
+    }
+    for (c = 0; c < cb_helper_reloc_count(); c++) {
+        size_t abs_pc, abs_addr, addr;
+        u16 hid, entry_off;
+        cb_get_helper_reloc(c, &abs_pc, &abs_addr, &hid, &entry_off);
+        addr = cb_helper_addr(hid);
+        if (addr == 0)
+            ir4_die("unemitted runtime helper");
+        be->patch_call(abs_pc, abs_addr, addr + entry_off);
     }
     for (c = 0; c < cb_data_init_reloc_count(); c++) {
         size_t po, tv;
