@@ -62,7 +62,7 @@ int main(void) {
     int argc = 1;
     char *argv_buf[2];
     char **argv = argv_buf;
-#elif defined(IR4_HOST_AMIGA)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM)
 extern int sysargc(void);
 extern int sysargv(int idx, char *buf, int max);
 
@@ -141,7 +141,7 @@ int main(int argc, char **argv) {
 #ifdef IR4_HOST_X16GS
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
-#elif defined(IR4_HOST_AMIGA)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM)
     argc = path_collect_sysargv(argc, sysargv, ami_argv, 32, ami_argbuf, (int)sizeof(ami_argbuf));
 #endif
     path_set_exe(argc > 0 ? argv[0] : NULL);

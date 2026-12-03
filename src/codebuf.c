@@ -597,7 +597,7 @@ void cb_patch_data_relocs(size_t data_base) {
             cb_patch_globally8(relocs.data[i].off1, (u8)(addr & 0xFF));
             cb_patch_globally8(relocs.data[i].off2, (u8)((addr >> 8) & 0xFF));
         } else if (relocs.data[i].width == 1) {
-            cb_patch_globally8(relocs.data[i].off1, (u8)((addr >> 16) & 0xFF));
+            cb_patch_globally8(relocs.data[i].off1, (u8)(((u32)addr >> 16) & 0xFF));
         } else if (relocs.data[i].width == 4) {
             if (target_big_endian)
                 cb_patch_globally_be32(relocs.data[i].off1, (u32)addr);

@@ -22,7 +22,7 @@ typedef struct {
     StackType type; /* TY_NONE for :bytes / data buffers; TY_W/TY_A/TY_F for typed globals */
 } BufferSym;
 
-VEC_OF(BufVec, BufferSym *);
+VEC_OF(BufVec, BufferSym);
 VEC_OF(BlockVec, BlockInfo *);
 
 const Backend *be;
@@ -223,7 +223,7 @@ typedef struct {
     u8 is_default;
 } ConstSym;
 
-VEC_OF(ConstVec, ConstSym *);
+VEC_OF(ConstVec, ConstSym);
 static ConstVec consts;
 
 static int find_const(const char *p) {
@@ -232,15 +232,14 @@ static int find_const(const char *p) {
 
 static void remove_const(size_t idx) {
     size_t i;
-    free(consts.data[idx]);
     if (idx + 1 < consts.len) {
         memmove(&consts.data[idx], &consts.data[idx + 1],
-                (consts.len - idx - 1) * sizeof(ConstSym *));
+                (consts.len - idx - 1) * sizeof(ConstSym));
     }
     consts.len--;
     sym_ht_clear(&const_ht);
     for (i = 0; i < consts.len; i++)
-        sym_ht_put(&const_ht, consts.data[i]->name, i);
+        sym_ht_put(&const_ht, consts.data[i].name, i);
 }
 
 static int const_matches_fn(StackType ty, const FnSig *fn) {
@@ -257,9 +256,12 @@ static int ir_spill_enabled = 1;
 void ir4_set_spill(int enable) {
     ir_spill_enabled = enable;
 }
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA) || \
+    defined(IR4_HOST_CPM)
 #ifdef IR4_HOST_AMIGA
 static const char *ir_spill_path = "RAM:ir4c_ir.tmp";
+#elif defined(IR4_HOST_CPM)
+static const char *ir_spill_path = "ir4cir.tmp";
 #else
 static const char *ir_spill_path = "ir4c_ir.tmp";
 #endif
@@ -269,7 +271,8 @@ void fn_ir_cleanup(void) {
     if (ir_spill_fp) {
         fclose(ir_spill_fp);
         ir_spill_fp = NULL;
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA) || \
+    defined(IR4_HOST_CPM)
         remove(ir_spill_path);
 #endif
     }
@@ -318,7 +321,8 @@ static void fn_ir_spill(FnIR *w, const IrInstr *data, size_t len) {
         }
     }
     if (!ir_spill_fp) {
-#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA)
+#if defined(__EZ80__) || defined(__ez80__) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_AMIGA) || \
+    defined(IR4_HOST_CPM)
         ir_spill_fp = fopen(ir_spill_path, "w+b");
 #else
         ir_spill_fp = tmpfile();
@@ -1327,7 +1331,7 @@ static void compile_fn(int is_default, int is_hot) {
         int ex_const = find_const(name);
         FnSig fn_sig;
         if (ex_const >= 0) {
-            ConstSym *cs = consts.data[ex_const];
+            const ConstSym *cs = &consts.data[ex_const];
             memset(&fn_sig, 0, sizeof(FnSig));
             fn_sig.name = name;
             tstack.len = 0;
@@ -1485,7 +1489,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
                 ir4_die("expected 'var' or 'data' identifier after '&' in raw code");
             rel = VEC_ADD(code_relocs);
             rel->ir_off = *out_len;
-            rel->addend = buffers.data[idx]->offset;
+            rel->addend = buffers.data[idx].offset;
             rel->kind = CODE_REL_DATA;
             (*out_reloc_cnt)++;
             for (b = 0; b < be->addr_bytes; b++) {
@@ -1748,7 +1752,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         sym = intern_find_n(tok, (size_t)lex_tok_len());
         idx = find_buffer(sym);
         if (idx >= 0) {
-            BufferSym *bs = buffers.data[idx];
+            const BufferSym *bs = &buffers.data[idx];
             if (bs->type == TY_NONE)
                 ir4_die("':bytes' or 'data' symbol is already an address");
             ins = emit_ir(IR_PUSH_DATA, w);
@@ -1809,7 +1813,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         if (idx < 0)
             ir4_die("unknown variable in '+->'");
         {
-            BufferSym *bs = buffers.data[idx];
+            const BufferSym *bs = &buffers.data[idx];
             StackType dt;
             if (bs->type == TY_NONE)
                 ir4_die("cannot '+->' to ':bytes' or 'data' symbol");
@@ -1899,7 +1903,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         if (idx < 0)
             ir4_die("unknown variable in '->'");
         {
-            BufferSym *bs = buffers.data[idx];
+            const BufferSym *bs = &buffers.data[idx];
             if (bs->type == TY_NONE)
                 ir4_die("cannot assign to ':bytes' or 'data' symbol");
             tpop_expect(bs->type);
@@ -2267,7 +2271,7 @@ static void compile_body(FnIR *w) {
                 /* Buffer address or typed global read */
                 idx = find_buffer(sym);
                 if (idx >= 0) {
-                    BufferSym *bs = buffers.data[idx];
+                    const BufferSym *bs = &buffers.data[idx];
                     if (bs->type == TY_NONE) {
                         tpush(TY_A);
                         ins = emit_ir(IR_PUSH_DATA, w);
@@ -2284,7 +2288,7 @@ static void compile_body(FnIR *w) {
 
                 idx = find_const(sym);
                 if (idx >= 0) {
-                    const ConstSym *cs = consts.data[idx];
+                    const ConstSym *cs = &consts.data[idx];
                     tpush(cs->type);
                     if (cs->type == TY_W) {
                         ins = emit_ir(IR_PUSH_W, w);
@@ -2389,7 +2393,7 @@ static void compile_data(void) {
     int has_pending = 0;
     int ch;
 
-    BufferSym *bs;
+    BufferSym bs;
     name = next_tok_intern();
     if (!name) {
         ir4_die("expected name after 'data'");
@@ -2397,12 +2401,11 @@ static void compile_data(void) {
     if (find_buffer(name) >= 0) {
         ir4_die("duplicate global/data name");
     }
-    bs = NEW(BufferSym);
-    bs->name = name;
-    bs->offset = cb_alloc_data(0, be->word_bytes);
-    bs->type = TY_NONE;
+    bs.name = name;
+    bs.offset = cb_alloc_data(0, be->word_bytes);
+    bs.type = TY_NONE;
     VEC_PUSH(buffers, bs);
-    sym_ht_put(&buf_ht, bs->name, buffers.len - 1);
+    sym_ht_put(&buf_ht, bs.name, buffers.len - 1);
 
     while ((ch = skip_ws_and_comments()) != EOF) {
         if (ch == '"') {
@@ -2443,7 +2446,7 @@ static void compile_data(void) {
             idx = find_buffer(sym);
             if (idx >= 0) {
                 cb_emit_data_word(0, be->addr_bytes);
-                cb_add_data_init_reloc(patch_off, buffers.data[idx]->offset, be->addr_bytes, false);
+                cb_add_data_init_reloc(patch_off, buffers.data[idx].offset, be->addr_bytes, false);
             } else {
                 if (find_const(sym) >= 0)
                     ir4_die("cannot take address of 'const'");
@@ -2590,7 +2593,7 @@ static void compile_const(int is_default) {
 
     ex_idx = find_const(name);
     if (ex_idx >= 0) {
-        ConstSym *ex = consts.data[ex_idx];
+        ConstSym *ex = &consts.data[ex_idx];
         if (cur_grp == 0 || ex->req_group != cur_grp)
             ir4_die("duplicate constant definition");
         if (cur_rank == ex->req_rank) {
@@ -2607,22 +2610,18 @@ static void compile_const(int is_default) {
         return;
     }
 
-    {
-        ConstSym *ncs = NEW(ConstSym);
-        *ncs = cs;
-        VEC_PUSH(consts, ncs);
-        sym_ht_put(&const_ht, ncs->name, consts.len - 1);
-    }
+    VEC_PUSH(consts, cs);
+    sym_ht_put(&const_ht, cs.name, consts.len - 1);
 }
 
 static void add_builtin_const(const char *name, i32 val) {
-    ConstSym *cs = NEW(ConstSym);
-    memset(cs, 0, sizeof(ConstSym));
-    cs->name = intern_str(name);
-    cs->type = TY_W;
-    cs->w_val = val;
+    ConstSym cs;
+    memset(&cs, 0, sizeof(ConstSym));
+    cs.name = intern_str(name);
+    cs.type = TY_W;
+    cs.w_val = val;
     VEC_PUSH(consts, cs);
-    sym_ht_put(&const_ht, cs->name, consts.len - 1);
+    sym_ht_put(&const_ht, cs.name, consts.len - 1);
 }
 
 static void init_frontend(FILE *in, const char *path, const Backend *target_be,
@@ -2822,15 +2821,14 @@ static void parse_toplevel(void) {
         } else if (strcmp(tok, "var") == 0) {
             const char *name = next_tok_intern();
             StackType ty;
-            BufferSym *bs;
+            BufferSym bs;
             if (!name) {
                 ir4_die("expected var name after 'var'");
             }
             if (find_buffer(name) >= 0) {
                 ir4_die("duplicate global/data name");
             }
-            bs = NEW(BufferSym);
-            bs->name = name;
+            bs.name = name;
             tok = next_tok();
             if (!tok) {
                 ir4_die("expected type (:i, :a, :f) or ':bytes' after var name");
@@ -2841,8 +2839,8 @@ static void parse_toplevel(void) {
                 if (!tok || !parse_int(tok, &num_val) || num_val <= 0 || num_val > max_bytes) {
                     ir4_die("invalid byte count after ':bytes'");
                 }
-                bs->offset = cb_alloc_data((size_t)num_val, be->word_bytes);
-                bs->type = TY_NONE;
+                bs.offset = cb_alloc_data((size_t)num_val, be->word_bytes);
+                bs.type = TY_NONE;
             } else {
                 size_t sz;
                 ty = parse_type_tok(tok);
@@ -2850,11 +2848,11 @@ static void parse_toplevel(void) {
                     ir4_die("expected ':i', ':a', ':f', or ':bytes' after var name");
                 }
                 sz = global_type_bytes(ty);
-                bs->offset = cb_alloc_data(sz, (u8)sz);
-                bs->type = ty;
+                bs.offset = cb_alloc_data(sz, (u8)sz);
+                bs.type = ty;
             }
             VEC_PUSH(buffers, bs);
-    sym_ht_put(&buf_ht, bs->name, buffers.len - 1);
+            sym_ht_put(&buf_ht, bs.name, buffers.len - 1);
         } else {
             ir4_die("expected top-level 'fn', 'var', 'data', 'extern', or 'require'");
         }
@@ -2862,17 +2860,12 @@ static void parse_toplevel(void) {
 }
 
 static void purge_pass1_tables(void) {
-    size_t i;
-    for (i = 0; i < consts.len; i++)
-        free(consts.data[i]);
     free(consts.data);
     consts.data = NULL;
     consts.len = 0;
     consts.cap = 0;
     sym_ht_free(&const_ht);
 
-    for (i = 0; i < buffers.len; i++)
-        free(buffers.data[i]);
     free(buffers.data);
     buffers.data = NULL;
     buffers.len = 0;

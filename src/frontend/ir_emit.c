@@ -901,8 +901,6 @@ static u16 assign_code_banks(void) {
 #if IR4_TARGET_Z80
     if (be == &be_z80) {
         bytes_per_ir = 8;
-        if (cb_bank_size() > 8192)
-            margin = 2048;
     }
 #endif
     soft_cap = (u32)(cb_bank_size() > margin ? cb_bank_size() - margin : cb_bank_size());

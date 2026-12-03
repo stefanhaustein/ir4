@@ -4,9 +4,9 @@
 #include "backend/z80.h"
 
 #define CPM_BDOS 0x0005
-#define CPM_OVL_BASE 0xA800
-#define CPM_OVL_SIZE 0x3000
-#define CPM_OVL_MAX_BANKS 64
+#define CPM_OVL_BASE 0xA400
+#define CPM_OVL_SIZE 0x3400
+#define CPM_OVL_MAX_BANKS 128
 
 #define Z80_INC_A 0x3C
 #define Z80_LD_C_A 0x4F
