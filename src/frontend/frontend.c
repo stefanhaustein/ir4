@@ -23,7 +23,7 @@ typedef struct {
 } BufferSym;
 
 VEC_OF(BufVec, BufferSym);
-VEC_OF(BlockVec, BlockInfo *);
+VEC_OF(BlockVec, BlockInfo);
 
 const Backend *be;
 const char *platform_name = NULL;
@@ -169,7 +169,6 @@ static int stack_eq(const TypeVec *a, const TypeVec *b) {
 static void free_block(BlockInfo *b) {
     free(b->saved_stack.data);
     free(b->else_stack.data);
-    free(b);
 }
 
 static int find_local(const char *name) {
@@ -1934,9 +1933,9 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
         }
         if (strcmp(tok, "repeat") == 0) {
             BlockInfo *b;
-            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_BEGIN)
+            if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_BEGIN)
                 ir4_die("'repeat' without 'begin'");
-            b = blocks.data[--blocks.len];
+            b = &blocks.data[--blocks.len];
             if (!stack_eq(&tstack, &b->saved_stack))
                 ir4_die("loop body must leave stack even at 'repeat'");
             ins = emit_ir(IR_BR_BACK, w);
@@ -1950,10 +1949,12 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
         return 0;
     case 'i':
         if (tok[1] == 'f' && tok[2] == '\0') {
+            BlockInfo b_init;
             BlockInfo *b;
             tpop_expect(TY_W);
-            b = NEW(BlockInfo);
-            VEC_PUSH(blocks, b);
+            memset(&b_init, 0, sizeof(b_init));
+            VEC_PUSH(blocks, b_init);
+            b = &blocks.data[blocks.len - 1];
             b->kind = BLOCK_IF;
             b->has_else = 0;
             b->saved_unreach = *unreachable;
@@ -1968,9 +1969,9 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
     case 'e':
         if (strcmp(tok, "else") == 0) {
             BlockInfo *b;
-            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_IF)
+            if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_IF)
                 ir4_die("'else' without 'if'");
-            b = blocks.data[blocks.len - 1];
+            b = &blocks.data[blocks.len - 1];
             b->has_else = 1;
             b->if_unreach = *unreachable;
             stack_copy(&b->else_stack, &tstack);
@@ -1987,9 +1988,9 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
     case 't':
         if (strcmp(tok, "then") == 0) {
             BlockInfo *b;
-            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_IF)
+            if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_IF)
                 ir4_die("'then' without 'if'");
-            b = blocks.data[--blocks.len];
+            b = &blocks.data[--blocks.len];
             if (!b->has_else) {
                 if (!*unreachable && !stack_eq(&tstack, &b->saved_stack))
                     ir4_die("unbalanced stack in 'if ... then'");
@@ -2013,8 +2014,11 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
         return 0;
     case 'b':
         if (strcmp(tok, "begin") == 0) {
-            BlockInfo *b = NEW(BlockInfo);
-            VEC_PUSH(blocks, b);
+            BlockInfo b_init;
+            BlockInfo *b;
+            memset(&b_init, 0, sizeof(b_init));
+            VEC_PUSH(blocks, b_init);
+            b = &blocks.data[blocks.len - 1];
             b->kind = BLOCK_BEGIN;
             b->loop_addr = w->ir.len;
             fold_fence = w->ir.len;
@@ -2025,9 +2029,9 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
     case 'w':
         if (strcmp(tok, "while") == 0) {
             BlockInfo *b;
-            if (blocks.len == 0 || blocks.data[blocks.len - 1]->kind != BLOCK_BEGIN)
+            if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_BEGIN)
                 ir4_die("'while' without 'begin'");
-            b = blocks.data[blocks.len - 1];
+            b = &blocks.data[blocks.len - 1];
             tpop_expect(TY_W);
             b->patch_end = w->ir.len;
             ins = emit_ir(IR_BR_FWD, w);
