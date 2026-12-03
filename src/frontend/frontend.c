@@ -22,6 +22,7 @@ const Backend *be;
 const char *platform_name = NULL;
 SrcFile cur_src;
 IrUnit ir_unit;
+const u8 *ir4_type_pool = NULL;
 
 static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
@@ -965,30 +966,44 @@ static void flush_bytes_params(u8 *params_flushed) {
 }
 
 void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt) {
-    size_t total;
-    u8 *dst;
+    size_t total, off, i;
+    int in_alias = 0, out_alias = 0;
+    size_t in_off = 0, out_off = 0;
     if (in_cnt > 255 || out_cnt > IR4_MAX_OUTS)
         ir4_die("too many parameters or return values in signature");
     total = in_cnt + out_cnt;
-    if (sig->in_cnt + sig->out_cnt > FN_INLINE_TYPES)
-        free(sig->types.heap_t);
     sig->in_cnt = (u8)in_cnt;
     sig->out_cnt = (u8)out_cnt;
-    if (total <= FN_INLINE_TYPES) {
-        dst = sig->types.inline_t;
-    } else {
-        dst = (u8 *)malloc(total);
-        if (!dst)
-            ir4_die("out of memory");
-        sig->types.heap_t = dst;
+    if (total == 0) {
+        sig->type_off = 0;
+        return;
     }
-    if (in_cnt > 0)
-        memcpy(dst, ins, in_cnt);
-    if (out_cnt > 0)
-        memcpy(dst + in_cnt, outs, out_cnt);
+    if (ir_unit.type_pool.data && ir_unit.type_pool.len > 0) {
+        const u8 *base = ir_unit.type_pool.data;
+        const u8 *end = base + ir_unit.type_pool.len;
+        if (ins >= base && ins < end) {
+            in_alias = 1;
+            in_off = (size_t)(ins - base);
+        }
+        if (outs >= base && outs < end) {
+            out_alias = 1;
+            out_off = (size_t)(outs - base);
+        }
+    }
+    off = ir_unit.type_pool.len;
+    for (i = 0; i < in_cnt; i++) {
+        u8 b = in_alias ? ir_unit.type_pool.data[in_off + i] : ins[i];
+        VEC_PUSH(ir_unit.type_pool, b);
+    }
+    for (i = 0; i < out_cnt; i++) {
+        u8 b = out_alias ? ir_unit.type_pool.data[out_off + i] : outs[i];
+        VEC_PUSH(ir_unit.type_pool, b);
+    }
+    ir4_type_pool = ir_unit.type_pool.data;
+    sig->type_off = (u32)off;
 }
 
-static void parse_icall_sig(FnSig *sig) {
+static void parse_icall_sig(void) {
     const char *tok;
     u8 in_outs = 0;
 
@@ -1000,8 +1015,6 @@ static void parse_icall_sig(FnSig *sig) {
         if (strcmp(tok, ")") == 0) {
             if (in_outs && sig_out_buf.len == 0)
                 ir4_die("expected return type after '->'");
-            fn_sig_set_types(sig, sig_in_buf.data, sig_in_buf.len,
-                             sig_out_buf.data, sig_out_buf.len);
             return;
         }
         if (tok[0] == '-' && tok[1] == '>' && tok[2] == '\0') {
@@ -1201,10 +1214,9 @@ static Bool sigs_match(const FnSig *a, const FnSig *b) {
 }
 
 void free_sig_vecs(FnSig *s) {
-    if (s->in_cnt + s->out_cnt > FN_INLINE_TYPES)
-        free(s->types.heap_t);
     s->in_cnt = 0;
     s->out_cnt = 0;
+    s->type_off = 0;
     if (s->ext) {
         free((void *)s->ext->in_regs);
         free(s->ext);
@@ -2188,27 +2200,24 @@ static void compile_body(FnIR *w) {
             continue;
 
         if (tok[0] == '(' && tok[1] == '\0') {
-            FnSig icall_sig;
             size_t k;
-            memset(&icall_sig, 0, sizeof(FnSig));
-            parse_icall_sig(&icall_sig);
+            parse_icall_sig();
             tpop_expect(TY_A);
-            for (k = icall_sig.in_cnt; k > 0; k--) {
-                tpop_expect(FN_IN_TYPE(&icall_sig, k - 1));
+            for (k = sig_in_buf.len; k > 0; k--) {
+                tpop_expect((StackType)sig_in_buf.data[k - 1]);
             }
-            for (k = 0; k < icall_sig.out_cnt; k++) {
-                tpush(FN_OUT_TYPE(&icall_sig, k));
+            for (k = 0; k < sig_out_buf.len; k++) {
+                tpush((StackType)sig_out_buf.data[k]);
             }
-            if (icall_sig.in_cnt > 255 || icall_sig.out_cnt > IR4_MAX_OUTS)
+            if (sig_in_buf.len > 255 || sig_out_buf.len > IR4_MAX_OUTS)
                 ir4_die("too many arguments or return values in indirect call");
             {
                 IrInstr *ins = emit_ir(IR_ICALL, w);
-                ins->u.icall.in_cnt = icall_sig.in_cnt;
-                ins->u.icall.out_cnt = icall_sig.out_cnt;
-                for (k = 0; k < icall_sig.out_cnt; k++)
-                    ins->u.icall.out_types[k] = (u8)FN_OUT_TYPE(&icall_sig, k);
+                ins->u.icall.in_cnt = (u8)sig_in_buf.len;
+                ins->u.icall.out_cnt = (u8)sig_out_buf.len;
+                for (k = 0; k < sig_out_buf.len; k++)
+                    ins->u.icall.out_types[k] = sig_out_buf.data[k];
             }
-            free_sig_vecs(&icall_sig);
             continue;
         }
 
@@ -2614,6 +2623,8 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     ir_unit.buffers.len = 0;
     ir_unit.consts.len = 0;
     ir_unit.jtab_targets.len = 0;
+    ir_unit.type_pool.len = 0;
+    ir4_type_pool = ir_unit.type_pool.data;
     sym_ht_clear(&fn_ht);
     sym_ht_clear(&buf_ht);
     sym_ht_clear(&const_ht);
@@ -2710,6 +2721,7 @@ static void parse_toplevel(void) {
             existing = find_fn(name);
             if (existing >= 0) {
                 FnSig tmp_sig;
+                size_t tp_mark = ir_unit.type_pool.len;
                 memset(&tmp_sig, 0, sizeof(FnSig));
                 tok = next_tok();
                 if (!tok || strcmp(tok, "(") != 0)
@@ -2718,6 +2730,7 @@ static void parse_toplevel(void) {
                 if (!sigs_match(&ir_unit.fn_sigs.data[existing], &tmp_sig))
                     ir4_die("duplicate 'fwd' declaration");
                 free_sig_vecs(&tmp_sig);
+                ir_unit.type_pool.len = tp_mark;
             } else {
                 size_t fidx = alloc_fn(&sig, NULL);
                 sig->name = name;

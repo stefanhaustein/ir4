@@ -5,6 +5,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+const u8 *ir4_type_pool = NULL;
+static u8 mock_type_pool[64];
+static size_t mock_type_len = 0;
+
+static void set_mock_types(FnSig *s, const u8 *types, u8 in_cnt, u8 out_cnt) {
+    u8 total = (u8)(in_cnt + out_cnt);
+    s->in_cnt = in_cnt;
+    s->out_cnt = out_cnt;
+    s->type_off = (u32)mock_type_len;
+    if (total > 0) {
+        memcpy(mock_type_pool + mock_type_len, types, total);
+        mock_type_len += total;
+    }
+    ir4_type_pool = mock_type_pool;
+}
+
 void ir4_die(const char *msg) {
     fprintf(stderr, "%s\n", msg);
     exit(1);
@@ -278,11 +294,14 @@ static int test_aadd32_cases(void) {
     memset(&fwd_calls, 0, sizeof(fwd_calls));
     cb_reset(0, false);
 
+    mock_type_len = 0;
     sig = VEC_ADD(fn_sigs);
     memset(sig, 0, sizeof(*sig));
     sig->name = "aadd32_test";
-    sig->in_cnt = 1;
-    sig->types.inline_t[0] = TY_A;
+    {
+        u8 t[1] = {TY_A};
+        set_mock_types(sig, t, 1, 0);
+    }
 
     fn = VEC_ADD(fn_irs);
     memset(fn, 0, sizeof(*fn));
@@ -378,11 +397,10 @@ static int test_ext_overflow_cases(void) {
     memset(ext_sig, 0, sizeof(*ext_sig));
     ext_sig->name = "ChangeSprite";
     ext_sig->flags = FN_FL_EXTERN;
-    ext_sig->in_cnt = 4;
-    ext_sig->types.inline_t[0] = TY_A;
-    ext_sig->types.inline_t[1] = TY_A;
-    ext_sig->types.inline_t[2] = TY_A;
-    ext_sig->types.inline_t[3] = TY_A;
+    {
+        u8 t[4] = {TY_A, TY_A, TY_A, TY_A};
+        set_mock_types(ext_sig, t, 4, 0);
+    }
     sig = &fn_sigs.data[0];
     ext_fn = VEC_ADD(fn_irs);
     memset(ext_fn, 0, sizeof(*ext_fn));
@@ -431,26 +449,24 @@ int main(void) {
     memset(&fwd_calls, 0, sizeof(fwd_calls));
     cb_reset(0, false);
 
+    mock_type_len = 0;
     sig_callee = VEC_ADD(fn_sigs);
     memset(sig_callee, 0, sizeof(*sig_callee));
     sig_callee->name = "callee";
-    sig_callee->in_cnt = 3;
-    sig_callee->types.inline_t[0] = TY_A;
-    sig_callee->types.inline_t[1] = TY_A;
-    sig_callee->types.inline_t[2] = TY_A;
-    sig_callee->out_cnt = 0;
+    {
+        u8 t[3] = {TY_A, TY_A, TY_A};
+        set_mock_types(sig_callee, t, 3, 0);
+    }
     ir_callee = VEC_ADD(fn_irs);
     memset(ir_callee, 0, sizeof(*ir_callee));
 
     sig_ext = VEC_ADD(fn_sigs);
     memset(sig_ext, 0, sizeof(*sig_ext));
     sig_ext->name = "ext_fn";
-    sig_ext->in_cnt = 4;
-    sig_ext->types.inline_t[0] = TY_W;
-    sig_ext->types.inline_t[1] = TY_A;
-    sig_ext->types.inline_t[2] = TY_W;
-    sig_ext->types.inline_t[3] = TY_A;
-    sig_ext->out_cnt = 0;
+    {
+        u8 t[4] = {TY_W, TY_A, TY_W, TY_A};
+        set_mock_types(sig_ext, t, 4, 0);
+    }
     ir_ext = VEC_ADD(fn_irs);
     memset(ir_ext, 0, sizeof(*ir_ext));
 

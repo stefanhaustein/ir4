@@ -124,6 +124,7 @@ typedef struct {
     size_t cleanup_dispatch_idx;
     BufVec buffers;
     ConstVec consts;
+    ByteVec type_pool;
 } IrUnit;
 
 #define IR4_MAX_TOK 256

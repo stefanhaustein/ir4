@@ -206,8 +206,6 @@ typedef struct {
 #define FN_FL_RECURSIVE  0x20
 #define FN_FL_ADDR_TAKEN 0x40
 
-#define FN_INLINE_TYPES 8
-
 VEC_OF(TypeVec, StackType);
 VEC_OF(StrVec, const char *);
 
@@ -219,6 +217,7 @@ typedef struct {
 typedef struct {
     const char *name;
     size_t addr;
+    u32 type_off;
     u8 flags;
     u8 req_rank;
     u16 req_group;
@@ -226,20 +225,17 @@ typedef struct {
     u8 in_cnt;
     u8 out_cnt;
     ExternRegs *ext;
-    union {
-        u8 inline_t[FN_INLINE_TYPES];
-        u8 *heap_t;
-    } types;
 } FnSig;
+
+extern const u8 *ir4_type_pool;
 
 #define FN_FLAG(s, f)      (((s)->flags & (f)) != 0)
 #define FN_SET_FLAG(s, f)  ((s)->flags |= (u8)(f))
 #define FN_CLR_FLAG(s, f)  ((s)->flags &= (u8)~(f))
 
-#define FN_TYPES_PTR(s)    (((s)->in_cnt + (s)->out_cnt <= FN_INLINE_TYPES) \
-                            ? (s)->types.inline_t : (s)->types.heap_t)
-#define FN_IN_TYPE(s, i)   ((StackType)FN_TYPES_PTR(s)[(i)])
-#define FN_OUT_TYPE(s, i)  ((StackType)FN_TYPES_PTR(s)[(s)->in_cnt + (i)])
+#define FN_TYPES_PTR(s)    (ir4_type_pool + (s)->type_off)
+#define FN_IN_TYPE(s, i)   ((StackType)ir4_type_pool[(s)->type_off + (i)])
+#define FN_OUT_TYPE(s, i)  ((StackType)ir4_type_pool[(s)->type_off + (s)->in_cnt + (i)])
 
 /* Backend code-generation interface implemented by each target (be_*.c). */
 typedef struct {
