@@ -1021,10 +1021,10 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 size_t fn_pc;
                 check_vstack_push(st.depth);
                 dst = dst_reg_for(&st, st.depth, TY_A);
-                fn_pc = rbe->load_fn_addr(dst, fn_sigs->data[target].addr);
+                fn_pc = rbe->load_fn_addr(dst, 0);
                 commit_dst(&st, st.depth, TY_A, dst);
                 st.depth++;
-                if (!FN_FLAG(&fn_sigs->data[target], FN_FL_HAS_ADDR)) {
+                {
                     RegFwdCall *fc = VEC_ADD(*fwd_calls);
                     fc->call_pc = fn_pc;
                     fc->call_addr = fn_addr;
@@ -1243,8 +1243,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 
                 call_addr = rbe->cur_addr();
                 call_pc = cb_pc();
-                rbe->call(csig->addr);
-                if (!FN_FLAG(csig, FN_FL_HAS_ADDR)) {
+                rbe->call(0);
+                {
                     RegFwdCall *fc = VEC_ADD(*fwd_calls);
                     fc->call_pc = call_pc;
                     fc->call_addr = call_addr;

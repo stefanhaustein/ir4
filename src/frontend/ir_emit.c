@@ -322,8 +322,8 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
             be_z80_set_call_bank(ir_unit.fn_sigs.data[target].bank);
         }
 #endif
-        be->call(ir_unit.fn_sigs.data[target].addr);
-        if (!FN_FLAG(&ir_unit.fn_sigs.data[target], FN_FL_HAS_ADDR)) {
+        be->call(0);
+        {
             FwdCall *fc = VEC_ADD(fwd_calls);
             fc->call_pc = call_pc;
             fc->call_addr = call_addr;
@@ -595,8 +595,8 @@ static void emit_fn(size_t fidx) {
             case IR_PUSH_FN: {
                 size_t target = ins->u.fn_idx;
                 size_t fn_addr = be->cur_addr();
-                size_t fn_pc = be->push_fn(ir_unit.fn_sigs.data[target].addr);
-                if (!FN_FLAG(&ir_unit.fn_sigs.data[target], FN_FL_HAS_ADDR)) {
+                size_t fn_pc = be->push_fn(0);
+                {
                     FwdCall *fc = VEC_ADD(fwd_calls);
                     fc->call_pc = fn_pc;
                     fc->call_addr = fn_addr;

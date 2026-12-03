@@ -2221,7 +2221,7 @@ static size_t m6502_push_fn(size_t target_addr) {
 static void m6502_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr) {
     u16 sta_len = (stack_zp_base != 0) ? 2 : 3;
     (void)patch_addr;
-    if (m6502_compact) {
+    if (cb_read_u8(patch_pc) != M6502_LDA_IMM) {
         bc_patch_fn_op(patch_pc, target_addr, 2);
         return;
     }
