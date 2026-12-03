@@ -7,7 +7,7 @@
 VEC_OF(ByteVec, u8);
 VEC_OF(LocalVec, LocalVar);
 VEC_OF(SizeVec, size_t);
-VEC_OF(FnSigVec, FnSig *);
+VEC_OF(FnSigVec, FnSig);
 
 typedef enum {
     IR_FN_END,

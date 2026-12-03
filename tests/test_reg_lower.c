@@ -278,18 +278,18 @@ static int test_aadd32_cases(void) {
     memset(&fwd_calls, 0, sizeof(fwd_calls));
     cb_reset(0, false);
 
-    sig = (FnSig *)calloc(1, sizeof(FnSig));
+    sig = VEC_ADD(fn_sigs);
+    memset(sig, 0, sizeof(*sig));
     sig->name = "aadd32_test";
     sig->in_cnt = 1;
     sig->types.inline_t[0] = TY_A;
-    VEC_PUSH(fn_sigs, sig);
 
-    fn = (FnIR *)calloc(1, sizeof(FnIR));
+    fn = VEC_ADD(fn_irs);
+    memset(fn, 0, sizeof(*fn));
     fn->param_cnt = 1;
     lv = VEC_ADD(fn->locals);
     memset(lv, 0, sizeof(*lv));
     lv->type = TY_A;
-    VEC_PUSH(fn_irs, fn);
 
     /* 1) VK_DATA(0x100) + >64KB positive i32 (0x10004) via OP_AADD32 + OP_FETCH */
     ins = VEC_ADD(fn->ir);
@@ -368,13 +368,14 @@ static int test_ext_overflow_cases(void) {
     memset(&fwd_calls, 0, sizeof(fwd_calls));
     cb_reset(0, false);
 
-    sig = (FnSig *)calloc(1, sizeof(FnSig));
+    sig = VEC_ADD(fn_sigs);
+    memset(sig, 0, sizeof(*sig));
     sig->name = "ext_ovf_test";
-    VEC_PUSH(fn_sigs, sig);
-    fn = (FnIR *)calloc(1, sizeof(FnIR));
-    VEC_PUSH(fn_irs, fn);
+    fn = VEC_ADD(fn_irs);
+    memset(fn, 0, sizeof(*fn));
 
-    ext_sig = (FnSig *)calloc(1, sizeof(FnSig));
+    ext_sig = VEC_ADD(fn_sigs);
+    memset(ext_sig, 0, sizeof(*ext_sig));
     ext_sig->name = "ChangeSprite";
     ext_sig->flags = FN_FL_EXTERN;
     ext_sig->in_cnt = 4;
@@ -382,9 +383,10 @@ static int test_ext_overflow_cases(void) {
     ext_sig->types.inline_t[1] = TY_A;
     ext_sig->types.inline_t[2] = TY_A;
     ext_sig->types.inline_t[3] = TY_A;
-    VEC_PUSH(fn_sigs, ext_sig);
-    ext_fn = (FnIR *)calloc(1, sizeof(FnIR));
-    VEC_PUSH(fn_irs, ext_fn);
+    sig = &fn_sigs.data[0];
+    ext_fn = VEC_ADD(fn_irs);
+    memset(ext_fn, 0, sizeof(*ext_fn));
+    fn = &fn_irs.data[0];
 
     for (i = 0; i < 4; i++) {
         ins = VEC_ADD(fn->ir);
@@ -429,18 +431,19 @@ int main(void) {
     memset(&fwd_calls, 0, sizeof(fwd_calls));
     cb_reset(0, false);
 
-    sig_callee = (FnSig *)calloc(1, sizeof(FnSig));
+    sig_callee = VEC_ADD(fn_sigs);
+    memset(sig_callee, 0, sizeof(*sig_callee));
     sig_callee->name = "callee";
     sig_callee->in_cnt = 3;
     sig_callee->types.inline_t[0] = TY_A;
     sig_callee->types.inline_t[1] = TY_A;
     sig_callee->types.inline_t[2] = TY_A;
     sig_callee->out_cnt = 0;
-    VEC_PUSH(fn_sigs, sig_callee);
-    ir_callee = (FnIR *)calloc(1, sizeof(FnIR));
-    VEC_PUSH(fn_irs, ir_callee);
+    ir_callee = VEC_ADD(fn_irs);
+    memset(ir_callee, 0, sizeof(*ir_callee));
 
-    sig_ext = (FnSig *)calloc(1, sizeof(FnSig));
+    sig_ext = VEC_ADD(fn_sigs);
+    memset(sig_ext, 0, sizeof(*sig_ext));
     sig_ext->name = "ext_fn";
     sig_ext->in_cnt = 4;
     sig_ext->types.inline_t[0] = TY_W;
@@ -448,15 +451,16 @@ int main(void) {
     sig_ext->types.inline_t[2] = TY_W;
     sig_ext->types.inline_t[3] = TY_A;
     sig_ext->out_cnt = 0;
-    VEC_PUSH(fn_sigs, sig_ext);
-    ir_ext = (FnIR *)calloc(1, sizeof(FnIR));
-    VEC_PUSH(fn_irs, ir_ext);
+    ir_ext = VEC_ADD(fn_irs);
+    memset(ir_ext, 0, sizeof(*ir_ext));
 
-    sig_main = (FnSig *)calloc(1, sizeof(FnSig));
+    sig_main = VEC_ADD(fn_sigs);
+    memset(sig_main, 0, sizeof(*sig_main));
     sig_main->name = "main";
-    VEC_PUSH(fn_sigs, sig_main);
-    ir_main = (FnIR *)calloc(1, sizeof(FnIR));
-    VEC_PUSH(fn_irs, ir_main);
+    ir_main = VEC_ADD(fn_irs);
+    memset(ir_main, 0, sizeof(*ir_main));
+    ir_callee = &fn_irs.data[0];
+    ir_ext = &fn_irs.data[1];
 
     /* Locals: [0]=TY_W (D4), [1]=TY_A (A2), [2]=TY_A (spilled) */
     lv = VEC_ADD(ir_main->locals);

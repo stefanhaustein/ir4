@@ -197,7 +197,7 @@ int ir4_find_fn(const char *name) {
     if (fn_ht.len > 0)
         return find_fn(intern_find(name));
     for (i = 0; i < fn_sigs.len; i++) {
-        if (fn_sigs.data[i]->name && strcmp(fn_sigs.data[i]->name, name) == 0)
+        if (fn_sigs.data[i].name && strcmp(fn_sigs.data[i].name, name) == 0)
             return (int)i;
     }
     return -1;
@@ -372,13 +372,13 @@ static void emit_const_fn_body(FnIR *w, const ConstSym *cs) {
 size_t ir4_fn_addr(int idx) {
     if (idx < 0 || (size_t)idx >= fn_sigs.len)
         ir4_die("function index out of bounds");
-    return fn_sigs.data[idx]->addr;
+    return fn_sigs.data[idx].addr;
 }
 
 const FnSig *ir4_fn_sig(int idx) {
     if (idx < 0 || (size_t)idx >= fn_sigs.len)
         ir4_die("function index out of bounds");
-    return fn_sigs.data[idx];
+    return &fn_sigs.data[idx];
 }
 
 typedef struct {
@@ -1244,14 +1244,15 @@ void free_sig_vecs(FnSig *s) {
 
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
     size_t idx = fn_sigs.len;
-    FnSig *sig = NEW(FnSig);
+    FnSig sig_init;
     FnIR w_init;
+    memset(&sig_init, 0, sizeof(sig_init));
     memset(&w_init, 0, sizeof(w_init));
     w_init.spill_off = -1;
-    VEC_PUSH(fn_sigs, sig);
+    VEC_PUSH(fn_sigs, sig_init);
     VEC_PUSH(fn_irs, w_init);
     if (sig_out)
-        *sig_out = sig;
+        *sig_out = &fn_sigs.data[idx];
     if (w_out)
         *w_out = &fn_irs.data[idx];
     return idx;
@@ -1280,7 +1281,7 @@ static void compile_fn(int is_default, int is_hot) {
     existing = find_fn(name);
     if (existing >= 0) {
         FnSig fn_sig;
-        FnSig *ex = fn_sigs.data[existing];
+        FnSig *ex = &fn_sigs.data[existing];
         if (FN_FLAG(ex, FN_FL_EXTERN)) {
             ir4_die("duplicate function definition");
         }
@@ -1527,7 +1528,7 @@ static void compile_code(int is_hot) {
     existing = find_fn(name);
     if (existing >= 0) {
         FnSig code_sig;
-        FnSig *ex = fn_sigs.data[existing];
+        FnSig *ex = &fn_sigs.data[existing];
         if (!FN_FLAG(ex, FN_FL_DEFINED) || FN_FLAG(ex, FN_FL_EXTERN) ||
             !FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
             ex->req_group != cur_grp) {
@@ -1764,11 +1765,11 @@ static int handle_var_op(const char *tok, FnIR *w) {
             ir4_die("cannot take address of 'const'");
         idx = find_fn(sym);
         if (idx >= 0) {
-            if (FN_FLAG(fn_sigs.data[idx], FN_FL_EXTERN))
+            if (FN_FLAG(&fn_sigs.data[idx], FN_FL_EXTERN))
                 ir4_die("cannot take address of 'extern' function");
             ins = emit_ir(IR_PUSH_FN, w);
             ins->u.fn_idx = (size_t)idx;
-            FN_SET_FLAG(fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
+            FN_SET_FLAG(&fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             tpush(TY_A);
             return 1;
         }
@@ -2313,7 +2314,7 @@ static void compile_body(FnIR *w) {
 
                 idx = find_fn(sym);
                 if (idx >= 0) {
-                    FnSig *callee = fn_sigs.data[idx];
+                    FnSig *callee = &fn_sigs.data[idx];
                     size_t i;
                     for (i = callee->in_cnt; i > 0; i--) {
                         tpop_expect(FN_IN_TYPE(callee, i - 1));
@@ -2458,11 +2459,11 @@ static void compile_data(void) {
                 idx = find_fn(sym);
                 if (idx < 0)
                     ir4_die("unknown variable or function in '&' inside 'data'");
-                if (FN_FLAG(fn_sigs.data[idx], FN_FL_EXTERN))
+                if (FN_FLAG(&fn_sigs.data[idx], FN_FL_EXTERN))
                     ir4_die("cannot take address of 'extern' function in 'data'");
                 cb_emit_data_word(0, be->addr_bytes);
                 cb_add_data_init_reloc(patch_off, (size_t)idx, be->addr_bytes, true);
-                FN_SET_FLAG(fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
+                FN_SET_FLAG(&fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             }
         } else if (strcmp(tok, ":i8") == 0) {
             if (!has_pending)
@@ -2573,7 +2574,7 @@ static void compile_const(int is_default) {
 
     ex_fn = find_fn(name);
     if (ex_fn >= 0) {
-        FnSig *fn = fn_sigs.data[ex_fn];
+        FnSig *fn = &fn_sigs.data[ex_fn];
         if (!FN_FLAG(fn, FN_FL_DEFINED) || FN_FLAG(fn, FN_FL_EXTERN) ||
             cur_grp == 0 || fn->req_group != cur_grp)
             ir4_die("constant name conflicts with existing function");
@@ -2744,7 +2745,7 @@ static void parse_toplevel(void) {
                 if (!tok || strcmp(tok, "(") != 0)
                     ir4_die("expected '(' after 'fwd' name");
                 parse_sig_body(&tmp_sig, NULL, 0);
-                if (!sigs_match(fn_sigs.data[existing], &tmp_sig))
+                if (!sigs_match(&fn_sigs.data[existing], &tmp_sig))
                     ir4_die("duplicate 'fwd' declaration");
                 free_sig_vecs(&tmp_sig);
             } else {
@@ -2794,7 +2795,7 @@ static void parse_toplevel(void) {
                 ir4_die("extern supports at most 1 return value");
             existing = find_fn(name);
             if (existing >= 0) {
-                FnSig *ex = fn_sigs.data[existing];
+                FnSig *ex = &fn_sigs.data[existing];
                 if (!FN_FLAG(ex, FN_FL_DEFINED)) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("extern signature does not match 'fwd' declaration");

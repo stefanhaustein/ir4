@@ -679,9 +679,9 @@ static void sim816_run(int main_idx) {
         pfns = (ProfFn *)calloc(fn_sigs.len + 1, sizeof(ProfFn));
         pc_fn = (u16 *)calloc(SIM816_MEM_SIZE, sizeof(u16));
         for (i = 0; i < fn_sigs.len; i++) {
-            if (FN_FLAG(fn_sigs.data[i], FN_FL_HAS_ADDR)) {
-                pfns[n_pfns].addr = (u32)fn_sigs.data[i]->addr;
-                pfns[n_pfns].name = fn_sigs.data[i]->name;
+            if (FN_FLAG(&fn_sigs.data[i], FN_FL_HAS_ADDR)) {
+                pfns[n_pfns].addr = (u32)fn_sigs.data[i].addr;
+                pfns[n_pfns].name = fn_sigs.data[i].name;
                 n_pfns++;
             }
         }

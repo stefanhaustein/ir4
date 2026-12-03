@@ -512,7 +512,7 @@ static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                 break;
             case IR_CALL:
             case IR_CALL_EXTERN: {
-                const FnSig *csig = fn_sigs->data[ins->u.fn_idx];
+                const FnSig *csig = &fn_sigs->data[ins->u.fn_idx];
                 size_t k;
                 depth -= csig->in_cnt;
                 if (depth > spill_depth)
@@ -1021,10 +1021,10 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 size_t fn_pc;
                 check_vstack_push(st.depth);
                 dst = dst_reg_for(&st, st.depth, TY_A);
-                fn_pc = rbe->load_fn_addr(dst, fn_sigs->data[target]->addr);
+                fn_pc = rbe->load_fn_addr(dst, fn_sigs->data[target].addr);
                 commit_dst(&st, st.depth, TY_A, dst);
                 st.depth++;
-                if (!FN_FLAG(fn_sigs->data[target], FN_FL_HAS_ADDR)) {
+                if (!FN_FLAG(&fn_sigs->data[target], FN_FL_HAS_ADDR)) {
                     RegFwdCall *fc = VEC_ADD(*fwd_calls);
                     fc->call_pc = fn_pc;
                     fc->call_addr = fn_addr;
@@ -1141,7 +1141,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 
             case IR_CALL: {
                 size_t target = ins->u.fn_idx;
-                const FnSig *csig = fn_sigs->data[target];
+                const FnSig *csig = &fn_sigs->data[target];
                 size_t in_cnt = csig->in_cnt;
                 size_t out_cnt = csig->out_cnt;
                 size_t base_d = st.depth - in_cnt;
@@ -1327,7 +1327,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
             }
 
             case IR_CALL_EXTERN: {
-                const FnSig *csig = fn_sigs->data[ins->u.fn_idx];
+                const FnSig *csig = &fn_sigs->data[ins->u.fn_idx];
                 size_t in_cnt = csig->in_cnt;
                 size_t out_cnt = csig->out_cnt;
                 size_t base_d = st.depth - in_cnt;
