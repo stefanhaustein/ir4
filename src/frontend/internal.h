@@ -92,6 +92,40 @@ typedef struct {
 VEC_OF(FnIRVec, FnIR);
 VEC_OF(CodeRelocVec, CodeReloc);
 
+typedef struct {
+    const char *name;
+    size_t offset;
+    StackType type; /* TY_NONE for :bytes / data buffers; TY_W/TY_A/TY_F for typed globals */
+} BufferSym;
+
+VEC_OF(BufVec, BufferSym);
+
+typedef struct {
+    const char *name;
+    StackType type;
+    i32 w_val;
+    u32 a_val;
+    double f_val;
+    u16 req_group;
+    u8 req_rank;
+    u8 is_default;
+} ConstSym;
+
+VEC_OF(ConstVec, ConstSym);
+
+typedef struct {
+    FnSigVec fn_sigs;
+    FnIRVec fn_irs;
+    SizeVec jtab_targets;
+    ByteVec raw_code_buf;
+    CodeRelocVec code_relocs;
+    SizeVec init_fns;
+    SizeVec cleanup_fns;
+    size_t cleanup_dispatch_idx;
+    BufVec buffers;
+    ConstVec consts;
+} IrUnit;
+
 #define IR4_MAX_TOK 256
 
 typedef struct SrcFile {
@@ -111,14 +145,7 @@ typedef struct SrcFile {
 /* Shared compiler state (defined in frontend.c) */
 extern const Backend *be;
 extern const char *platform_name;
-extern FnSigVec fn_sigs;
-extern FnIRVec fn_irs;
-extern SizeVec jtab_targets;
-extern ByteVec raw_code_buf;
-extern CodeRelocVec code_relocs;
-extern SizeVec init_fns;
-extern SizeVec cleanup_fns;
-extern size_t cleanup_dispatch_idx;
+extern IrUnit ir_unit;
 
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out);
 void free_sig_vecs(FnSig *s);

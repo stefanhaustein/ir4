@@ -16,27 +16,12 @@ typedef struct {
     Bool if_unreach;
 } BlockInfo;
 
-typedef struct {
-    const char *name;
-    size_t offset;
-    StackType type; /* TY_NONE for :bytes / data buffers; TY_W/TY_A/TY_F for typed globals */
-} BufferSym;
-
-VEC_OF(BufVec, BufferSym);
 VEC_OF(BlockVec, BlockInfo);
 
 const Backend *be;
 const char *platform_name = NULL;
 SrcFile cur_src;
-FnSigVec fn_sigs;
-FnIRVec fn_irs;
-SizeVec jtab_targets;
-ByteVec raw_code_buf;
-CodeRelocVec code_relocs;
-SizeVec init_fns;
-SizeVec cleanup_fns;
-/* Index of the compiler-provided `__cleanup` dispatcher (body synthesized in run_reachability_dce) */
-size_t cleanup_dispatch_idx;
+IrUnit ir_unit;
 
 static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
@@ -48,7 +33,6 @@ int ir4_get_opt_level(void) { return ir4_opt_mask != 0; }
 void ir4_set_opt_mask(u32 mask) { ir4_opt_mask = mask & IR4_OPT_ALL; }
 u32 ir4_get_opt_mask(void) { return ir4_opt_mask; }
 int ir4_has_opt(u32 mask) { return (ir4_opt_mask & mask) != 0; }
-static BufVec buffers;
 static LocalVec locals;
 static StrVec local_names;
 static ByteVec sig_in_buf;
@@ -196,8 +180,8 @@ int ir4_find_fn(const char *name) {
         return -1;
     if (fn_ht.len > 0)
         return find_fn(intern_find(name));
-    for (i = 0; i < fn_sigs.len; i++) {
-        if (fn_sigs.data[i].name && strcmp(fn_sigs.data[i].name, name) == 0)
+    for (i = 0; i < ir_unit.fn_sigs.len; i++) {
+        if (ir_unit.fn_sigs.data[i].name && strcmp(ir_unit.fn_sigs.data[i].name, name) == 0)
             return (int)i;
     }
     return -1;
@@ -211,34 +195,20 @@ static int find_buffer(const char *p) {
     return p ? sym_ht_find(&buf_ht, p) : -1;
 }
 
-typedef struct {
-    const char *name;
-    StackType type;
-    i32 w_val;
-    u32 a_val;
-    double f_val;
-    u16 req_group;
-    u8 req_rank;
-    u8 is_default;
-} ConstSym;
-
-VEC_OF(ConstVec, ConstSym);
-static ConstVec consts;
-
 static int find_const(const char *p) {
     return p ? sym_ht_find(&const_ht, p) : -1;
 }
 
 static void remove_const(size_t idx) {
     size_t i;
-    if (idx + 1 < consts.len) {
-        memmove(&consts.data[idx], &consts.data[idx + 1],
-                (consts.len - idx - 1) * sizeof(ConstSym));
+    if (idx + 1 < ir_unit.consts.len) {
+        memmove(&ir_unit.consts.data[idx], &ir_unit.consts.data[idx + 1],
+                (ir_unit.consts.len - idx - 1) * sizeof(ConstSym));
     }
-    consts.len--;
+    ir_unit.consts.len--;
     sym_ht_clear(&const_ht);
-    for (i = 0; i < consts.len; i++)
-        sym_ht_put(&const_ht, consts.data[i].name, i);
+    for (i = 0; i < ir_unit.consts.len; i++)
+        sym_ht_put(&const_ht, ir_unit.consts.data[i].name, i);
 }
 
 static int const_matches_fn(StackType ty, const FnSig *fn) {
@@ -370,15 +340,15 @@ static void emit_const_fn_body(FnIR *w, const ConstSym *cs) {
 }
 
 size_t ir4_fn_addr(int idx) {
-    if (idx < 0 || (size_t)idx >= fn_sigs.len)
+    if (idx < 0 || (size_t)idx >= ir_unit.fn_sigs.len)
         ir4_die("function index out of bounds");
-    return fn_sigs.data[idx].addr;
+    return ir_unit.fn_sigs.data[idx].addr;
 }
 
 const FnSig *ir4_fn_sig(int idx) {
-    if (idx < 0 || (size_t)idx >= fn_sigs.len)
+    if (idx < 0 || (size_t)idx >= ir_unit.fn_sigs.len)
         ir4_die("function index out of bounds");
-    return &fn_sigs.data[idx];
+    return &ir_unit.fn_sigs.data[idx];
 }
 
 typedef struct {
@@ -1243,18 +1213,18 @@ void free_sig_vecs(FnSig *s) {
 }
 
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
-    size_t idx = fn_sigs.len;
+    size_t idx = ir_unit.fn_sigs.len;
     FnSig sig_init;
     FnIR w_init;
     memset(&sig_init, 0, sizeof(sig_init));
     memset(&w_init, 0, sizeof(w_init));
     w_init.spill_off = -1;
-    VEC_PUSH(fn_sigs, sig_init);
-    VEC_PUSH(fn_irs, w_init);
+    VEC_PUSH(ir_unit.fn_sigs, sig_init);
+    VEC_PUSH(ir_unit.fn_irs, w_init);
     if (sig_out)
-        *sig_out = &fn_sigs.data[idx];
+        *sig_out = &ir_unit.fn_sigs.data[idx];
     if (w_out)
-        *w_out = &fn_irs.data[idx];
+        *w_out = &ir_unit.fn_irs.data[idx];
     return idx;
 }
 
@@ -1281,7 +1251,7 @@ static void compile_fn(int is_default, int is_hot) {
     existing = find_fn(name);
     if (existing >= 0) {
         FnSig fn_sig;
-        FnSig *ex = &fn_sigs.data[existing];
+        FnSig *ex = &ir_unit.fn_sigs.data[existing];
         if (FN_FLAG(ex, FN_FL_EXTERN)) {
             ir4_die("duplicate function definition");
         }
@@ -1325,14 +1295,14 @@ static void compile_fn(int is_default, int is_hot) {
             ex->req_group = cur_grp;
             ex->req_rank = cur_rank;
             sig = ex;
-            w = &fn_irs.data[fidx];
+            w = &ir_unit.fn_irs.data[fidx];
             reset_word_ir(w);
         }
     } else {
         int ex_const = find_const(name);
         FnSig fn_sig;
         if (ex_const >= 0) {
-            const ConstSym *cs = &consts.data[ex_const];
+            const ConstSym *cs = &ir_unit.consts.data[ex_const];
             memset(&fn_sig, 0, sizeof(FnSig));
             fn_sig.name = name;
             tstack.len = 0;
@@ -1404,7 +1374,7 @@ static void compile_fn(int is_default, int is_hot) {
 }
 
 static void raw_emit_u8(size_t *out_len, u8 b) {
-    VEC_PUSH(raw_code_buf, b);
+    VEC_PUSH(ir_unit.raw_code_buf, b);
     (*out_len)++;
 }
 
@@ -1415,9 +1385,9 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
     i32 pending = 0;
     int has_pending = 0;
 
-    *out_start = raw_code_buf.len;
+    *out_start = ir_unit.raw_code_buf.len;
     *out_len = 0;
-    *out_reloc_start = code_relocs.len;
+    *out_reloc_start = ir_unit.code_relocs.len;
     *out_reloc_cnt = 0;
     lex_begin_code_asm();
 
@@ -1462,7 +1432,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
                 ir4_die("expected offset before ':ar' or ':as'");
             if (pending < 0 || pending > 0xFFFF)
                 ir4_die("relocation offset out of range");
-            rel = VEC_ADD(code_relocs);
+            rel = VEC_ADD(ir_unit.code_relocs);
             rel->ir_off = *out_len;
             rel->addend = (size_t)pending;
             rel->kind = (strcmp(tok, ":ar") == 0) ? CODE_REL_SELF : CODE_REL_STACK;
@@ -1488,9 +1458,9 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             idx = find_buffer(intern_find_n(tok, (size_t)lex_tok_len()));
             if (idx < 0)
                 ir4_die("expected 'var' or 'data' identifier after '&' in raw code");
-            rel = VEC_ADD(code_relocs);
+            rel = VEC_ADD(ir_unit.code_relocs);
             rel->ir_off = *out_len;
-            rel->addend = buffers.data[idx].offset;
+            rel->addend = ir_unit.buffers.data[idx].offset;
             rel->kind = CODE_REL_DATA;
             (*out_reloc_cnt)++;
             for (b = 0; b < be->addr_bytes; b++) {
@@ -1528,7 +1498,7 @@ static void compile_code(int is_hot) {
     existing = find_fn(name);
     if (existing >= 0) {
         FnSig code_sig;
-        FnSig *ex = &fn_sigs.data[existing];
+        FnSig *ex = &ir_unit.fn_sigs.data[existing];
         if (!FN_FLAG(ex, FN_FL_DEFINED) || FN_FLAG(ex, FN_FL_EXTERN) ||
             !FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
             ex->req_group != cur_grp) {
@@ -1552,7 +1522,7 @@ static void compile_code(int is_hot) {
         ex->req_group = cur_grp;
         ex->req_rank = cur_rank;
         sig = ex;
-        w = &fn_irs.data[fidx];
+        w = &ir_unit.fn_irs.data[fidx];
         reset_word_ir(w);
     } else {
         tok = next_tok();
@@ -1579,11 +1549,11 @@ static void compile_init(void) {
     char iname[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(iname, "__init_%u", (unsigned)init_fns.len);
+    sprintf(iname, "__init_%u", (unsigned)ir_unit.init_fns.len);
     sig->name = intern_str(iname);
     FN_SET_FLAG(sig, FN_FL_DEFINED);
     sym_ht_put(&fn_ht, sig->name, fidx);
-    VEC_PUSH(init_fns, fidx);
+    VEC_PUSH(ir_unit.init_fns, fidx);
 
     tstack.len = 0;
     blocks.len = 0;
@@ -1599,11 +1569,11 @@ static void compile_cleanup(void) {
     char cname[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(cname, "__cleanup_%u", (unsigned)cleanup_fns.len);
+    sprintf(cname, "__cleanup_%u", (unsigned)ir_unit.cleanup_fns.len);
     sig->name = intern_str(cname);
     FN_SET_FLAG(sig, FN_FL_DEFINED);
     sym_ht_put(&fn_ht, sig->name, fidx);
-    VEC_PUSH(cleanup_fns, fidx);
+    VEC_PUSH(ir_unit.cleanup_fns, fidx);
 
     tstack.len = 0;
     blocks.len = 0;
@@ -1753,7 +1723,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         sym = intern_find_n(tok, (size_t)lex_tok_len());
         idx = find_buffer(sym);
         if (idx >= 0) {
-            const BufferSym *bs = &buffers.data[idx];
+            const BufferSym *bs = &ir_unit.buffers.data[idx];
             if (bs->type == TY_NONE)
                 ir4_die("':bytes' or 'data' symbol is already an address");
             ins = emit_ir(IR_PUSH_DATA, w);
@@ -1765,11 +1735,11 @@ static int handle_var_op(const char *tok, FnIR *w) {
             ir4_die("cannot take address of 'const'");
         idx = find_fn(sym);
         if (idx >= 0) {
-            if (FN_FLAG(&fn_sigs.data[idx], FN_FL_EXTERN))
+            if (FN_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_EXTERN))
                 ir4_die("cannot take address of 'extern' function");
             ins = emit_ir(IR_PUSH_FN, w);
             ins->u.fn_idx = (size_t)idx;
-            FN_SET_FLAG(&fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
+            FN_SET_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             tpush(TY_A);
             return 1;
         }
@@ -1814,7 +1784,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         if (idx < 0)
             ir4_die("unknown variable in '+->'");
         {
-            const BufferSym *bs = &buffers.data[idx];
+            const BufferSym *bs = &ir_unit.buffers.data[idx];
             StackType dt;
             if (bs->type == TY_NONE)
                 ir4_die("cannot '+->' to ':bytes' or 'data' symbol");
@@ -1904,7 +1874,7 @@ static int handle_var_op(const char *tok, FnIR *w) {
         if (idx < 0)
             ir4_die("unknown variable in '->'");
         {
-            const BufferSym *bs = &buffers.data[idx];
+            const BufferSym *bs = &ir_unit.buffers.data[idx];
             if (bs->type == TY_NONE)
                 ir4_die("cannot assign to ':bytes' or 'data' symbol");
             tpop_expect(bs->type);
@@ -2092,7 +2062,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
             return 1;
         }
         if (strcmp(tok, "jtab") == 0) {
-            size_t start = jtab_targets.len;
+            size_t start = ir_unit.jtab_targets.len;
             size_t count = 0;
             tpop_expect(TY_W);
             if (!*unreachable && tstack.len != 0)
@@ -2105,7 +2075,7 @@ static int handle_control_flow(const char *tok, FnIR *w, Bool *unreachable,
                     break;
                 if (!*unreachable) {
                     size_t lidx = find_or_add_label(labels, tok);
-                    VEC_PUSH(jtab_targets, lidx);
+                    VEC_PUSH(ir_unit.jtab_targets, lidx);
                 }
                 count++;
             }
@@ -2136,11 +2106,11 @@ static void resolve_word_labels(FnIR *w, LabelVec *labels, LabelRefVec *label_re
         w->ir.data[label_refs->data[r].ir_idx].u.br.target =
             labels->data[lidx].target_ir;
     }
-    for (r = jtab_start; r < jtab_targets.len; r++) {
-        size_t lidx = jtab_targets.data[r];
+    for (r = jtab_start; r < ir_unit.jtab_targets.len; r++) {
+        size_t lidx = ir_unit.jtab_targets.data[r];
         if (!labels->data[lidx].defined)
             ir4_die("undefined label");
-        jtab_targets.data[r] = labels->data[lidx].target_ir;
+        ir_unit.jtab_targets.data[r] = labels->data[lidx].target_ir;
     }
     for (r = 0; r < labels->len; r++)
         free((void *)labels->data[r].name);
@@ -2155,7 +2125,7 @@ static void compile_body(FnIR *w) {
     i32 num_val;
     LabelVec labels;
     LabelRefVec label_refs;
-    size_t jtab_start = jtab_targets.len;
+    size_t jtab_start = ir_unit.jtab_targets.len;
 
     labels.data = NULL;
     labels.len = 0;
@@ -2277,7 +2247,7 @@ static void compile_body(FnIR *w) {
                 /* Buffer address or typed global read */
                 idx = find_buffer(sym);
                 if (idx >= 0) {
-                    const BufferSym *bs = &buffers.data[idx];
+                    const BufferSym *bs = &ir_unit.buffers.data[idx];
                     if (bs->type == TY_NONE) {
                         tpush(TY_A);
                         ins = emit_ir(IR_PUSH_DATA, w);
@@ -2294,7 +2264,7 @@ static void compile_body(FnIR *w) {
 
                 idx = find_const(sym);
                 if (idx >= 0) {
-                    const ConstSym *cs = &consts.data[idx];
+                    const ConstSym *cs = &ir_unit.consts.data[idx];
                     tpush(cs->type);
                     if (cs->type == TY_W) {
                         ins = emit_ir(IR_PUSH_W, w);
@@ -2314,7 +2284,7 @@ static void compile_body(FnIR *w) {
 
                 idx = find_fn(sym);
                 if (idx >= 0) {
-                    FnSig *callee = &fn_sigs.data[idx];
+                    FnSig *callee = &ir_unit.fn_sigs.data[idx];
                     size_t i;
                     for (i = callee->in_cnt; i > 0; i--) {
                         tpop_expect(FN_IN_TYPE(callee, i - 1));
@@ -2410,8 +2380,8 @@ static void compile_data(void) {
     bs.name = name;
     bs.offset = cb_alloc_data(0, be->word_bytes);
     bs.type = TY_NONE;
-    VEC_PUSH(buffers, bs);
-    sym_ht_put(&buf_ht, bs.name, buffers.len - 1);
+    VEC_PUSH(ir_unit.buffers, bs);
+    sym_ht_put(&buf_ht, bs.name, ir_unit.buffers.len - 1);
 
     while ((ch = skip_ws_and_comments()) != EOF) {
         if (ch == '"') {
@@ -2452,18 +2422,18 @@ static void compile_data(void) {
             idx = find_buffer(sym);
             if (idx >= 0) {
                 cb_emit_data_word(0, be->addr_bytes);
-                cb_add_data_init_reloc(patch_off, buffers.data[idx].offset, be->addr_bytes, false);
+                cb_add_data_init_reloc(patch_off, ir_unit.buffers.data[idx].offset, be->addr_bytes, false);
             } else {
                 if (find_const(sym) >= 0)
                     ir4_die("cannot take address of 'const'");
                 idx = find_fn(sym);
                 if (idx < 0)
                     ir4_die("unknown variable or function in '&' inside 'data'");
-                if (FN_FLAG(&fn_sigs.data[idx], FN_FL_EXTERN))
+                if (FN_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_EXTERN))
                     ir4_die("cannot take address of 'extern' function in 'data'");
                 cb_emit_data_word(0, be->addr_bytes);
                 cb_add_data_init_reloc(patch_off, (size_t)idx, be->addr_bytes, true);
-                FN_SET_FLAG(&fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
+                FN_SET_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
             }
         } else if (strcmp(tok, ":i8") == 0) {
             if (!has_pending)
@@ -2574,7 +2544,7 @@ static void compile_const(int is_default) {
 
     ex_fn = find_fn(name);
     if (ex_fn >= 0) {
-        FnSig *fn = &fn_sigs.data[ex_fn];
+        FnSig *fn = &ir_unit.fn_sigs.data[ex_fn];
         if (!FN_FLAG(fn, FN_FL_DEFINED) || FN_FLAG(fn, FN_FL_EXTERN) ||
             cur_grp == 0 || fn->req_group != cur_grp)
             ir4_die("constant name conflicts with existing function");
@@ -2588,7 +2558,7 @@ static void compile_const(int is_default) {
         }
         if ((is_default && cur_rank == fn->req_rank) || (cur_rank > fn->req_rank))
             return;
-        emit_const_fn_body(&fn_irs.data[ex_fn], &cs);
+        emit_const_fn_body(&ir_unit.fn_irs.data[ex_fn], &cs);
         if (is_default)
             FN_SET_FLAG(fn, FN_FL_DEFAULT);
         else
@@ -2599,7 +2569,7 @@ static void compile_const(int is_default) {
 
     ex_idx = find_const(name);
     if (ex_idx >= 0) {
-        ConstSym *ex = &consts.data[ex_idx];
+        ConstSym *ex = &ir_unit.consts.data[ex_idx];
         if (cur_grp == 0 || ex->req_group != cur_grp)
             ir4_die("duplicate constant definition");
         if (cur_rank == ex->req_rank) {
@@ -2616,8 +2586,8 @@ static void compile_const(int is_default) {
         return;
     }
 
-    VEC_PUSH(consts, cs);
-    sym_ht_put(&const_ht, cs.name, consts.len - 1);
+    VEC_PUSH(ir_unit.consts, cs);
+    sym_ht_put(&const_ht, cs.name, ir_unit.consts.len - 1);
 }
 
 static void add_builtin_const(const char *name, i32 val) {
@@ -2626,8 +2596,8 @@ static void add_builtin_const(const char *name, i32 val) {
     cs.name = intern_str(name);
     cs.type = TY_W;
     cs.w_val = val;
-    VEC_PUSH(consts, cs);
-    sym_ht_put(&const_ht, cs.name, consts.len - 1);
+    VEC_PUSH(ir_unit.consts, cs);
+    sym_ht_put(&const_ht, cs.name, ir_unit.consts.len - 1);
 }
 
 static void init_frontend(FILE *in, const char *path, const Backend *target_be,
@@ -2639,11 +2609,11 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     platform_name = platform;
     be_is_65816 = (strcmp(be->name, "65816") == 0);
     be_is_bc_or_ez80 = (strcmp(be->name, "bc") == 0 || strcmp(be->name, "ez80") == 0);
-    fn_sigs.len = 0;
-    fn_irs.len = 0;
-    buffers.len = 0;
-    consts.len = 0;
-    jtab_targets.len = 0;
+    ir_unit.fn_sigs.len = 0;
+    ir_unit.fn_irs.len = 0;
+    ir_unit.buffers.len = 0;
+    ir_unit.consts.len = 0;
+    ir_unit.jtab_targets.len = 0;
     sym_ht_clear(&fn_ht);
     sym_ht_clear(&buf_ht);
     sym_ht_clear(&const_ht);
@@ -2667,17 +2637,17 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
             }
         }
     }
-    raw_code_buf.len = 0;
-    code_relocs.len = 0;
+    ir_unit.raw_code_buf.len = 0;
+    ir_unit.code_relocs.len = 0;
     ir_emit_reset();
-    init_fns.len = 0;
-    cleanup_fns.len = 0;
+    ir_unit.init_fns.len = 0;
+    ir_unit.cleanup_fns.len = 0;
     {
         FnSig *csig;
-        cleanup_dispatch_idx = alloc_fn(&csig, NULL);
+        ir_unit.cleanup_dispatch_idx = alloc_fn(&csig, NULL);
         csig->name = intern_str("__cleanup");
         FN_SET_FLAG(csig, FN_FL_DEFINED);
-        sym_ht_put(&fn_ht, csig->name, cleanup_dispatch_idx);
+        sym_ht_put(&fn_ht, csig->name, ir_unit.cleanup_dispatch_idx);
     }
 
     if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 && strcmp(be->name, "ez80") != 0) {
@@ -2745,7 +2715,7 @@ static void parse_toplevel(void) {
                 if (!tok || strcmp(tok, "(") != 0)
                     ir4_die("expected '(' after 'fwd' name");
                 parse_sig_body(&tmp_sig, NULL, 0);
-                if (!sigs_match(&fn_sigs.data[existing], &tmp_sig))
+                if (!sigs_match(&ir_unit.fn_sigs.data[existing], &tmp_sig))
                     ir4_die("duplicate 'fwd' declaration");
                 free_sig_vecs(&tmp_sig);
             } else {
@@ -2795,7 +2765,7 @@ static void parse_toplevel(void) {
                 ir4_die("extern supports at most 1 return value");
             existing = find_fn(name);
             if (existing >= 0) {
-                FnSig *ex = &fn_sigs.data[existing];
+                FnSig *ex = &ir_unit.fn_sigs.data[existing];
                 if (!FN_FLAG(ex, FN_FL_DEFINED)) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("extern signature does not match 'fwd' declaration");
@@ -2857,8 +2827,8 @@ static void parse_toplevel(void) {
                 bs.offset = cb_alloc_data(sz, (u8)sz);
                 bs.type = ty;
             }
-            VEC_PUSH(buffers, bs);
-            sym_ht_put(&buf_ht, bs.name, buffers.len - 1);
+            VEC_PUSH(ir_unit.buffers, bs);
+            sym_ht_put(&buf_ht, bs.name, ir_unit.buffers.len - 1);
         } else {
             ir4_die("expected top-level 'fn', 'var', 'data', 'extern', or 'require'");
         }
@@ -2866,16 +2836,16 @@ static void parse_toplevel(void) {
 }
 
 static void purge_pass1_tables(void) {
-    free(consts.data);
-    consts.data = NULL;
-    consts.len = 0;
-    consts.cap = 0;
+    free(ir_unit.consts.data);
+    ir_unit.consts.data = NULL;
+    ir_unit.consts.len = 0;
+    ir_unit.consts.cap = 0;
     sym_ht_free(&const_ht);
 
-    free(buffers.data);
-    buffers.data = NULL;
-    buffers.len = 0;
-    buffers.cap = 0;
+    free(ir_unit.buffers.data);
+    ir_unit.buffers.data = NULL;
+    ir_unit.buffers.len = 0;
+    ir_unit.buffers.cap = 0;
     sym_ht_free(&buf_ht);
 
     free_local_names();
