@@ -38,6 +38,10 @@ typedef struct {
     size_t relocs_len;
     size_t data_init_relocs_len;
     size_t ext_relocs_len;
+    size_t code_relocs_len;
+    size_t secs_len;
+    u32 cur_sec_id;
+    size_t cur_sec_start;
 } CbCheckpoint;
 
 CbCheckpoint cb_checkpoint(void);
@@ -99,6 +103,14 @@ typedef struct {
     size_t start_pc;
     size_t len;
 } BankDesc;
+
+#define CB_NO_SEC ((u32)-1)
+
+u32 cb_begin_sec(size_t start_addr);
+void cb_end_sec(void);
+u32 cb_cur_sec_id(void);
+size_t cb_sec_pc(u32 sec_id);
+size_t cb_sec_addr(u32 sec_id);
 
 void cb_set_bank_config(size_t bank_base, size_t bank_size);
 Bool cb_is_banked(void);

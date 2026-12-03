@@ -77,6 +77,7 @@ typedef struct {
 } RegBackend;
 
 typedef struct {
+    u32 sec_id;
     size_t call_pc;
     size_t call_addr;
     size_t fn_idx;

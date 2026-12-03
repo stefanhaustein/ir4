@@ -4,20 +4,29 @@
 typedef struct {
     Bool split;
     u8 width;
+    u32 sec_id;
     size_t off1;
     size_t off2;
     size_t data_offset;
 } DataReloc;
 
 typedef struct {
+    u32 sec_id;
     size_t patch_offset;
     const char *name;
 } ExternReloc;
 
 typedef struct {
+    u32 sec_id;
     size_t patch_offset;
     u8 target_hunk;
 } CodeReloc;
+
+typedef struct {
+    size_t start_pc;
+    size_t start_addr;
+    size_t len;
+} CodeSec;
 
 typedef struct {
     size_t patch_data_off;
@@ -32,6 +41,7 @@ VEC_OF(DataInitRelocVec, DataInitReloc);
 VEC_OF(ExternRelocVec, ExternReloc);
 VEC_OF(CodeRelocVec, CodeReloc);
 VEC_OF(BankDescVec, BankDesc);
+VEC_OF(CodeSecVec, CodeSec);
 
 static ByteVec code_buf;
 static size_t flushed_len = 0;
@@ -46,6 +56,9 @@ static DataInitRelocVec data_init_relocs;
 static ExternRelocVec ext_relocs;
 static CodeRelocVec code_relocs;
 static BankDescVec banks;
+static CodeSecVec secs;
+static u32 cur_sec_id = CB_NO_SEC;
+static size_t cur_sec_start = 0;
 static size_t cfg_bank_base = 0;
 static size_t cfg_bank_size = 0;
 static u16 cur_bank_id = 0;
@@ -76,6 +89,9 @@ void cb_reset(size_t base, Bool big_endian) {
     ext_relocs.len = 0;
     code_relocs.len = 0;
     banks.len = 0;
+    secs.len = 0;
+    cur_sec_id = CB_NO_SEC;
+    cur_sec_start = 0;
     cfg_bank_base = 0;
     cfg_bank_size = 0;
     cur_bank_id = 0;
@@ -251,13 +267,14 @@ void cb_emit8_8_8(u8 a, u8 b, u8 c) {
 }
 
 void cb_rewind(size_t n) {
-    size_t pc;
+    size_t rel_pc;
     if (n > code_buf.len || code_buf.len - n < flush_watermark) {
         ir4_die("code buffer underflow");
     }
     code_buf.len -= n;
-    pc = cb_pc();
-    while (relocs.len > 0 && relocs.data[relocs.len - 1].off1 >= pc) {
+    rel_pc = cb_pc() - cur_sec_start;
+    while (relocs.len > 0 && relocs.data[relocs.len - 1].sec_id == cur_sec_id &&
+           relocs.data[relocs.len - 1].off1 >= rel_pc) {
         relocs.len--;
     }
 }
@@ -269,6 +286,10 @@ CbCheckpoint cb_checkpoint(void) {
     cp.relocs_len = relocs.len;
     cp.data_init_relocs_len = data_init_relocs.len;
     cp.ext_relocs_len = ext_relocs.len;
+    cp.code_relocs_len = code_relocs.len;
+    cp.secs_len = secs.len;
+    cp.cur_sec_id = cur_sec_id;
+    cp.cur_sec_start = cur_sec_start;
     return cp;
 }
 
@@ -280,6 +301,10 @@ void cb_restore(CbCheckpoint cp) {
     relocs.len = cp.relocs_len;
     data_init_relocs.len = cp.data_init_relocs_len;
     ext_relocs.len = cp.ext_relocs_len;
+    code_relocs.len = cp.code_relocs_len;
+    secs.len = cp.secs_len;
+    cur_sec_id = cp.cur_sec_id;
+    cur_sec_start = cp.cur_sec_start;
 }
 
 static void patch_global_bytes(size_t patch_offset, const u8 *bytes, size_t len) {
@@ -519,11 +544,40 @@ size_t cb_init_data_size(void) { return data_init_size; }
 
 /* Relocations */
 
+u32 cb_begin_sec(size_t start_addr) {
+    CodeSec *s = VEC_ADD(secs);
+    s->start_pc = cb_pc();
+    s->start_addr = start_addr;
+    s->len = 0;
+    cur_sec_id = (u32)(secs.len - 1);
+    cur_sec_start = s->start_pc;
+    return cur_sec_id;
+}
+
+void cb_end_sec(void) {
+    if (cur_sec_id != CB_NO_SEC && cur_sec_id < secs.len) {
+        secs.data[cur_sec_id].len = cb_pc() - cur_sec_start;
+    }
+    cur_sec_id = CB_NO_SEC;
+    cur_sec_start = 0;
+}
+
+u32 cb_cur_sec_id(void) { return cur_sec_id; }
+
+size_t cb_sec_pc(u32 sec_id) {
+    return (sec_id != CB_NO_SEC && sec_id < secs.len) ? secs.data[sec_id].start_pc : 0;
+}
+
+size_t cb_sec_addr(u32 sec_id) {
+    return (sec_id != CB_NO_SEC && sec_id < secs.len) ? secs.data[sec_id].start_addr : 0;
+}
+
 void cb_add_data_reloc(size_t patch_offset, size_t data_offset) {
     DataReloc *r = VEC_ADD(relocs);
     r->split = false;
     r->width = 2;
-    r->off1 = patch_offset;
+    r->sec_id = cur_sec_id;
+    r->off1 = patch_offset - cur_sec_start;
     r->off2 = 0;
     r->data_offset = data_offset;
 }
@@ -532,7 +586,8 @@ void cb_add_data_reloc24(size_t patch_offset, size_t data_offset) {
     DataReloc *r = VEC_ADD(relocs);
     r->split = false;
     r->width = 3;
-    r->off1 = patch_offset;
+    r->sec_id = cur_sec_id;
+    r->off1 = patch_offset - cur_sec_start;
     r->off2 = 0;
     r->data_offset = data_offset;
 }
@@ -541,7 +596,8 @@ void cb_add_data_reloc32(size_t patch_offset, size_t data_offset) {
     DataReloc *r = VEC_ADD(relocs);
     r->split = false;
     r->width = 4;
-    r->off1 = patch_offset;
+    r->sec_id = cur_sec_id;
+    r->off1 = patch_offset - cur_sec_start;
     r->off2 = 0;
     r->data_offset = data_offset;
 }
@@ -550,7 +606,8 @@ void cb_add_data_reloc_bank(size_t patch_offset, size_t data_offset) {
     DataReloc *r = VEC_ADD(relocs);
     r->split = false;
     r->width = 1;
-    r->off1 = patch_offset;
+    r->sec_id = cur_sec_id;
+    r->off1 = patch_offset - cur_sec_start;
     r->off2 = 0;
     r->data_offset = data_offset;
 }
@@ -559,8 +616,9 @@ void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_off
     DataReloc *r = VEC_ADD(relocs);
     r->split = true;
     r->width = 2;
-    r->off1 = lo_offset;
-    r->off2 = hi_offset;
+    r->sec_id = cur_sec_id;
+    r->off1 = lo_offset - cur_sec_start;
+    r->off2 = hi_offset - cur_sec_start;
     r->data_offset = data_offset;
 }
 
@@ -593,23 +651,26 @@ void cb_patch_data_relocs(size_t data_base) {
     for (i = 0; i < relocs.len; i++) {
         size_t off = relocs.data[i].data_offset;
         size_t addr = data_base + (off == CB_HEAP_START_OFF ? heap_off : off);
+        size_t sec_base = cb_sec_pc(relocs.data[i].sec_id);
+        size_t p1 = sec_base + relocs.data[i].off1;
+        size_t p2 = sec_base + relocs.data[i].off2;
         if (relocs.data[i].split) {
-            cb_patch_globally8(relocs.data[i].off1, (u8)(addr & 0xFF));
-            cb_patch_globally8(relocs.data[i].off2, (u8)((addr >> 8) & 0xFF));
+            cb_patch_globally8(p1, (u8)(addr & 0xFF));
+            cb_patch_globally8(p2, (u8)((addr >> 8) & 0xFF));
         } else if (relocs.data[i].width == 1) {
-            cb_patch_globally8(relocs.data[i].off1, (u8)(((u32)addr >> 16) & 0xFF));
+            cb_patch_globally8(p1, (u8)(((u32)addr >> 16) & 0xFF));
         } else if (relocs.data[i].width == 4) {
             if (target_big_endian)
-                cb_patch_globally_be32(relocs.data[i].off1, (u32)addr);
+                cb_patch_globally_be32(p1, (u32)addr);
             else
-                cb_patch_globally32(relocs.data[i].off1, (u32)addr);
+                cb_patch_globally32(p1, (u32)addr);
         } else if (relocs.data[i].width == 3) {
-            cb_patch_globally24(relocs.data[i].off1, (u32)addr);
+            cb_patch_globally24(p1, (u32)addr);
         } else {
             if (target_big_endian)
-                cb_patch_globally_be16(relocs.data[i].off1, (u16)addr);
+                cb_patch_globally_be16(p1, (u16)addr);
             else
-                cb_patch_globally16(relocs.data[i].off1, (u16)addr);
+                cb_patch_globally16(p1, (u16)addr);
         }
     }
     cb_patch_data_init_relocs_base(0, (u32)data_base);
@@ -639,27 +700,29 @@ void cb_patch_data_init_reloc(size_t idx, size_t code_addr) {
 
 void cb_add_extern_reloc(size_t patch_offset, const char *name) {
     ExternReloc *r = VEC_ADD(ext_relocs);
-    r->patch_offset = patch_offset;
+    r->sec_id = cur_sec_id;
+    r->patch_offset = patch_offset - cur_sec_start;
     r->name = intern_str(name);
 }
 
 size_t cb_extern_reloc_count(void) { return ext_relocs.len; }
 
 const char *cb_extern_reloc_name(size_t idx, size_t *patch_offset) {
-    *patch_offset = ext_relocs.data[idx].patch_offset;
+    *patch_offset = cb_sec_pc(ext_relocs.data[idx].sec_id) + ext_relocs.data[idx].patch_offset;
     return ext_relocs.data[idx].name;
 }
 
 void cb_add_code_reloc32(size_t patch_offset, u8 target_hunk) {
     CodeReloc *r = VEC_ADD(code_relocs);
-    r->patch_offset = patch_offset;
+    r->sec_id = cur_sec_id;
+    r->patch_offset = patch_offset - cur_sec_start;
     r->target_hunk = target_hunk;
 }
 
 size_t cb_code_reloc_count(void) { return code_relocs.len; }
 
 void cb_get_code_reloc(size_t idx, size_t *patch_offset, u8 *target_hunk) {
-    *patch_offset = code_relocs.data[idx].patch_offset;
+    *patch_offset = cb_sec_pc(code_relocs.data[idx].sec_id) + code_relocs.data[idx].patch_offset;
     *target_hunk = code_relocs.data[idx].target_hunk;
 }
 

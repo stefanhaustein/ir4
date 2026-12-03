@@ -1025,9 +1025,11 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 commit_dst(&st, st.depth, TY_A, dst);
                 st.depth++;
                 {
+                    u32 sec = cb_cur_sec_id();
                     RegFwdCall *fc = VEC_ADD(*fwd_calls);
-                    fc->call_pc = fn_pc;
-                    fc->call_addr = fn_addr;
+                    fc->sec_id = sec;
+                    fc->call_pc = fn_pc - cb_sec_pc(sec);
+                    fc->call_addr = fn_addr - cb_sec_addr(sec);
                     fc->fn_idx = target;
                     fc->is_fn_ptr = 1;
                 }
@@ -1205,11 +1207,14 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                         StackType aty = FN_IN_TYPE(csig, k);
                         load_from_slot(&st, k, slot_reg(&st, k, aty), aty);
                     }
-                    call_pc = rbe->tail_call(csig->addr, used_loc_regs, frame_bytes);
-                    if (!FN_FLAG(csig, FN_FL_HAS_ADDR)) {
+                    call_addr = rbe->cur_addr();
+                    call_pc = rbe->tail_call(0, used_loc_regs, frame_bytes);
+                    {
+                        u32 sec = cb_cur_sec_id();
                         RegFwdCall *fc = VEC_ADD(*fwd_calls);
-                        fc->call_pc = call_pc;
-                        fc->call_addr = rbe->cur_addr();
+                        fc->sec_id = sec;
+                        fc->call_pc = call_pc - cb_sec_pc(sec);
+                        fc->call_addr = call_addr - cb_sec_addr(sec);
                         fc->fn_idx = target;
                         fc->is_fn_ptr = 0;
                     }
@@ -1245,9 +1250,11 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 call_pc = cb_pc();
                 rbe->call(0);
                 {
+                    u32 sec = cb_cur_sec_id();
                     RegFwdCall *fc = VEC_ADD(*fwd_calls);
-                    fc->call_pc = call_pc;
-                    fc->call_addr = call_addr;
+                    fc->sec_id = sec;
+                    fc->call_pc = call_pc - cb_sec_pc(sec);
+                    fc->call_addr = call_addr - cb_sec_addr(sec);
                     fc->fn_idx = target;
                     fc->is_fn_ptr = 0;
                 }

@@ -12,6 +12,7 @@
 #define HOT_CODE_INLINE_MAX 16
 
 typedef struct {
+    u32 sec_id;
     size_t call_pc;
     size_t call_addr;
     size_t fn_idx;
@@ -324,9 +325,11 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
 #endif
         be->call(0);
         {
+            u32 sec = cb_cur_sec_id();
             FwdCall *fc = VEC_ADD(fwd_calls);
-            fc->call_pc = call_pc;
-            fc->call_addr = call_addr;
+            fc->sec_id = sec;
+            fc->call_pc = call_pc - cb_sec_pc(sec);
+            fc->call_addr = call_addr - cb_sec_addr(sec);
             fc->fn_idx = target;
             fc->is_fn_ptr = 0;
         }
@@ -362,6 +365,7 @@ static void emit_fn(size_t fidx) {
         }
         sig->addr = be->cur_addr();
         FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
+        cb_begin_sec(sig->addr);
         emit_raw_code_block(w->raw_start, w->raw_len, w->reloc_start, w->reloc_cnt);
         if (strcmp(be->name, "6502") == 0)
             cb_emit8(0x60); /* RTS */
@@ -373,6 +377,7 @@ static void emit_fn(size_t fidx) {
             cb_emit32(0x00008067UL); /* RET (JALR x0, 0(ra)) */
         else
             ir4_die("'code' is not supported on this backend");
+        cb_end_sec();
         return;
     }
 
@@ -419,6 +424,7 @@ static void emit_fn(size_t fidx) {
                 size_t start_addr = be->cur_addr();
                 size_t fc_len = fwd_calls.len;
                 reg_fwd.len = 0;
+                cb_begin_sec(start_addr);
                 reg_lower_fn(rbe, sig, w, &ir_unit.fn_sigs, &ir_unit.fn_irs, &ir_unit.jtab_targets,
                              is_816 ? CB_HEAP_START_OFF : heap_start_off, &reg_fwd);
 #if IR4_TARGET_65816
@@ -459,8 +465,10 @@ static void emit_fn(size_t fidx) {
                 (void)is_816;
 #endif
             }
+            cb_end_sec();
             for (rf = 0; rf < reg_fwd.len; rf++) {
                 FwdCall fc;
+                fc.sec_id = reg_fwd.data[rf].sec_id;
                 fc.call_pc = reg_fwd.data[rf].call_pc;
                 fc.call_addr = reg_fwd.data[rf].call_addr;
                 fc.fn_idx = reg_fwd.data[rf].fn_idx;
@@ -493,6 +501,7 @@ static void emit_fn(size_t fidx) {
     }
     sig->addr = be->cur_addr();
     FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
+    cb_begin_sec(sig->addr);
     be->fn_begin(FN_NAME(sig), w->param_cnt, FN_LOCALS_PTR(w), (int)w->loc_len,
                  FN_FLAG(sig, FN_FL_RECURSIVE));
 
@@ -597,9 +606,11 @@ static void emit_fn(size_t fidx) {
                 size_t fn_addr = be->cur_addr();
                 size_t fn_pc = be->push_fn(0);
                 {
+                    u32 sec = cb_cur_sec_id();
                     FwdCall *fc = VEC_ADD(fwd_calls);
-                    fc->call_pc = fn_pc;
-                    fc->call_addr = fn_addr;
+                    fc->sec_id = sec;
+                    fc->call_pc = fn_pc - cb_sec_pc(sec);
+                    fc->call_addr = fn_addr - cb_sec_addr(sec);
                     fc->fn_idx = target;
                     fc->is_fn_ptr = 1;
                 }
@@ -642,6 +653,7 @@ static void emit_fn(size_t fidx) {
             }
         }
     }
+    cb_end_sec();
     free(pending.data);
     free(pending_jtab.data);
     fn_ir_drop(w);
@@ -1191,11 +1203,13 @@ void emit_program(void) {
 
     ir4_status("Patching relocations...");
     for (c = 0; c < fwd_calls.len; c++) {
+        size_t abs_pc = cb_sec_pc(fwd_calls.data[c].sec_id) + fwd_calls.data[c].call_pc;
+        size_t abs_addr = cb_sec_addr(fwd_calls.data[c].sec_id) + fwd_calls.data[c].call_addr;
         if (fwd_calls.data[c].is_fn_ptr) {
-            be->patch_fn(fwd_calls.data[c].call_pc, fwd_calls.data[c].call_addr,
+            be->patch_fn(abs_pc, abs_addr,
                          ir_unit.fn_sigs.data[fwd_calls.data[c].fn_idx].addr);
         } else {
-            be->patch_call(fwd_calls.data[c].call_pc, fwd_calls.data[c].call_addr,
+            be->patch_call(abs_pc, abs_addr,
                            ir_unit.fn_sigs.data[fwd_calls.data[c].fn_idx].addr);
         }
     }
