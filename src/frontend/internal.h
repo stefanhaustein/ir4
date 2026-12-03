@@ -89,7 +89,7 @@ typedef struct {
     Bool is_code;
 } FnIR;
 
-VEC_OF(FnIRVec, FnIR *);
+VEC_OF(FnIRVec, FnIR);
 VEC_OF(CodeRelocVec, CodeReloc);
 
 #define IR4_MAX_TOK 256

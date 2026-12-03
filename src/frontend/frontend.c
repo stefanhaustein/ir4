@@ -1245,14 +1245,15 @@ void free_sig_vecs(FnSig *s) {
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
     size_t idx = fn_sigs.len;
     FnSig *sig = NEW(FnSig);
-    FnIR *w = NEW(FnIR);
-    w->spill_off = -1;
+    FnIR w_init;
+    memset(&w_init, 0, sizeof(w_init));
+    w_init.spill_off = -1;
     VEC_PUSH(fn_sigs, sig);
-    VEC_PUSH(fn_irs, w);
+    VEC_PUSH(fn_irs, w_init);
     if (sig_out)
         *sig_out = sig;
     if (w_out)
-        *w_out = w;
+        *w_out = &fn_irs.data[idx];
     return idx;
 }
 
@@ -1323,7 +1324,7 @@ static void compile_fn(int is_default, int is_hot) {
             ex->req_group = cur_grp;
             ex->req_rank = cur_rank;
             sig = ex;
-            w = fn_irs.data[fidx];
+            w = &fn_irs.data[fidx];
             reset_word_ir(w);
         }
     } else {
@@ -1550,7 +1551,7 @@ static void compile_code(int is_hot) {
         ex->req_group = cur_grp;
         ex->req_rank = cur_rank;
         sig = ex;
-        w = fn_irs.data[fidx];
+        w = &fn_irs.data[fidx];
         reset_word_ir(w);
     } else {
         tok = next_tok();
@@ -2586,7 +2587,7 @@ static void compile_const(int is_default) {
         }
         if ((is_default && cur_rank == fn->req_rank) || (cur_rank > fn->req_rank))
             return;
-        emit_const_fn_body(fn_irs.data[ex_fn], &cs);
+        emit_const_fn_body(&fn_irs.data[ex_fn], &cs);
         if (is_default)
             FN_SET_FLAG(fn, FN_FL_DEFAULT);
         else

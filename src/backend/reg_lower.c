@@ -1149,7 +1149,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 u32 out_arg_bytes;
                 size_t k, out_slot = 0, call_addr, call_pc;
 
-                if (fn_irs->data[target]->is_code) {
+                if (fn_irs->data[target].is_code) {
                     u8 arg_regs[8];
                     if (!rbe->call_code)
                         ir4_die("calling raw 'code' word is unsupported in register backend");
