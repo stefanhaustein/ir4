@@ -218,12 +218,16 @@ static void init_empty_unit(IrUnit *u) {
     VEC_PUSH(u->ext_pool, 0);
 }
 
-void frontend_switch_unit(u16 new_uid) {
+static void ensure_units_vec(void) {
     if (units.len == 0) {
         IrUnit *u0 = VEC_ADD(units);
         *u0 = ir_unit;
         active_unit_id = 0;
     }
+}
+
+void frontend_switch_unit(u16 new_uid) {
+    ensure_units_vec();
     if (new_uid == active_unit_id)
         return;
     units.data[active_unit_id] = ir_unit;
@@ -239,6 +243,25 @@ void frontend_switch_unit(u16 new_uid) {
 
 static IrUnit *unit_ptr(u16 uid) {
     return (uid == active_unit_id) ? &ir_unit : &units.data[uid];
+}
+
+void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid) {
+    IrUnit *pu;
+    size_t i;
+    if (parent_uid == dep_uid)
+        return;
+    ensure_units_vec();
+    pu = unit_ptr(parent_uid);
+    for (i = 0; i < pu->deps.len; i++) {
+        if (pu->deps.data[i] == dep_uid)
+            return;
+    }
+    VEC_PUSH(pu->deps, dep_uid);
+}
+
+void frontend_add_unit_src_path(const char *path) {
+    u32 off = ir_unit_add_str(path);
+    VEC_PUSH(ir_unit.src_paths, off);
 }
 
 static u32 add_str_from(const char *s) { return ir_unit_add_str(s); }
@@ -2823,12 +2846,35 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     ir_unit.ext_pool.len = 0;
     VEC_PUSH(ir_unit.ext_pool, 0);
     ir4_ext_pool = ir_unit.ext_pool.data;
+    ir_unit.deps.len = 0;
+    ir_unit.src_paths.len = 0;
+    if (path)
+        frontend_add_unit_src_path(path);
     sym_ht_clear(&fn_ht);
     sym_ht_clear(&buf_ht);
     sym_ht_clear(&const_ht);
     fn_refs.len = 0;
     buf_refs.len = 0;
     const_refs.len = 0;
+    for (i = 1; i < units.len; i++) {
+        IrUnit *uu = &units.data[i];
+        free(uu->fn_sigs.data);
+        free(uu->fn_irs.data);
+        free(uu->jtab_targets.data);
+        free(uu->raw_code_buf.data);
+        free(uu->code_relocs.data);
+        free(uu->init_fns.data);
+        free(uu->cleanup_fns.data);
+        free(uu->buffers.data);
+        free(uu->consts.data);
+        free(uu->type_pool.data);
+        free(uu->ir_pool.data);
+        free(uu->local_pool.data);
+        free(uu->str_pool.data);
+        free(uu->ext_pool.data);
+        free(uu->deps.data);
+        free(uu->src_paths.data);
+    }
     units.len = 0;
     active_unit_id = 0;
     cb_set_cur_unit(0);
@@ -3061,31 +3107,6 @@ static void parse_toplevel(void) {
 }
 
 static void purge_pass1_tables(void) {
-    size_t u;
-    if (units.len > 0) {
-        units.data[active_unit_id] = ir_unit;
-        for (u = 0; u < units.len; u++) {
-            free(units.data[u].consts.data);
-            units.data[u].consts.data = NULL;
-            units.data[u].consts.len = 0;
-            units.data[u].consts.cap = 0;
-            free(units.data[u].buffers.data);
-            units.data[u].buffers.data = NULL;
-            units.data[u].buffers.len = 0;
-            units.data[u].buffers.cap = 0;
-        }
-        ir_unit = units.data[active_unit_id];
-    } else {
-        free(ir_unit.consts.data);
-        ir_unit.consts.data = NULL;
-        ir_unit.consts.len = 0;
-        ir_unit.consts.cap = 0;
-
-        free(ir_unit.buffers.data);
-        ir_unit.buffers.data = NULL;
-        ir_unit.buffers.len = 0;
-        ir_unit.buffers.cap = 0;
-    }
     sym_ht_free(&const_ht);
     sym_ht_free(&buf_ht);
     free(const_refs.data);
@@ -3146,12 +3167,9 @@ static void purge_pass1_tables(void) {
 void frontend_finish_unit(u16 uid) {
     u16 saved_uid = active_unit_id;
     IrUnit *u;
-    if (units.len == 0) {
-        IrUnit *u0 = VEC_ADD(units);
-        *u0 = ir_unit;
-        active_unit_id = 0;
+    ensure_units_vec();
+    if (units.len == 1 && active_unit_id == 0)
         saved_uid = 0;
-    }
     if ((size_t)uid >= compiled_cap) {
         size_t new_cap = (size_t)uid + 8;
         compiled_units = (CompiledUnit *)realloc(compiled_units, new_cap * sizeof(CompiledUnit));
@@ -3194,14 +3212,6 @@ void frontend_finish_unit(u16 uid) {
     u->code_relocs.data = NULL;
     u->code_relocs.len = 0;
     u->code_relocs.cap = 0;
-    free(u->init_fns.data);
-    u->init_fns.data = NULL;
-    u->init_fns.len = 0;
-    u->init_fns.cap = 0;
-    free(u->cleanup_fns.data);
-    u->cleanup_fns.data = NULL;
-    u->cleanup_fns.len = 0;
-    u->cleanup_fns.cap = 0;
 
     units.data[uid] = ir_unit;
     ir_unit = units.data[saved_uid];

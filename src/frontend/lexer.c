@@ -3,9 +3,16 @@
 #include "codebuf.h"
 #include "path.h"
 
+typedef struct {
+    const char *path;
+    u16 req_group;
+} SeenFile;
+
+VEC_OF(SeenFileVec, SeenFile);
+
 static u16 next_req_group = 1;
 static StrVec extra_lib_roots;
-static StrVec seen_files;
+static SeenFileVec seen_files;
 static char tok_buf[IR4_MAX_TOK];
 static int tok_len = 0;
 
@@ -192,7 +199,12 @@ void lex_init(FILE *in, const char *path) {
     last_tok_ended_line = 0;
 
     seen_files.len = 0;
-    VEC_PUSH(seen_files, root_path);
+    {
+        SeenFile sf;
+        sf.path = root_path;
+        sf.req_group = 0;
+        VEC_PUSH(seen_files, sf);
+    }
     ir4_status_file("Parsing", root_path, 0);
 }
 
@@ -510,14 +522,16 @@ const char *next_tok_intern(void) {
     return next_tok() ? intern_str_n(tok_buf, (size_t)tok_len) : NULL;
 }
 
-static FILE *try_open_require(const char *path, int *already_seen) {
+static FILE *try_open_require(const char *path, int *already_seen, u16 *seen_group) {
     size_t i;
     const char *p = intern_find(path);
     *already_seen = 0;
+    *seen_group = 0;
     if (p) {
         for (i = 0; i < seen_files.len; i++) {
-            if (seen_files.data[i] == p) {
+            if (seen_files.data[i].path == p) {
                 *already_seen = 1;
+                *seen_group = seen_files.data[i].req_group;
                 return NULL;
             }
         }
@@ -528,10 +542,13 @@ static FILE *try_open_require(const char *path, int *already_seen) {
 static void push_src_file(FILE *fp, const char *path, u16 req_group, u8 req_rank) {
     const char *ipath = intern_str(path);
     SrcFile *saved = (SrcFile *)malloc(sizeof(SrcFile));
+    SeenFile sf;
     if (!saved)
         ir4_die("out of memory");
     *saved = cur_src;
-    VEC_PUSH(seen_files, ipath);
+    sf.path = ipath;
+    sf.req_group = req_group;
+    VEC_PUSH(seen_files, sf);
     cur_src.prev = saved;
     cur_src.fp = fp;
     cur_src.path = ipath;
@@ -544,14 +561,40 @@ static void push_src_file(FILE *fp, const char *path, u16 req_group, u8 req_rank
     cur_src.buf_len = 1;
 }
 
+static void probe_require_cands(const char *base_dir, int use_resolve, const char *const *cands,
+                                int n_cands, FILE **found_fp0, const char **found_paths,
+                                u8 *found_ranks, int *found_cnt, u16 *seen_group, int *seen_cnt) {
+    int c;
+    for (c = 0; c < n_cands; c++) {
+        const char *path = use_resolve ? path_resolve(base_dir, cands[c])
+                                       : path_join(base_dir, cands[c]);
+        int seen = 0;
+        u16 sg = 0;
+        FILE *fp = try_open_require(path, &seen, &sg);
+        if (seen) {
+            if (sg != 0)
+                *seen_group = sg;
+            (*seen_cnt)++;
+        } else if (fp) {
+            if (*found_cnt == 0)
+                *found_fp0 = fp;
+            else
+                fclose(fp);
+            found_paths[*found_cnt] = path;
+            found_ranks[*found_cnt] = (u8)c;
+            (*found_cnt)++;
+        }
+    }
+}
+
 void push_require_ex(const char *name, int lib_only) {
     const char *cands[3];
     int n_cands = 0;
-    int c;
     FILE *found_fp0 = NULL;
     const char *found_paths[3];
     u8 found_ranks[3];
     int found_cnt = 0;
+    u16 seen_group = 0;
     int seen_cnt = 0;
 
     if (name[0] != '/') {
@@ -563,22 +606,8 @@ void push_require_ex(const char *name, int lib_only) {
     cands[n_cands++] = intern_str(name);
 
     if (!lib_only && cur_src.req_group == 0) {
-        for (c = 0; c < n_cands; c++) {
-            const char *path = path_resolve(cur_src.path, cands[c]);
-            int seen = 0;
-            FILE *fp = try_open_require(path, &seen);
-            if (seen)
-                seen_cnt++;
-            else if (fp) {
-                if (found_cnt == 0)
-                    found_fp0 = fp;
-                else
-                    fclose(fp);
-                found_paths[found_cnt] = path;
-                found_ranks[found_cnt] = (u8)c;
-                found_cnt++;
-            }
-        }
+        probe_require_cands(cur_src.path, 1, cands, n_cands, &found_fp0, found_paths, found_ranks,
+                            &found_cnt, &seen_group, &seen_cnt);
     }
 
     if (found_cnt == 0 && seen_cnt == 0 && name[0] != '/') {
@@ -597,58 +626,38 @@ void push_require_ex(const char *name, int lib_only) {
         }
         VEC_PUSH(roots, "lib");
         for (r = 0; r < roots.len && found_cnt == 0 && seen_cnt == 0; r++) {
-            for (c = 0; c < n_cands; c++) {
-                const char *path = path_join(roots.data[r], cands[c]);
-                int seen = 0;
-                FILE *fp = try_open_require(path, &seen);
-                if (seen)
-                    seen_cnt++;
-                else if (fp) {
-                    if (found_cnt == 0)
-                        found_fp0 = fp;
-                    else
-                        fclose(fp);
-                    found_paths[found_cnt] = path;
-                    found_ranks[found_cnt] = (u8)c;
-                    found_cnt++;
-                }
-            }
+            probe_require_cands(roots.data[r], 0, cands, n_cands, &found_fp0, found_paths,
+                                found_ranks, &found_cnt, &seen_group, &seen_cnt);
         }
         free(roots.data);
     }
 
     if (!lib_only && found_cnt == 0 && seen_cnt == 0 && cur_src.req_group != 0) {
-        for (c = 0; c < n_cands; c++) {
-            const char *path = path_resolve(cur_src.path, cands[c]);
-            int seen = 0;
-            FILE *fp = try_open_require(path, &seen);
-            if (seen)
-                seen_cnt++;
-            else if (fp) {
-                if (found_cnt == 0)
-                    found_fp0 = fp;
-                else
-                    fclose(fp);
-                found_paths[found_cnt] = path;
-                found_ranks[found_cnt] = (u8)c;
-                found_cnt++;
-            }
-        }
+        probe_require_cands(cur_src.path, 1, cands, n_cands, &found_fp0, found_paths, found_ranks,
+                            &found_cnt, &seen_group, &seen_cnt);
     }
 
     if (found_cnt > 0) {
+        u16 parent_uid = cur_src.req_group;
         u16 grp = next_req_group++;
         int i;
         /* Push least-specific first so most-specific is parsed first on LIFO stack. */
         for (i = found_cnt - 1; i >= 0; i--) {
             push_src_file((i == 0) ? found_fp0 : NULL, found_paths[i], grp, found_ranks[i]);
         }
+        frontend_add_unit_dep(parent_uid, grp);
         frontend_switch_unit(cur_src.req_group);
+        for (i = 0; i < found_cnt; i++) {
+            frontend_add_unit_src_path(found_paths[i]);
+        }
         ir4_status_file("Parsing", cur_src.path, 0);
         return;
     }
-    if (seen_cnt > 0)
+    if (seen_cnt > 0) {
+        if (seen_group != 0)
+            frontend_add_unit_dep(cur_src.req_group, seen_group);
         return;
+    }
 
     {
         char buf[300];

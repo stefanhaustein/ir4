@@ -8,6 +8,7 @@
 VEC_OF(ByteVec, u8);
 VEC_OF(LocalVec, LocalVar);
 VEC_OF(SizeVec, size_t);
+VEC_OF(U16Vec, u16);
 VEC_OF(FnSigVec, FnSig);
 
 typedef enum {
@@ -135,6 +136,8 @@ typedef struct {
     LocalVec local_pool;
     ByteVec str_pool;
     U32Vec ext_pool;
+    U16Vec deps;
+    U32Vec src_paths;
 } IrUnit;
 
 extern IrInstr *ir4_ir_pool;
@@ -173,6 +176,8 @@ void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, 
 void register_fn_sym(const char *interned_name, size_t idx);
 IrInstr *emit_ir(IrKind kind, FnIR *w);
 void frontend_finish_unit(u16 uid);
+void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid);
+void frontend_add_unit_src_path(const char *path);
 void frontend_set_fn_addr(u16 unit_id, u32 fn_idx, size_t addr);
 
 /* Lexer & require loader (defined in lexer.c) */

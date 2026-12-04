@@ -979,6 +979,34 @@ static Bool *select_compact_fns(void) {
 }
 #endif
 
+static void ensure_rt_bss_allocs(void) {
+#if IR4_TARGET_6502
+    if (be == &be_6502)
+        (void)be_6502_stack_data_off();
+#endif
+#if IR4_TARGET_EZ80
+    if (be == &be_ez80)
+        (void)be_ez80_rsp_off();
+#endif
+#if IR4_TARGET_65816
+    if (strcmp(be->name, "65816") == 0)
+        (void)be_65816_rstack_off();
+#endif
+}
+
+static void ensure_rt_heap_alloc(const CompiledUnit *compiled, size_t num_units) {
+    size_t u, c;
+    for (u = 0; u < num_units; u++) {
+        const CbUnitCode *uc = &compiled[u].cb;
+        for (c = 0; c < uc->relocs_len; c++) {
+            if (uc->relocs[c].target_region == CB_DATA_RT_INIT) {
+                (void)cb_heap_ptr_off(be->word_bytes);
+                return;
+            }
+        }
+    }
+}
+
 void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t num_units) {
     CompiledUnit *out = &compiled[uid];
     size_t n_fns = ir_unit.fn_sigs.len;
@@ -1010,18 +1038,7 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
 
     compute_unit_recursion(uid, compiled, out->fn_does_icall);
 
-#if IR4_TARGET_6502
-    if (be == &be_6502)
-        (void)be_6502_stack_data_off();
-#endif
-#if IR4_TARGET_EZ80
-    if (be == &be_ez80)
-        (void)be_ez80_rsp_off();
-#endif
-#if IR4_TARGET_65816
-    if (strcmp(be->name, "65816") == 0)
-        (void)be_65816_rstack_off();
-#endif
+    ensure_rt_bss_allocs();
 
     if (cb_is_banked() && n_fns > 0) {
         assign_unit_code_banks();
@@ -1145,6 +1162,8 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
     }
 
     ir4_status("Linking sections...");
+    ensure_rt_heap_alloc(compiled, num_units);
+    ensure_rt_bss_allocs();
     cb_begin_data_link(num_units);
     for (u = 0; u < num_units; u++)
         cb_link_unit_init((u16)u, &compiled[u].cb);
