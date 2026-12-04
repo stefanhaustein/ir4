@@ -38,6 +38,7 @@ typedef struct {
     size_t relocs_len;
     size_t data_init_relocs_len;
     size_t ext_relocs_len;
+    size_t ext_names_len;
     size_t code_relocs_len;
     size_t sec_relocs_len;
     size_t helper_relocs_len;
@@ -125,6 +126,8 @@ void cb_patch_data_init_relocs_base(u32 code_base, u32 data_base);
 
 void cb_add_extern_reloc(size_t patch_offset, const char *name);
 size_t cb_extern_reloc_count(void);
+/* Returned pointer points into the extern-name pool and is invalidated if
+ * more extern relocs are added, cb_restore() rewinds it, or cb_reset() runs. */
 const char *cb_extern_reloc_name(size_t idx, size_t *patch_offset);
 
 void cb_add_code_reloc32(size_t patch_offset, u8 target_hunk);
@@ -195,7 +198,7 @@ typedef struct {
 typedef struct {
     u32 sec_id;
     size_t patch_offset;
-    const char *name;
+    u32 name_off;
 } CbExternReloc;
 
 typedef struct {
@@ -236,6 +239,8 @@ typedef struct {
     size_t relocs_len;
     CbExternReloc *ext_relocs;
     size_t ext_relocs_len;
+    char *ext_names;
+    size_t ext_names_len;
     CbCodeReloc *code_relocs;
     size_t code_relocs_len;
     CbSecCodeReloc *sec_relocs;
