@@ -1,49 +1,12 @@
 /* codebuf.c - Shared binary code & data emission buffer for IR4th */
 #include "codebuf.h"
 
-typedef struct {
-    Bool split;
-    u8 width;
-    u32 sec_id;
-    size_t off1;
-    size_t off2;
-    size_t data_offset;
-} DataReloc;
-
-typedef struct {
-    u32 sec_id;
-    size_t patch_offset;
-    const char *name;
-} ExternReloc;
-
-typedef struct {
-    u32 sec_id;
-    size_t patch_offset;
-    u8 target_hunk;
-} CodeReloc;
-
-typedef struct {
-    u32 sec_id;
-    u8 width;
-    Bool split;
-    size_t off1;
-    size_t off2;
-    size_t target_sec_off;
-} SecCodeReloc;
-
-typedef struct {
-    u32 sec_id;
-    size_t call_pc;
-    size_t call_addr;
-    u16 helper_id;
-    u16 entry_off;
-} HelperReloc;
-
-typedef struct {
-    size_t start_pc;
-    size_t start_addr;
-    size_t len;
-} CodeSec;
+typedef CbDataReloc DataReloc;
+typedef CbExternReloc ExternReloc;
+typedef CbCodeReloc CodeReloc;
+typedef CbSecCodeReloc SecCodeReloc;
+typedef CbHelperReloc HelperReloc;
+typedef CbCodeSec CodeSec;
 
 typedef struct {
     size_t patch_data_off;
@@ -71,6 +34,7 @@ static size_t base_addr = 0x0100; /* Default: CP/M .COM load address */
 static Bool target_big_endian = false;
 static ByteVec data_buf;
 static size_t data_init_size = 0;
+static size_t heap_ptr_off = CB_HEAP_START_OFF;
 static DataRelocVec relocs;
 static DataInitRelocVec data_init_relocs;
 static ExternRelocVec ext_relocs;
@@ -87,11 +51,22 @@ static u16 cur_unit_id = 0;
 static size_t cfg_bank_base = 0;
 static size_t cfg_bank_size = 0;
 static u16 cur_bank_id = 0;
+static Bool in_unit_emit = false;
+static u16 virtual_bank = 0;
+static u8 *prefix_bytes = NULL;
+static size_t prefix_len = 0;
+static FILE *saved_spill_fp = NULL;
 
 /* Code buffer & emission */
 
 void cb_cleanup(void) {
     spill_fp = NULL;
+    saved_spill_fp = NULL;
+    free(prefix_bytes);
+    prefix_bytes = NULL;
+    prefix_len = 0;
+    in_unit_emit = false;
+    virtual_bank = 0;
     flushed_len = 0;
     flush_watermark = 0;
 }
@@ -109,6 +84,7 @@ void cb_reset(size_t base, Bool big_endian) {
     target_big_endian = big_endian;
     data_buf.len = 0;
     data_init_size = 0;
+    heap_ptr_off = CB_HEAP_START_OFF;
     relocs.len = 0;
     data_init_relocs.len = 0;
     ext_relocs.len = 0;
@@ -135,7 +111,7 @@ size_t cb_pc(void) { return flushed_len + code_buf.len; }
 
 size_t cb_cur_addr(void) {
     size_t pc = cb_pc();
-    if (cfg_bank_size == 0 || cur_bank_id == 0) {
+    if (in_unit_emit || cfg_bank_size == 0 || cur_bank_id == 0) {
         return base_addr + pc;
     }
     return banks.data[cur_bank_id].base + (pc - banks.data[cur_bank_id].start_pc);
@@ -576,6 +552,17 @@ const u8 *cb_init_data(void) { return data_buf.data; }
 
 size_t cb_init_data_size(void) { return data_init_size; }
 
+size_t cb_heap_ptr_off(u8 word_bytes) {
+    if (heap_ptr_off == CB_HEAP_START_OFF) {
+        u8 i;
+        heap_ptr_off = cb_alloc_data(0, word_bytes);
+        for (i = 0; i < word_bytes; i++)
+            cb_emit_data_u8(0);
+        cb_add_data_init_reloc(heap_ptr_off, CB_HEAP_START_OFF, word_bytes, false);
+    }
+    return heap_ptr_off;
+}
+
 /* Relocations */
 
 u32 cb_begin_sec(size_t start_addr) {
@@ -659,10 +646,12 @@ void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_off
 
 void cb_patch_data_init_relocs_base(u32 code_base, u32 data_base) {
     size_t i;
+    size_t heap_off = cb_data_size();
     for (i = 0; i < data_init_relocs.len; i++) {
+        size_t tv = data_init_relocs.data[i].target_val;
         size_t val = data_init_relocs.data[i].is_code
-                         ? ((size_t)code_base + data_init_relocs.data[i].target_val)
-                         : ((size_t)data_base + data_init_relocs.data[i].target_val);
+                         ? ((size_t)code_base + tv)
+                         : ((size_t)data_base + (tv == CB_HEAP_START_OFF ? heap_off : tv));
         size_t off = data_init_relocs.data[i].patch_data_off;
         u8 n = data_init_relocs.data[i].addr_bytes;
         u8 b;
@@ -918,7 +907,7 @@ void cb_end_banks(void) {
     }
 }
 
-u16 cb_cur_bank(void) { return cur_bank_id; }
+u16 cb_cur_bank(void) { return in_unit_emit ? virtual_bank : cur_bank_id; }
 
 size_t cb_bank_count(void) { return banks.len; }
 
@@ -935,4 +924,180 @@ BankDesc cb_get_bank(u16 bank_id) {
         d.len = cb_pc() - d.start_pc;
     }
     return d;
+}
+
+static void reset_unit_code_vecs(void) {
+    code_buf.len = 0;
+    secs.len = 0;
+    relocs.len = 0;
+    ext_relocs.len = 0;
+    code_relocs.len = 0;
+    sec_relocs.len = 0;
+    helper_relocs.len = 0;
+    cur_sec_id = CB_NO_SEC;
+    cur_sec_start = 0;
+    flushed_len = 0;
+    flush_watermark = 0;
+}
+
+void cb_save_prefix(void) {
+    free(prefix_bytes);
+    prefix_bytes = NULL;
+    prefix_len = code_buf.len;
+    if (prefix_len > 0) {
+        prefix_bytes = (u8 *)malloc(prefix_len);
+        if (!prefix_bytes)
+            ir4_die("out of memory saving code prefix");
+        memcpy(prefix_bytes, code_buf.data, prefix_len);
+    }
+    saved_spill_fp = spill_fp;
+    spill_fp = NULL;
+    reset_unit_code_vecs();
+}
+
+void cb_begin_unit_emit(void) {
+    in_unit_emit = true;
+    virtual_bank = 0;
+    reset_unit_code_vecs();
+}
+
+void cb_set_virtual_bank(u16 bank) { virtual_bank = bank; }
+
+void cb_end_unit_emit(CbUnitCode *out) {
+    memset(out, 0, sizeof(*out));
+    out->code = code_buf.data;
+    out->code_len = code_buf.len;
+    out->secs = secs.data;
+    out->secs_len = secs.len;
+    out->relocs = relocs.data;
+    out->relocs_len = relocs.len;
+    out->ext_relocs = ext_relocs.data;
+    out->ext_relocs_len = ext_relocs.len;
+    out->code_relocs = code_relocs.data;
+    out->code_relocs_len = code_relocs.len;
+    out->sec_relocs = sec_relocs.data;
+    out->sec_relocs_len = sec_relocs.len;
+    out->helper_relocs = helper_relocs.data;
+    out->helper_relocs_len = helper_relocs.len;
+
+    code_buf.data = NULL;
+    code_buf.len = 0;
+    code_buf.cap = 0;
+    secs.data = NULL;
+    secs.len = 0;
+    secs.cap = 0;
+    relocs.data = NULL;
+    relocs.len = 0;
+    relocs.cap = 0;
+    ext_relocs.data = NULL;
+    ext_relocs.len = 0;
+    ext_relocs.cap = 0;
+    code_relocs.data = NULL;
+    code_relocs.len = 0;
+    code_relocs.cap = 0;
+    sec_relocs.data = NULL;
+    sec_relocs.len = 0;
+    sec_relocs.cap = 0;
+    helper_relocs.data = NULL;
+    helper_relocs.len = 0;
+    helper_relocs.cap = 0;
+
+    cur_sec_id = CB_NO_SEC;
+    cur_sec_start = 0;
+    in_unit_emit = false;
+    virtual_bank = 0;
+}
+
+void cb_free_unit_code(CbUnitCode *uc) {
+    free(uc->code);
+    free(uc->secs);
+    free(uc->relocs);
+    free(uc->ext_relocs);
+    free(uc->code_relocs);
+    free(uc->sec_relocs);
+    free(uc->helper_relocs);
+    memset(uc, 0, sizeof(*uc));
+}
+
+void cb_begin_link(void) {
+    BankDesc *b0;
+    in_unit_emit = false;
+    virtual_bank = 0;
+    spill_fp = saved_spill_fp;
+    saved_spill_fp = NULL;
+    reset_unit_code_vecs();
+    banks.len = 0;
+    cur_bank_id = 0;
+    b0 = VEC_ADD(banks);
+    b0->base = base_addr;
+    b0->start_pc = 0;
+    b0->len = 0;
+    if (prefix_len > 0) {
+        size_t i;
+        VEC_ENSURE(code_buf, prefix_len);
+        for (i = 0; i < prefix_len; i++)
+            code_buf.data[i] = prefix_bytes[i];
+        code_buf.len = prefix_len;
+        free(prefix_bytes);
+        prefix_bytes = NULL;
+        prefix_len = 0;
+    }
+}
+
+u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_addr) {
+    const CbCodeSec *s = &uc->secs[old_sec_id];
+    u32 new_sec_id = cb_begin_sec(cb_cur_addr());
+    if (out_addr)
+        *out_addr = cb_sec_addr(new_sec_id);
+    if (s->len > 0) {
+        VEC_ENSURE(code_buf, code_buf.len + s->len);
+        memcpy(code_buf.data + code_buf.len, uc->code + s->start_pc, s->len);
+        code_buf.len += s->len;
+    }
+    cb_end_sec();
+    return new_sec_id;
+}
+
+void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map) {
+    size_t i;
+    for (i = 0; i < uc->relocs_len; i++) {
+        const DataReloc *r = &uc->relocs[i];
+        if (r->sec_id < uc->secs_len && sec_map[r->sec_id] != CB_NO_SEC) {
+            DataReloc *nr = VEC_ADD(relocs);
+            *nr = *r;
+            nr->sec_id = sec_map[r->sec_id];
+        }
+    }
+    for (i = 0; i < uc->ext_relocs_len; i++) {
+        const ExternReloc *r = &uc->ext_relocs[i];
+        if (r->sec_id < uc->secs_len && sec_map[r->sec_id] != CB_NO_SEC) {
+            ExternReloc *nr = VEC_ADD(ext_relocs);
+            *nr = *r;
+            nr->sec_id = sec_map[r->sec_id];
+        }
+    }
+    for (i = 0; i < uc->code_relocs_len; i++) {
+        const CodeReloc *r = &uc->code_relocs[i];
+        if (r->sec_id < uc->secs_len && sec_map[r->sec_id] != CB_NO_SEC) {
+            CodeReloc *nr = VEC_ADD(code_relocs);
+            *nr = *r;
+            nr->sec_id = sec_map[r->sec_id];
+        }
+    }
+    for (i = 0; i < uc->sec_relocs_len; i++) {
+        const SecCodeReloc *r = &uc->sec_relocs[i];
+        if (r->sec_id < uc->secs_len && sec_map[r->sec_id] != CB_NO_SEC) {
+            SecCodeReloc *nr = VEC_ADD(sec_relocs);
+            *nr = *r;
+            nr->sec_id = sec_map[r->sec_id];
+        }
+    }
+    for (i = 0; i < uc->helper_relocs_len; i++) {
+        const HelperReloc *r = &uc->helper_relocs[i];
+        if (r->sec_id < uc->secs_len && sec_map[r->sec_id] != CB_NO_SEC) {
+            HelperReloc *nr = VEC_ADD(helper_relocs);
+            *nr = *r;
+            nr->sec_id = sec_map[r->sec_id];
+        }
+    }
 }

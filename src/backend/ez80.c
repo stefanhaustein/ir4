@@ -37,6 +37,16 @@ enum {
 
 static void emit8_24(u8 op, u32 val);
 
+static void ez_patch_addr24(size_t off, size_t addr) {
+    cb_patch_locally24(off, (u32)addr);
+    cb_add_sec_reloc(3, off, addr);
+}
+
+static void ez_emit_jp24(u8 op, size_t addr) {
+    cb_add_sec_reloc(3, cb_pc() + 1, addr);
+    emit8_24(op, (u32)addr);
+}
+
 static void ez_call_helper(u16 hid, u16 entry_off) {
     cb_add_helper_reloc(hid, entry_off, cb_pc(), cb_cur_addr());
     emit8_24(EZ80_CALL, 0);
@@ -121,7 +131,7 @@ static void ez_emit_fcmp_helper(void) {
     cb_emit8(0xC9); /* RET */
 
     diff_sign = cb_cur_addr();
-    cb_patch_locally24(jp_diff, (u32)diff_sign);
+    ez_patch_addr24(jp_diff, diff_sign);
     cb_emit8_8(0xCB, 0x7B); /* BIT 7, E */
     cb_emit8(0x28); jz_pos2 = cb_pc(); cb_emit8(0); /* JR Z, ret_pos1 */
     cb_emit8_8(0x3E, 0xFF); /* LD A, 0xFF */
@@ -148,7 +158,7 @@ static void ez_emit_rt_helper(void) {
         u16 rel = ez80_rt_relocs[i];
         u32 v = (u32)ez80_rt_code[rel] | ((u32)ez80_rt_code[rel + 1] << 8) |
                 ((u32)ez80_rt_code[rel + 2] << 16);
-        cb_patch_locally24(base_pc + rel, v + (u32)ez_rt_addr);
+        ez_patch_addr24(base_pc + rel, v + (u32)ez_rt_addr);
     }
     cb_end_sec();
 }
@@ -740,9 +750,9 @@ static void ez_emit_mul24_helper(void) {
         skip_add = cb_pc();
         cb_emit24(0);
         cb_emit8(EZ80_ADD_HL_BC);
-        cb_patch_locally24(skip_add, (u32)cb_cur_addr());
+        ez_patch_addr24(skip_add, cb_cur_addr());
         cb_emit8(EZ80_DEC_A);
-        emit8_24(EZ80_JP_NZ, (u32)l);
+        ez_emit_jp24(EZ80_JP_NZ, l);
         cb_emit8(EZ80_RET);
     }
     cb_end_sec();
@@ -775,12 +785,12 @@ static void ez_emit_udivmod24_helper(void) {
             cb_emit8(EZ80_JP);
             done = cb_pc();
             cb_emit24(0);
-            cb_patch_locally24(no_sub, (u32)cb_cur_addr());
+            ez_patch_addr24(no_sub, cb_cur_addr());
             cb_emit8(EZ80_INC_DE);
-            cb_patch_locally24(done, (u32)cb_cur_addr());
+            ez_patch_addr24(done, cb_cur_addr());
         }
         cb_emit8(EZ80_DEC_A);
-        emit8_24(EZ80_JP_NZ, (u32)l);
+        ez_emit_jp24(EZ80_JP_NZ, l);
         cb_emit8(EZ80_RET);
     }
     cb_end_sec();
@@ -820,7 +830,7 @@ static void ez_emit_sdivmod24_helper(void) {
     cb_emit8(EZ80_ED);
     cb_emit8(EZ80_ED_SBC_HL_DE);
     ez_ld_data_hl(ez_tmp_off);
-    cb_patch_locally24(pos_a, (u32)cb_cur_addr());
+    ez_patch_addr24(pos_a, cb_cur_addr());
 
     cb_emit8(EZ80_LD_A_C);
     cb_emit8(EZ80_OR_A);
@@ -834,7 +844,7 @@ static void ez_emit_sdivmod24_helper(void) {
     cb_emit8(EZ80_ED);
     cb_emit8(EZ80_ED_SBC_HL_DE);
     ez_ld_data_hl(ez_tmp_off + 3);
-    cb_patch_locally24(pos_b, (u32)cb_cur_addr());
+    ez_patch_addr24(pos_b, cb_cur_addr());
 
     ez_ld_hl_ind_data(ez_tmp_off);
     cb_emit8(EZ80_EX_DE_HL); /* DE = |dividend| */
@@ -855,7 +865,7 @@ static void ez_emit_sdivmod24_helper(void) {
     cb_emit8(EZ80_ED_SBC_HL_DE);
     cb_emit8(EZ80_EX_DE_HL); /* DE = -quot */
     cb_emit8(EZ80_POP_HL); /* restore rem */
-    cb_patch_locally24(pos_q, (u32)cb_cur_addr());
+    ez_patch_addr24(pos_q, cb_cur_addr());
     /* Negate remainder if dividend was negative (sign in B) */
     cb_emit8(EZ80_LD_A_B);
     cb_emit8(EZ80_OR_A);
@@ -870,7 +880,7 @@ static void ez_emit_sdivmod24_helper(void) {
         cb_emit8(EZ80_ED);
         cb_emit8(EZ80_ED_SBC_HL_DE); /* HL = -|rem| */
         cb_emit8(EZ80_POP_DE); /* restore quot */
-        cb_patch_locally24(pos_r, (u32)cb_cur_addr());
+        ez_patch_addr24(pos_r, cb_cur_addr());
     }
     cb_emit8(EZ80_RET);
     cb_end_sec();
@@ -892,9 +902,9 @@ static void ez_emit_shifts_helper(void) {
         size_t l = cb_cur_addr();
         cb_emit8(EZ80_ADD_HL_HL);
         cb_emit8(EZ80_DEC_A);
-        emit8_24(EZ80_JP_NZ, (u32)l);
+        ez_emit_jp24(EZ80_JP_NZ, l);
     }
-    cb_patch_locally24(done1, (u32)cb_cur_addr());
+    ez_patch_addr24(done1, cb_cur_addr());
     cb_emit8(EZ80_RET);
 
     /* shr24: HL >> A (unsigned) */
@@ -918,7 +928,7 @@ static void ez_emit_shifts_helper(void) {
         cb_emit8((u8)((i8)((int)l - (int)(cb_cur_addr() + 1))));
     }
     ez_ld_hl_ind_data(ez_tmp_off);
-    cb_patch_locally24(done2, (u32)cb_cur_addr());
+    ez_patch_addr24(done2, cb_cur_addr());
     cb_emit8(EZ80_RET);
 
     /* ashr24: HL >> A (signed) */
@@ -942,7 +952,7 @@ static void ez_emit_shifts_helper(void) {
         cb_emit8((u8)((i8)((int)l - (int)(cb_cur_addr() + 1))));
     }
     ez_ld_hl_ind_data(ez_tmp_off);
-    cb_patch_locally24(done3, (u32)cb_cur_addr());
+    ez_patch_addr24(done3, cb_cur_addr());
     cb_emit8(EZ80_RET);
     cb_end_sec();
 }
@@ -1110,15 +1120,15 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_JP);
             done_pc = cb_pc();
             cb_emit24(0);
-            cb_patch_locally24(ov_pc, (u32)cb_cur_addr());
+            ez_patch_addr24(ov_pc, cb_cur_addr());
             emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
             cb_emit8(j_ov);
             skip_t = cb_pc();
             cb_emit24(0);
             emit8_24(EZ80_LD_HL_N24, 0);
-            cb_patch_locally24(t_pc, (u32)cb_cur_addr());
-            cb_patch_locally24(done_pc, (u32)cb_cur_addr());
-            cb_patch_locally24(skip_t, (u32)cb_cur_addr());
+            ez_patch_addr24(t_pc, cb_cur_addr());
+            ez_patch_addr24(done_pc, cb_cur_addr());
+            ez_patch_addr24(skip_t, cb_cur_addr());
             ez_push_hl();
             break;
         }
@@ -1127,7 +1137,7 @@ static void ez_op(IrOp op) {
         skip_t = cb_pc();
         cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0);
-        cb_patch_locally24(skip_t, (u32)cb_cur_addr());
+        ez_patch_addr24(skip_t, cb_cur_addr());
         ez_push_hl();
         break;
     }
@@ -1148,7 +1158,7 @@ static void ez_op(IrOp op) {
         pos = cb_pc();
         cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        cb_patch_locally24(pos, (u32)cb_cur_addr());
+        ez_patch_addr24(pos, cb_cur_addr());
         cb_emit8(EZ80_LD_L_A);
         ez_push_hl();
         break;
@@ -1204,7 +1214,7 @@ static void ez_op(IrOp op) {
         pos = cb_pc();
         cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        cb_patch_locally24(pos, (u32)cb_cur_addr());
+        ez_patch_addr24(pos, cb_cur_addr());
         cb_emit8(EZ80_LD_L_E);
         cb_emit8(EZ80_LD_H_D);
         ez_push_hl();
@@ -1227,7 +1237,7 @@ static void ez_op(IrOp op) {
         pos = cb_pc();
         cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        cb_patch_locally24(pos, (u32)cb_cur_addr());
+        ez_patch_addr24(pos, cb_cur_addr());
         cb_emit8(EZ80_LD_L_A);
         ez_push_hl();
         break;
@@ -1254,7 +1264,7 @@ static void ez_op(IrOp op) {
         skip = cb_pc();
         cb_emit24(0);
         cb_emit8_8(EZ80_ED, EZ80_ED_LDIR);
-        cb_patch_locally24(skip, (u32)cb_cur_addr());
+        ez_patch_addr24(skip, cb_cur_addr());
         break;
     }
     case OP_W2A:
@@ -1487,7 +1497,7 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_JP);
             ret_f_pc = cb_pc();
             cb_emit24(0);
-            cb_patch_locally24(ov_pc, (u32)cb_cur_addr());
+            ez_patch_addr24(ov_pc, cb_cur_addr());
             cb_emit8(j_ov);
             /* patch both ret_t_pc? No, jump to ret_t/ret_f below */
             {
@@ -1497,7 +1507,7 @@ static void ez_op(IrOp op) {
                 {
                     size_t f2 = cb_pc();
                     cb_emit24(0);
-                    cb_patch_locally24(cmp_lo_pc, (u32)cb_cur_addr());
+                    ez_patch_addr24(cmp_lo_pc, cb_cur_addr());
                     /* Compare unsigned 24-bit HL vs (tmp) */
                     cb_emit8(EZ80_EX_DE_HL); /* DE = lhs_lo */
                     ez_ld_hl_ind_data(ez_tmp_off); /* HL = rhs_lo */
@@ -1525,17 +1535,17 @@ static void ez_op(IrOp op) {
                         {
                             size_t t3 = cb_pc();
                             cb_emit24(0);
-                            cb_patch_locally24(ret_f_pc, (u32)cb_cur_addr());
-                            cb_patch_locally24(f2, (u32)cb_cur_addr());
+                            ez_patch_addr24(ret_f_pc, cb_cur_addr());
+                            ez_patch_addr24(f2, cb_cur_addr());
                             emit8_24(EZ80_LD_HL_N24, 0);
                             cb_emit8(EZ80_JP);
                             done_pc = cb_pc();
                             cb_emit24(0);
-                            cb_patch_locally24(ret_t_pc, (u32)cb_cur_addr());
-                            cb_patch_locally24(t2, (u32)cb_cur_addr());
-                            cb_patch_locally24(t3, (u32)cb_cur_addr());
+                            ez_patch_addr24(ret_t_pc, cb_cur_addr());
+                            ez_patch_addr24(t2, cb_cur_addr());
+                            ez_patch_addr24(t3, cb_cur_addr());
                             emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-                            cb_patch_locally24(done_pc, (u32)cb_cur_addr());
+                            ez_patch_addr24(done_pc, cb_cur_addr());
                         }
                     }
                 }
@@ -1546,7 +1556,7 @@ static void ez_op(IrOp op) {
             ez_push_hl();
             break;
         }
-        cb_patch_locally24(cmp_lo_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(cmp_lo_pc, cb_cur_addr());
         cb_emit8(EZ80_EX_DE_HL);
         ez_ld_hl_ind_data(ez_tmp_off);
         cb_emit8(EZ80_EX_DE_HL);
@@ -1564,16 +1574,16 @@ static void ez_op(IrOp op) {
             t3 = cb_pc();
             cb_emit24(0);
             if (op != OP_NE32)
-                cb_patch_locally24(ret_f_pc, (u32)cb_cur_addr());
+                ez_patch_addr24(ret_f_pc, cb_cur_addr());
             emit8_24(EZ80_LD_HL_N24, 0);
             cb_emit8(EZ80_JP);
             done_pc = cb_pc();
             cb_emit24(0);
             if (op != OP_EQ32)
-                cb_patch_locally24(ret_t_pc, (u32)cb_cur_addr());
-            cb_patch_locally24(t3, (u32)cb_cur_addr());
+                ez_patch_addr24(ret_t_pc, cb_cur_addr());
+            ez_patch_addr24(t3, cb_cur_addr());
             emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-            cb_patch_locally24(done_pc, (u32)cb_cur_addr());
+            ez_patch_addr24(done_pc, cb_cur_addr());
         }
         ez_push_hl();
         break;
@@ -1640,7 +1650,7 @@ static void ez_op(IrOp op) {
         skip_t = cb_pc();
         cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0);
-        cb_patch_locally24(skip_t, (u32)cb_cur_addr());
+        ez_patch_addr24(skip_t, cb_cur_addr());
         ez_push_hl();
         break;
     }
@@ -1777,7 +1787,7 @@ static void ez_op(IrOp op) {
         }
         cb_emit8(EZ80_DJNZ);
         cb_emit8((u8)((i8)((int)l - (int)(cb_cur_addr() + 1))));
-        cb_patch_locally24(skip, (u32)cb_cur_addr());
+        ez_patch_addr24(skip, cb_cur_addr());
         break;
     }
     default:
@@ -1894,9 +1904,9 @@ static void ez_emit_br_back(BranchCond cond, size_t target_addr) {
         cb_emit8(EZ80_OR_A);
         cb_emit8(EZ80_ED);
         cb_emit8(EZ80_ED_SBC_HL_DE);
-        emit8_24(EZ80_JP_Z, (u32)target_addr);
+        ez_emit_jp24(EZ80_JP_Z, target_addr);
     } else {
-        emit8_24(EZ80_JP, (u32)target_addr);
+        ez_emit_jp24(EZ80_JP, target_addr);
     }
 }
 
@@ -1924,7 +1934,7 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
             *patch_offset = cb_pc();
             cb_emit24(0);
         } else {
-            emit8_24(jcc, (u32)target_addr);
+            ez_emit_jp24(jcc, target_addr);
         }
         return 1;
     }
@@ -1988,26 +1998,26 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
             skip1_pc = cb_pc();
             cb_emit24(0);
             cb_emit8_8(0x18, 4); /* JR +4 */
-            cb_patch_locally24(ov_pc, (u32)cb_cur_addr());
+            ez_patch_addr24(ov_pc, cb_cur_addr());
             cb_emit8(skip_ov);
             skip2_pc = cb_pc();
             cb_emit24(0);
             cb_emit8(EZ80_JP);
             *patch_offset = cb_pc();
             cb_emit24(0);
-            cb_patch_locally24(skip1_pc, (u32)cb_cur_addr());
-            cb_patch_locally24(skip2_pc, (u32)cb_cur_addr());
+            ez_patch_addr24(skip1_pc, cb_cur_addr());
+            ez_patch_addr24(skip2_pc, cb_cur_addr());
         } else {
             size_t skip_pc;
             u8 j_noov = is_lt ? EZ80_JP_P : EZ80_JP_M;
             u8 j_ov = is_lt ? EZ80_JP_M : EZ80_JP_P;
-            emit8_24(j_noov, (u32)target_addr);
+            ez_emit_jp24(j_noov, target_addr);
             cb_emit8(EZ80_JP);
             skip_pc = cb_pc();
             cb_emit24(0);
-            cb_patch_locally24(ov_pc, (u32)cb_cur_addr());
-            emit8_24(j_ov, (u32)target_addr);
-            cb_patch_locally24(skip_pc, (u32)cb_cur_addr());
+            ez_patch_addr24(ov_pc, cb_cur_addr());
+            ez_emit_jp24(j_ov, target_addr);
+            ez_patch_addr24(skip_pc, cb_cur_addr());
         }
         return 1;
     }
@@ -2020,7 +2030,7 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
         *patch_offset = cb_pc();
         cb_emit24(0);
     } else {
-        emit8_24(jcc, (u32)target_addr);
+        ez_emit_jp24(jcc, target_addr);
     }
     return 1;
 }
@@ -2068,7 +2078,7 @@ static void ez_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t 
     cb_add_sec_reloc(3, patch_offset + idx * 3, target_addr);
 }
 
-static void ez_patch_fwd(size_t patch_offset) { cb_patch_locally24(patch_offset, (u32)cb_cur_addr()); }
+static void ez_patch_fwd(size_t patch_offset) { ez_patch_addr24(patch_offset, cb_cur_addr()); }
 
 static void ez_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
     (void)call_addr;
@@ -2106,7 +2116,7 @@ static void ez_icall(void) {
     ret_pc = cb_pc() - 3;
     cb_emit8(EZ80_PUSH_DE);
     cb_emit8(EZ80_JP_MHL);
-    cb_patch_locally24(ret_pc, (u32)cb_cur_addr());
+    ez_patch_addr24(ret_pc, cb_cur_addr());
 }
 
 static size_t ez_stack_data_off(void) { return 0; }
@@ -2195,19 +2205,19 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8(EZ80_JP_MHL);
 
         /* push_imm7 */
-        cb_patch_locally24(bmi_imm7_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(bmi_imm7_pc, cb_cur_addr());
         cb_emit8_8(EZ80_AND_N, 0x7F);
         emit8_24(EZ80_LD_HL_N24, 0);
         cb_emit8(EZ80_LD_L_A);
         cb_emit8(EZ80_PUSH_HL);
-        emit8_24(EZ80_JP, (u32)vm_next_addr);
+        ez_emit_jp24(EZ80_JP, vm_next_addr);
 
         /* vm_restore_ip */
         vm_restore_ip_addr = cb_cur_addr();
         emit8_24(EZ80_CALL, (u32)rpop_addr);
         cb_emit8(EZ80_EX_DE_HL);
         ez_ld_data_hl(ez_vm_ip_off);
-        emit8_24(EZ80_JP, (u32)vm_next_addr);
+        ez_emit_jp24(EZ80_JP, vm_next_addr);
 
         /* vm_call_tmp: target in HL */
         vm_call_tmp_addr = cb_cur_addr();
@@ -2223,7 +2233,7 @@ static void ez_emit_bc_vm_helper(void) {
         /* Jump table */
         vm_tbl_pc = cb_pc();
         vm_tbl_addr = cb_cur_addr();
-        cb_patch_locally24(tbl_ref_pc, (u32)vm_tbl_addr);
+        ez_patch_addr24(tbl_ref_pc, vm_tbl_addr);
         for (i = 0; i <= BC_UDIVMOD32; i++)
             cb_emit24(0);
     }
@@ -2255,9 +2265,9 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit8(EZ80_OR_A);
     cb_emit8_8(EZ80_ED, 0x4A); /* ADC HL, BC */
     cb_emit8(EZ80_POP_HL);
-    emit8_24(EZ80_JP_Z, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP_Z, vm_next_addr);
     cb_emit8_8(EZ80_ED, EZ80_ED_LDIR);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_LEAVE <u24 frame_bytes> <u8 out_words> */
     handlers[BC_LEAVE] = cb_cur_addr();
@@ -2280,10 +2290,10 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8_8(0xFE, 4); cb_emit8(EZ80_JP_C); s4 = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_POP_HL);
         ez_ld_data_hl(ez_tmp_off + 3);
-        cb_patch_locally24(s1, (u32)cb_cur_addr());
-        cb_patch_locally24(s2, (u32)cb_cur_addr());
-        cb_patch_locally24(s3, (u32)cb_cur_addr());
-        cb_patch_locally24(s4, (u32)cb_cur_addr());
+        ez_patch_addr24(s1, cb_cur_addr());
+        ez_patch_addr24(s2, cb_cur_addr());
+        ez_patch_addr24(s3, cb_cur_addr());
+        ez_patch_addr24(s4, cb_cur_addr());
 
         ez_ld_hl_ind_data(ez_vm_leave_off);
         cb_emit8(EZ80_ADD_HL_SP);
@@ -2295,18 +2305,18 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8_8(0xFE, 4); cb_emit8(EZ80_JP_C); r4 = cb_pc(); cb_emit24(0);
         ez_ld_hl_ind_data(ez_tmp_off + 3);
         cb_emit8(EZ80_PUSH_HL);
-        cb_patch_locally24(r4, (u32)cb_cur_addr());
+        ez_patch_addr24(r4, cb_cur_addr());
         cb_emit8_8(0xFE, 3); cb_emit8(EZ80_JP_C); r3 = cb_pc(); cb_emit24(0);
         ez_ld_hl_ind_data(ez_tmp_off);
         cb_emit8(EZ80_PUSH_HL);
-        cb_patch_locally24(r3, (u32)cb_cur_addr());
+        ez_patch_addr24(r3, cb_cur_addr());
         cb_emit8_8(0xFE, 2); cb_emit8(EZ80_JP_C); r2 = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_PUSH_BC);
-        cb_patch_locally24(r2, (u32)cb_cur_addr());
+        ez_patch_addr24(r2, cb_cur_addr());
         cb_emit8(EZ80_OR_A); cb_emit8(EZ80_JP_Z); r1 = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_PUSH_DE);
-        cb_patch_locally24(r1, (u32)cb_cur_addr());
-        emit8_24(EZ80_JP, (u32)vm_next_addr);
+        ez_patch_addr24(r1, cb_cur_addr());
+        ez_emit_jp24(EZ80_JP, vm_next_addr);
     }
 
     /* BC_PUSH_0_32 */
@@ -2314,7 +2324,7 @@ static void ez_emit_bc_vm_helper(void) {
     emit8_24(EZ80_LD_HL_N24, 0);
     cb_emit8(EZ80_PUSH_HL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_PUSH_I8 <i8> */
     handlers[BC_PUSH_I8] = cb_cur_addr();
@@ -2325,13 +2335,13 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8(EZ80_JP_M); neg_pc = cb_pc(); cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0);
         cb_emit8(EZ80_JP); done_pc = cb_pc(); cb_emit24(0);
-        cb_patch_locally24(neg_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(neg_pc, cb_cur_addr());
         emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        cb_patch_locally24(done_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(done_pc, cb_cur_addr());
     }
     cb_emit8(EZ80_LD_L_A);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_PUSH_W <i16> */
     handlers[BC_PUSH_W] = cb_cur_addr();
@@ -2348,14 +2358,14 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8(EZ80_JP_M); neg_pc = cb_pc(); cb_emit24(0);
         emit8_24(EZ80_LD_HL_N24, 0);
         cb_emit8(EZ80_JP); done_pc = cb_pc(); cb_emit24(0);
-        cb_patch_locally24(neg_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(neg_pc, cb_cur_addr());
         emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        cb_patch_locally24(done_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(done_pc, cb_cur_addr());
     }
     cb_emit8(EZ80_LD_H_D);
     cb_emit8(EZ80_LD_L_E);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_PUSH_I32 / BC_PUSH_F <u32:4> */
     handlers[BC_PUSH_I32] = cb_cur_addr();
@@ -2368,27 +2378,27 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit8(0x5F); /* LD E, A (hi8) */
     cb_emit8(EZ80_PUSH_DE);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_PUSH_DATA / BC_PUSH_FN <u24> */
     handlers[BC_PUSH_DATA] = cb_cur_addr();
     handlers[BC_PUSH_FN] = handlers[BC_PUSH_DATA];
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_INC / BC_DEC / BC_ADD_IMM8 */
     handlers[BC_INC] = cb_cur_addr();
     cb_emit8(EZ80_POP_HL);
     cb_emit8(EZ80_INC_HL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_DEC] = cb_cur_addr();
     cb_emit8(EZ80_POP_HL);
     cb_emit8(EZ80_DEC_HL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_ADD_IMM8] = cb_cur_addr();
     ez_vm_emit_read_a_ip();
@@ -2398,22 +2408,22 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8(EZ80_JP_M); neg_pc = cb_pc(); cb_emit24(0);
         emit8_24(EZ80_LD_DE_N24, 0);
         cb_emit8(EZ80_JP); done_pc = cb_pc(); cb_emit24(0);
-        cb_patch_locally24(neg_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(neg_pc, cb_cur_addr());
         emit8_24(EZ80_LD_DE_N24, 0xFFFFFFUL);
-        cb_patch_locally24(done_pc, (u32)cb_cur_addr());
+        ez_patch_addr24(done_pc, cb_cur_addr());
     }
     cb_emit8(0x5F); /* LD E, A */
     cb_emit8(EZ80_POP_HL);
     cb_emit8(EZ80_ADD_HL_DE);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_STATIC_GET / GET32 / SET / SET32 */
     handlers[BC_STATIC_GET] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_STATIC_GET32] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
@@ -2423,13 +2433,13 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit8(EZ80_EX_SP_HL);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_STATIC_SET] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     cb_emit8(EZ80_POP_DE);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_STATIC_SET32] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
@@ -2438,21 +2448,21 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL);
     cb_emit8(EZ80_POP_DE);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_LOCAL_ADDR / GET / GET32 / SET / SET32 */
     handlers[BC_LOCAL_ADDR] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     cb_emit8(EZ80_ADD_HL_SP);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_LOCAL_GET] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     cb_emit8(EZ80_ADD_HL_SP);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_LOCAL_GET32] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
@@ -2463,14 +2473,14 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit8(EZ80_EX_SP_HL);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
     cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_LOCAL_SET] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     cb_emit8(EZ80_POP_DE);
     cb_emit8(EZ80_ADD_HL_SP);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_LOCAL_SET32] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
@@ -2482,13 +2492,13 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit8(EZ80_PUSH_BC);
     cb_emit8(EZ80_POP_DE);
     cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* BC_JMP / BC_JZ / BC_JTAB / BC_CALL / BC_ICALL */
     handlers[BC_JMP] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
     ez_ld_data_hl(ez_vm_ip_off);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_JZ] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
@@ -2497,10 +2507,10 @@ static void ez_emit_bc_vm_helper(void) {
     emit8_24(EZ80_LD_BC_N24, 0);
     cb_emit8(EZ80_OR_A);
     cb_emit8_8(EZ80_ED, EZ80_ED_SBC_HL_BC);
-    emit8_24(EZ80_JP_NZ, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP_NZ, vm_next_addr);
     cb_emit8(EZ80_EX_DE_HL);
     ez_ld_data_hl(ez_vm_ip_off);
-    emit8_24(EZ80_JP, (u32)vm_next_addr);
+    ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     handlers[BC_JTAB] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
@@ -2519,34 +2529,34 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8(EZ80_ADD_HL_DE);
         cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
         ez_ld_data_hl(ez_vm_ip_off);
-        emit8_24(EZ80_JP, (u32)vm_next_addr);
-        cb_patch_locally24(oob1, (u32)cb_cur_addr());
-        cb_patch_locally24(oob2, (u32)cb_cur_addr());
+        ez_emit_jp24(EZ80_JP, vm_next_addr);
+        ez_patch_addr24(oob1, cb_cur_addr());
+        ez_patch_addr24(oob2, cb_cur_addr());
         ez_ld_hl_ind_data(ez_vm_ip_off);
         cb_emit8(EZ80_ADD_HL_BC);
         cb_emit8(EZ80_ADD_HL_BC);
         cb_emit8(EZ80_ADD_HL_BC);
         ez_ld_data_hl(ez_vm_ip_off);
-        emit8_24(EZ80_JP, (u32)vm_next_addr);
+        ez_emit_jp24(EZ80_JP, vm_next_addr);
     }
 
     handlers[BC_CALL] = cb_cur_addr();
     emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    emit8_24(EZ80_JP, (u32)vm_call_tmp_addr);
+    ez_emit_jp24(EZ80_JP, vm_call_tmp_addr);
 
     handlers[BC_ICALL] = cb_cur_addr();
     cb_emit8(EZ80_POP_HL);
-    emit8_24(EZ80_JP, (u32)vm_call_tmp_addr);
+    ez_emit_jp24(EZ80_JP, vm_call_tmp_addr);
 
     /* Stack ops */
-    handlers[BC_DUP] = cb_cur_addr(); ez_stack_op(OP_DUP, TY_W, TY_W); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_DUP32] = cb_cur_addr(); ez_stack_op(OP_DUP, TY_I32, TY_I32); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_DROP] = cb_cur_addr(); ez_stack_op(OP_DROP, TY_W, TY_W); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_DROP32] = cb_cur_addr(); ez_stack_op(OP_DROP, TY_I32, TY_I32); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_SWAP] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_W, TY_W); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_SWAP_W32] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_I32, TY_W); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_SWAP_32W] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_W, TY_I32); emit8_24(EZ80_JP, (u32)vm_next_addr);
-    handlers[BC_SWAP32] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_I32, TY_I32); emit8_24(EZ80_JP, (u32)vm_next_addr);
+    handlers[BC_DUP] = cb_cur_addr(); ez_stack_op(OP_DUP, TY_W, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_DUP32] = cb_cur_addr(); ez_stack_op(OP_DUP, TY_I32, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_DROP] = cb_cur_addr(); ez_stack_op(OP_DROP, TY_W, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_DROP32] = cb_cur_addr(); ez_stack_op(OP_DROP, TY_I32, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_SWAP] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_W, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_SWAP_W32] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_I32, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_SWAP_32W] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_W, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
+    handlers[BC_SWAP32] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_I32, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
 
     /* ALU, memory, float, i32 ops via native ez_op */
     {
@@ -2581,12 +2591,12 @@ static void ez_emit_bc_vm_helper(void) {
         for (i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
             handlers[map[i].bc] = cb_cur_addr();
             ez_op(map[i].op);
-            emit8_24(EZ80_JP, (u32)vm_next_addr);
+            ez_emit_jp24(EZ80_JP, vm_next_addr);
         }
     }
 
     for (i = 0; i <= BC_UDIVMOD32; i++)
-        cb_patch_locally24(vm_tbl_pc + i * 3, (u32)handlers[i]);
+        ez_patch_addr24(vm_tbl_pc + i * 3, handlers[i]);
     cb_end_sec();
     ez_compact = saved;
 }

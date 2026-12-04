@@ -22,7 +22,8 @@ typedef struct {
 VEC_OF(FwdCallVec, FwdCall);
 
 static FwdCallVec fwd_calls;
-static size_t heap_start_off = 0;
+static u16 cur_bank_alloc = 1;
+static u32 cur_bank_sz = 0;
 
 #if IR4_HAS_STACK_BE
 typedef struct {
@@ -46,7 +47,8 @@ static U8Vec br_tgt;
 
 void ir_emit_reset(void) {
     fwd_calls.len = 0;
-    heap_start_off = 0;
+    cur_bank_alloc = 1;
+    cur_bank_sz = 0;
 }
 
 static void add_cg_edge(SizeVec *fwd_to, SizeVec *fwd_next, size_t *fwd_head,
@@ -74,43 +76,6 @@ static int can_inline_hot_code(size_t fidx, size_t *out_len) {
     return 1;
 }
 
-static void mark_reachable(size_t root) {
-    SizeVec stack;
-    stack.data = NULL;
-    stack.len = 0;
-    stack.cap = 0;
-    VEC_PUSH(stack, root);
-    while (stack.len > 0) {
-        size_t fidx = stack.data[--stack.len];
-        FnIR *w = &ir_unit.fn_irs.data[fidx];
-        if (FN_FLAG(&ir_unit.fn_sigs.data[fidx], FN_FL_EXTERN))
-            continue;
-        if (!FN_FLAG(&ir_unit.fn_sigs.data[fidx], FN_FL_DEFINED))
-            ir4_die("called 'fwd' function was never defined");
-        if (w->reachable)
-            continue;
-        w->reachable = 1;
-        if (w->is_code)
-            continue;
-        fn_ir_ensure(w);
-        {
-            const IrInstr *ins = FN_IR_PTR(w);
-            const IrInstr *end = ins + w->ir_len;
-            for (; ins < end; ins++) {
-                if (ins->kind == IR_CALL) {
-                    size_t inl_len = 0;
-                    if (!can_inline_hot_code(ins->u.fn_idx, &inl_len))
-                        VEC_PUSH(stack, ins->u.fn_idx);
-                } else if (ins->kind == IR_PUSH_FN) {
-                    VEC_PUSH(stack, ins->u.fn_idx);
-                }
-            }
-        }
-        fn_ir_drop(w);
-    }
-    free(stack.data);
-}
-
 static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_start,
                                   size_t reloc_cnt) {
     size_t i;
@@ -124,6 +89,7 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
         size_t pc = base_pc + rel->ir_off;
         if (rel->kind == CODE_REL_SELF) {
             cb_patch_locally16(pc, (u16)(base_addr + rel->addend));
+            cb_add_sec_reloc(2, pc, base_addr + rel->addend);
         } else if (rel->kind == CODE_REL_STACK) {
 #if IR4_TARGET_6502
             if (be == &be_6502 && be_6502_stack_zp_base() != 0) {
@@ -346,9 +312,10 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
 }
 #endif /* IR4_HAS_STACK_BE */
 
-static void emit_fn(size_t fidx) {
+static u32 emit_fn(size_t fidx) {
     FnSig *sig = &ir_unit.fn_sigs.data[fidx];
     FnIR *w = &ir_unit.fn_irs.data[fidx];
+    u32 sec_id;
 #if IR4_HAS_STACK_BE
     static SizeVec ir_addr;
     PendingBrVec pending;
@@ -364,17 +331,7 @@ static void emit_fn(size_t fidx) {
 #endif
 
     if (w->is_code) {
-        if (strcmp(be->name, "65816") == 0) {
-            size_t cstart = be->cur_addr();
-            if ((cstart >> 16) != ((cstart + w->raw_len + 1) >> 16)) {
-                size_t pad = 0x10000UL - (cstart & 0xFFFFUL);
-                while (pad-- > 0)
-                    cb_emit8(0);
-            }
-        }
-        sig->addr = be->cur_addr();
-        FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
-        cb_begin_sec(sig->addr);
+        sec_id = cb_begin_sec(be->cur_addr());
         emit_raw_code_block(w->raw_start, w->raw_len, w->reloc_start, w->reloc_cnt);
         if (strcmp(be->name, "6502") == 0)
             cb_emit8(0x60); /* RTS */
@@ -387,10 +344,8 @@ static void emit_fn(size_t fidx) {
         else
             ir4_die("'code' is not supported on this backend");
         cb_end_sec();
-        return;
+        return sec_id;
     }
-
-    fn_ir_ensure(w);
 
 #if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K || IR4_TARGET_65816
     {
@@ -416,7 +371,6 @@ static void emit_fn(size_t fidx) {
             size_t rf;
             int is_816 = (strcmp(be->name, "65816") == 0);
             int relax_tries = 0;
-            int bank_padded = 0;
             reg_fwd.data = NULL;
             reg_fwd.len = 0;
             reg_fwd.cap = 0;
@@ -433,9 +387,9 @@ static void emit_fn(size_t fidx) {
                 size_t start_addr = be->cur_addr();
                 size_t fc_len = fwd_calls.len;
                 reg_fwd.len = 0;
-                cb_begin_sec(start_addr);
+                sec_id = cb_begin_sec(start_addr);
                 reg_lower_fn(rbe, sig, w, &ir_unit.fn_sigs, &ir_unit.fn_irs, &ir_unit.jtab_targets,
-                             is_816 ? CB_HEAP_START_OFF : heap_start_off, &reg_fwd);
+                             CB_HEAP_START_OFF, &reg_fwd);
 #if IR4_TARGET_65816
                 if (is_816 && be_65816_need_relax()) {
                     cb_restore(cp);
@@ -445,21 +399,8 @@ static void emit_fn(size_t fidx) {
                         ir4_die("65816 branch relaxation did not converge");
                     goto retry_reg_emit;
                 }
-                if (is_816 && !bank_padded && be->cur_addr() > start_addr &&
-                    ((start_addr >> 16) != (be->cur_addr() >> 16))) {
-                    size_t pad = 0x10000UL - (start_addr & 0xFFFFUL);
-                    cb_restore(cp);
-                    be_65816_invalidate_from(start_addr);
-                    be_65816_relax_reset();
-                    fwd_calls.len = fc_len;
-                    while (pad-- > 0)
-                        cb_emit8(0);
-                    bank_padded = 1;
-                    relax_tries = 0;
-                    goto retry_reg_emit;
-                }
                 if (is_816 && be->cur_addr() > start_addr &&
-                    ((start_addr >> 16) != (be->cur_addr() >> 16))) {
+                    (be->cur_addr() - start_addr) > 0x10000UL) {
                     char buf[300];
                     sprintf(buf, "function '%.200s' (%lu bytes) exceeds 64 KB 65816 bank limit",
                             FN_NAME(sig), (unsigned long)(be->cur_addr() - start_addr));
@@ -470,7 +411,6 @@ static void emit_fn(size_t fidx) {
                 (void)start_addr;
                 (void)fc_len;
                 (void)relax_tries;
-                (void)bank_padded;
                 (void)is_816;
 #endif
             }
@@ -485,8 +425,7 @@ static void emit_fn(size_t fidx) {
                 VEC_PUSH(fwd_calls, fc);
             }
             free(reg_fwd.data);
-            fn_ir_drop(w);
-            return;
+            return sec_id;
         }
     }
 #endif
@@ -508,9 +447,7 @@ static void emit_fn(size_t fidx) {
             }
         }
     }
-    sig->addr = be->cur_addr();
-    FN_SET_FLAG(sig, FN_FL_HAS_ADDR);
-    cb_begin_sec(sig->addr);
+    sec_id = cb_begin_sec(be->cur_addr());
     be->fn_begin(FN_NAME(sig), w->param_cnt, FN_LOCALS_PTR(w), (int)w->loc_len,
                  FN_FLAG(sig, FN_FL_RECURSIVE));
 
@@ -567,17 +504,9 @@ static void emit_fn(size_t fidx) {
                 }
                 be->push_data(ins->u.offset);
                 break;
-            case IR_PUSH_HEAP_START: {
-                size_t off = CB_HEAP_START_OFF;
-#if IR4_TARGET_ARM64
-                if (be == &be_arm64) off = heap_start_off;
-#endif
-#if IR4_TARGET_RV32
-                if (be == &be_rv32) off = heap_start_off;
-#endif
-                be->push_data(off);
+            case IR_PUSH_HEAP_START:
+                be->push_data(CB_HEAP_START_OFF);
                 break;
-            }
             case IR_LOCAL_OP:
                 emit_local_instr(w, &i);
                 break;
@@ -665,95 +594,20 @@ static void emit_fn(size_t fidx) {
     cb_end_sec();
     free(pending.data);
     free(pending_jtab.data);
-    fn_ir_drop(w);
+    return sec_id;
 #endif /* IR4_HAS_STACK_BE */
 }
 
-void run_reachability_dce(void) {
-    int main_idx = ir4_find_fn("main");
+static void compute_unit_recursion(u16 uid, const CompiledUnit *compiled, u8 *fn_does_icall) {
+    size_t n_fns = ir_unit.fn_sigs.len;
+    size_t n_nodes = n_fns + 1;
+    size_t icall_hub = n_fns;
     size_t f;
-
-    /* Synthesize the `__cleanup` dispatcher body: run `cleanup` blocks in reverse source order */
+    if (n_fns == 0)
+        return;
     {
-        FnIR *cw = &ir_unit.fn_irs.data[ir_unit.cleanup_dispatch_idx];
-        IrInstr *cins;
-        size_t k;
-        for (k = ir_unit.cleanup_fns.len; k > 0; k--) {
-            cins = emit_ir(IR_CALL, cw);
-            cins->u.fn_idx = ir_unit.cleanup_fns.data[k - 1];
-        }
-        emit_ir(IR_FN_END, cw);
-    }
-
-    if (main_idx >= 0 && ir_unit.fn_sigs.data[main_idx].in_cnt == 0 &&
-        (ir_unit.init_fns.len > 0 || ir_unit.cleanup_fns.len > 0)) {
-        size_t wrap_idx;
-        FnSig *wsig;
-        FnIR *ww;
-        IrInstr *ins;
-        size_t k;
-        ir_unit.fn_sigs.data[main_idx].name_off = ir_unit_add_str("__main_body");
-        register_fn_sym(intern_str("__main_body"), (size_t)main_idx);
-        wrap_idx = alloc_fn(&wsig, &ww);
-        wsig->name_off = ir_unit_add_str("main");
-        FN_SET_FLAG(wsig, FN_FL_DEFINED);
-        register_fn_sym(intern_str("main"), wrap_idx);
-        {
-            FnSig *msig = &ir_unit.fn_sigs.data[main_idx];
-            fn_sig_set_types(wsig, NULL, 0,
-                             msig->out_cnt ? (FN_TYPES_PTR(msig) + msig->in_cnt) : NULL,
-                             msig->out_cnt);
-        }
-        for (k = 0; k < ir_unit.init_fns.len; k++) {
-            ins = emit_ir(IR_CALL, ww);
-            ins->u.fn_idx = ir_unit.init_fns.data[k];
-        }
-        ins = emit_ir(IR_CALL, ww);
-        ins->u.fn_idx = (size_t)main_idx;
-        if (ir_unit.cleanup_fns.len > 0) {
-            ins = emit_ir(IR_CALL, ww);
-            ins->u.fn_idx = ir_unit.cleanup_dispatch_idx;
-        }
-        emit_ir(IR_FN_END, ww);
-        main_idx = (int)wrap_idx;
-    }
-    if (main_idx >= 0) {
-        size_t di;
-        ir4_status("Analyzing reachability...");
-        mark_reachable((size_t)main_idx);
-        for (di = 0; di < cb_data_init_reloc_count(); di++) {
-            size_t po, tv;
-            u8 ab;
-            Bool is_c;
-            cb_get_data_init_reloc(di, &po, &tv, &ab, &is_c);
-            if (is_c)
-                mark_reachable(tv);
-        }
-    } else {
-        for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-            if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) && FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_DEFINED))
-                ir_unit.fn_irs.data[f].reachable = true;
-        }
-    }
-
-    /* Free IR and local metadata of unreachable functions before Pass 2 lowering */
-    for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-        FnIR *w = &ir_unit.fn_irs.data[f];
-        if (!w->reachable && !w->is_code && !FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN)) {
-            free_sig_vecs(&ir_unit.fn_sigs.data[f]);
-            w->ir_start = 0;
-            w->ir_len = 0;
-            w->loc_start = 0;
-            w->loc_len = 0;
-        }
-    }
-
-    {
-        size_t n_fns = ir_unit.fn_sigs.len;
-        size_t n_nodes = n_fns + 1;
-        size_t icall_hub = n_fns;
-        Bool *addr_taken = (Bool *)vec_calloc(n_fns ? n_fns : 1, sizeof(Bool));
-        Bool *self_loop = (Bool *)vec_calloc(n_fns ? n_fns : 1, sizeof(Bool));
+        Bool *addr_taken = (Bool *)vec_calloc(n_fns, sizeof(Bool));
+        Bool *self_loop = (Bool *)vec_calloc(n_fns, sizeof(Bool));
         u8 *state = (u8 *)vec_calloc(n_nodes, sizeof(u8));
         u32 *seen_stamp = (u32 *)vec_calloc(n_nodes, sizeof(u32));
         size_t *fwd_head = (size_t *)malloc(n_nodes * sizeof(size_t));
@@ -781,16 +635,17 @@ void run_reachability_dce(void) {
             u8 ab;
             Bool is_c;
             cb_get_data_init_reloc(di, &po, &tv, &ab, &is_c);
-            if (is_c && tv < n_fns)
+            if (is_c && cb_get_data_init_reloc_unit(di) == uid && tv < n_fns)
                 addr_taken[tv] = true;
         }
         for (f = 0; f < n_fns; f++) {
+            const FnSig *fs = &ir_unit.fn_sigs.data[f];
             FnIR *w = &ir_unit.fn_irs.data[f];
             u32 stamp = (u32)(f + 1);
             const IrInstr *ins, *end;
-            if (!w->reachable || FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) || w->is_code)
+            if (FN_FLAG(fs, FN_FL_EXTERN) || FN_FLAG(fs, FN_FL_IMPORT) ||
+                !FN_FLAG(fs, FN_FL_DEFINED) || w->is_code)
                 continue;
-            fn_ir_ensure(w);
             ins = FN_IR_PTR(w);
             end = ins + w->ir_len;
             for (; ins < end; ins++) {
@@ -801,10 +656,22 @@ void run_reachability_dce(void) {
                     size_t callee = ins->u.fn_idx;
                     if (callee == f) {
                         self_loop[f] = true;
-                    } else if (callee < n_fns && seen_stamp[callee] != stamp) {
-                        seen_stamp[callee] = stamp;
-                        add_cg_edge(&fwd_to, &fwd_next, fwd_head,
-                                    &rev_to, &rev_next, rev_head, f, callee);
+                    } else if (callee < n_fns) {
+                        const FnSig *cs = &ir_unit.fn_sigs.data[callee];
+                        if (FN_FLAG(cs, FN_FL_IMPORT)) {
+                            if (compiled[cs->import_unit].fn_does_icall &&
+                                compiled[cs->import_unit].fn_does_icall[cs->import_idx]) {
+                                if (seen_stamp[icall_hub] != stamp) {
+                                    seen_stamp[icall_hub] = stamp;
+                                    add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                                &rev_to, &rev_next, rev_head, f, icall_hub);
+                                }
+                            }
+                        } else if (seen_stamp[callee] != stamp) {
+                            seen_stamp[callee] = stamp;
+                            add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                        &rev_to, &rev_next, rev_head, f, callee);
+                        }
                     }
                 } else if (ins->kind == IR_ICALL) {
                     if (seen_stamp[icall_hub] != stamp) {
@@ -814,13 +681,37 @@ void run_reachability_dce(void) {
                     }
                 }
             }
-            fn_ir_drop(w);
         }
         for (f = 0; f < n_fns; f++) {
-            if (addr_taken[f] && ir_unit.fn_irs.data[f].reachable) {
+            const FnSig *fs = &ir_unit.fn_sigs.data[f];
+            if (addr_taken[f] && !FN_FLAG(fs, FN_FL_EXTERN) && !FN_FLAG(fs, FN_FL_IMPORT) &&
+                FN_FLAG(fs, FN_FL_DEFINED)) {
                 add_cg_edge(&fwd_to, &fwd_next, fwd_head,
                             &rev_to, &rev_next, rev_head, icall_hub, f);
             }
+        }
+
+        /* Mark fn_does_icall for all functions that can reach icall_hub (BFS on rev_head) */
+        {
+            size_t qh = 0, qt = 0;
+            memset(state, 0, n_nodes);
+            dfs_node[qt++] = icall_hub;
+            state[icall_hub] = 1;
+            while (qh < qt) {
+                size_t u = dfs_node[qh++];
+                size_t e = rev_head[u];
+                while (e != (size_t)-1) {
+                    size_t p = rev_to.data[e];
+                    if (state[p] == 0) {
+                        state[p] = 1;
+                        dfs_node[qt++] = p;
+                        if (p < n_fns)
+                            fn_does_icall[p] = 1;
+                    }
+                    e = rev_next.data[e];
+                }
+            }
+            memset(state, 0, n_nodes);
         }
 
         /* Iterative Kosaraju Pass 1: finish order on forward graph */
@@ -852,35 +743,40 @@ void run_reachability_dce(void) {
         }
 
         /* Iterative Kosaraju Pass 2: SCCs on reverse graph */
-        memset(state, 0, n_nodes);
-        while (order_len > 0) {
-            size_t root = order[--order_len];
+        for (s = order_len; s > 0; s--) {
+            size_t root = order[s - 1];
             size_t dfs_len, comp_len = 0, j;
-            if (state[root] != 0)
+            if (state[root] != 1)
                 continue;
-            state[root] = 1;
+            state[root] = 2;
             dfs_node[0] = root;
+            dfs_edge[0] = rev_head[root];
             dfs_len = 1;
             while (dfs_len > 0) {
-                size_t u = dfs_node[--dfs_len];
-                size_t e;
-                comp[comp_len++] = u;
-                for (e = rev_head[u]; e != (size_t)-1; e = rev_next.data[e]) {
+                size_t u = dfs_node[dfs_len - 1];
+                size_t e = dfs_edge[dfs_len - 1];
+                if (e != (size_t)-1) {
                     size_t v = rev_to.data[e];
-                    if (state[v] == 0) {
-                        state[v] = 1;
-                        dfs_node[dfs_len++] = v;
+                    dfs_edge[dfs_len - 1] = rev_next.data[e];
+                    if (state[v] == 1) {
+                        state[v] = 2;
+                        dfs_node[dfs_len] = v;
+                        dfs_edge[dfs_len] = rev_head[v];
+                        dfs_len++;
                     }
+                } else {
+                    dfs_len--;
+                    comp[comp_len++] = u;
                 }
             }
             if (comp_len > 1) {
                 for (j = 0; j < comp_len; j++) {
-                    if (comp[j] < n_fns && ir_unit.fn_irs.data[comp[j]].reachable)
+                    if (comp[j] < n_fns)
                         FN_SET_FLAG(&ir_unit.fn_sigs.data[comp[j]], FN_FL_RECURSIVE);
                 }
-            } else {
+            } else if (comp_len == 1) {
                 size_t u = comp[0];
-                if (u < n_fns && ir_unit.fn_irs.data[u].reachable) {
+                if (u < n_fns) {
                     if (self_loop[u])
                         FN_SET_FLAG(&ir_unit.fn_sigs.data[u], FN_FL_RECURSIVE);
                     else
@@ -906,13 +802,10 @@ void run_reachability_dce(void) {
     }
 }
 
-static u16 assign_code_banks(void) {
-    u16 max_bank = 0;
+static void assign_unit_code_banks(void) {
     size_t margin = 4096;
     u32 soft_cap;
     u32 bytes_per_ir = 32;
-    u16 cur_b = 1;
-    u32 cur_sz = 0;
     size_t f;
 
 #if IR4_TARGET_Z80
@@ -925,7 +818,9 @@ static u16 assign_code_banks(void) {
     for (f = 0; f < ir_unit.fn_sigs.len; f++) {
         FnSig *sig = &ir_unit.fn_sigs.data[f];
         FnIR *w = &ir_unit.fn_irs.data[f];
-        if (FN_FLAG(sig, FN_FL_EXTERN) || !w->reachable) {
+        if (FN_FLAG(sig, FN_FL_IMPORT))
+            continue;
+        if (FN_FLAG(sig, FN_FL_EXTERN) || !FN_FLAG(sig, FN_FL_DEFINED)) {
             sig->bank = 0;
             continue;
         }
@@ -933,20 +828,17 @@ static u16 assign_code_banks(void) {
             strcmp(FN_NAME(sig), "main") == 0 || strcmp(FN_NAME(sig), "init") == 0) {
             sig->bank = 0;
         } else {
-            u32 est_sz = (u32)(fn_ir_len(w) * bytes_per_ir);
+            u32 est_sz = (u32)(w->ir_len * bytes_per_ir);
             if (est_sz == 0)
                 est_sz = 16;
-            if (cur_sz > 0 && cur_sz + est_sz > soft_cap) {
-                cur_b++;
-                cur_sz = 0;
+            if (cur_bank_sz > 0 && cur_bank_sz + est_sz > soft_cap) {
+                cur_bank_alloc++;
+                cur_bank_sz = 0;
             }
-            sig->bank = cur_b;
-            cur_sz += est_sz;
-            if (cur_b > max_bank)
-                max_bank = cur_b;
+            sig->bank = cur_bank_alloc;
+            cur_bank_sz += est_sz;
         }
     }
-    return max_bank;
 }
 
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
@@ -992,9 +884,10 @@ static Bool *select_compact_fns(void) {
 #endif
 
     for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-        if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) && ir_unit.fn_irs.data[f].reachable &&
-            !ir_unit.fn_irs.data[f].is_code) {
-            size_t ilen = fn_ir_len(&ir_unit.fn_irs.data[f]);
+        const FnSig *sig = &ir_unit.fn_sigs.data[f];
+        if (!FN_FLAG(sig, FN_FL_EXTERN) && !FN_FLAG(sig, FN_FL_IMPORT) &&
+            FN_FLAG(sig, FN_FL_DEFINED) && !ir_unit.fn_irs.data[f].is_code) {
+            size_t ilen = ir_unit.fn_irs.data[f].ir_len;
             est[f] = (u32)(ilen * 10);
             total_est += est[f];
             if (ilen > max_ir)
@@ -1006,15 +899,16 @@ static Bool *select_compact_fns(void) {
         int pass;
         fn_compact = (Bool *)vec_calloc(ir_unit.fn_sigs.len, sizeof(Bool));
         for (f = 0; f < ir_unit.fn_sigs.len; f++) {
+            const FnSig *sig = &ir_unit.fn_sigs.data[f];
             FnIR *w = &ir_unit.fn_irs.data[f];
             size_t i;
-            if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) || !w->reachable || w->is_code)
+            if (FN_FLAG(sig, FN_FL_EXTERN) || FN_FLAG(sig, FN_FL_IMPORT) ||
+                !FN_FLAG(sig, FN_FL_DEFINED) || w->is_code)
                 continue;
-            fn_ir_ensure(w);
-            fn_compact[f] = !FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_HOT);
-            if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_HOT))
+            fn_compact[f] = !FN_FLAG(sig, FN_FL_HOT);
+            if (FN_FLAG(sig, FN_FL_HOT))
                 heat[f] += 10000;
-            if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_RECURSIVE))
+            if (FN_FLAG(sig, FN_FL_RECURSIVE))
                 heat[f] += 100;
             memset(depth, 0, w->ir_len);
             for (i = 0; i < w->ir_len; i++) {
@@ -1035,27 +929,23 @@ static Bool *select_compact_fns(void) {
                     heat[ins->u.fn_idx] += wgt * 4;
                 }
             }
-            fn_ir_drop(w);
         }
-        /* Propagate loop heat one hop to callees of hot functions */
         for (pass = 0; pass < 2; pass++) {
             for (f = 0; f < ir_unit.fn_sigs.len; f++) {
+                const FnSig *sig = &ir_unit.fn_sigs.data[f];
                 FnIR *w = &ir_unit.fn_irs.data[f];
                 size_t i;
-                if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) || !w->reachable || w->is_code ||
-                    heat[f] == 0)
+                if (FN_FLAG(sig, FN_FL_EXTERN) || FN_FLAG(sig, FN_FL_IMPORT) ||
+                    !FN_FLAG(sig, FN_FL_DEFINED) || w->is_code || heat[f] == 0)
                     continue;
-                fn_ir_ensure(w);
                 for (i = 0; i < w->ir_len; i++) {
                     const IrInstr *ins = &FN_IR_PTR(w)[i];
                     if (ins->kind == IR_CALL && heat[ins->u.fn_idx] < heat[f]) {
                         heat[ins->u.fn_idx] += heat[f] / 2;
                     }
                 }
-                fn_ir_drop(w);
             }
         }
-        /* Greedily keep hottest functions (by heat/byte) native up to budget */
         for (;;) {
             size_t best_f = ir_unit.fn_sigs.len;
             u32 best_score = 0;
@@ -1082,14 +972,36 @@ static Bool *select_compact_fns(void) {
 }
 #endif
 
-void emit_program(void) {
+void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t num_units) {
+    CompiledUnit *out = &compiled[uid];
+    size_t n_fns = ir_unit.fn_sigs.len;
+    size_t f, c;
+    int pass;
+    Bool *fn_compact = NULL;
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
     int saved_compact = get_be_compact();
 #endif
-    Bool *fn_compact = NULL;
-    u16 max_bank = 0;
-    size_t f;
-    size_t c;
+    (void)num_units;
+
+    memset(out, 0, sizeof(*out));
+    if (n_fns > 0) {
+        out->fn_sec_id = (u32 *)malloc(n_fns * sizeof(u32));
+        out->fn_is_code = (u8 *)vec_calloc(n_fns, sizeof(u8));
+        out->fn_does_icall = (u8 *)vec_calloc(n_fns, sizeof(u8));
+        if (!out->fn_sec_id)
+            ir4_die("out of memory in emit_unit");
+        for (f = 0; f < n_fns; f++)
+            out->fn_sec_id[f] = CB_NO_SEC;
+    }
+
+    for (f = 0; f < n_fns; f++) {
+        FnSig *s = &ir_unit.fn_sigs.data[f];
+        if (FN_FLAG(s, FN_FL_IMPORT)) {
+            s->bank = all_units[s->import_unit].fn_sigs.data[s->import_idx].bank;
+        }
+    }
+
+    compute_unit_recursion(uid, compiled, out->fn_does_icall);
 
 #if IR4_TARGET_6502
     if (be == &be_6502)
@@ -1099,143 +1011,273 @@ void emit_program(void) {
     if (strcmp(be->name, "65816") == 0)
         (void)be_65816_rstack_off();
 #endif
-    heap_start_off = cb_alloc_data(0, be->word_bytes);
 
-    if (cb_is_banked() && ir_unit.fn_sigs.len > 0) {
-        max_bank = assign_code_banks();
+    if (cb_is_banked() && n_fns > 0) {
+        assign_unit_code_banks();
     }
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
-    else if (saved_compact == 2 && ir_unit.fn_sigs.len > 0) {
+    else if (saved_compact == 2 && n_fns > 0) {
         fn_compact = select_compact_fns();
     }
 #endif
 
-    if (cb_is_banked()) {
-        u16 b;
+    cb_begin_unit_emit();
+    fwd_calls.len = 0;
+
+    for (pass = 0; pass < 2; pass++) {
+        for (f = 0; f < n_fns; f++) {
+            const FnSig *sig = &ir_unit.fn_sigs.data[f];
+            const FnIR *w = &ir_unit.fn_irs.data[f];
+            if (FN_FLAG(sig, FN_FL_EXTERN) || FN_FLAG(sig, FN_FL_IMPORT) ||
+                !FN_FLAG(sig, FN_FL_DEFINED))
+                continue;
+            if ((w->is_code ? 0 : 1) != pass)
+                continue;
+            cb_set_virtual_bank(sig->bank);
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
-        set_be_compact(0);
-#endif
-        for (b = 0; b <= max_bank; b++) {
-            int pass;
-            if (b > 0)
-                cb_begin_bank(b);
-            for (pass = 0; pass < 2; pass++) {
-                for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-                    if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) &&
-                        ir_unit.fn_irs.data[f].reachable &&
-                        ir_unit.fn_sigs.data[f].bank == b &&
-                        (ir_unit.fn_irs.data[f].is_code ? 0 : 1) == pass) {
-                        emit_fn(f);
-                        cb_flush();
-                    }
-                }
-            }
-#if IR4_TARGET_6502 || IR4_TARGET_Z80
-            if (b == 0 && max_bank > 0 && (
-#if IR4_TARGET_6502
-                be == &be_6502
-#else
-                0
-#endif
-                ||
-#if IR4_TARGET_Z80
-                be == &be_z80
-#else
-                0
-#endif
-                )) {
-                int need_mul = 0, need_div = 0, need_icall = 0, need_fp = 0;
-                for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-                    FnIR *w = &ir_unit.fn_irs.data[f];
-                    size_t i;
-                    if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) || !w->reachable ||
-                        ir_unit.fn_sigs.data[f].bank == 0)
-                        continue;
-                    fn_ir_ensure(w);
-                    for (i = 0; i < w->ir_len; i++) {
-                        const IrInstr *ins = &FN_IR_PTR(w)[i];
-                        if (ins->kind == IR_ICALL) {
-                            need_icall = 1;
-                        } else if (ins->kind == IR_ALU_OP) {
-                            IrOp op = ins->u.op;
-                            if (op == OP_MUL)
-                                need_mul = 1;
-                            else if (op == OP_DIV || op == OP_MOD || op == OP_UDIV ||
-                                     op == OP_UMOD || op == OP_DIVMOD || op == OP_UDIVMOD)
-                                need_div = 1;
-                            else if ((op >= OP_FADD && op <= OP_FDIV) ||
-                                     (op >= OP_FEQ && op <= OP_FGT) || op == OP_W2F ||
-                                     op == OP_F2W)
-                                need_fp = 1;
-                        }
-                    }
-                    fn_ir_drop(w);
-                }
-#if IR4_TARGET_6502
-                if (be == &be_6502)
-                    be_6502_ensure_helpers(need_mul, need_div, need_icall, need_fp);
-#endif
-#if IR4_TARGET_Z80
-                if (be == &be_z80)
-                    be_z80_ensure_helpers(need_mul, need_div, need_icall, need_fp);
-#endif
+            if (cb_is_banked()) {
+                set_be_compact(0);
+            } else if (FN_FLAG(sig, FN_FL_HOT)) {
+                set_be_compact(0);
+            } else if (fn_compact) {
+                set_be_compact(fn_compact[f] ? 1 : 0);
+            } else if (saved_compact == 2) {
+                set_be_compact(0);
             }
 #endif
-            if (b == 0 && be->emit_helpers) {
-                be->emit_helpers();
-                cb_flush();
-            }
-        }
-        cb_end_banks();
-    } else {
-        int reach_total = 0;
-        int reach_done = 0;
-        int pass;
-        for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-            if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) && ir_unit.fn_irs.data[f].reachable)
-                reach_total++;
-        }
-        ir4_status_prog("Generating code", 0, reach_total);
-        for (pass = 0; pass < 2; pass++) {
-            for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-                if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) &&
-                    ir_unit.fn_irs.data[f].reachable &&
-                    (ir_unit.fn_irs.data[f].is_code ? 0 : 1) == pass) {
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
-                    if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_HOT))
-                        set_be_compact(0);
-                    else if (fn_compact)
-                        set_be_compact(fn_compact[f] ? 1 : 0);
-                    else if (saved_compact == 2)
-                        set_be_compact(0);
-#endif
-                    emit_fn(f);
-                    cb_flush();
-                    reach_done++;
-                    if ((reach_done & 15) == 0 || reach_done == reach_total)
-                        ir4_status_prog("Generating code", reach_done, reach_total);
-                }
-            }
+            out->fn_is_code[f] = w->is_code ? 1 : 0;
+            out->fn_sec_id[f] = emit_fn(f);
         }
     }
+
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
     set_be_compact(saved_compact);
 #endif
     free(fn_compact);
 
-    if (be->emit_helpers)
-        be->emit_helpers();
+    if (fwd_calls.len > 0) {
+        out->fwd_calls = (UnitFwdCall *)malloc(fwd_calls.len * sizeof(UnitFwdCall));
+        if (!out->fwd_calls)
+            ir4_die("out of memory in unit fwd_calls");
+        out->fwd_calls_len = fwd_calls.len;
+        for (c = 0; c < fwd_calls.len; c++) {
+            const FwdCall *fc = &fwd_calls.data[c];
+            const FnSig *tsig = &ir_unit.fn_sigs.data[fc->fn_idx];
+            UnitFwdCall *ufc = &out->fwd_calls[c];
+            ufc->sec_id = fc->sec_id;
+            ufc->call_pc = fc->call_pc;
+            ufc->call_addr = fc->call_addr;
+            ufc->is_fn_ptr = fc->is_fn_ptr;
+            if (FN_FLAG(tsig, FN_FL_IMPORT)) {
+                ufc->target_unit = tsig->import_unit;
+                ufc->target_fn = tsig->import_idx;
+            } else {
+                ufc->target_unit = uid;
+                ufc->target_fn = (u32)fc->fn_idx;
+            }
+        }
+    }
+    fwd_calls.len = 0;
+    cb_end_unit_emit(&out->cb);
+}
+
+static void resolve_import_ref(const IrUnit *all_units, u16 u, u32 f, u16 *out_u, u32 *out_f) {
+    const FnSig *s = &all_units[u].fn_sigs.data[f];
+    if (FN_FLAG(s, FN_FL_IMPORT)) {
+        *out_u = s->import_unit;
+        *out_f = s->import_idx;
+    } else {
+        *out_u = u;
+        *out_f = f;
+    }
+}
+
+void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_units, int main_idx) {
+    u8 **alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
+    u32 **sec_map = (u32 **)vec_calloc(num_units, sizeof(u32 *));
+    u8 **sec_alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
+    UnitFnRefVec q;
+    size_t qh = 0, u, f, c;
+    u16 max_bank = 0, b;
+
+    q.data = NULL;
+    q.len = 0;
+    q.cap = 0;
+
+    for (u = 0; u < num_units; u++) {
+        size_t nf = all_units[u].fn_sigs.len;
+        size_t ns = compiled[u].cb.secs_len;
+        if (nf > 0)
+            alive[u] = (u8 *)vec_calloc(nf, sizeof(u8));
+        if (ns > 0) {
+            size_t s;
+            sec_map[u] = (u32 *)malloc(ns * sizeof(u32));
+            sec_alive[u] = (u8 *)vec_calloc(ns, sizeof(u8));
+            if (!sec_map[u])
+                ir4_die("out of memory in link_program");
+            for (s = 0; s < ns; s++)
+                sec_map[u][s] = CB_NO_SEC;
+        }
+    }
+
+    ir4_status("Linking sections...");
+    if (main_idx >= 0) {
+        u32 di;
+        alive[0][main_idx] = 1;
+        {
+            UnitFnRef *r = VEC_ADD(q);
+            r->unit_id = 0;
+            r->fn_idx = (u32)main_idx;
+        }
+        for (di = 0; di < cb_data_init_reloc_count(); di++) {
+            size_t po, tv;
+            u8 ab;
+            Bool is_c;
+            cb_get_data_init_reloc(di, &po, &tv, &ab, &is_c);
+            if (is_c) {
+                u16 tu;
+                u32 tf;
+                resolve_import_ref(all_units, cb_get_data_init_reloc_unit(di), (u32)tv, &tu, &tf);
+                if (!alive[tu][tf]) {
+                    UnitFnRef *r = VEC_ADD(q);
+                    alive[tu][tf] = 1;
+                    r->unit_id = tu;
+                    r->fn_idx = tf;
+                }
+            }
+        }
+        for (u = 0; u < num_units; u++) {
+            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+                const FnSig *s = &all_units[u].fn_sigs.data[f];
+                const char *nm;
+                if (FN_FLAG(s, FN_FL_IMPORT) || FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
+                    continue;
+                nm = (const char *)(all_units[u].str_pool.data + s->name_off);
+                if ((strcmp(nm, "__ami_get_a5") == 0 || strcmp(nm, "__ami_exit_stub") == 0) &&
+                    !alive[u][f]) {
+                    UnitFnRef *r = VEC_ADD(q);
+                    alive[u][f] = 1;
+                    r->unit_id = (u16)u;
+                    r->fn_idx = (u32)f;
+                }
+            }
+        }
+    } else {
+        for (u = 0; u < num_units; u++) {
+            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+                const FnSig *s = &all_units[u].fn_sigs.data[f];
+                if (!FN_FLAG(s, FN_FL_EXTERN) && !FN_FLAG(s, FN_FL_IMPORT) &&
+                    FN_FLAG(s, FN_FL_DEFINED)) {
+                    UnitFnRef *r = VEC_ADD(q);
+                    alive[u][f] = 1;
+                    r->unit_id = (u16)u;
+                    r->fn_idx = (u32)f;
+                }
+            }
+        }
+    }
+
+    while (qh < q.len) {
+        UnitFnRef cur = q.data[qh++];
+        const CompiledUnit *cu = &compiled[cur.unit_id];
+        const FnSig *csig = &all_units[cur.unit_id].fn_sigs.data[cur.fn_idx];
+        u32 sec;
+        if (FN_FLAG(csig, FN_FL_EXTERN))
+            continue;
+        if (!FN_FLAG(csig, FN_FL_DEFINED))
+            ir4_die("called 'fwd' function was never defined");
+        sec = cu->fn_sec_id[cur.fn_idx];
+        if (sec == CB_NO_SEC)
+            continue;
+        sec_alive[cur.unit_id][sec] = 1;
+        if (cb_is_banked() && csig->bank > max_bank)
+            max_bank = csig->bank;
+        for (c = 0; c < cu->fwd_calls_len; c++) {
+            const UnitFwdCall *fc = &cu->fwd_calls[c];
+            if (fc->sec_id == sec && !alive[fc->target_unit][fc->target_fn]) {
+                UnitFnRef *nr = VEC_ADD(q);
+                alive[fc->target_unit][fc->target_fn] = 1;
+                nr->unit_id = fc->target_unit;
+                nr->fn_idx = fc->target_fn;
+            }
+        }
+    }
+    free(q.data);
+
+    cb_begin_link();
+    for (b = 0; b <= max_bank; b++) {
+        int pass;
+        if (cb_is_banked() && b > 0)
+            cb_begin_bank(b);
+        for (pass = 0; pass < 2; pass++) {
+            for (u = num_units; u-- > 0;) {
+                for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+                    u32 old_sec, new_sec;
+                    size_t final_addr = 0;
+                    if (!alive[u][f] || compiled[u].fn_sec_id[f] == CB_NO_SEC)
+                        continue;
+                    if (cb_is_banked() && all_units[u].fn_sigs.data[f].bank != b)
+                        continue;
+                    if ((compiled[u].fn_is_code[f] ? 0 : 1) != pass)
+                        continue;
+                    old_sec = compiled[u].fn_sec_id[f];
+#if IR4_TARGET_65816
+                    if (strcmp(be->name, "65816") == 0) {
+                        size_t slen = compiled[u].cb.secs[old_sec].len;
+                        size_t cstart = cb_cur_addr();
+                        if (slen > 0 && ((cstart >> 16) != ((cstart + slen) >> 16))) {
+                            size_t pad = 0x10000UL - (cstart & 0xFFFFUL);
+                            while (pad-- > 0)
+                                cb_emit8(0);
+                        }
+                    }
+#endif
+                    new_sec = cb_append_unit_sec_bytes(&compiled[u].cb, old_sec, &final_addr);
+                    sec_map[u][old_sec] = new_sec;
+                    frontend_set_fn_addr((u16)u, (u32)f, final_addr);
+                }
+            }
+        }
+        if (b == 0 && be->emit_helpers) {
+            for (u = 0; u < num_units; u++) {
+                const CbUnitCode *uc = &compiled[u].cb;
+                for (c = 0; c < uc->helper_relocs_len; c++) {
+                    const CbHelperReloc *hr = &uc->helper_relocs[c];
+                    if (hr->sec_id < uc->secs_len && sec_alive[u][hr->sec_id])
+                        cb_require_helper(hr->helper_id);
+                }
+            }
+            be->emit_helpers();
+        }
+    }
+    if (cb_is_banked())
+        cb_end_banks();
+
+    for (u = 0; u < num_units; u++) {
+        cb_copy_unit_relocs(&compiled[u].cb, sec_map[u]);
+        for (c = 0; c < compiled[u].cb.secs_len; c++) {
+            if (sec_map[u][c] != CB_NO_SEC)
+                cb_patch_sec_relocs(sec_map[u][c]);
+        }
+    }
+    cb_flush();
 
     ir4_status("Patching relocations...");
-    for (c = 0; c < fwd_calls.len; c++) {
-        size_t abs_pc = cb_sec_pc(fwd_calls.data[c].sec_id) + fwd_calls.data[c].call_pc;
-        size_t abs_addr = cb_sec_addr(fwd_calls.data[c].sec_id) + fwd_calls.data[c].call_addr;
-        if (fwd_calls.data[c].is_fn_ptr) {
-            be->patch_fn(abs_pc, abs_addr,
-                         ir_unit.fn_sigs.data[fwd_calls.data[c].fn_idx].addr);
-        } else {
-            be->patch_call(abs_pc, abs_addr,
-                           ir_unit.fn_sigs.data[fwd_calls.data[c].fn_idx].addr);
+    for (u = 0; u < num_units; u++) {
+        const CompiledUnit *cu = &compiled[u];
+        for (c = 0; c < cu->fwd_calls_len; c++) {
+            const UnitFwdCall *fc = &cu->fwd_calls[c];
+            u32 new_sec = sec_map[u][fc->sec_id];
+            size_t abs_pc, abs_addr, target_addr;
+            if (new_sec == CB_NO_SEC)
+                continue;
+            abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
+            abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
+            target_addr = all_units[fc->target_unit].fn_sigs.data[fc->target_fn].addr;
+            if (fc->is_fn_ptr)
+                be->patch_fn(abs_pc, abs_addr, target_addr);
+            else
+                be->patch_call(abs_pc, abs_addr, target_addr);
         }
     }
     for (c = 0; c < cb_helper_reloc_count(); c++) {
@@ -1253,8 +1295,29 @@ void emit_program(void) {
         Bool is_c;
         cb_get_data_init_reloc(c, &po, &tv, &ab, &is_c);
         if (is_c) {
-            cb_patch_data_init_reloc(c, ir_unit.fn_sigs.data[tv].addr);
+            u16 tu;
+            u32 tf;
+            resolve_import_ref(all_units, cb_get_data_init_reloc_unit(c), (u32)tv, &tu, &tf);
+            cb_patch_data_init_reloc(c, all_units[tu].fn_sigs.data[tf].addr);
         }
     }
-    fn_ir_cleanup();
+
+    for (u = 0; u < num_units; u++) {
+        free(alive[u]);
+        free(sec_map[u]);
+        free(sec_alive[u]);
+        cb_free_unit_code(&compiled[u].cb);
+        free(compiled[u].fn_sec_id);
+        compiled[u].fn_sec_id = NULL;
+        free(compiled[u].fn_is_code);
+        compiled[u].fn_is_code = NULL;
+        free(compiled[u].fn_does_icall);
+        compiled[u].fn_does_icall = NULL;
+        free(compiled[u].fwd_calls);
+        compiled[u].fwd_calls = NULL;
+        compiled[u].fwd_calls_len = 0;
+    }
+    free(alive);
+    free(sec_map);
+    free(sec_alive);
 }

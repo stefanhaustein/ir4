@@ -617,11 +617,13 @@ size_t bc_emit_br_fwd_op(BranchCond cond, u8 addr_bytes) {
 
 void bc_emit_br_back_op(BranchCond cond, size_t target_addr, u8 addr_bytes) {
     cb_emit8(cond == BR_JZ ? BC_JZ : BC_JMP);
+    cb_add_sec_reloc(addr_bytes, cb_pc(), target_addr);
     bc_emit_addr(target_addr, addr_bytes);
 }
 
 void bc_patch_fwd_op(size_t patch_offset, u8 addr_bytes) {
     bc_patch_addr(patch_offset, cb_cur_addr(), addr_bytes);
+    cb_add_sec_reloc(addr_bytes, patch_offset, cb_cur_addr());
 }
 
 size_t bc_emit_jtab_op(size_t count, u8 addr_bytes) {

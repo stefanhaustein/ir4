@@ -77,6 +77,7 @@ const u8 *cb_init_data(void);
 size_t cb_init_data_size(void);
 
 #define CB_HEAP_START_OFF ((size_t)-1)
+size_t cb_heap_ptr_off(u8 word_bytes);
 
 void cb_add_data_reloc(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc24(size_t patch_offset, size_t data_offset);
@@ -142,5 +143,75 @@ void cb_end_banks(void);
 u16 cb_cur_bank(void);
 size_t cb_bank_count(void);
 BankDesc cb_get_bank(u16 bank_id);
+
+typedef struct {
+    Bool split;
+    u8 width;
+    u32 sec_id;
+    size_t off1;
+    size_t off2;
+    size_t data_offset;
+} CbDataReloc;
+
+typedef struct {
+    u32 sec_id;
+    size_t patch_offset;
+    const char *name;
+} CbExternReloc;
+
+typedef struct {
+    u32 sec_id;
+    size_t patch_offset;
+    u8 target_hunk;
+} CbCodeReloc;
+
+typedef struct {
+    u32 sec_id;
+    u8 width;
+    Bool split;
+    size_t off1;
+    size_t off2;
+    size_t target_sec_off;
+} CbSecCodeReloc;
+
+typedef struct {
+    u32 sec_id;
+    size_t call_pc;
+    size_t call_addr;
+    u16 helper_id;
+    u16 entry_off;
+} CbHelperReloc;
+
+typedef struct {
+    size_t start_pc;
+    size_t start_addr;
+    size_t len;
+} CbCodeSec;
+
+typedef struct {
+    u8 *code;
+    size_t code_len;
+    CbCodeSec *secs;
+    size_t secs_len;
+    CbDataReloc *relocs;
+    size_t relocs_len;
+    CbExternReloc *ext_relocs;
+    size_t ext_relocs_len;
+    CbCodeReloc *code_relocs;
+    size_t code_relocs_len;
+    CbSecCodeReloc *sec_relocs;
+    size_t sec_relocs_len;
+    CbHelperReloc *helper_relocs;
+    size_t helper_relocs_len;
+} CbUnitCode;
+
+void cb_save_prefix(void);
+void cb_begin_unit_emit(void);
+void cb_set_virtual_bank(u16 bank);
+void cb_end_unit_emit(CbUnitCode *out);
+void cb_free_unit_code(CbUnitCode *uc);
+void cb_begin_link(void);
+u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_addr);
+void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map);
 
 #endif /* CODEBUF_H */

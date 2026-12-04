@@ -213,6 +213,16 @@ static void a64r_local_addr(u8 dst, i32 frame_off) {
 }
 
 static void a64r_load_data_addr(u8 dst, size_t offset) {
+    if (offset == CB_HEAP_START_OFF) {
+        size_t ptr_off = cb_heap_ptr_off(8);
+        if ((ptr_off / 8) <= 4095) {
+            cb_emit32(0xF9400380UL | (((u32)(ptr_off / 8) & 0xFFFUL) << 10) | (u32)dst);
+        } else {
+            a64r_load_data_addr(dst, ptr_off);
+            cb_emit32(0xF9400000UL | ((u32)dst << 5) | (u32)dst);
+        }
+        return;
+    }
     if (offset <= 4095) {
         cb_emit32(0x91000380UL | (((u32)offset & 0xFFFUL) << 10) | (u32)dst);
     } else {

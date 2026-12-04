@@ -3,6 +3,7 @@
 #define FRONTEND_INT_H
 
 #include "frontend.h"
+#include "codebuf.h"
 
 VEC_OF(ByteVec, u8);
 VEC_OF(LocalVec, LocalVar);
@@ -76,7 +77,6 @@ typedef struct {
 VEC_OF(IrVec, IrInstr);
 
 typedef struct {
-    long spill_off;
     u32 ir_start;
     u32 ir_len;
     u32 loc_start;
@@ -167,10 +167,8 @@ void free_sig_vecs(FnSig *s);
 void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt);
 void register_fn_sym(const char *interned_name, size_t idx);
 IrInstr *emit_ir(IrKind kind, FnIR *w);
-size_t fn_ir_len(const FnIR *w);
-void fn_ir_ensure(FnIR *w);
-void fn_ir_drop(FnIR *w);
-void fn_ir_cleanup(void);
+void frontend_finish_unit(u16 uid);
+void frontend_set_fn_addr(u16 unit_id, u32 fn_idx, size_t addr);
 
 /* Lexer & require loader (defined in lexer.c) */
 extern SrcFile cur_src;
@@ -195,8 +193,33 @@ int parse_addr(const char *s, u32 *val);
 int parse_float(const char *s, double *val);
 
 /* DCE & Pass 2 emitter (defined in ir_emit.c) */
+typedef struct {
+    u16 unit_id;
+    u32 fn_idx;
+} UnitFnRef;
+
+VEC_OF(UnitFnRefVec, UnitFnRef);
+
+typedef struct {
+    u16 target_unit;
+    u32 target_fn;
+    u32 sec_id;
+    size_t call_pc;
+    size_t call_addr;
+    u8 is_fn_ptr;
+} UnitFwdCall;
+
+typedef struct {
+    CbUnitCode cb;
+    u32 *fn_sec_id;
+    u8 *fn_is_code;
+    u8 *fn_does_icall;
+    UnitFwdCall *fwd_calls;
+    size_t fwd_calls_len;
+} CompiledUnit;
+
 void ir_emit_reset(void);
-void run_reachability_dce(void);
-void emit_program(void);
+void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t num_units);
+void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_units, int main_idx);
 
 #endif /* FRONTEND_INT_H */

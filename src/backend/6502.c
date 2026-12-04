@@ -520,6 +520,8 @@ static void m6502_call_extern(const FnSig *sig) {
         m6502_call_extern_native(sig);
         cb_emit8(M6502_RTS);
         cb_patch_locally16(jmp_patch, cb_cur_addr());
+        cb_add_sec_reloc(2, jmp_patch, cb_cur_addr());
+        cb_add_sec_reloc(2, cb_pc() + 1, stub_addr);
         cb_emit8_16(BC_CALL, stub_addr);
         return;
     }
@@ -1164,6 +1166,7 @@ static void emit_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 *rel
         u16 r = relocs[i];
         u16 orig = (u16)code[r] | ((u16)code[r + 1] << 8);
         cb_patch_locally16((u16)(base_pc + r), (u16)(orig + *addr));
+        cb_add_sec_reloc(2, (u16)(base_pc + r), (u16)(orig + *addr));
     }
 }
 
@@ -1920,6 +1923,7 @@ static int m6502_emit_br_common(BranchCond cond, int is_fwd, size_t target_addr,
             *patch_out = cb_pc();
             cb_emit16(0x0000);
         } else {
+            cb_add_sec_reloc(2, cb_pc() + 1, target_addr);
             cb_emit8_16(M6502_JMP, (u16)target_addr);
         }
         emit_inx_n(n_inx);
@@ -1939,6 +1943,7 @@ static int m6502_emit_br_common(BranchCond cond, int is_fwd, size_t target_addr,
         *patch_out = cb_pc();
         cb_emit16(0x0000);
     } else {
+        cb_add_sec_reloc(2, cb_pc() + 1, target_addr);
         cb_emit8_16(M6502_JMP, (u16)target_addr);
     }
     return 1;
@@ -2004,6 +2009,7 @@ static void m6502_patch_jtab(size_t patch_offset, size_t idx, size_t count, size
 static void m6502_patch_fwd(size_t patch_offset) {
     m6502_cmp_end_pc = 0;
     cb_patch_locally16(patch_offset, (u16)cb_cur_addr());
+    cb_add_sec_reloc(2, patch_offset, cb_cur_addr());
 }
 
 static int m6502_add_imm(int is_addr, i32 imm) {
@@ -2274,6 +2280,11 @@ static void emit_vm_save_ip(u8 ip_lo, u8 ip_hi) {
     cb_emit8(M6502_PHA);
 }
 
+static void m6502_emit_jmp(u16 addr) {
+    cb_add_sec_reloc(2, cb_pc() + 1, addr);
+    cb_emit8_16(M6502_JMP, addr);
+}
+
 static void emit_6502_vm_helper(void) {
     u8 ip_lo = zp_scratch;
     u8 ip_hi = (u8)(zp_scratch + 1);
@@ -2332,7 +2343,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8_8(M6502_STA_ZP, ip_hi);
     cb_emit8(M6502_PLA);
     cb_emit8_8(M6502_STA_ZP, ip_lo);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* vm_call_tmp */
     vm_call_tmp_addr = cb_cur_addr();
@@ -2346,7 +2357,7 @@ static void emit_6502_vm_helper(void) {
     m6502_sta_stk(0);
     cb_emit8_8(M6502_LDA_IMM, 0x00);
     m6502_sta_stk(1);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* Jump table */
     vm_tbl_pc = cb_pc();
@@ -2354,7 +2365,9 @@ static void emit_6502_vm_helper(void) {
     for (i = 0; i <= BC_UDIVMOD; i++)
         cb_emit16(0x0000);
     cb_patch_locally16(tbl_lo_pc, vm_tbl_addr);
+    cb_add_sec_reloc(2, tbl_lo_pc, vm_tbl_addr);
     cb_patch_locally16(tbl_hi_pc, (u16)(vm_tbl_addr + 1));
+    cb_add_sec_reloc(2, tbl_hi_pc, vm_tbl_addr + 1);
 
     /* BC_RET */
     handlers[BC_RET] = cb_cur_addr();
@@ -2365,13 +2378,13 @@ static void emit_6502_vm_helper(void) {
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8_8(M6502_STA_ZP, tmp_lo);
     emit_lfp_enter(M6502_SBC_ZP, tmp_lo);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_LEAVE */
     handlers[BC_LEAVE] = cb_cur_addr();
     cb_emit8(M6502_PLA);
     emit_sta_lfp();
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_ENTER_BIG (u16 big_bytes) */
     handlers[BC_ENTER_BIG] = cb_cur_addr();
@@ -2380,12 +2393,12 @@ static void emit_6502_vm_helper(void) {
     emit_vm_read_ip_a(ip_lo, ip_hi);
     cb_emit8_8(M6502_STA_ZP, tmp_hi);
     emit_bfp_enter(M6502_SBC_ZP, tmp_lo, tmp_hi);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_LEAVE_BIG */
     handlers[BC_LEAVE_BIG] = cb_cur_addr();
     emit_bfp_leave();
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_LOCAL_ADDR_BIG (u16 off) */
     handlers[BC_LOCAL_ADDR_BIG] = cb_cur_addr();
@@ -2401,7 +2414,7 @@ static void emit_6502_vm_helper(void) {
     emit_lda_bfp(1);
     cb_emit8_8(M6502_ADC_ZP, tmp_hi);
     m6502_sta_stk(1);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_PUSH_0_32 */
     handlers[BC_PUSH_0_32] = cb_cur_addr();
@@ -2414,7 +2427,7 @@ static void emit_6502_vm_helper(void) {
     m6502_sta_stk(1);
     m6502_sta_stk(2);
     m6502_sta_stk(3);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_PUSH_I8 */
     handlers[BC_PUSH_I8] = cb_cur_addr();
@@ -2428,7 +2441,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8_8(M6502_BMI, 0x02);
     cb_emit8_8(M6502_LDA_IMM, 0x00);
     m6502_sta_stk(1);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_PUSH_W */
     handlers[BC_PUSH_W] = cb_cur_addr();
@@ -2438,7 +2451,7 @@ static void emit_6502_vm_helper(void) {
     m6502_sta_stk(0);
     emit_vm_read_ip_a(ip_lo, ip_hi);
     m6502_sta_stk(1);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_PUSH_I32 (also handles floats) */
     handlers[BC_PUSH_I32] = cb_cur_addr();
@@ -2453,7 +2466,7 @@ static void emit_6502_vm_helper(void) {
             m6502_sta_stk(b);
         }
     }
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_INC */
     handlers[BC_INC] = cb_cur_addr();
@@ -2464,7 +2477,7 @@ static void emit_6502_vm_helper(void) {
         emit_stack_op(0xFE, 1); /* INC stk+1,X */
         patch_br8_here(skip);
     }
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_DEC */
     handlers[BC_DEC] = cb_cur_addr();
@@ -2476,7 +2489,7 @@ static void emit_6502_vm_helper(void) {
         patch_br8_here(skip);
     }
     emit_stack_op(0xDE, 0); /* DEC stk+0,X */
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_ADD_IMM8 */
     handlers[BC_ADD_IMM8] = cb_cur_addr();
@@ -2491,7 +2504,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8(M6502_TYA);
     emit_stack_op(M6502_ADC_ABSX, 1);
     m6502_sta_stk(1);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_STATIC_GET / GET32 / SET / SET32 */
     {
@@ -2524,7 +2537,7 @@ static void emit_6502_vm_helper(void) {
                     for (b = 0; b < n; b++)
                         cb_emit8(M6502_INX);
                 }
-                cb_emit8_16(M6502_JMP, vm_next_addr);
+                m6502_emit_jmp(vm_next_addr);
             }
         }
     }
@@ -2556,7 +2569,7 @@ static void emit_6502_vm_helper(void) {
                     }
                     emit_inx_n(n);
                 }
-                cb_emit8_16(M6502_JMP, vm_next_addr);
+                m6502_emit_jmp(vm_next_addr);
             }
         }
     }
@@ -2581,7 +2594,7 @@ static void emit_6502_vm_helper(void) {
         m6502_sta_stk(1);
         cb_add_data_reloc_split(lo_pos, hi_pos, locals_data_off);
     }
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_JMP (u16 target) */
     handlers[BC_JMP] = cb_cur_addr();
@@ -2593,7 +2606,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8_8(M6502_STA_ZP, ip_hi);
     cb_emit8(M6502_PLA);
     cb_emit8_8(M6502_STA_ZP, ip_lo);
-    cb_emit8_16(M6502_JMP, vm_next_addr);
+    m6502_emit_jmp(vm_next_addr);
 
     /* BC_JZ (u16 target) */
     handlers[BC_JZ] = cb_cur_addr();
@@ -2611,9 +2624,9 @@ static void emit_6502_vm_helper(void) {
         cb_emit8_8(M6502_STA_ZP, ip_lo);
         cb_emit8_8(M6502_BCC, 0x02);
         cb_emit8_8(M6502_INC_ZP, ip_hi);
-        cb_emit8_16(M6502_JMP, vm_next_addr);
+        m6502_emit_jmp(vm_next_addr);
         patch_br8_here(beq_pc);
-        cb_emit8_16(M6502_JMP, handlers[BC_JMP]);
+        m6502_emit_jmp(handlers[BC_JMP]);
     }
 
     /* BC_JTAB (u16[] targets) */
@@ -2633,7 +2646,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8_8(M6502_LDA_ZP, ip_hi);
     cb_emit8_8(0x65, tmp_hi); /* ADC tmp_hi */
     cb_emit8_8(M6502_STA_ZP, ip_hi);
-    cb_emit8_16(M6502_JMP, handlers[BC_JMP]);
+    m6502_emit_jmp(handlers[BC_JMP]);
 
     /* BC_CALL (u16 target) */
     handlers[BC_CALL] = cb_cur_addr();
@@ -2643,7 +2656,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8_8(M6502_STA_ZP, tmp_hi);
     emit_vm_save_ip(ip_lo, ip_hi);
     cb_emit8_16(M6502_JSR, vm_call_tmp_addr);
-    cb_emit8_16(M6502_JMP, vm_restore_ip_addr);
+    m6502_emit_jmp(vm_restore_ip_addr);
 
     /* BC_ICALL */
     handlers[BC_ICALL] = cb_cur_addr();
@@ -2655,7 +2668,7 @@ static void emit_6502_vm_helper(void) {
     cb_emit8(M6502_INX);
     emit_vm_save_ip(ip_lo, ip_hi);
     cb_emit8_16(M6502_JSR, vm_call_tmp_addr);
-    cb_emit8_16(M6502_JMP, vm_restore_ip_addr);
+    m6502_emit_jmp(vm_restore_ip_addr);
 
     /* Stack ops */
 #define VM_STK(bc, op, t1, t2, save)                                                               \
@@ -2664,7 +2677,7 @@ static void emit_6502_vm_helper(void) {
         if (save)                                                                                  \
             emit_vm_save_ip(ip_lo, ip_hi);                                                         \
         m6502_stack_op(op, t1, t2);                                                                \
-        cb_emit8_16(M6502_JMP, (save) ? vm_restore_ip_addr : vm_next_addr);                           \
+        m6502_emit_jmp((save) ? vm_restore_ip_addr : vm_next_addr);                           \
     } while (0)
 
     VM_STK(BC_DUP, OP_DUP, TY_W, TY_NONE, 0);
@@ -2684,7 +2697,7 @@ static void emit_6502_vm_helper(void) {
         if (save)                                                                                  \
             emit_vm_save_ip(ip_lo, ip_hi);                                                         \
         m6502_op(ir);                                                                              \
-        cb_emit8_16(M6502_JMP, (save) ? vm_restore_ip_addr : vm_next_addr);                           \
+        m6502_emit_jmp((save) ? vm_restore_ip_addr : vm_next_addr);                           \
     } while (0)
 
     VM_OP(BC_ADD, OP_ADD, 0);
@@ -2762,7 +2775,9 @@ static void emit_6502_vm_helper(void) {
 #undef VM_OP
 
     for (i = 0; i <= BC_UDIVMOD; i++) {
-        cb_patch_locally16((u16)(vm_tbl_pc + i * 2), handlers[i] ? handlers[i] : handlers[BC_RET]);
+        u16 h = handlers[i] ? handlers[i] : handlers[BC_RET];
+        cb_patch_locally16((u16)(vm_tbl_pc + i * 2), h);
+        cb_add_sec_reloc(2, (u16)(vm_tbl_pc + i * 2), h);
     }
     cb_end_sec();
     m6502_compact = saved_compact;

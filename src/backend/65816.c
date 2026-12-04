@@ -1118,17 +1118,10 @@ static void m816_patch_call(size_t call_pc, size_t call_addr, size_t target_addr
 }
 
 static void m816_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr) {
-    size_t k;
+    size_t delta = (size_t)cb_read_u8(patch_pc) | ((size_t)cb_read_u8(patch_pc + 1) << 8);
     (void)patch_addr;
     cb_patch_globally16(patch_pc, (u16)(target_addr & 0xFFFF));
-    for (k = 0; k < m816_fn_push_list.len; k++) {
-        if (m816_fn_push_list.data[k].key_pc == patch_pc) {
-            cb_patch_globally8(m816_fn_push_list.data[k].val_off,
-                               (u8)((target_addr >> 16) & 0xFF));
-            return;
-        }
-    }
-    ir4_die("m816_patch_fn: unknown function push offset");
+    cb_patch_globally8(patch_pc + delta, (u8)((target_addr >> 16) & 0xFF));
 }
 
 /* ---- Register-Stack Backend (reg_be_65816, word_bytes = 4) ---- */
@@ -1332,7 +1325,6 @@ static void reg816_load_data_addr(u8 dst, size_t offset) {
 
 static size_t reg816_load_fn_addr(u8 dst, size_t target_addr) {
     size_t pc, bank_pc;
-    M816PatchPair fp;
     cb_emit8(M816_LDA_IMM);
     pc = cb_pc();
     cb_emit16((u16)(target_addr & 0xFFFF));
@@ -1343,9 +1335,8 @@ static size_t reg816_load_fn_addr(u8 dst, size_t target_addr) {
     cb_emit8((u8)((target_addr >> 16) & 0xFF));
     cb_emit8_8(M816_STA_DP, (u8)(dst + 2));
     emit_rep_m();
-    fp.key_pc = pc;
-    fp.val_off = bank_pc;
-    VEC_PUSH(m816_fn_push_list, fp);
+    if (target_addr == 0)
+        cb_patch_locally16(pc, (u16)(bank_pc - pc));
     return pc;
 }
 
@@ -2685,6 +2676,7 @@ static void reg816_icall(u8 reg) {
     cb_emit8(M816_PHA);
     cb_emit8(M816_RTL);
     cb_patch_locally16(ret_pc, (u16)((cb_cur_addr() - 1) & 0xFFFF));
+    cb_add_sec_reloc(2, ret_pc, cb_cur_addr() - 1);
 }
 
 static void reg816_call_extern(const FnSig *sig, const u8 *arg_regs) {
@@ -2697,7 +2689,7 @@ static void reg816_call_code(const FnSig *sig, const u8 *arg_regs) {
     (void)arg_regs;
     if (sig->in_cnt > 8 || sig->out_cnt > 8)
         ir4_die("reg816_call_code: arg/return count exceeds register limit");
-    emit8_24(M816_JSL, (u32)sig->addr);
+    emit8_24(M816_JSL, 0);
 }
 
 static int reg816_load_data_mem(IrOp op, u8 dst, size_t data_offset) {

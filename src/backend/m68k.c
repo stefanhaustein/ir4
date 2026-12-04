@@ -375,6 +375,17 @@ static void m68r_mov_fconst(u8 dst, double val) {
 }
 
 static void m68r_load_data_addr(u8 dst, size_t offset) {
+    if (offset == CB_HEAP_START_OFF) {
+        size_t ptr_off = cb_heap_ptr_off(4);
+        if (ptr_off <= 32767) {
+            cb_emit_be16((u16)(0x206DU | (REG3(dst) << 9)));
+            cb_emit_be16((u16)ptr_off);
+        } else {
+            m68r_load_data_addr(dst, ptr_off);
+            cb_emit_be16((u16)(0x2050U | (REG3(dst) << 9) | REG3(dst)));
+        }
+        return;
+    }
     if (offset == 0) {
         m68_move_l_rr(dst, M68K_A5);
     } else if (offset <= 32767) {

@@ -168,7 +168,6 @@ void ir4_die(const char *msg) {
     } else {
         fprintf(stderr, "error: ir4c: %s\n", msg);
     }
-    fn_ir_cleanup();
     cb_cleanup();
     exit(1);
 }
@@ -284,11 +283,14 @@ int skip_ws_and_comments(void) {
         if (c == EOF) {
             if (cur_src.prev != NULL) {
                 SrcFile *saved = cur_src.prev;
+                u16 finished_uid = cur_src.req_group;
                 if (cur_src.fp && cur_src.fp != stdin)
                     fclose(cur_src.fp);
                 cur_src = *saved;
                 free(saved);
                 frontend_switch_unit(cur_src.req_group);
+                if (finished_uid != cur_src.req_group)
+                    frontend_finish_unit(finished_uid);
                 ir4_status_file("Parsing", cur_src.path, cur_src.line_num);
                 continue;
             }

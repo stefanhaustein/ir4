@@ -33,6 +33,16 @@ void be_z80_set_trampoline(u16 bank_call_addr) {
     rt_math48_addr = 0;
 }
 
+static void z80_emit_jp(u8 op, u16 addr) {
+    cb_add_sec_reloc(2, cb_pc() + 1, addr);
+    cb_emit8_16(op, addr);
+}
+
+static void z80_patch_jp(size_t patch_offset, u16 addr) {
+    cb_patch_locally16(patch_offset, addr);
+    cb_add_sec_reloc(2, patch_offset, addr);
+}
+
 static u8 z80_type_bytes(StackType t) {
     if (t == TY_F)
         return 6;
@@ -860,23 +870,23 @@ static void z80_emit_sdivmod_helper(void) {
         cb_emit8(Z80_PUSH_AF);
         /* abs(HL) */
         cb_emit8(Z80_OR_A);
-        cb_emit8_16(Z80_JP_P, (u16)(cb_cur_addr() + 9));
+        z80_emit_jp(Z80_JP_P, (u16)(cb_cur_addr() + 9));
         z80_neg_hl();
         /* abs(DE) */
         cb_emit8(Z80_LD_A_D);
         cb_emit8(Z80_OR_A);
-        cb_emit8_16(Z80_JP_P, (u16)(cb_cur_addr() + 9));
+        z80_emit_jp(Z80_JP_P, (u16)(cb_cur_addr() + 9));
         z80_neg_de();
         z80_call(rt_udivmod_addr);
         /* sign(rem) on DE */
         cb_emit8(Z80_POP_AF);
         cb_emit8(Z80_OR_A);
-        cb_emit8_16(Z80_JP_P, (u16)(cb_cur_addr() + 9));
+        z80_emit_jp(Z80_JP_P, (u16)(cb_cur_addr() + 9));
         z80_neg_de();
         /* sign(quot) on HL */
         cb_emit8(Z80_POP_AF);
         cb_emit8(Z80_OR_A);
-        cb_emit8_16(Z80_JP_P, (u16)(cb_cur_addr() + 9));
+        z80_emit_jp(Z80_JP_P, (u16)(cb_cur_addr() + 9));
         z80_neg_hl();
     cb_emit8(Z80_RET);
 }
@@ -896,7 +906,7 @@ static void z80_emit_rt_blob(u16 *addr, const u8 *code, u16 code_len, const u16 
     for (i = 0; i < reloc_cnt; i++) {
         u16 rel_off = relocs[i];
         u16 rel_val = (u16)(code[rel_off] | ((u16)code[rel_off + 1] << 8));
-        cb_patch_locally16(base_off + rel_off, (u16)(*addr + rel_val));
+        z80_patch_jp(base_off + rel_off, (u16)(*addr + rel_val));
     }
 }
 
@@ -923,11 +933,11 @@ static void z80_emit_signed_cmp_result(u8 invert) {
     /* Signed lhs < rhs iff (S ^ P/V) */
     u16 a0 = cb_cur_addr();
     u8 cc = invert ? Z80_JP_P : Z80_JP_M;
-    cb_emit8_16(Z80_JP_PE, (u16)(a0 + 11)); /* ovf */
-    cb_emit8_16(cc, (u16)(a0 + 14));        /* set_true */
+    z80_emit_jp(Z80_JP_PE, (u16)(a0 + 11)); /* ovf */
+    z80_emit_jp(cc, (u16)(a0 + 14));        /* set_true */
     cb_emit8_16(Z80_LD_HL_NN, 0x0000);      /* set_false */
     cb_emit8_8(Z80_JR, 0x06);               /* done */
-    cb_emit8_16(cc, (u16)(a0 + 6));         /* ovf: set_false */
+    z80_emit_jp(cc, (u16)(a0 + 6));         /* ovf: set_false */
     cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);      /* set_true */
 }
 
@@ -1611,9 +1621,9 @@ static void z80_emit_br_back(BranchCond cond, size_t target_addr) {
         z80_pop(Z80_POP_HL);
         cb_emit8(Z80_LD_A_H);
         cb_emit8(Z80_OR_L);
-        cb_emit8_16(Z80_JP_Z, target_addr);
+        z80_emit_jp(Z80_JP_Z, (u16)target_addr);
     } else {
-        cb_emit8_16(Z80_JP, target_addr);
+        z80_emit_jp(Z80_JP, (u16)target_addr);
     }
 }
 
@@ -1635,7 +1645,7 @@ static int z80_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t tar
             *patch_offset = cb_pc();
             cb_emit16(0x0000);
         } else {
-            cb_emit8_16(jcc, (u16)target_addr);
+            z80_emit_jp(jcc, (u16)target_addr);
         }
         return 1;
     }
@@ -1690,20 +1700,20 @@ static int z80_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t tar
         if (is_fwd) {
             u8 skip_noov = is_lt ? Z80_JP_M : Z80_JP_P;
             u8 skip_ov = is_lt ? Z80_JP_P : Z80_JP_M;
-            cb_emit8_16(Z80_JP_PE, (u16)(a0 + 8));
-            cb_emit8_16(skip_noov, (u16)(a0 + 14));
+            z80_emit_jp(Z80_JP_PE, (u16)(a0 + 8));
+            z80_emit_jp(skip_noov, (u16)(a0 + 14));
             cb_emit8_8(Z80_JR, 3);
-            cb_emit8_16(skip_ov, (u16)(a0 + 14));
+            z80_emit_jp(skip_ov, (u16)(a0 + 14));
             cb_emit8(Z80_JP);
             *patch_offset = cb_pc();
             cb_emit16(0x0000);
         } else {
             u8 j_noov = is_lt ? Z80_JP_P : Z80_JP_M;
             u8 j_ov = is_lt ? Z80_JP_M : Z80_JP_P;
-            cb_emit8_16(Z80_JP_PE, (u16)(a0 + 8));
-            cb_emit8_16(j_noov, (u16)target_addr);
+            z80_emit_jp(Z80_JP_PE, (u16)(a0 + 8));
+            z80_emit_jp(j_noov, (u16)target_addr);
             cb_emit8_8(Z80_JR, 3);
-            cb_emit8_16(j_ov, (u16)target_addr);
+            z80_emit_jp(j_ov, (u16)target_addr);
         }
         return 1;
     }
@@ -1716,7 +1726,7 @@ static int z80_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t tar
         *patch_offset = cb_pc();
         cb_emit16(0x0000);
     } else {
-        cb_emit8_16(jcc, (u16)target_addr);
+        z80_emit_jp(jcc, (u16)target_addr);
     }
     return 1;
 }
@@ -1758,7 +1768,7 @@ static void z80_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t
 
 static void z80_patch_fwd(size_t patch_offset) {
     z80_peep_barrier();
-    cb_patch_locally16(patch_offset, cb_cur_addr());
+    z80_patch_jp(patch_offset, cb_cur_addr());
 }
 
 static int z80_add_imm(int is_addr, i32 imm) {

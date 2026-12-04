@@ -1174,7 +1174,18 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                         load_from_slot(&st, base_d + k, dst, aty);
                         arg_regs[k] = dst;
                     }
+                    call_addr = rbe->cur_addr();
+                    call_pc = cb_pc();
                     rbe->call_code(csig, arg_regs);
+                    {
+                        u32 sec = cb_cur_sec_id();
+                        RegFwdCall *fc = VEC_ADD(*fwd_calls);
+                        fc->sec_id = sec;
+                        fc->call_pc = call_pc - cb_sec_pc(sec);
+                        fc->call_addr = call_addr - cb_sec_addr(sec);
+                        fc->fn_idx = target;
+                        fc->is_fn_ptr = 0;
+                    }
                     for (k = out_cnt; k > 0; k--) {
                         size_t idx = k - 1;
                         StackType ot = FN_OUT_TYPE(csig, idx);

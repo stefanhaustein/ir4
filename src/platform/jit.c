@@ -104,6 +104,8 @@ static void arm64_run_jit(int main_idx) {
                     Bool is_code;
                     unsigned long addr;
                     cb_get_data_init_reloc(i, &patch_off, &target_val, &addr_bytes, &is_code);
+                    if (!is_code && target_val == CB_HEAP_START_OFF)
+                        target_val = cb_data_size();
                     addr = (unsigned long)((u8 *)(is_code ? mem : data_mem) + target_val);
                     if (addr_bytes == 8) {
                         memcpy((u8 *)data_mem + patch_off, &addr, 8);
