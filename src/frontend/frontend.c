@@ -245,12 +245,15 @@ static u32 add_str_from(const char *s) { return ir_unit_add_str(s); }
 
 static int import_fn_sig(u16 src_unit, u32 src_idx) {
     size_t i;
-    IrUnit *su = unit_ptr(src_unit);
-    const FnSig *src = &su->fn_sigs.data[src_idx];
+    IrUnit *su;
+    const FnSig *src;
     FnSig *imp;
     size_t fidx;
-    const char *src_strs = (const char *)su->str_pool.data;
-    const u8 *src_types = su->type_pool.data;
+    const char *src_strs;
+    const u8 *src_types;
+
+    if (src_unit == active_unit_id)
+        return (int)src_idx;
 
     for (i = 0; i < ir_unit.fn_sigs.len; i++) {
         const FnSig *s = &ir_unit.fn_sigs.data[i];
@@ -259,7 +262,10 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
     }
 
     fidx = alloc_fn(&imp, NULL);
-    src = &unit_ptr(src_unit)->fn_sigs.data[src_idx];
+    su = unit_ptr(src_unit);
+    src = &su->fn_sigs.data[src_idx];
+    src_strs = (const char *)su->str_pool.data;
+    src_types = su->type_pool.data;
     *imp = *src;
     imp->flags |= FN_FL_IMPORT;
     imp->import_unit = src_unit;
@@ -273,12 +279,14 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
     }
     if (src->ext_off != 0) {
         size_t k;
-        u32 out_r = su->ext_pool.data[src->ext_off];
+        size_t ext_len = su->ext_pool.len;
+        u32 out_r = ((size_t)src->ext_off < ext_len) ? su->ext_pool.data[src->ext_off] : 0;
         u32 out_off = out_r ? add_str_from(src_strs + out_r) : 0;
         imp->ext_off = (u32)ir_unit.ext_pool.len;
         VEC_PUSH(ir_unit.ext_pool, out_off);
         for (k = 0; k < src->in_cnt; k++) {
-            u32 in_r = su->ext_pool.data[src->ext_off + 1 + k];
+            size_t idx = (size_t)src->ext_off + 1 + k;
+            u32 in_r = (idx < ext_len) ? su->ext_pool.data[idx] : 0;
             u32 r_off = in_r ? add_str_from(src_strs + in_r) : 0;
             VEC_PUSH(ir_unit.ext_pool, r_off);
         }
