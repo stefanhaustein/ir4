@@ -184,12 +184,122 @@ static int find_local(const char *name) {
     return -1;
 }
 
+typedef struct {
+    u16 unit_id;
+    u32 idx;
+} SymRef;
+
+VEC_OF(SymRefVec, SymRef);
+VEC_OF(UnitVec, IrUnit);
+
+static UnitVec units;
+static u16 active_unit_id = 0;
 static SymHt fn_ht;
 static SymHt buf_ht;
 static SymHt const_ht;
+static SymRefVec fn_refs;
+static SymRefVec buf_refs;
+static SymRefVec const_refs;
+
+static void refresh_ir4_pools(void) {
+    ir4_type_pool = ir_unit.type_pool.data;
+    ir4_str_pool = (const char *)ir_unit.str_pool.data;
+    ir4_ext_pool = ir_unit.ext_pool.data;
+    ir4_ir_pool = ir_unit.ir_pool.data;
+    ir4_local_pool = ir_unit.local_pool.data;
+}
+
+static void init_empty_unit(IrUnit *u) {
+    memset(u, 0, sizeof(*u));
+    VEC_PUSH(u->str_pool, 0);
+    VEC_PUSH(u->ext_pool, 0);
+}
+
+void frontend_switch_unit(u16 new_uid) {
+    if (units.len == 0) {
+        IrUnit *u0 = VEC_ADD(units);
+        *u0 = ir_unit;
+        active_unit_id = 0;
+    }
+    if (new_uid == active_unit_id)
+        return;
+    units.data[active_unit_id] = ir_unit;
+    while (units.len <= new_uid) {
+        IrUnit *nu = VEC_ADD(units);
+        init_empty_unit(nu);
+    }
+    ir_unit = units.data[new_uid];
+    active_unit_id = new_uid;
+    cb_set_cur_unit(new_uid);
+    refresh_ir4_pools();
+}
+
+static IrUnit *unit_ptr(u16 uid) {
+    return (uid == active_unit_id) ? &ir_unit : &units.data[uid];
+}
+
+static u32 add_str_from(const char *s) { return ir_unit_add_str(s); }
+
+static int import_fn_sig(u16 src_unit, u32 src_idx) {
+    size_t i;
+    IrUnit *su = unit_ptr(src_unit);
+    const FnSig *src = &su->fn_sigs.data[src_idx];
+    FnSig *imp;
+    size_t fidx;
+    const char *src_strs = (const char *)su->str_pool.data;
+    const u8 *src_types = su->type_pool.data;
+
+    for (i = 0; i < ir_unit.fn_sigs.len; i++) {
+        const FnSig *s = &ir_unit.fn_sigs.data[i];
+        if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit == src_unit && s->import_idx == src_idx)
+            return (int)i;
+    }
+
+    fidx = alloc_fn(&imp, NULL);
+    src = &unit_ptr(src_unit)->fn_sigs.data[src_idx];
+    *imp = *src;
+    imp->flags |= FN_FL_IMPORT;
+    imp->import_unit = src_unit;
+    imp->import_idx = src_idx;
+    imp->name_off = add_str_from(src_strs + src->name_off);
+    if (src->in_cnt + src->out_cnt > 0) {
+        fn_sig_set_types(imp, src_types + src->type_off, src->in_cnt,
+                         src_types + src->type_off + src->in_cnt, src->out_cnt);
+    } else {
+        imp->type_off = 0;
+    }
+    if (src->ext_off != 0) {
+        size_t k;
+        u32 out_r = su->ext_pool.data[src->ext_off];
+        u32 out_off = out_r ? add_str_from(src_strs + out_r) : 0;
+        imp->ext_off = (u32)ir_unit.ext_pool.len;
+        VEC_PUSH(ir_unit.ext_pool, out_off);
+        for (k = 0; k < src->in_cnt; k++) {
+            u32 in_r = su->ext_pool.data[src->ext_off + 1 + k];
+            u32 r_off = in_r ? add_str_from(src_strs + in_r) : 0;
+            VEC_PUSH(ir_unit.ext_pool, r_off);
+        }
+        ir4_ext_pool = ir_unit.ext_pool.data;
+    }
+    return (int)fidx;
+}
+
+static int find_fn_ref(const char *p, SymRef *out) {
+    int r = p ? sym_ht_find(&fn_ht, p) : -1;
+    if (r < 0)
+        return 0;
+    if (out)
+        *out = fn_refs.data[r];
+    return 1;
+}
 
 static int find_fn(const char *p) {
-    return p ? sym_ht_find(&fn_ht, p) : -1;
+    SymRef ref;
+    if (!find_fn_ref(p, &ref))
+        return -1;
+    if (ref.unit_id == active_unit_id)
+        return (int)ref.idx;
+    return import_fn_sig(ref.unit_id, ref.idx);
 }
 
 int ir4_find_fn(const char *name) {
@@ -207,15 +317,48 @@ int ir4_find_fn(const char *name) {
 }
 
 void register_fn_sym(const char *interned_name, size_t idx) {
-    sym_ht_put(&fn_ht, interned_name, idx);
+    SymRef *r = VEC_ADD(fn_refs);
+    r->unit_id = active_unit_id;
+    r->idx = (u32)idx;
+    sym_ht_put(&fn_ht, interned_name, fn_refs.len - 1);
 }
 
-static int find_buffer(const char *p) {
-    return p ? sym_ht_find(&buf_ht, p) : -1;
+static void register_buf_sym(const char *interned_name, size_t idx) {
+    SymRef *r = VEC_ADD(buf_refs);
+    r->unit_id = active_unit_id;
+    r->idx = (u32)idx;
+    sym_ht_put(&buf_ht, interned_name, buf_refs.len - 1);
 }
 
-static int find_const(const char *p) {
-    return p ? sym_ht_find(&const_ht, p) : -1;
+static const BufferSym *find_buffer_sym(const char *p, u16 *unit_out) {
+    int r = p ? sym_ht_find(&buf_ht, p) : -1;
+    SymRef ref;
+    if (r < 0)
+        return NULL;
+    ref = buf_refs.data[r];
+    if (unit_out)
+        *unit_out = ref.unit_id;
+    return &unit_ptr(ref.unit_id)->buffers.data[ref.idx];
+}
+
+static void register_const_sym(const char *interned_name, size_t idx) {
+    SymRef *r = VEC_ADD(const_refs);
+    r->unit_id = active_unit_id;
+    r->idx = (u32)idx;
+    sym_ht_put(&const_ht, interned_name, const_refs.len - 1);
+}
+
+static ConstSym *find_const_sym(const char *p, u16 *unit_out, size_t *idx_out) {
+    int r = p ? sym_ht_find(&const_ht, p) : -1;
+    SymRef ref;
+    if (r < 0)
+        return NULL;
+    ref = const_refs.data[r];
+    if (unit_out)
+        *unit_out = ref.unit_id;
+    if (idx_out)
+        *idx_out = ref.idx;
+    return &unit_ptr(ref.unit_id)->consts.data[ref.idx];
 }
 
 static void remove_const(size_t idx) {
@@ -226,8 +369,24 @@ static void remove_const(size_t idx) {
     }
     ir_unit.consts.len--;
     sym_ht_clear(&const_ht);
-    for (i = 0; i < ir_unit.consts.len; i++)
-        sym_ht_put(&const_ht, intern_str(CONST_NAME(&ir_unit.consts.data[i])), i);
+    for (i = 0; i < const_refs.len; i++) {
+        SymRef *r = &const_refs.data[i];
+        if (r->unit_id == (u16)-1)
+            continue;
+        if (r->unit_id == active_unit_id) {
+            if (r->idx == (u32)idx) {
+                r->unit_id = (u16)-1;
+                continue;
+            }
+            if (r->idx > (u32)idx)
+                r->idx--;
+        }
+        {
+            const IrUnit *u = unit_ptr(r->unit_id);
+            const char *cname = (const char *)u->str_pool.data + u->consts.data[r->idx].name_off;
+            sym_ht_put(&const_ht, intern_str(cname), i);
+        }
+    }
 }
 
 static int const_matches_fn(StackType ty, const FnSig *fn) {
@@ -1309,7 +1468,7 @@ static void compile_fn(int is_default, int is_hot) {
     if (existing >= 0) {
         FnSig fn_sig;
         FnSig *ex = &ir_unit.fn_sigs.data[existing];
-        if (FN_FLAG(ex, FN_FL_EXTERN)) {
+        if (FN_FLAG(ex, FN_FL_IMPORT) || FN_FLAG(ex, FN_FL_EXTERN)) {
             ir4_die("duplicate function definition");
         }
         if (FN_FLAG(ex, FN_FL_DEFINED)) {
@@ -1356,16 +1515,17 @@ static void compile_fn(int is_default, int is_hot) {
             reset_word_ir(w);
         }
     } else {
-        int ex_const = find_const(name);
+        u16 ex_c_unit = 0;
+        size_t ex_const = 0;
+        const ConstSym *cs = find_const_sym(name, &ex_c_unit, &ex_const);
         FnSig fn_sig;
-        if (ex_const >= 0) {
-            const ConstSym *cs = &ir_unit.consts.data[ex_const];
+        if (cs) {
             memset(&fn_sig, 0, sizeof(FnSig));
             fn_sig.name_off = cs->name_off;
             tstack.len = 0;
             blocks.len = 0;
             parse_sig_body(&fn_sig, &param_cnt, 1);
-            if (cur_grp == 0 || cs->req_group != cur_grp)
+            if (ex_c_unit != active_unit_id || cur_grp == 0 || cs->req_group != cur_grp)
                 ir4_die("function name conflicts with existing constant");
             if (fn_sig.in_cnt != 0 || fn_sig.out_cnt != 1 ||
                 FN_OUT_TYPE(&fn_sig, 0) != cs->type) {
@@ -1383,7 +1543,7 @@ static void compile_fn(int is_default, int is_hot) {
                 memset(&discard_w, 0, sizeof(FnIR));
                 w = &discard_w;
             } else {
-                remove_const((size_t)ex_const);
+                remove_const(ex_const);
                 fidx = alloc_fn(&sig, &w);
                 *sig = fn_sig;
                 FN_SET_FLAG(sig, FN_FL_DEFINED);
@@ -1391,7 +1551,7 @@ static void compile_fn(int is_default, int is_hot) {
                 if (is_hot) FN_SET_FLAG(sig, FN_FL_HOT);
                 sig->req_group = cur_grp;
                 sig->req_rank = cur_rank;
-                sym_ht_put(&fn_ht, intern_str(name), fidx);
+                register_fn_sym(intern_str(name), fidx);
             }
         } else {
             const char *iname = intern_str(name);
@@ -1402,7 +1562,7 @@ static void compile_fn(int is_default, int is_hot) {
             if (is_hot) FN_SET_FLAG(sig, FN_FL_HOT);
             sig->req_group = cur_grp;
             sig->req_rank = cur_rank;
-            sym_ht_put(&fn_ht, iname, fidx);
+            register_fn_sym(iname, fidx);
             tstack.len = 0;
             blocks.len = 0;
             parse_sig_body(sig, &param_cnt, 1);
@@ -1413,6 +1573,7 @@ static void compile_fn(int is_default, int is_hot) {
     emit_bytes_param_copies(&cur_ir);
     compile_body(&cur_ir);
     if (!discard_body) {
+        w = &ir_unit.fn_irs.data[fidx];
         w->param_cnt = (int)param_cnt;
         fn_ir_commit(w, &cur_ir, &locals);
     } else {
@@ -1491,9 +1652,8 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             raw_emit_u8(out_len, 0x00);
             has_pending = 0;
         } else if (strcmp(tok, "&") == 0) {
-            int idx;
             CodeReloc *rel;
-            u8 b;
+            const BufferSym *bs;
             if (has_pending)
                 ir4_die("missing width (:i8, :i16, :i32) before '&' in raw code");
             if (be->addr_bytes != 2 && be->addr_bytes != 3)
@@ -1502,12 +1662,13 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             if (!tok)
                 ir4_die("expected identifier after '&' in raw code");
             lex_feed_code_tok(tok);
-            idx = find_buffer(intern_find_n(tok, (size_t)lex_tok_len()));
-            if (idx < 0)
+            bs = find_buffer_sym(intern_find_n(tok, (size_t)lex_tok_len()), NULL);
+            if (!bs)
                 ir4_die("expected 'var' or 'data' identifier after '&' in raw code");
             rel = VEC_ADD(ir_unit.code_relocs);
             rel->ir_off = *out_len;
-            rel->addend = ir_unit.buffers.data[idx].offset;
+            rel->addend = bs->offset;
+            u8 b;
             rel->kind = CODE_REL_DATA;
             (*out_reloc_cnt)++;
             for (b = 0; b < be->addr_bytes; b++) {
@@ -1540,14 +1701,14 @@ static void compile_code(int is_hot) {
     name = next_tok_intern();
     if (!name)
         ir4_die("expected word name after 'code'");
-    if (find_const(name) >= 0)
+    if (find_const_sym(name, NULL, NULL))
         ir4_die("code word conflicts with existing constant");
     existing = find_fn(name);
     if (existing >= 0) {
         FnSig code_sig;
         FnSig *ex = &ir_unit.fn_sigs.data[existing];
-        if (!FN_FLAG(ex, FN_FL_DEFINED) || FN_FLAG(ex, FN_FL_EXTERN) ||
-            !FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
+        if (FN_FLAG(ex, FN_FL_IMPORT) || !FN_FLAG(ex, FN_FL_DEFINED) ||
+            FN_FLAG(ex, FN_FL_EXTERN) || !FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
             ex->req_group != cur_grp) {
             ir4_die("duplicate function definition");
         }
@@ -1579,7 +1740,7 @@ static void compile_code(int is_hot) {
         sig->name_off = ir_unit_add_str(name);
         FN_SET_FLAG(sig, FN_FL_DEFINED);
         if (is_hot) FN_SET_FLAG(sig, FN_FL_HOT);
-        sym_ht_put(&fn_ht, name, fidx);
+        register_fn_sym(name, fidx);
         sig->req_group = cur_grp;
         sig->req_rank = cur_rank;
         parse_sig_body(sig, NULL, 0);
@@ -1596,10 +1757,10 @@ static void compile_init(void) {
     char iname[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(iname, "__init_%u", (unsigned)ir_unit.init_fns.len);
+    sprintf(iname, "__init_%u_%u", (unsigned)active_unit_id, (unsigned)ir_unit.init_fns.len);
     sig->name_off = ir_unit_add_str(iname);
     FN_SET_FLAG(sig, FN_FL_DEFINED);
-    sym_ht_put(&fn_ht, intern_str(iname), fidx);
+    register_fn_sym(intern_str(iname), fidx);
     VEC_PUSH(ir_unit.init_fns, fidx);
 
     tstack.len = 0;
@@ -1608,6 +1769,7 @@ static void compile_init(void) {
     locals.len = 0;
     cur_ir.len = 0;
     compile_body(&cur_ir);
+    w = &ir_unit.fn_irs.data[fidx];
     fn_ir_commit(w, &cur_ir, &locals);
 }
 
@@ -1618,10 +1780,10 @@ static void compile_cleanup(void) {
     char cname[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(cname, "__cleanup_%u", (unsigned)ir_unit.cleanup_fns.len);
+    sprintf(cname, "__cleanup_%u_%u", (unsigned)active_unit_id, (unsigned)ir_unit.cleanup_fns.len);
     sig->name_off = ir_unit_add_str(cname);
     FN_SET_FLAG(sig, FN_FL_DEFINED);
-    sym_ht_put(&fn_ht, intern_str(cname), fidx);
+    register_fn_sym(intern_str(cname), fidx);
     VEC_PUSH(ir_unit.cleanup_fns, fidx);
 
     tstack.len = 0;
@@ -1630,6 +1792,7 @@ static void compile_cleanup(void) {
     locals.len = 0;
     cur_ir.len = 0;
     compile_body(&cur_ir);
+    w = &ir_unit.fn_irs.data[fidx];
     fn_ir_commit(w, &cur_ir, &locals);
 }
 
@@ -1772,25 +1935,29 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             return 1;
         }
         sym = intern_find_n(tok, (size_t)lex_tok_len());
-        idx = find_buffer(sym);
-        if (idx >= 0) {
-            const BufferSym *bs = &ir_unit.buffers.data[idx];
-            if (bs->type == TY_NONE)
-                ir4_die("':bytes' or 'data' symbol is already an address");
-            ins = emit_build_ir(IR_PUSH_DATA, ir);
-            ins->u.offset = bs->offset;
-            tpush(TY_A);
-            return 1;
+        {
+            const BufferSym *bs = find_buffer_sym(sym, NULL);
+            if (bs) {
+                if (bs->type == TY_NONE)
+                    ir4_die("':bytes' or 'data' symbol is already an address");
+                ins = emit_build_ir(IR_PUSH_DATA, ir);
+                ins->u.offset = bs->offset;
+                tpush(TY_A);
+                return 1;
+            }
         }
-        if (find_const(sym) >= 0)
+        if (find_const_sym(sym, NULL, NULL))
             ir4_die("cannot take address of 'const'");
         idx = find_fn(sym);
         if (idx >= 0) {
-            if (FN_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_EXTERN))
+            FnSig *fs = &ir_unit.fn_sigs.data[idx];
+            if (FN_FLAG(fs, FN_FL_EXTERN))
                 ir4_die("cannot take address of 'extern' function");
             ins = emit_build_ir(IR_PUSH_FN, ir);
             ins->u.fn_idx = (size_t)idx;
-            FN_SET_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
+            FN_SET_FLAG(fs, FN_FL_ADDR_TAKEN);
+            if (FN_FLAG(fs, FN_FL_IMPORT))
+                FN_SET_FLAG(&unit_ptr(fs->import_unit)->fn_sigs.data[fs->import_idx], FN_FL_ADDR_TAKEN);
             tpush(TY_A);
             return 1;
         }
@@ -1831,12 +1998,11 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             return 1;
         }
         sym = intern_find_n(tok, (size_t)lex_tok_len());
-        idx = find_buffer(sym);
-        if (idx < 0)
-            ir4_die("unknown variable in '+->'");
         {
-            const BufferSym *bs = &ir_unit.buffers.data[idx];
+            const BufferSym *bs = find_buffer_sym(sym, NULL);
             StackType dt;
+            if (!bs)
+                ir4_die("unknown variable in '+->'");
             if (bs->type == TY_NONE)
                 ir4_die("cannot '+->' to ':bytes' or 'data' symbol");
             dt = (bs->type == TY_A) ? TY_W : bs->type;
@@ -1921,11 +2087,10 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             return 1;
         }
         sym = intern_find_n(tok, (size_t)lex_tok_len());
-        idx = find_buffer(sym);
-        if (idx < 0)
-            ir4_die("unknown variable in '->'");
         {
-            const BufferSym *bs = &ir_unit.buffers.data[idx];
+            const BufferSym *bs = find_buffer_sym(sym, NULL);
+            if (!bs)
+                ir4_die("unknown variable in '->'");
             if (bs->type == TY_NONE)
                 ir4_die("cannot assign to ':bytes' or 'data' symbol");
             tpop_expect(bs->type);
@@ -2285,41 +2450,43 @@ static void compile_body(IrVec *ir) {
             const char *sym = intern_find_n(tok, (size_t)lex_tok_len());
             if (sym) {
                 /* Buffer address or typed global read */
-                idx = find_buffer(sym);
-                if (idx >= 0) {
-                    const BufferSym *bs = &ir_unit.buffers.data[idx];
-                    if (bs->type == TY_NONE) {
-                        tpush(TY_A);
-                        ins = emit_build_ir(IR_PUSH_DATA, ir);
-                        ins->u.offset = bs->offset;
-                    } else {
-                        tpush(bs->type);
-                        ins = emit_build_ir(IR_PUSH_DATA, ir);
-                        ins->u.offset = bs->offset;
-                        ins = emit_build_ir(IR_ALU_OP, ir);
-                        ins->u.op = global_fetch_op(bs->type);
+                {
+                    const BufferSym *bs = find_buffer_sym(sym, NULL);
+                    if (bs) {
+                        if (bs->type == TY_NONE) {
+                            tpush(TY_A);
+                            ins = emit_build_ir(IR_PUSH_DATA, ir);
+                            ins->u.offset = bs->offset;
+                        } else {
+                            tpush(bs->type);
+                            ins = emit_build_ir(IR_PUSH_DATA, ir);
+                            ins->u.offset = bs->offset;
+                            ins = emit_build_ir(IR_ALU_OP, ir);
+                            ins->u.op = global_fetch_op(bs->type);
+                        }
+                        continue;
                     }
-                    continue;
                 }
 
-                idx = find_const(sym);
-                if (idx >= 0) {
-                    const ConstSym *cs = &ir_unit.consts.data[idx];
-                    tpush(cs->type);
-                    if (cs->type == TY_W) {
-                        ins = emit_build_ir(IR_PUSH_W, ir);
-                        ins->u.w = cs->w_val;
-                    } else if (cs->type == TY_A) {
-                        ins = emit_build_ir(IR_PUSH_A, ir);
-                        ins->u.a = cs->a_val;
-                    } else if (cs->type == TY_I32) {
-                        ins = emit_build_ir(IR_PUSH_I32, ir);
-                        ins->u.w = cs->w_val;
-                    } else {
-                        ins = emit_build_ir(IR_PUSH_F, ir);
-                        ins->u.f = cs->f_val;
+                {
+                    const ConstSym *cs = find_const_sym(sym, NULL, NULL);
+                    if (cs) {
+                        tpush(cs->type);
+                        if (cs->type == TY_W) {
+                            ins = emit_build_ir(IR_PUSH_W, ir);
+                            ins->u.w = cs->w_val;
+                        } else if (cs->type == TY_A) {
+                            ins = emit_build_ir(IR_PUSH_A, ir);
+                            ins->u.a = cs->a_val;
+                        } else if (cs->type == TY_I32) {
+                            ins = emit_build_ir(IR_PUSH_I32, ir);
+                            ins->u.w = cs->w_val;
+                        } else {
+                            ins = emit_build_ir(IR_PUSH_F, ir);
+                            ins->u.f = cs->f_val;
+                        }
+                        continue;
                     }
-                    continue;
                 }
 
                 idx = find_fn(sym);
@@ -2414,14 +2581,14 @@ static void compile_data(void) {
     if (!name) {
         ir4_die("expected name after 'data'");
     }
-    if (find_buffer(name) >= 0) {
+    if (find_buffer_sym(name, NULL)) {
         ir4_die("duplicate global/data name");
     }
     bs.name_off = ir_unit_add_str(name);
     bs.offset = cb_alloc_data(0, be->word_bytes);
     bs.type = TY_NONE;
     VEC_PUSH(ir_unit.buffers, bs);
-    sym_ht_put(&buf_ht, name, ir_unit.buffers.len - 1);
+    register_buf_sym(name, ir_unit.buffers.len - 1);
 
     while ((ch = skip_ws_and_comments()) != EOF) {
         if (ch == '"') {
@@ -2459,21 +2626,28 @@ static void compile_data(void) {
                 ir4_die("expected identifier after '&' in 'data'");
             sym = intern_find_n(tok, (size_t)lex_tok_len());
             patch_off = cb_data_size();
-            idx = find_buffer(sym);
-            if (idx >= 0) {
-                cb_emit_data_word(0, be->addr_bytes);
-                cb_add_data_init_reloc(patch_off, ir_unit.buffers.data[idx].offset, be->addr_bytes, false);
-            } else {
-                if (find_const(sym) >= 0)
-                    ir4_die("cannot take address of 'const'");
-                idx = find_fn(sym);
-                if (idx < 0)
-                    ir4_die("unknown variable or function in '&' inside 'data'");
-                if (FN_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_EXTERN))
-                    ir4_die("cannot take address of 'extern' function in 'data'");
-                cb_emit_data_word(0, be->addr_bytes);
-                cb_add_data_init_reloc(patch_off, (size_t)idx, be->addr_bytes, true);
-                FN_SET_FLAG(&ir_unit.fn_sigs.data[idx], FN_FL_ADDR_TAKEN);
+            {
+                const BufferSym *bs = find_buffer_sym(sym, NULL);
+                if (bs) {
+                    cb_emit_data_word(0, be->addr_bytes);
+                    cb_add_data_init_reloc(patch_off, bs->offset, be->addr_bytes, false);
+                } else {
+                    FnSig *fs;
+                    if (find_const_sym(sym, NULL, NULL))
+                        ir4_die("cannot take address of 'const'");
+                    idx = find_fn(sym);
+                    if (idx < 0)
+                        ir4_die("unknown variable or function in '&' inside 'data'");
+                    fs = &ir_unit.fn_sigs.data[idx];
+                    if (FN_FLAG(fs, FN_FL_EXTERN))
+                        ir4_die("cannot take address of 'extern' function in 'data'");
+                    cb_emit_data_word(0, be->addr_bytes);
+                    cb_add_data_init_reloc(patch_off, (size_t)idx, be->addr_bytes, true);
+                    FN_SET_FLAG(fs, FN_FL_ADDR_TAKEN);
+                    if (FN_FLAG(fs, FN_FL_IMPORT))
+                        FN_SET_FLAG(&unit_ptr(fs->import_unit)->fn_sigs.data[fs->import_idx],
+                                    FN_FL_ADDR_TAKEN);
+                }
             }
         } else if (strcmp(tok, ":i8") == 0) {
             if (!has_pending)
@@ -2522,7 +2696,9 @@ static void compile_const(int is_default) {
     u16 cur_grp = cur_src.req_group;
     u8 cur_rank = cur_src.req_rank;
     int ex_fn;
-    int ex_idx;
+    u16 ex_c_unit = 0;
+    size_t ex_idx = 0;
+    ConstSym *ex_cs;
     ConstSym cs;
 
     char val_buf[IR4_MAX_TOK];
@@ -2530,7 +2706,7 @@ static void compile_const(int is_default) {
     name = next_tok_intern();
     if (!name)
         ir4_die("expected constant name after 'const'");
-    if (find_buffer(name) >= 0)
+    if (find_buffer_sym(name, NULL))
         ir4_die("constant name conflicts with existing global");
 
     val_tok = next_tok();
@@ -2584,8 +2760,8 @@ static void compile_const(int is_default) {
     ex_fn = find_fn(name);
     if (ex_fn >= 0) {
         FnSig *fn = &ir_unit.fn_sigs.data[ex_fn];
-        if (!FN_FLAG(fn, FN_FL_DEFINED) || FN_FLAG(fn, FN_FL_EXTERN) ||
-            cur_grp == 0 || fn->req_group != cur_grp)
+        if (FN_FLAG(fn, FN_FL_IMPORT) || !FN_FLAG(fn, FN_FL_DEFINED) ||
+            FN_FLAG(fn, FN_FL_EXTERN) || cur_grp == 0 || fn->req_group != cur_grp)
             ir4_die("constant name conflicts with existing function");
         if (!const_matches_fn(ty, fn))
             ir4_die("override type does not match 'default' declaration");
@@ -2606,10 +2782,10 @@ static void compile_const(int is_default) {
         fn->req_rank = cur_rank;
     }
 
-    ex_idx = find_const(name);
-    if (ex_idx >= 0) {
-        ConstSym *ex = &ir_unit.consts.data[ex_idx];
-        if (cur_grp == 0 || ex->req_group != cur_grp)
+    ex_cs = find_const_sym(name, &ex_c_unit, &ex_idx);
+    if (ex_cs) {
+        ConstSym *ex = ex_cs;
+        if (ex_c_unit != active_unit_id || cur_grp == 0 || ex->req_group != cur_grp)
             ir4_die("duplicate constant definition");
         if (cur_rank == ex->req_rank) {
             if (is_default && ex->is_default)
@@ -2628,7 +2804,7 @@ static void compile_const(int is_default) {
 
     cs.name_off = ir_unit_add_str(name);
     VEC_PUSH(ir_unit.consts, cs);
-    sym_ht_put(&const_ht, name, ir_unit.consts.len - 1);
+    register_const_sym(name, ir_unit.consts.len - 1);
 }
 
 static void add_builtin_const(const char *name, i32 val) {
@@ -2638,7 +2814,7 @@ static void add_builtin_const(const char *name, i32 val) {
     cs.type = TY_W;
     cs.w_val = val;
     VEC_PUSH(ir_unit.consts, cs);
-    sym_ht_put(&const_ht, intern_str(name), ir_unit.consts.len - 1);
+    register_const_sym(intern_str(name), ir_unit.consts.len - 1);
 }
 
 static void init_frontend(FILE *in, const char *path, const Backend *target_be,
@@ -2669,6 +2845,12 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     sym_ht_clear(&fn_ht);
     sym_ht_clear(&buf_ht);
     sym_ht_clear(&const_ht);
+    fn_refs.len = 0;
+    buf_refs.len = 0;
+    const_refs.len = 0;
+    units.len = 0;
+    active_unit_id = 0;
+    cb_set_cur_unit(0);
     add_builtin_const("true", -1);
     add_builtin_const("false", 0);
     add_builtin_const("size_i", (i32)be->word_bytes);
@@ -2699,7 +2881,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
         ir_unit.cleanup_dispatch_idx = alloc_fn(&csig, NULL);
         csig->name_off = ir_unit_add_str("__cleanup");
         FN_SET_FLAG(csig, FN_FL_DEFINED);
-        sym_ht_put(&fn_ht, intern_str("__cleanup"), ir_unit.cleanup_dispatch_idx);
+        register_fn_sym(intern_str("__cleanup"), ir_unit.cleanup_dispatch_idx);
     }
 
     if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 && strcmp(be->name, "ez80") != 0) {
@@ -2757,7 +2939,7 @@ static void parse_toplevel(void) {
             const char *name = next_tok_intern();
             if (!name)
                 ir4_die("expected word name after 'fwd'");
-            if (find_const(name) >= 0)
+            if (find_const_sym(name, NULL, NULL))
                 ir4_die("forward declaration conflicts with existing constant");
             existing = find_fn(name);
             if (existing >= 0) {
@@ -2775,7 +2957,7 @@ static void parse_toplevel(void) {
             } else {
                 size_t fidx = alloc_fn(&sig, NULL);
                 sig->name_off = ir_unit_add_str(name);
-                sym_ht_put(&fn_ht, name, fidx);
+                register_fn_sym(name, fidx);
                 tok = next_tok();
                 if (!tok || strcmp(tok, "(") != 0)
                     ir4_die("expected '(' after 'fwd' name");
@@ -2790,7 +2972,7 @@ static void parse_toplevel(void) {
             name = next_tok_intern();
             if (!name)
                 ir4_die("expected word name after 'extern'");
-            if (find_const(name) >= 0)
+            if (find_const_sym(name, NULL, NULL))
                 ir4_die("extern conflicts with existing constant");
             memset(&ex_sig, 0, sizeof(FnSig));
             FN_SET_FLAG(&ex_sig, FN_FL_EXTERN | FN_FL_DEFINED);
@@ -2819,6 +3001,10 @@ static void parse_toplevel(void) {
             existing = find_fn(name);
             if (existing >= 0) {
                 FnSig *ex = &ir_unit.fn_sigs.data[existing];
+                if (FN_FLAG(ex, FN_FL_IMPORT)) {
+                    free_sig_vecs(&ex_sig);
+                    ir4_die("duplicate function definition");
+                }
                 if (!FN_FLAG(ex, FN_FL_DEFINED)) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("extern signature does not match 'fwd' declaration");
@@ -2844,7 +3030,7 @@ static void parse_toplevel(void) {
                 size_t fidx = alloc_fn(&sig, NULL);
                 *sig = ex_sig;
                 sig->name_off = ir_unit_add_str(name);
-                sym_ht_put(&fn_ht, name, fidx);
+                register_fn_sym(name, fidx);
             }
         } else if (strcmp(tok, "require") == 0) {
             push_require(read_require_path());
@@ -2857,7 +3043,7 @@ static void parse_toplevel(void) {
             if (!name) {
                 ir4_die("expected var name after 'var'");
             }
-            if (find_buffer(name) >= 0) {
+            if (find_buffer_sym(name, NULL)) {
                 ir4_die("duplicate global/data name");
             }
             bs.name_off = ir_unit_add_str(name);
@@ -2884,7 +3070,7 @@ static void parse_toplevel(void) {
                 bs.type = ty;
             }
             VEC_PUSH(ir_unit.buffers, bs);
-            sym_ht_put(&buf_ht, name, ir_unit.buffers.len - 1);
+            register_buf_sym(name, ir_unit.buffers.len - 1);
         } else {
             ir4_die("expected top-level 'fn', 'var', 'data', 'extern', or 'require'");
         }
@@ -2892,17 +3078,41 @@ static void parse_toplevel(void) {
 }
 
 static void purge_pass1_tables(void) {
-    free(ir_unit.consts.data);
-    ir_unit.consts.data = NULL;
-    ir_unit.consts.len = 0;
-    ir_unit.consts.cap = 0;
-    sym_ht_free(&const_ht);
+    size_t u;
+    if (units.len > 0) {
+        units.data[active_unit_id] = ir_unit;
+        for (u = 0; u < units.len; u++) {
+            free(units.data[u].consts.data);
+            units.data[u].consts.data = NULL;
+            units.data[u].consts.len = 0;
+            units.data[u].consts.cap = 0;
+            free(units.data[u].buffers.data);
+            units.data[u].buffers.data = NULL;
+            units.data[u].buffers.len = 0;
+            units.data[u].buffers.cap = 0;
+        }
+        ir_unit = units.data[active_unit_id];
+    } else {
+        free(ir_unit.consts.data);
+        ir_unit.consts.data = NULL;
+        ir_unit.consts.len = 0;
+        ir_unit.consts.cap = 0;
 
-    free(ir_unit.buffers.data);
-    ir_unit.buffers.data = NULL;
-    ir_unit.buffers.len = 0;
-    ir_unit.buffers.cap = 0;
+        free(ir_unit.buffers.data);
+        ir_unit.buffers.data = NULL;
+        ir_unit.buffers.len = 0;
+        ir_unit.buffers.cap = 0;
+    }
+    sym_ht_free(&const_ht);
     sym_ht_free(&buf_ht);
+    free(const_refs.data);
+    const_refs.data = NULL;
+    const_refs.len = 0;
+    const_refs.cap = 0;
+    free(buf_refs.data);
+    buf_refs.data = NULL;
+    buf_refs.len = 0;
+    buf_refs.cap = 0;
 
     free_local_names();
     free(local_names.data);
@@ -2950,13 +3160,206 @@ static void purge_pass1_tables(void) {
     lex_cleanup();
 }
 
+static void append_bytes_vec(ByteVec *dst, const ByteVec *src) {
+    if (src->len > 0) {
+        size_t old = dst->len;
+        VEC_ENSURE(*dst, old + src->len);
+        memcpy(dst->data + old, src->data, src->len);
+        dst->len = old + src->len;
+    }
+}
+
+static void remap_ir_slice(IrInstr *ins, size_t n, const u32 *fn_map, u32 jtab_base) {
+    size_t i;
+    for (i = 0; i < n; i++) {
+        if (ins[i].kind == IR_CALL || ins[i].kind == IR_CALL_EXTERN ||
+            ins[i].kind == IR_PUSH_FN) {
+            ins[i].u.fn_idx = fn_map[ins[i].u.fn_idx];
+        } else if (ins[i].kind == IR_JTAB) {
+            ins[i].u.jtab.start += jtab_base;
+        }
+    }
+}
+
+static void merge_units_for_pass2(void) {
+    size_t u, i, gcnt = 0;
+    U32Vec *l2g;
+    IrUnit merged;
+
+    if (units.len > 0)
+        units.data[active_unit_id] = ir_unit;
+    if (units.len <= 1) {
+        free(units.data);
+        units.data = NULL;
+        units.len = 0;
+        units.cap = 0;
+        active_unit_id = 0;
+        return;
+    }
+
+    l2g = (U32Vec *)calloc(units.len, sizeof(U32Vec));
+    for (u = units.len; u-- > 0;) {
+        size_t n = units.data[u].fn_sigs.len;
+        l2g[u].data = n ? (u32 *)malloc(n * sizeof(u32)) : NULL;
+        l2g[u].len = n;
+        l2g[u].cap = n;
+        for (i = 0; i < n; i++) {
+            if (!FN_FLAG(&units.data[u].fn_sigs.data[i], FN_FL_IMPORT))
+                l2g[u].data[i] = (u32)(gcnt++);
+            else
+                l2g[u].data[i] = (u32)-1;
+        }
+    }
+    for (u = 0; u < units.len; u++) {
+        for (i = 0; i < units.data[u].fn_sigs.len; i++) {
+            const FnSig *s = &units.data[u].fn_sigs.data[i];
+            if (FN_FLAG(s, FN_FL_IMPORT))
+                l2g[u].data[i] = l2g[s->import_unit].data[s->import_idx];
+        }
+    }
+
+    memset(&merged, 0, sizeof(merged));
+    for (u = units.len; u-- > 0;) {
+        IrUnit *su = &units.data[u];
+        u32 str_base = (u32)merged.str_pool.len;
+        u32 type_base = (u32)merged.type_pool.len;
+        u32 ext_base = (u32)merged.ext_pool.len;
+        u32 loc_base = (u32)merged.local_pool.len;
+        u32 jtab_base = (u32)merged.jtab_targets.len;
+        u32 raw_base = (u32)merged.raw_code_buf.len;
+        u32 reloc_base = (u32)merged.code_relocs.len;
+        u32 ir_base = (u32)merged.ir_pool.len;
+
+        append_bytes_vec(&merged.str_pool, &su->str_pool);
+        append_bytes_vec(&merged.type_pool, &su->type_pool);
+        if (su->ext_pool.len > 0) {
+            VEC_ENSURE(merged.ext_pool, ext_base + su->ext_pool.len);
+            for (i = 0; i < su->ext_pool.len; i++) {
+                u32 v = su->ext_pool.data[i];
+                merged.ext_pool.data[ext_base + i] = v ? (v + str_base) : 0;
+            }
+            merged.ext_pool.len = ext_base + su->ext_pool.len;
+        }
+        if (su->local_pool.len > 0) {
+            VEC_ENSURE(merged.local_pool, loc_base + su->local_pool.len);
+            memcpy(merged.local_pool.data + loc_base, su->local_pool.data,
+                   su->local_pool.len * sizeof(LocalVar));
+            merged.local_pool.len = loc_base + su->local_pool.len;
+        }
+        if (su->jtab_targets.len > 0) {
+            VEC_ENSURE(merged.jtab_targets, jtab_base + su->jtab_targets.len);
+            memcpy(merged.jtab_targets.data + jtab_base, su->jtab_targets.data,
+                   su->jtab_targets.len * sizeof(size_t));
+            merged.jtab_targets.len = jtab_base + su->jtab_targets.len;
+        }
+        append_bytes_vec(&merged.raw_code_buf, &su->raw_code_buf);
+        if (su->code_relocs.len > 0) {
+            VEC_ENSURE(merged.code_relocs, reloc_base + su->code_relocs.len);
+            memcpy(merged.code_relocs.data + reloc_base, su->code_relocs.data,
+                   su->code_relocs.len * sizeof(CodeReloc));
+            merged.code_relocs.len = reloc_base + su->code_relocs.len;
+        }
+        if (su->ir_pool.len > 0) {
+            VEC_ENSURE(merged.ir_pool, ir_base + su->ir_pool.len);
+            memcpy(merged.ir_pool.data + ir_base, su->ir_pool.data,
+                   su->ir_pool.len * sizeof(IrInstr));
+            remap_ir_slice(merged.ir_pool.data + ir_base, su->ir_pool.len, l2g[u].data,
+                           jtab_base);
+            merged.ir_pool.len = ir_base + su->ir_pool.len;
+        }
+
+        for (i = 0; i < su->fn_sigs.len; i++) {
+            FnSig sig = su->fn_sigs.data[i];
+            FnIR w = su->fn_irs.data[i];
+            if (FN_FLAG(&sig, FN_FL_IMPORT))
+                continue;
+            sig.name_off += str_base;
+            if (sig.in_cnt + sig.out_cnt > 0)
+                sig.type_off += type_base;
+            if (sig.ext_off != 0)
+                sig.ext_off += ext_base;
+            if (w.loc_len > 0)
+                w.loc_start += loc_base;
+            if (w.is_code) {
+                w.raw_start += raw_base;
+                if (w.reloc_cnt > 0)
+                    w.reloc_start += reloc_base;
+            } else if (w.spill_off >= 0 && w.ir_len > 0) {
+                VEC_ENSURE(ir_spill_buf, w.ir_len);
+                if (fseek(ir_spill_fp, w.spill_off, SEEK_SET) != 0 ||
+                    fread(ir_spill_buf.data, sizeof(IrInstr), w.ir_len, ir_spill_fp) != w.ir_len)
+                    ir4_die("failed reading spilled IR during unit merge");
+                remap_ir_slice(ir_spill_buf.data, w.ir_len, l2g[u].data, jtab_base);
+                if (fseek(ir_spill_fp, w.spill_off, SEEK_SET) != 0 ||
+                    fwrite(ir_spill_buf.data, sizeof(IrInstr), w.ir_len, ir_spill_fp) != w.ir_len)
+                    ir4_die("failed writing remapped spilled IR");
+            } else if (w.ir_len > 0) {
+                w.ir_start += ir_base;
+            }
+            VEC_PUSH(merged.fn_sigs, sig);
+            VEC_PUSH(merged.fn_irs, w);
+        }
+
+        for (i = 0; i < su->init_fns.len; i++)
+            VEC_PUSH(merged.init_fns, l2g[u].data[su->init_fns.data[i]]);
+        for (i = 0; i < su->cleanup_fns.len; i++)
+            VEC_PUSH(merged.cleanup_fns, l2g[u].data[su->cleanup_fns.data[i]]);
+
+        free(su->str_pool.data);
+        free(su->type_pool.data);
+        free(su->ext_pool.data);
+        free(su->local_pool.data);
+        free(su->jtab_targets.data);
+        free(su->raw_code_buf.data);
+        free(su->code_relocs.data);
+        free(su->ir_pool.data);
+        free(su->fn_sigs.data);
+        free(su->fn_irs.data);
+        free(su->init_fns.data);
+        free(su->cleanup_fns.data);
+    }
+
+    merged.cleanup_dispatch_idx = l2g[0].data[units.data[0].cleanup_dispatch_idx];
+    for (i = 0; i < cb_data_init_reloc_count(); i++) {
+        size_t po, tv;
+        u8 ab;
+        Bool is_c;
+        cb_get_data_init_reloc(i, &po, &tv, &ab, &is_c);
+        if (is_c) {
+            u16 uid = cb_get_data_init_reloc_unit(i);
+            cb_remap_data_init_reloc(i, l2g[uid].data[tv]);
+        }
+    }
+
+    for (u = 0; u < units.len; u++)
+        free(l2g[u].data);
+    free(l2g);
+    free(units.data);
+    units.data = NULL;
+    units.len = 0;
+    units.cap = 0;
+    active_unit_id = 0;
+    ir_unit = merged;
+    refresh_ir4_pools();
+}
+
 void ir4_compile_stream(FILE *in, const char *path, const Backend *target_be,
                         const char *platform) {
     init_frontend(in, path, target_be, platform);
     parse_toplevel();
     purge_pass1_tables();
+    sym_ht_free(&fn_ht);
+    free(fn_refs.data);
+    fn_refs.data = NULL;
+    fn_refs.len = 0;
+    fn_refs.cap = 0;
+    merge_units_for_pass2();
     run_reachability_dce();
     sym_ht_free(&fn_ht);
+    free(fn_refs.data);
+    fn_refs.data = NULL;
+    fn_refs.len = 0;
+    fn_refs.cap = 0;
     intern_drop_table();
     emit_program();
 }

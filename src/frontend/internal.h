@@ -174,6 +174,7 @@ void fn_ir_cleanup(void);
 
 /* Lexer & require loader (defined in lexer.c) */
 extern SrcFile cur_src;
+void frontend_switch_unit(u16 unit_id);
 void lex_init(FILE *in, const char *path);
 void lex_cleanup(void);
 int cur_src_getc(void);

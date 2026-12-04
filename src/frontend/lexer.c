@@ -288,6 +288,7 @@ int skip_ws_and_comments(void) {
                     fclose(cur_src.fp);
                 cur_src = *saved;
                 free(saved);
+                frontend_switch_unit(cur_src.req_group);
                 ir4_status_file("Parsing", cur_src.path, cur_src.line_num);
                 continue;
             }
@@ -640,6 +641,7 @@ void push_require_ex(const char *name, int lib_only) {
         for (i = found_cnt - 1; i >= 0; i--) {
             push_src_file((i == 0) ? found_fp0 : NULL, found_paths[i], grp, found_ranks[i]);
         }
+        frontend_switch_unit(cur_src.req_group);
         ir4_status_file("Parsing", cur_src.path, 0);
         return;
     }

@@ -205,6 +205,7 @@ typedef struct {
 #define FN_FL_HAS_ADDR   0x10
 #define FN_FL_RECURSIVE  0x20
 #define FN_FL_ADDR_TAKEN 0x40
+#define FN_FL_IMPORT     0x80
 
 VEC_OF(TypeVec, StackType);
 VEC_OF(StrVec, const char *);
@@ -219,6 +220,8 @@ typedef struct {
     u8 req_rank;
     u16 req_group;
     u16 bank;
+    u16 import_unit;
+    u32 import_idx;
     u8 in_cnt;
     u8 out_cnt;
 } FnSig;

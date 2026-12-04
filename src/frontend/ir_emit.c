@@ -1116,13 +1116,18 @@ void emit_program(void) {
         set_be_compact(0);
 #endif
         for (b = 0; b <= max_bank; b++) {
+            int pass;
             if (b > 0)
                 cb_begin_bank(b);
-            for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-                if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) && ir_unit.fn_irs.data[f].reachable &&
-                    ir_unit.fn_sigs.data[f].bank == b) {
-                    emit_fn(f);
-                    cb_flush();
+            for (pass = 0; pass < 2; pass++) {
+                for (f = 0; f < ir_unit.fn_sigs.len; f++) {
+                    if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) &&
+                        ir_unit.fn_irs.data[f].reachable &&
+                        ir_unit.fn_sigs.data[f].bank == b &&
+                        (ir_unit.fn_irs.data[f].is_code ? 0 : 1) == pass) {
+                        emit_fn(f);
+                        cb_flush();
+                    }
                 }
             }
 #if IR4_TARGET_6502 || IR4_TARGET_Z80
@@ -1185,26 +1190,31 @@ void emit_program(void) {
     } else {
         int reach_total = 0;
         int reach_done = 0;
+        int pass;
         for (f = 0; f < ir_unit.fn_sigs.len; f++) {
             if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) && ir_unit.fn_irs.data[f].reachable)
                 reach_total++;
         }
         ir4_status_prog("Generating code", 0, reach_total);
-        for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-            if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) && ir_unit.fn_irs.data[f].reachable) {
+        for (pass = 0; pass < 2; pass++) {
+            for (f = 0; f < ir_unit.fn_sigs.len; f++) {
+                if (!FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_EXTERN) &&
+                    ir_unit.fn_irs.data[f].reachable &&
+                    (ir_unit.fn_irs.data[f].is_code ? 0 : 1) == pass) {
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
-                if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_HOT))
-                    set_be_compact(0);
-                else if (fn_compact)
-                    set_be_compact(fn_compact[f] ? 1 : 0);
-                else if (saved_compact == 2)
-                    set_be_compact(0);
+                    if (FN_FLAG(&ir_unit.fn_sigs.data[f], FN_FL_HOT))
+                        set_be_compact(0);
+                    else if (fn_compact)
+                        set_be_compact(fn_compact[f] ? 1 : 0);
+                    else if (saved_compact == 2)
+                        set_be_compact(0);
 #endif
-                emit_fn(f);
-                cb_flush();
-                reach_done++;
-                if ((reach_done & 15) == 0 || reach_done == reach_total)
-                    ir4_status_prog("Generating code", reach_done, reach_total);
+                    emit_fn(f);
+                    cb_flush();
+                    reach_done++;
+                    if ((reach_done & 15) == 0 || reach_done == reach_total)
+                        ir4_status_prog("Generating code", reach_done, reach_total);
+                }
             }
         }
     }

@@ -48,6 +48,7 @@ typedef struct {
 typedef struct {
     size_t patch_data_off;
     size_t target_val;
+    u16 unit_id;
     u8 addr_bytes;
     Bool is_code;
 } DataInitReloc;
@@ -82,6 +83,7 @@ static BankDescVec banks;
 static CodeSecVec secs;
 static u32 cur_sec_id = CB_NO_SEC;
 static size_t cur_sec_start = 0;
+static u16 cur_unit_id = 0;
 static size_t cfg_bank_base = 0;
 static size_t cfg_bank_size = 0;
 static u16 cur_bank_id = 0;
@@ -119,6 +121,7 @@ void cb_reset(size_t base, Bool big_endian) {
     secs.len = 0;
     cur_sec_id = CB_NO_SEC;
     cur_sec_start = 0;
+    cur_unit_id = 0;
     cfg_bank_base = 0;
     cfg_bank_size = 0;
     cur_bank_id = 0;
@@ -591,6 +594,7 @@ void cb_end_sec(void) {
     }
     cur_sec_id = CB_NO_SEC;
     cur_sec_start = 0;
+    cur_unit_id = 0;
 }
 
 u32 cb_cur_sec_id(void) { return cur_sec_id; }
@@ -707,12 +711,21 @@ void cb_patch_data_relocs(size_t data_base) {
     cb_patch_data_init_relocs_base(0, (u32)data_base);
 }
 
+void cb_set_cur_unit(u16 unit_id) { cur_unit_id = unit_id; }
+
 void cb_add_data_init_reloc(size_t patch_data_off, size_t target_val, u8 addr_bytes, Bool is_code) {
     DataInitReloc *r = VEC_ADD(data_init_relocs);
     r->patch_data_off = patch_data_off;
     r->target_val = target_val;
+    r->unit_id = cur_unit_id;
     r->addr_bytes = addr_bytes;
     r->is_code = is_code;
+}
+
+u16 cb_get_data_init_reloc_unit(size_t idx) { return data_init_relocs.data[idx].unit_id; }
+
+void cb_remap_data_init_reloc(size_t idx, size_t new_target_val) {
+    data_init_relocs.data[idx].target_val = new_target_val;
 }
 
 size_t cb_data_init_reloc_count(void) { return data_init_relocs.len; }

@@ -86,6 +86,9 @@ void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_off
 void cb_patch_data_relocs(size_t data_base);
 
 void cb_add_data_init_reloc(size_t patch_data_off, size_t target_val, u8 addr_bytes, Bool is_code);
+void cb_set_cur_unit(u16 unit_id);
+u16 cb_get_data_init_reloc_unit(size_t idx);
+void cb_remap_data_init_reloc(size_t idx, size_t new_target_val);
 size_t cb_data_init_reloc_count(void);
 void cb_get_data_init_reloc(size_t idx, size_t *patch_data_off, size_t *target_val, u8 *addr_bytes,
                             Bool *is_code);
