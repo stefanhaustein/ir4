@@ -319,20 +319,16 @@ static void rvr_local_addr(u8 dst, i32 frame_off) {
 static void rvr_load_data_addr(u8 dst, size_t offset) {
     if (offset == CB_HEAP_START_OFF) {
         size_t ptr_off = cb_heap_ptr_off(4);
-        if (ptr_off <= 2047) {
-            cb_emit32(enc_i((i32)ptr_off, RV_DB, 2, dst, 0x03UL));
-        } else {
-            rvr_load_data_addr(dst, ptr_off);
-            cb_emit32(enc_i(0, dst, 2, dst, 0x03UL));
-        }
+        cb_set_data_target(0, CB_DATA_RT_INIT);
+        rvr_load_data_addr(dst, ptr_off);
+        cb_emit32(enc_i(0, dst, 2, dst, 0x03UL)); /* LW rd, 0(rd) */
+        cb_reset_data_target();
         return;
     }
-    if (offset <= 2047) {
-        rv_addi(dst, RV_DB, (i32)offset);
-    } else {
-        rv_li(dst, (u32)offset);
-        cb_emit32(enc_r(0x00, dst, RV_DB, 0, dst, 0x33UL));
-    }
+    cb_add_data_reloc_kind(CB_DREL_RV32_OFF32, cb_pc(), dst, offset);
+    cb_emit32(enc_u(0, dst, 0x37UL));
+    cb_emit32(enc_i(0, dst, 0, dst, 0x13UL));
+    cb_emit32(enc_r(0x00, dst, RV_DB, 0, dst, 0x33UL));
 }
 
 static size_t rvr_load_fn_addr(u8 dst, size_t target_addr) {

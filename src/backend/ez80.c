@@ -165,23 +165,23 @@ static void ez_emit_rt_helper(void) {
 
 static void ez_ensure_rt_data(void) {
     if (!ez_rt_inited) {
-        ez_rstack_off = cb_alloc_data(256 * 3, 1);
-        ez_rsp_off = cb_alloc_data(3, 1);
-        ez_tmp_off = cb_alloc_data(12, 1);
-        ez_vm_ip_off = cb_alloc_data(3, 1);
-        ez_vm_leave_off = cb_alloc_data(4, 1);
+        ez_rstack_off = cb_alloc_rt_bss(256 * 3, 1);
+        ez_rsp_off = cb_alloc_rt_bss(3, 1);
+        ez_tmp_off = cb_alloc_rt_bss(12, 1);
+        ez_vm_ip_off = cb_alloc_rt_bss(3, 1);
+        ez_vm_leave_off = cb_alloc_rt_bss(4, 1);
         ez_rt_inited = 1;
     }
 }
 
 size_t be_ez80_rsp_off(void) {
     ez_ensure_rt_data();
-    return ez_rsp_off;
+    return cb_rt_bss_off(ez_rsp_off);
 }
 
 size_t be_ez80_rstack_top_off(void) {
     ez_ensure_rt_data();
-    return ez_rstack_off + 256 * 3;
+    return cb_rt_bss_off(ez_rstack_off + 256 * 3);
 }
 
 static size_t ez_cur_addr(void) { return cb_cur_addr(); }
@@ -257,6 +257,7 @@ static int ez_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 im
         return 1;
     if (ez_is_static.data[slot]) {
         size_t addr_off = ez_static_base + ez_local_off.data[slot];
+        cb_set_data_target(cb_get_cur_unit(), CB_DATA_BSS);
         if (ez_compact) {
             cb_emit8(BC_STATIC_GET);
             cb_add_data_reloc24(cb_pc(), addr_off);
@@ -275,18 +276,19 @@ static int ez_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 im
             cb_emit8(BC_STATIC_SET);
             cb_add_data_reloc24(cb_pc(), addr_off);
             cb_emit24(0);
-            return 1;
-        }
-        ez_ld_hl_ind_data(addr_off);
-        if (imm == 1) {
-            cb_emit8(0x23); /* INC HL */
-        } else if (imm == -1) {
-            cb_emit8(0x2B); /* DEC HL */
         } else {
-            emit8_24(EZ80_LD_DE_N24, (u32)imm);
-            cb_emit8(EZ80_ADD_HL_DE);
+            ez_ld_hl_ind_data(addr_off);
+            if (imm == 1) {
+                cb_emit8(0x23); /* INC HL */
+            } else if (imm == -1) {
+                cb_emit8(0x2B); /* DEC HL */
+            } else {
+                emit8_24(EZ80_LD_DE_N24, (u32)imm);
+                cb_emit8(EZ80_ADD_HL_DE);
+            }
+            ez_ld_data_hl(addr_off);
         }
-        ez_ld_data_hl(addr_off);
+        cb_reset_data_target();
         return 1;
     }
     return 0;
@@ -299,6 +301,7 @@ static void ez_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes
     if (ez_compact) {
         if (ez_is_static.data[slot]) {
             size_t addr_off = ez_static_base + ez_local_off.data[slot];
+            cb_set_data_target(cb_get_cur_unit(), CB_DATA_BSS);
             if (op == LOCAL_ADDR) {
                 cb_emit8(BC_PUSH_DATA);
                 cb_add_data_reloc24(cb_pc(), addr_off);
@@ -320,6 +323,7 @@ static void ez_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes
                 cb_add_data_reloc24(cb_pc(), addr_off);
                 cb_emit24(0);
             }
+            cb_reset_data_target();
             return;
         }
         off = ez_local_off.data[slot] + stack_bytes;
@@ -344,6 +348,7 @@ static void ez_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes
 
     if (ez_is_static.data[slot]) {
         size_t addr_off = ez_static_base + ez_local_off.data[slot];
+        cb_set_data_target(cb_get_cur_unit(), CB_DATA_BSS);
         if (op == LOCAL_ADDR) {
             ez_ld_hl_data(addr_off);
             ez_push_hl();
@@ -373,6 +378,7 @@ static void ez_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes
                 ez_ld_data_hl(addr_off);
             }
         }
+        cb_reset_data_target();
         return;
     }
 

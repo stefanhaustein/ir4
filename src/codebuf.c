@@ -2,19 +2,12 @@
 #include "codebuf.h"
 
 typedef CbDataReloc DataReloc;
+typedef CbDataInitReloc DataInitReloc;
 typedef CbExternReloc ExternReloc;
 typedef CbCodeReloc CodeReloc;
 typedef CbSecCodeReloc SecCodeReloc;
 typedef CbHelperReloc HelperReloc;
 typedef CbCodeSec CodeSec;
-
-typedef struct {
-    size_t patch_data_off;
-    size_t target_val;
-    u16 unit_id;
-    u8 addr_bytes;
-    Bool is_code;
-} DataInitReloc;
 
 VEC_OF(ByteVec, u8);
 VEC_OF(DataRelocVec, DataReloc);
@@ -25,6 +18,16 @@ VEC_OF(SecCodeRelocVec, SecCodeReloc);
 VEC_OF(HelperRelocVec, HelperReloc);
 VEC_OF(BankDescVec, BankDesc);
 VEC_OF(CodeSecVec, CodeSec);
+
+typedef struct {
+    ByteVec init_buf;
+    DataInitRelocVec init_relocs;
+    size_t bss_len;
+    u8 init_align;
+    u8 bss_align;
+} UnitDataAcc;
+
+VEC_OF(UnitDataVec, UnitDataAcc);
 
 static ByteVec code_buf;
 static size_t flushed_len = 0;
@@ -48,14 +51,84 @@ static CodeSecVec secs;
 static u32 cur_sec_id = CB_NO_SEC;
 static size_t cur_sec_start = 0;
 static u16 cur_unit_id = 0;
+static u16 default_reloc_unit = 0;
+static u8 default_reloc_region = CB_DATA_INIT;
+static u16 reloc_target_unit = 0;
+static u8 reloc_target_region = CB_DATA_INIT;
 static size_t cfg_bank_base = 0;
 static size_t cfg_bank_size = 0;
 static u16 cur_bank_id = 0;
 static Bool in_unit_emit = false;
+static Bool unit_data_mode = false;
 static u16 virtual_bank = 0;
 static u8 *prefix_bytes = NULL;
 static size_t prefix_len = 0;
+static u8 *prefix_data_bytes = NULL;
+static size_t prefix_data_len = 0;
+static size_t prefix_data_init_len = 0;
+static UnitDataVec unit_data;
+static ByteVec rt_init_buf;
+static DataInitRelocVec rt_init_relocs;
+static u8 rt_init_align = 1;
+static size_t rt_bss_len = 0;
+static u8 rt_bss_align = 1;
+static size_t *linked_unit_init_base = NULL;
+static size_t *linked_unit_bss_base = NULL;
+static size_t linked_num_units = 0;
+static size_t linked_rt_init_base = 0;
+static size_t linked_rt_bss_base = 0;
 static FILE *saved_spill_fp = NULL;
+
+static size_t align_offset(size_t off, u8 align) {
+    if (align > 1) {
+        if ((align & (align - 1)) == 0) {
+            size_t mask = (size_t)(align - 1);
+            off = (off + mask) & ~mask;
+        } else {
+            size_t rem = off % align;
+            if (rem != 0)
+                off += align - rem;
+        }
+    }
+    return off;
+}
+
+static UnitDataAcc *get_unit_data(u16 uid) {
+    while (unit_data.len <= (size_t)uid) {
+        UnitDataAcc *u = VEC_ADD(unit_data);
+        memset(u, 0, sizeof(*u));
+        u->init_align = 1;
+        u->bss_align = 1;
+    }
+    return &unit_data.data[uid];
+}
+
+static DataInitRelocVec *cur_init_reloc_vec(void) {
+    return unit_data_mode ? &get_unit_data(cur_unit_id)->init_relocs : &data_init_relocs;
+}
+
+static void free_unit_data_vecs(void) {
+    size_t i;
+    for (i = 0; i < unit_data.len; i++) {
+        free(unit_data.data[i].init_buf.data);
+        free(unit_data.data[i].init_relocs.data);
+    }
+    free(unit_data.data);
+    unit_data.data = NULL;
+    unit_data.len = 0;
+    unit_data.cap = 0;
+    free(rt_init_buf.data);
+    rt_init_buf.data = NULL;
+    rt_init_buf.len = 0;
+    rt_init_buf.cap = 0;
+    free(rt_init_relocs.data);
+    rt_init_relocs.data = NULL;
+    rt_init_relocs.len = 0;
+    rt_init_relocs.cap = 0;
+    rt_init_align = 1;
+    rt_bss_len = 0;
+    rt_bss_align = 1;
+}
 
 /* Code buffer & emission */
 
@@ -65,7 +138,24 @@ void cb_cleanup(void) {
     free(prefix_bytes);
     prefix_bytes = NULL;
     prefix_len = 0;
+    free(prefix_data_bytes);
+    prefix_data_bytes = NULL;
+    prefix_data_len = 0;
+    prefix_data_init_len = 0;
+    free_unit_data_vecs();
+    free(linked_unit_init_base);
+    linked_unit_init_base = NULL;
+    free(linked_unit_bss_base);
+    linked_unit_bss_base = NULL;
+    linked_num_units = 0;
+    linked_rt_init_base = 0;
+    linked_rt_bss_base = 0;
     in_unit_emit = false;
+    unit_data_mode = false;
+    default_reloc_unit = 0;
+    default_reloc_region = CB_DATA_INIT;
+    reloc_target_unit = 0;
+    reloc_target_region = CB_DATA_INIT;
     virtual_bank = 0;
     flushed_len = 0;
     flush_watermark = 0;
@@ -288,9 +378,9 @@ void cb_rewind(size_t n) {
 CbCheckpoint cb_checkpoint(void) {
     CbCheckpoint cp;
     cp.code_len = cb_pc();
-    cp.data_len = data_buf.len;
+    cp.data_len = unit_data_mode ? get_unit_data(cur_unit_id)->bss_len : data_buf.len;
+    cp.data_init_relocs_len = cur_init_reloc_vec()->len;
     cp.relocs_len = relocs.len;
-    cp.data_init_relocs_len = data_init_relocs.len;
     cp.ext_relocs_len = ext_relocs.len;
     cp.code_relocs_len = code_relocs.len;
     cp.sec_relocs_len = sec_relocs.len;
@@ -305,9 +395,12 @@ void cb_restore(CbCheckpoint cp) {
     if (cp.code_len < flushed_len + flush_watermark)
         ir4_die("code restore before flush watermark");
     code_buf.len = cp.code_len - flushed_len;
-    data_buf.len = cp.data_len;
+    if (unit_data_mode)
+        get_unit_data(cur_unit_id)->bss_len = cp.data_len;
+    else
+        data_buf.len = cp.data_len;
+    cur_init_reloc_vec()->len = cp.data_init_relocs_len;
     relocs.len = cp.relocs_len;
-    data_init_relocs.len = cp.data_init_relocs_len;
     ext_relocs.len = cp.ext_relocs_len;
     code_relocs.len = cp.code_relocs_len;
     sec_relocs.len = cp.sec_relocs_len;
@@ -472,31 +565,70 @@ Bool cb_write_raw(FILE *fp, Bool include_data) {
 
 /* Data segment */
 
-size_t cb_alloc_data(size_t size, u8 align) {
-    size_t aligned = data_buf.len;
-    size_t new_len;
-    if (align > 1) {
-        if ((align & (align - 1)) == 0) {
-            size_t mask = (size_t)(align - 1);
-            aligned = (aligned + mask) & ~mask;
-        } else {
-            size_t rem = aligned % align;
-            if (rem != 0)
-                aligned += align - rem;
-        }
-    }
-    new_len = aligned + size;
-    if (new_len > data_buf.len) {
-        VEC_ENSURE(data_buf, new_len);
-        memset(data_buf.data + data_buf.len, 0, new_len - data_buf.len);
-        data_buf.len = new_len;
+static size_t alloc_byte_vec(ByteVec *v, size_t size, u8 align, u8 *max_align) {
+    size_t aligned = align_offset(v->len, align);
+    size_t new_len = aligned + size;
+    if (max_align && align > *max_align)
+        *max_align = align;
+    if (new_len > v->len) {
+        VEC_ENSURE(*v, new_len);
+        memset(v->data + v->len, 0, new_len - v->len);
+        v->len = new_len;
     }
     return aligned;
+}
+
+size_t cb_alloc_bss(size_t size, u8 align) {
+    if (unit_data_mode) {
+        UnitDataAcc *u = get_unit_data(cur_unit_id);
+        size_t aligned = align_offset(u->bss_len, align);
+        if (align > u->bss_align)
+            u->bss_align = align;
+        u->bss_len = aligned + size;
+        return aligned;
+    }
+    return alloc_byte_vec(&data_buf, size, align, NULL);
+}
+
+size_t cb_alloc_data(size_t size, u8 align) {
+    return unit_data_mode ? cb_alloc_bss(size, align) : alloc_byte_vec(&data_buf, size, align, NULL);
+}
+
+size_t cb_align_init_data(u8 align) {
+    if (unit_data_mode) {
+        UnitDataAcc *u = get_unit_data(cur_unit_id);
+        return alloc_byte_vec(&u->init_buf, 0, align, &u->init_align);
+    }
+    return alloc_byte_vec(&data_buf, 0, align, NULL);
+}
+
+size_t cb_unit_init_data_size(void) {
+    return unit_data_mode ? get_unit_data(cur_unit_id)->init_buf.len : data_buf.len;
+}
+
+size_t cb_alloc_rt_bss(size_t size, u8 align) {
+    if (unit_data_mode) {
+        size_t aligned = align_offset(rt_bss_len, align);
+        if (align > rt_bss_align)
+            rt_bss_align = align;
+        rt_bss_len = aligned + size;
+        return aligned;
+    }
+    return alloc_byte_vec(&data_buf, size, align, NULL);
+}
+
+size_t cb_rt_bss_off(size_t rt_off) {
+    return unit_data_mode ? rt_off : (linked_rt_bss_base + rt_off);
 }
 
 size_t cb_data_size(void) { return data_buf.len; }
 
 void cb_emit_data_u8(u8 b) {
+    if (unit_data_mode) {
+        UnitDataAcc *u = get_unit_data(cur_unit_id);
+        VEC_PUSH(u->init_buf, b);
+        return;
+    }
     VEC_PUSH(data_buf, b);
     data_init_size = data_buf.len;
 }
@@ -554,11 +686,23 @@ size_t cb_init_data_size(void) { return data_init_size; }
 
 size_t cb_heap_ptr_off(u8 word_bytes) {
     if (heap_ptr_off == CB_HEAP_START_OFF) {
-        u8 i;
-        heap_ptr_off = cb_alloc_data(0, word_bytes);
-        for (i = 0; i < word_bytes; i++)
-            cb_emit_data_u8(0);
-        cb_add_data_init_reloc(heap_ptr_off, CB_HEAP_START_OFF, word_bytes, false);
+        if (unit_data_mode) {
+            DataInitReloc *r;
+            heap_ptr_off = alloc_byte_vec(&rt_init_buf, word_bytes, word_bytes, &rt_init_align);
+            r = VEC_ADD(rt_init_relocs);
+            r->patch_data_off = heap_ptr_off;
+            r->target_val = CB_HEAP_START_OFF;
+            r->target_unit = 0;
+            r->target_region = CB_DATA_RT_INIT;
+            r->addr_bytes = word_bytes;
+            r->is_code = false;
+        } else {
+            u8 i;
+            heap_ptr_off = cb_alloc_data(0, word_bytes);
+            for (i = 0; i < word_bytes; i++)
+                cb_emit_data_u8(0);
+            cb_add_data_init_reloc(heap_ptr_off, CB_HEAP_START_OFF, word_bytes, false);
+        }
     }
     return heap_ptr_off;
 }
@@ -581,7 +725,6 @@ void cb_end_sec(void) {
     }
     cur_sec_id = CB_NO_SEC;
     cur_sec_start = 0;
-    cur_unit_id = 0;
 }
 
 u32 cb_cur_sec_id(void) { return cur_sec_id; }
@@ -594,54 +737,61 @@ size_t cb_sec_addr(u32 sec_id) {
     return (sec_id != CB_NO_SEC && sec_id < secs.len) ? secs.data[sec_id].start_addr : 0;
 }
 
-void cb_add_data_reloc(size_t patch_offset, size_t data_offset) {
+void cb_set_data_default(u16 unit_id, u8 region) {
+    default_reloc_unit = unit_id;
+    default_reloc_region = region;
+    reloc_target_unit = unit_id;
+    reloc_target_region = region;
+}
+
+void cb_set_data_target(u16 unit_id, u8 region) {
+    reloc_target_unit = unit_id;
+    reloc_target_region = region;
+}
+
+void cb_reset_data_target(void) {
+    reloc_target_unit = default_reloc_unit;
+    reloc_target_region = default_reloc_region;
+}
+
+static DataReloc *alloc_data_reloc(Bool split, u8 width, u8 rel_kind, size_t off1, size_t off2,
+                                   size_t data_offset) {
     DataReloc *r = VEC_ADD(relocs);
-    r->split = false;
-    r->width = 2;
+    r->split = split;
+    r->width = width;
+    r->rel_kind = rel_kind;
+    r->target_region = reloc_target_region;
+    r->target_unit = reloc_target_unit;
     r->sec_id = cur_sec_id;
-    r->off1 = patch_offset - cur_sec_start;
-    r->off2 = 0;
+    r->off1 = off1;
+    r->off2 = off2;
     r->data_offset = data_offset;
+    return r;
+}
+
+void cb_add_data_reloc(size_t patch_offset, size_t data_offset) {
+    (void)alloc_data_reloc(false, 2, CB_DREL_ABS, patch_offset - cur_sec_start, 0, data_offset);
 }
 
 void cb_add_data_reloc24(size_t patch_offset, size_t data_offset) {
-    DataReloc *r = VEC_ADD(relocs);
-    r->split = false;
-    r->width = 3;
-    r->sec_id = cur_sec_id;
-    r->off1 = patch_offset - cur_sec_start;
-    r->off2 = 0;
-    r->data_offset = data_offset;
+    (void)alloc_data_reloc(false, 3, CB_DREL_ABS, patch_offset - cur_sec_start, 0, data_offset);
 }
 
 void cb_add_data_reloc32(size_t patch_offset, size_t data_offset) {
-    DataReloc *r = VEC_ADD(relocs);
-    r->split = false;
-    r->width = 4;
-    r->sec_id = cur_sec_id;
-    r->off1 = patch_offset - cur_sec_start;
-    r->off2 = 0;
-    r->data_offset = data_offset;
+    (void)alloc_data_reloc(false, 4, CB_DREL_ABS, patch_offset - cur_sec_start, 0, data_offset);
 }
 
 void cb_add_data_reloc_bank(size_t patch_offset, size_t data_offset) {
-    DataReloc *r = VEC_ADD(relocs);
-    r->split = false;
-    r->width = 1;
-    r->sec_id = cur_sec_id;
-    r->off1 = patch_offset - cur_sec_start;
-    r->off2 = 0;
-    r->data_offset = data_offset;
+    (void)alloc_data_reloc(false, 1, CB_DREL_ABS, patch_offset - cur_sec_start, 0, data_offset);
 }
 
 void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_offset) {
-    DataReloc *r = VEC_ADD(relocs);
-    r->split = true;
-    r->width = 2;
-    r->sec_id = cur_sec_id;
-    r->off1 = lo_offset - cur_sec_start;
-    r->off2 = hi_offset - cur_sec_start;
-    r->data_offset = data_offset;
+    (void)alloc_data_reloc(true, 2, CB_DREL_ABS, lo_offset - cur_sec_start,
+                           hi_offset - cur_sec_start, data_offset);
+}
+
+void cb_add_data_reloc_kind(u8 rel_kind, size_t off1, size_t off2, size_t data_offset) {
+    (void)alloc_data_reloc(false, 4, rel_kind, off1 - cur_sec_start, off2, data_offset);
 }
 
 void cb_patch_data_init_relocs_base(u32 code_base, u32 data_base) {
@@ -669,15 +819,46 @@ void cb_patch_data_init_relocs_base(u32 code_base, u32 data_base) {
     }
 }
 
+static void patch_one_rel_data_reloc(const DataReloc *r, size_t heap_off) {
+    size_t off = (r->data_offset == CB_HEAP_START_OFF) ? heap_off : r->data_offset;
+    size_t p1 = cb_sec_pc(r->sec_id) + r->off1;
+    if (r->rel_kind == CB_DREL_M68K_OFF32) {
+        cb_patch_globally_be32(p1, (u32)off);
+    } else if (r->rel_kind == CB_DREL_ARM64_OFF32) {
+        u32 lo = (u32)off & 0xFFFFUL;
+        u32 hi = ((u32)off >> 16) & 0xFFFFUL;
+        cb_patch_globally32(p1, 0xD280000FUL | (lo << 5));
+        cb_patch_globally32(p1 + 4, 0xF2A0000FUL | (hi << 5));
+    } else if (r->rel_kind == CB_DREL_RV32_OFF32) {
+        u32 d = (u32)(r->off2 & 0x1FU);
+        u32 hi = ((u32)off + 0x800UL) & 0xFFFFF000UL;
+        u32 lo = ((u32)off - hi) & 0xFFFUL;
+        cb_patch_globally32(p1, hi | (d << 7) | 0x37UL);
+        cb_patch_globally32(p1 + 4, (lo << 20) | (d << 15) | (d << 7) | 0x13UL);
+    }
+}
+
+void cb_patch_rel_data_relocs(void) {
+    size_t i;
+    size_t heap_off = cb_data_size();
+    for (i = 0; i < relocs.len; i++) {
+        if (relocs.data[i].rel_kind != CB_DREL_ABS)
+            patch_one_rel_data_reloc(&relocs.data[i], heap_off);
+    }
+}
+
 void cb_patch_data_relocs(size_t data_base) {
     size_t i;
     size_t heap_off = cb_data_size();
     for (i = 0; i < relocs.len; i++) {
-        size_t off = relocs.data[i].data_offset;
-        size_t addr = data_base + (off == CB_HEAP_START_OFF ? heap_off : off);
-        size_t sec_base = cb_sec_pc(relocs.data[i].sec_id);
-        size_t p1 = sec_base + relocs.data[i].off1;
-        size_t p2 = sec_base + relocs.data[i].off2;
+        size_t off, addr, sec_base, p1, p2;
+        if (relocs.data[i].rel_kind != CB_DREL_ABS)
+            continue;
+        off = relocs.data[i].data_offset;
+        addr = data_base + (off == CB_HEAP_START_OFF ? heap_off : off);
+        sec_base = cb_sec_pc(relocs.data[i].sec_id);
+        p1 = sec_base + relocs.data[i].off1;
+        p2 = sec_base + relocs.data[i].off2;
         if (relocs.data[i].split) {
             cb_patch_globally8(p1, (u8)(addr & 0xFF));
             cb_patch_globally8(p2, (u8)((addr >> 8) & 0xFF));
@@ -700,31 +881,44 @@ void cb_patch_data_relocs(size_t data_base) {
     cb_patch_data_init_relocs_base(0, (u32)data_base);
 }
 
-void cb_set_cur_unit(u16 unit_id) { cur_unit_id = unit_id; }
+void cb_set_cur_unit(u16 unit_id) {
+    cur_unit_id = unit_id;
+    if (unit_data_mode)
+        (void)get_unit_data(unit_id);
+}
 
-void cb_add_data_init_reloc(size_t patch_data_off, size_t target_val, u8 addr_bytes, Bool is_code) {
-    DataInitReloc *r = VEC_ADD(data_init_relocs);
+u16 cb_get_cur_unit(void) { return cur_unit_id; }
+
+void cb_add_data_init_reloc_ex(size_t patch_data_off, size_t target_val, u16 target_unit,
+                               u8 target_region, u8 addr_bytes, Bool is_code) {
+    DataInitRelocVec *v = cur_init_reloc_vec();
+    DataInitReloc *r = VEC_ADD(*v);
     r->patch_data_off = patch_data_off;
     r->target_val = target_val;
-    r->unit_id = cur_unit_id;
+    r->target_unit = target_unit;
+    r->target_region = target_region;
     r->addr_bytes = addr_bytes;
     r->is_code = is_code;
 }
 
-u16 cb_get_data_init_reloc_unit(size_t idx) { return data_init_relocs.data[idx].unit_id; }
-
-void cb_remap_data_init_reloc(size_t idx, size_t new_target_val) {
-    data_init_relocs.data[idx].target_val = new_target_val;
+void cb_add_data_init_reloc(size_t patch_data_off, size_t target_val, u8 addr_bytes, Bool is_code) {
+    cb_add_data_init_reloc_ex(patch_data_off, target_val, cur_unit_id, CB_DATA_INIT, addr_bytes,
+                              is_code);
 }
 
-size_t cb_data_init_reloc_count(void) { return data_init_relocs.len; }
+u16 cb_get_data_init_reloc_unit(size_t idx) {
+    return cur_init_reloc_vec()->data[idx].target_unit;
+}
+
+size_t cb_data_init_reloc_count(void) { return cur_init_reloc_vec()->len; }
 
 void cb_get_data_init_reloc(size_t idx, size_t *patch_data_off, size_t *target_val, u8 *addr_bytes,
                             Bool *is_code) {
-    *patch_data_off = data_init_relocs.data[idx].patch_data_off;
-    *target_val = data_init_relocs.data[idx].target_val;
-    *addr_bytes = data_init_relocs.data[idx].addr_bytes;
-    *is_code = data_init_relocs.data[idx].is_code;
+    const DataInitReloc *r = &cur_init_reloc_vec()->data[idx];
+    *patch_data_off = r->patch_data_off;
+    *target_val = r->target_val;
+    *addr_bytes = r->addr_bytes;
+    *is_code = r->is_code;
 }
 
 void cb_patch_data_init_reloc(size_t idx, size_t code_addr) {
@@ -950,6 +1144,23 @@ void cb_save_prefix(void) {
             ir4_die("out of memory saving code prefix");
         memcpy(prefix_bytes, code_buf.data, prefix_len);
     }
+    free(prefix_data_bytes);
+    prefix_data_bytes = NULL;
+    prefix_data_len = data_buf.len;
+    prefix_data_init_len = data_init_size;
+    if (prefix_data_len > 0) {
+        prefix_data_bytes = (u8 *)malloc(prefix_data_len);
+        if (!prefix_data_bytes)
+            ir4_die("out of memory saving data prefix");
+        memcpy(prefix_data_bytes, data_buf.data, prefix_data_len);
+    }
+    data_buf.len = 0;
+    data_init_size = 0;
+    data_init_relocs.len = 0;
+    free_unit_data_vecs();
+    unit_data_mode = true;
+    cur_unit_id = 0;
+    (void)get_unit_data(0);
     saved_spill_fp = spill_fp;
     spill_fp = NULL;
     reset_unit_code_vecs();
@@ -979,6 +1190,25 @@ void cb_end_unit_emit(CbUnitCode *out) {
     out->sec_relocs_len = sec_relocs.len;
     out->helper_relocs = helper_relocs.data;
     out->helper_relocs_len = helper_relocs.len;
+    if (unit_data_mode) {
+        UnitDataAcc *u = get_unit_data(cur_unit_id);
+        out->init_data = u->init_buf.data;
+        out->init_data_len = u->init_buf.len;
+        out->bss_len = u->bss_len;
+        out->init_align = u->init_align;
+        out->bss_align = u->bss_align;
+        out->data_init_relocs = u->init_relocs.data;
+        out->data_init_relocs_len = u->init_relocs.len;
+        u->init_buf.data = NULL;
+        u->init_buf.len = 0;
+        u->init_buf.cap = 0;
+        u->init_relocs.data = NULL;
+        u->init_relocs.len = 0;
+        u->init_relocs.cap = 0;
+        u->bss_len = 0;
+        u->init_align = 1;
+        u->bss_align = 1;
+    }
 
     code_buf.data = NULL;
     code_buf.len = 0;
@@ -1016,7 +1246,102 @@ void cb_free_unit_code(CbUnitCode *uc) {
     free(uc->code_relocs);
     free(uc->sec_relocs);
     free(uc->helper_relocs);
+    free(uc->init_data);
+    free(uc->data_init_relocs);
     memset(uc, 0, sizeof(*uc));
+}
+
+static size_t resolve_linked_data_off(u16 target_unit, u8 target_region, size_t off) {
+    if (off == CB_HEAP_START_OFF)
+        return CB_HEAP_START_OFF;
+    if (target_region == CB_DATA_RT_INIT)
+        return linked_rt_init_base + off;
+    if (target_region == CB_DATA_RT_BSS)
+        return linked_rt_bss_base + off;
+    if ((size_t)target_unit >= linked_num_units)
+        return off;
+    if (target_region == CB_DATA_BSS)
+        return linked_unit_bss_base[target_unit] + off;
+    return linked_unit_init_base[target_unit] + off;
+}
+
+void cb_begin_data_link(size_t num_units) {
+    free(linked_unit_init_base);
+    free(linked_unit_bss_base);
+    linked_unit_init_base = NULL;
+    linked_unit_bss_base = NULL;
+    linked_num_units = num_units;
+    if (num_units > 0) {
+        linked_unit_init_base = (size_t *)vec_calloc(num_units, sizeof(size_t));
+        linked_unit_bss_base = (size_t *)vec_calloc(num_units, sizeof(size_t));
+    }
+    data_buf.len = 0;
+    data_init_size = 0;
+    data_init_relocs.len = 0;
+    if (prefix_data_len > 0) {
+        VEC_ENSURE(data_buf, prefix_data_len);
+        memcpy(data_buf.data, prefix_data_bytes, prefix_data_len);
+        data_buf.len = prefix_data_len;
+        data_init_size = prefix_data_init_len;
+        free(prefix_data_bytes);
+        prefix_data_bytes = NULL;
+        prefix_data_len = 0;
+        prefix_data_init_len = 0;
+    }
+}
+
+static size_t append_init_buf(const u8 *src, size_t len, u8 align) {
+    size_t base;
+    if (len == 0)
+        return data_buf.len;
+    base = alloc_byte_vec(&data_buf, len, align ? align : 1, NULL);
+    memcpy(data_buf.data + base, src, len);
+    data_init_size = data_buf.len;
+    return base;
+}
+
+void cb_link_unit_init(u16 uid, const CbUnitCode *uc) {
+    linked_unit_init_base[uid] = append_init_buf(uc->init_data, uc->init_data_len, uc->init_align);
+}
+
+void cb_link_rt_data(void) {
+    linked_rt_init_base = append_init_buf(rt_init_buf.data, rt_init_buf.len, rt_init_align);
+    linked_rt_bss_base =
+        rt_bss_len ? alloc_byte_vec(&data_buf, rt_bss_len, rt_bss_align ? rt_bss_align : 1, NULL)
+                   : data_buf.len;
+}
+
+void cb_link_unit_bss(u16 uid, const CbUnitCode *uc) {
+    linked_unit_bss_base[uid] =
+        uc->bss_len
+            ? alloc_byte_vec(&data_buf, uc->bss_len, uc->bss_align ? uc->bss_align : 1, NULL)
+            : data_buf.len;
+}
+
+void cb_link_unit_init_relocs(u16 uid, const CbUnitCode *uc) {
+    size_t i;
+    size_t ubase = linked_unit_init_base[uid];
+    for (i = 0; i < uc->data_init_relocs_len; i++) {
+        DataInitReloc dr = uc->data_init_relocs[i];
+        dr.patch_data_off = ubase + dr.patch_data_off;
+        if (!dr.is_code)
+            dr.target_val = resolve_linked_data_off(dr.target_unit, dr.target_region, dr.target_val);
+        dr.target_unit = uid;
+        VEC_PUSH(data_init_relocs, dr);
+    }
+}
+
+void cb_finalize_data_link(void) {
+    size_t i;
+    for (i = 0; i < rt_init_relocs.len; i++) {
+        DataInitReloc dr = rt_init_relocs.data[i];
+        dr.patch_data_off = linked_rt_init_base + dr.patch_data_off;
+        dr.target_unit = 0;
+        VEC_PUSH(data_init_relocs, dr);
+    }
+    free_unit_data_vecs();
+    unit_data_mode = false;
+    cb_set_data_default(0, CB_DATA_INIT);
 }
 
 void cb_begin_link(void) {
@@ -1066,6 +1391,8 @@ void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map) {
             DataReloc *nr = VEC_ADD(relocs);
             *nr = *r;
             nr->sec_id = sec_map[r->sec_id];
+            nr->data_offset =
+                resolve_linked_data_off(r->target_unit, r->target_region, r->data_offset);
         }
     }
     for (i = 0; i < uc->ext_relocs_len; i++) {

@@ -97,15 +97,19 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
             } else
 #endif
             {
+                cb_set_data_target(0, CB_DATA_RT_BSS);
                 cb_add_data_reloc(pc, be->stack_data_off() + rel->addend);
+                cb_reset_data_target();
             }
         } else if (rel->kind == CODE_REL_DATA) {
+            cb_set_data_target(rel->target_unit, rel->data_region);
             if (be->addr_bytes == 3)
                 cb_add_data_reloc24(pc, rel->addend);
             else if (be->addr_bytes == 2)
                 cb_add_data_reloc(pc, rel->addend);
             else
                 ir4_die("'&' in raw code is only supported on 16-bit and 24-bit targets");
+            cb_reset_data_target();
         }
     }
 }
@@ -495,14 +499,17 @@ static u32 emit_fn(size_t fidx) {
                 be->push_i32(ins->u.w);
                 break;
             case IR_PUSH_DATA:
+                cb_set_data_target(ins->data_unit, ins->data_region);
                 if (ir4_has_opt(IR4_OPT_DATA_MEM) && ir_can_fuse(w, i, 1) &&
                     FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP &&
                     be->data_mem &&
                     be->data_mem(FN_IR_PTR(w)[i + 1].u.op, ins->u.offset)) {
+                    cb_reset_data_target();
                     i++;
                     break;
                 }
                 be->push_data(ins->u.offset);
+                cb_reset_data_target();
                 break;
             case IR_PUSH_HEAP_START:
                 be->push_data(CB_HEAP_START_OFF);
@@ -1007,6 +1014,10 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
     if (be == &be_6502)
         (void)be_6502_stack_data_off();
 #endif
+#if IR4_TARGET_EZ80
+    if (be == &be_ez80)
+        (void)be_ez80_rsp_off();
+#endif
 #if IR4_TARGET_65816
     if (strcmp(be->name, "65816") == 0)
         (void)be_65816_rstack_off();
@@ -1022,6 +1033,18 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
 #endif
 
     cb_begin_unit_emit();
+    {
+        u8 def_reg = CB_DATA_BSS;
+#if IR4_TARGET_6502
+        if (be == &be_6502)
+            def_reg = CB_DATA_RT_BSS;
+#endif
+#if IR4_TARGET_EZ80
+        if (be == &be_ez80)
+            def_reg = CB_DATA_RT_BSS;
+#endif
+        cb_set_data_default(uid, def_reg);
+    }
     fwd_calls.len = 0;
 
     for (pass = 0; pass < 2; pass++) {
@@ -1079,6 +1102,7 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
     }
     fwd_calls.len = 0;
     cb_end_unit_emit(&out->cb);
+    cb_set_data_default(0, CB_DATA_INIT);
 }
 
 static void resolve_import_ref(const IrUnit *all_units, u16 u, u32 f, u16 *out_u, u32 *out_f) {
@@ -1121,6 +1145,16 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
     }
 
     ir4_status("Linking sections...");
+    cb_begin_data_link(num_units);
+    for (u = 0; u < num_units; u++)
+        cb_link_unit_init((u16)u, &compiled[u].cb);
+    cb_link_rt_data();
+    for (u = 0; u < num_units; u++)
+        cb_link_unit_bss((u16)u, &compiled[u].cb);
+    for (u = 0; u < num_units; u++)
+        cb_link_unit_init_relocs((u16)u, &compiled[u].cb);
+    cb_finalize_data_link();
+
     if (main_idx >= 0) {
         u32 di;
         alive[0][main_idx] = 1;
@@ -1261,6 +1295,7 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
         }
     }
     cb_flush();
+    cb_patch_rel_data_relocs();
 
     ir4_status("Patching relocations...");
     for (u = 0; u < num_units; u++) {

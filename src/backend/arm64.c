@@ -215,20 +215,16 @@ static void a64r_local_addr(u8 dst, i32 frame_off) {
 static void a64r_load_data_addr(u8 dst, size_t offset) {
     if (offset == CB_HEAP_START_OFF) {
         size_t ptr_off = cb_heap_ptr_off(8);
-        if ((ptr_off / 8) <= 4095) {
-            cb_emit32(0xF9400380UL | (((u32)(ptr_off / 8) & 0xFFFUL) << 10) | (u32)dst);
-        } else {
-            a64r_load_data_addr(dst, ptr_off);
-            cb_emit32(0xF9400000UL | ((u32)dst << 5) | (u32)dst);
-        }
+        cb_set_data_target(0, CB_DATA_RT_INIT);
+        a64r_load_data_addr(dst, ptr_off);
+        cb_emit32(0xF9400000UL | ((u32)dst << 5) | (u32)dst); /* LDR Xd, [Xd] */
+        cb_reset_data_target();
         return;
     }
-    if (offset <= 4095) {
-        cb_emit32(0x91000380UL | (((u32)offset & 0xFFFUL) << 10) | (u32)dst);
-    } else {
-        a64r_mov_u64(15, (u32)offset, 0);
-        cb_emit32(0x8B0F0380UL | (u32)dst); /* ADD Xd, X28, X15 */
-    }
+    cb_add_data_reloc_kind(CB_DREL_ARM64_OFF32, cb_pc(), 0, offset);
+    cb_emit32(0xD280000FUL);
+    cb_emit32(0xF2A0000FUL);
+    cb_emit32(0x8B0F0380UL | (u32)dst); /* ADD Xd, X28, X15 */
 }
 
 static size_t a64r_load_fn_addr(u8 dst, size_t target_addr) {

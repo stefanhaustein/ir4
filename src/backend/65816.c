@@ -66,7 +66,7 @@ int be_65816_need_relax(void) { return m816_br_need_relax; }
 
 static void ensure_rt_data(void) {
     if (!m816_rt_inited) {
-        m816_rstack_off = cb_alloc_data(M816_RSTACK_BYTES + 2, 1) + M816_RSTACK_BYTES;
+        m816_rstack_off = cb_alloc_rt_bss(M816_RSTACK_BYTES + 2, 1) + M816_RSTACK_BYTES;
         m816_rt_inited = 1;
     }
 }
@@ -122,7 +122,7 @@ void be_65816_invalidate_from(size_t addr) {
 
 size_t be_65816_rstack_off(void) {
     ensure_rt_data();
-    return m816_rstack_off;
+    return cb_rt_bss_off(m816_rstack_off);
 }
 
 static size_t m816_cur_addr(void) { return cb_cur_addr(); }

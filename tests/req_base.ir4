@@ -1,5 +1,16 @@
+var base_pad :bytes 2048
+var base_counter :i
+
+data base_tbl
+  17 -5 100
+end
+
 fn inc1 ( n :i -> :i )
   n 1 +
+end
+
+fn base_add_cnt ( n :i -> :i )
+  n base_counter +
 end
 
 default const uap_c2f 10 :i

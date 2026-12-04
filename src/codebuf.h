@@ -67,7 +67,26 @@ void cb_put_be16(u8 *p, u16 v);
 void cb_put_be32(u8 *p, u32 v);
 Bool cb_write_raw(FILE *fp, Bool include_data);
 
+enum {
+    CB_DATA_INIT = 0,
+    CB_DATA_BSS = 1,
+    CB_DATA_RT_INIT = 2,
+    CB_DATA_RT_BSS = 3
+};
+
+enum {
+    CB_DREL_ABS = 0,
+    CB_DREL_M68K_OFF32 = 1,
+    CB_DREL_ARM64_OFF32 = 2,
+    CB_DREL_RV32_OFF32 = 3
+};
+
 size_t cb_alloc_data(size_t size, u8 align);
+size_t cb_align_init_data(u8 align);
+size_t cb_unit_init_data_size(void);
+size_t cb_alloc_bss(size_t size, u8 align);
+size_t cb_alloc_rt_bss(size_t size, u8 align);
+size_t cb_rt_bss_off(size_t rt_off);
 size_t cb_data_size(void);
 void cb_emit_data_u8(u8 b);
 void cb_emit_data_u16(u16 w);
@@ -79,17 +98,25 @@ size_t cb_init_data_size(void);
 #define CB_HEAP_START_OFF ((size_t)-1)
 size_t cb_heap_ptr_off(u8 word_bytes);
 
+void cb_set_cur_unit(u16 unit_id);
+u16 cb_get_cur_unit(void);
+void cb_set_data_default(u16 unit_id, u8 region);
+void cb_set_data_target(u16 unit_id, u8 region);
+void cb_reset_data_target(void);
+
 void cb_add_data_reloc(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc24(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc32(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc_bank(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_offset);
+void cb_add_data_reloc_kind(u8 rel_kind, size_t off1, size_t off2, size_t data_offset);
+void cb_patch_rel_data_relocs(void);
 void cb_patch_data_relocs(size_t data_base);
 
 void cb_add_data_init_reloc(size_t patch_data_off, size_t target_val, u8 addr_bytes, Bool is_code);
-void cb_set_cur_unit(u16 unit_id);
+void cb_add_data_init_reloc_ex(size_t patch_data_off, size_t target_val, u16 target_unit,
+                               u8 target_region, u8 addr_bytes, Bool is_code);
 u16 cb_get_data_init_reloc_unit(size_t idx);
-void cb_remap_data_init_reloc(size_t idx, size_t new_target_val);
 size_t cb_data_init_reloc_count(void);
 void cb_get_data_init_reloc(size_t idx, size_t *patch_data_off, size_t *target_val, u8 *addr_bytes,
                             Bool *is_code);
@@ -147,11 +174,23 @@ BankDesc cb_get_bank(u16 bank_id);
 typedef struct {
     Bool split;
     u8 width;
+    u8 rel_kind;
+    u8 target_region;
+    u16 target_unit;
     u32 sec_id;
     size_t off1;
     size_t off2;
     size_t data_offset;
 } CbDataReloc;
+
+typedef struct {
+    size_t patch_data_off;
+    size_t target_val;
+    u16 target_unit;
+    u8 target_region;
+    u8 addr_bytes;
+    Bool is_code;
+} CbDataInitReloc;
 
 typedef struct {
     u32 sec_id;
@@ -203,6 +242,13 @@ typedef struct {
     size_t sec_relocs_len;
     CbHelperReloc *helper_relocs;
     size_t helper_relocs_len;
+    u8 *init_data;
+    size_t init_data_len;
+    size_t bss_len;
+    u8 init_align;
+    u8 bss_align;
+    CbDataInitReloc *data_init_relocs;
+    size_t data_init_relocs_len;
 } CbUnitCode;
 
 void cb_save_prefix(void);
@@ -211,6 +257,12 @@ void cb_set_virtual_bank(u16 bank);
 void cb_end_unit_emit(CbUnitCode *out);
 void cb_free_unit_code(CbUnitCode *uc);
 void cb_begin_link(void);
+void cb_begin_data_link(size_t num_units);
+void cb_link_unit_init(u16 uid, const CbUnitCode *uc);
+void cb_link_rt_data(void);
+void cb_link_unit_bss(u16 uid, const CbUnitCode *uc);
+void cb_link_unit_init_relocs(u16 uid, const CbUnitCode *uc);
+void cb_finalize_data_link(void);
 u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_addr);
 void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map);
 

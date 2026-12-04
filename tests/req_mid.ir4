@@ -1,5 +1,13 @@
 require "req_base.ir4"
 
+var mid_val :i
+
+data mid_ptrs
+  & base_counter
+  & base_tbl
+  & base_add_cnt
+end
+
 const uap_c_first 15 :i
 default fn uap_c_first ( -> :i )
   99
@@ -12,4 +20,11 @@ default const uap_f_first 99 :i
 
 fn inc2 ( n :i -> :i )
   n inc1 inc1
+end
+
+fn mid_setup ( )
+  10 -> base_counter
+  3 +-> base_counter
+  29 -> mid_val
+  77 base_pad 2047 a+ i8!
 end

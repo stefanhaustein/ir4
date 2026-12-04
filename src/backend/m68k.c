@@ -377,24 +377,16 @@ static void m68r_mov_fconst(u8 dst, double val) {
 static void m68r_load_data_addr(u8 dst, size_t offset) {
     if (offset == CB_HEAP_START_OFF) {
         size_t ptr_off = cb_heap_ptr_off(4);
-        if (ptr_off <= 32767) {
-            cb_emit_be16((u16)(0x206DU | (REG3(dst) << 9)));
-            cb_emit_be16((u16)ptr_off);
-        } else {
-            m68r_load_data_addr(dst, ptr_off);
-            cb_emit_be16((u16)(0x2050U | (REG3(dst) << 9) | REG3(dst)));
-        }
+        cb_set_data_target(0, CB_DATA_RT_INIT);
+        m68r_load_data_addr(dst, ptr_off);
+        cb_emit_be16((u16)(0x2050U | (REG3(dst) << 9) | REG3(dst))); /* MOVEA.L (An), An */
+        cb_reset_data_target();
         return;
     }
-    if (offset == 0) {
-        m68_move_l_rr(dst, M68K_A5);
-    } else if (offset <= 32767) {
-        cb_emit_be16((u16)(0x41EDU | (REG3(dst) << 9))); /* LEA off(A5), An */
-        cb_emit_be16((u16)offset);
-    } else {
-        m68_move_l_rr(dst, M68K_A5);
-        m68_adda_imm32(dst, (i32)offset);
-    }
+    m68_move_l_rr(dst, M68K_A5);
+    cb_emit_be16((u16)(0xD1FCU | (REG3(dst) << 9))); /* ADDA.L #imm32, An */
+    cb_add_data_reloc_kind(CB_DREL_M68K_OFF32, cb_pc(), 0, offset);
+    cb_emit_be32(0);
 }
 
 static size_t m68r_load_fn_addr(u8 dst, size_t target_addr) {

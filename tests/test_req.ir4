@@ -2,8 +2,30 @@ require "req_base.ir4"
 require "req_mid.ir4"
 require "req_base.ir4"
 
+data top_ptrs
+  & mid_val
+  & mid_ptrs
+  & inc2
+end
+
 fn main ( -> :i )
-  40 inc2 42 -
-  uap_c2f uap_f2c + 42 - +
-  uap_c_first uap_f_first + 42 - +
+  40 inc2 42 - -> var err :i
+  uap_c2f uap_f2c + 42 - +-> err
+  uap_c_first uap_f_first + 42 - +-> err
+
+  mid_setup
+  base_pad u8@ 0 <> if 100 +-> err then
+  base_pad 2047 a+ u8@ 77 <> if 101 +-> err then
+  base_counter 13 <> if 102 +-> err then
+  base_tbl size_i a+ @ -5 <> if 103 +-> err then
+
+  top_ptrs a@ @ 29 <> if 104 +-> err then
+  2 +-> base_counter
+  top_ptrs size_a a+ a@ -> var mp :a
+  mp a@ @ 15 <> if 105 +-> err then
+  mp size_a a+ a@ size_i 2 * a+ @ 100 <> if 106 +-> err then
+  27 mp size_a 2 * a+ a@ ( :i -> :i ) 42 <> if 107 +-> err then
+  40 top_ptrs size_a 2 * a+ a@ ( :i -> :i ) 42 <> if 108 +-> err then
+
+  err
 end

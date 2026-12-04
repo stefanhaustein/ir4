@@ -16,6 +16,8 @@ typedef enum {
 typedef struct {
     StackType type;
     VKind kind;
+    u8 data_region;
+    u16 data_unit;
     union {
         i32 imm;
         u32 uimm;
@@ -271,7 +273,9 @@ static void materialize_slot(RegState *st, size_t idx) {
         }
         break;
     case VK_DATA:
+        cb_set_data_target(v->data_unit, v->data_region);
         st->rbe->load_data_addr(dst, v->u.idx);
+        cb_reset_data_target();
         break;
     case VK_LADDR:
         st->rbe->local_addr(dst, st->loc_off[v->u.idx]);
@@ -330,7 +334,9 @@ static u8 read_slot_to_reg(RegState *st, size_t idx, u8 fallback_reg) {
         return fallback_reg;
     }
     if (v->kind == VK_DATA) {
+        cb_set_data_target(v->data_unit, v->data_region);
         st->rbe->load_data_addr(fallback_reg, v->u.idx);
+        cb_reset_data_target();
         return fallback_reg;
     }
     st->rbe->local_addr(fallback_reg, st->loc_off[v->u.idx]);
@@ -580,6 +586,32 @@ static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
     return br_tgt;
 }
 
+static int try_load_data_mem(const RegBackend *rbe, const VSlot *bs, IrOp op, u8 dst, i32 off) {
+    int ok;
+    if (!ir4_has_opt(IR4_OPT_DATA_MEM) || bs->kind != VK_DATA ||
+        bs->u.idx == CB_HEAP_START_OFF || !rbe->load_data_mem ||
+        (off < 0 && bs->u.idx < (size_t)(-off)))
+        return 0;
+    cb_set_data_target(bs->data_unit, bs->data_region);
+    ok = rbe->load_data_mem(op, dst, (size_t)((long)bs->u.idx + (long)off));
+    cb_reset_data_target();
+    return ok;
+}
+
+static int try_store_data_mem(RegState *st, const VSlot *bs, size_t val_idx, IrOp op, i32 off) {
+    u8 val;
+    int ok;
+    if (!ir4_has_opt(IR4_OPT_DATA_MEM) || bs->kind != VK_DATA ||
+        bs->u.idx == CB_HEAP_START_OFF || !st->rbe->store_data_mem ||
+        (off < 0 && bs->u.idx < (size_t)(-off)))
+        return 0;
+    val = read_slot_typed(st, val_idx, 1);
+    cb_set_data_target(bs->data_unit, bs->data_region);
+    ok = st->rbe->store_data_mem(op, val, (size_t)((long)bs->u.idx + (long)off));
+    cb_reset_data_target();
+    return ok;
+}
+
 static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, const u8 *br_tgt_map,
                             SavedStack *saved, const size_t *ir_addr, RegPendingBrVec *pending,
                             size_t *ip) {
@@ -603,10 +635,7 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
             StackType rty = alu_result_type(mop);
             u8 dst = dst_reg_for(st, st->depth - 1, rty);
             const VSlot *bs = &st->stk[st->depth - 1];
-            if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
-                bs->u.idx != CB_HEAP_START_OFF && rbe->load_data_mem &&
-                (off >= 0 || bs->u.idx >= (size_t)(-off)) &&
-                rbe->load_data_mem(mop, dst, (size_t)((long)bs->u.idx + (long)off))) {
+            if (try_load_data_mem(rbe, bs, mop, dst, off)) {
                 commit_dst(st, st->depth - 1, rty, dst);
             } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
                        rbe->load_local_mem &&
@@ -620,16 +649,10 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
             }
         } else {
             const VSlot *bs = &st->stk[st->depth - 1];
-            if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
-                bs->u.idx != CB_HEAP_START_OFF && rbe->store_data_mem &&
-                (off >= 0 || bs->u.idx >= (size_t)(-off))) {
-                u8 val = read_slot_typed(st, st->depth - 2, 1);
-                if (rbe->store_data_mem(mop, val,
-                                        (size_t)((long)bs->u.idx + (long)off))) {
-                    st->depth -= 2;
-                    *ip = i + 1;
-                    return;
-                }
+            if (try_store_data_mem(st, bs, st->depth - 2, mop, off)) {
+                st->depth -= 2;
+                *ip = i + 1;
+                return;
             } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
                        rbe->store_local_mem &&
                        off >= 0 && off + 4 <= loc_off[bs->u.idx]) {
@@ -698,9 +721,7 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
         StackType rty = alu_result_type(op);
         u8 dst = dst_reg_for(st, st->depth - 1, rty);
         const VSlot *bs = &st->stk[st->depth - 1];
-        if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
-            bs->u.idx != CB_HEAP_START_OFF && rbe->load_data_mem &&
-            rbe->load_data_mem(op, dst, bs->u.idx)) {
+        if (try_load_data_mem(rbe, bs, op, dst, 0)) {
             commit_dst(st, st->depth - 1, rty, dst);
         } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
                    rbe->load_local_mem &&
@@ -716,13 +737,9 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
         size_t base_idx = swapped ? (st->depth - 2) : (st->depth - 1);
         size_t val_idx = swapped ? (st->depth - 1) : (st->depth - 2);
         const VSlot *bs = &st->stk[base_idx];
-        if (ir4_has_opt(IR4_OPT_DATA_MEM) && bs->kind == VK_DATA &&
-            bs->u.idx != CB_HEAP_START_OFF && rbe->store_data_mem) {
-            u8 val = read_slot_typed(st, val_idx, 1);
-            if (rbe->store_data_mem(op, val, bs->u.idx)) {
-                st->depth -= 2;
-                return;
-            }
+        if (try_store_data_mem(st, bs, val_idx, op, 0)) {
+            st->depth -= 2;
+            return;
         } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
                    rbe->store_local_mem) {
             u8 val = read_slot_typed(st, val_idx, 1);
@@ -1002,6 +1019,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 check_vstack_push(st.depth);
                 st.stk[st.depth].type = TY_A;
                 st.stk[st.depth].kind = VK_DATA;
+                st.stk[st.depth].data_region = ins->data_region;
+                st.stk[st.depth].data_unit = ins->data_unit;
                 st.stk[st.depth].u.idx = ins->u.offset;
                 st.depth++;
                 break;
@@ -1010,6 +1029,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 check_vstack_push(st.depth);
                 st.stk[st.depth].type = TY_A;
                 st.stk[st.depth].kind = VK_DATA;
+                st.stk[st.depth].data_region = CB_DATA_INIT;
+                st.stk[st.depth].data_unit = 0;
                 st.stk[st.depth].u.idx = heap_start_off;
                 st.depth++;
                 break;

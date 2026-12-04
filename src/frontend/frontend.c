@@ -627,6 +627,13 @@ static IrInstr *emit_build_ir(IrKind kind, IrVec *ir) {
     return ins;
 }
 
+static void emit_push_buf_ir(IrVec *ir, const BufferSym *bs, u16 bunit) {
+    IrInstr *ins = emit_build_ir(IR_PUSH_DATA, ir);
+    ins->data_unit = bunit;
+    ins->data_region = bs->is_bss ? CB_DATA_BSS : CB_DATA_INIT;
+    ins->u.offset = bs->offset;
+}
+
 static i32 sext_word(u32 u, u8 word_bytes) {
     u32 mask = (word_bytes == 2) ? 0xFFFFUL : 0xFFFFFFUL;
     u32 sign = (word_bytes == 2) ? 0x8000UL : 0x800000UL;
@@ -1600,6 +1607,8 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
         } else if (strcmp(tok, "&") == 0) {
             CodeReloc *rel;
             const BufferSym *bs;
+            u16 bunit = 0;
+            u8 b;
             if (has_pending)
                 ir4_die("missing width (:i8, :i16, :i32) before '&' in raw code");
             if (be->addr_bytes != 2 && be->addr_bytes != 3)
@@ -1608,13 +1617,14 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             if (!tok)
                 ir4_die("expected identifier after '&' in raw code");
             lex_feed_code_tok(tok);
-            bs = find_buffer_sym(intern_find_n(tok, (size_t)lex_tok_len()), NULL);
+            bs = find_buffer_sym(intern_find_n(tok, (size_t)lex_tok_len()), &bunit);
             if (!bs)
                 ir4_die("expected 'var' or 'data' identifier after '&' in raw code");
             rel = VEC_ADD(ir_unit.code_relocs);
             rel->ir_off = *out_len;
             rel->addend = bs->offset;
-            u8 b;
+            rel->target_unit = bunit;
+            rel->data_region = bs->is_bss ? CB_DATA_BSS : CB_DATA_INIT;
             rel->kind = CODE_REL_DATA;
             (*out_reloc_cnt)++;
             for (b = 0; b < be->addr_bytes; b++) {
@@ -1892,12 +1902,12 @@ static int handle_var_op(const char *tok, IrVec *ir) {
         }
         sym = intern_find_n(tok, (size_t)lex_tok_len());
         {
-            const BufferSym *bs = find_buffer_sym(sym, NULL);
+            u16 bunit = 0;
+            const BufferSym *bs = find_buffer_sym(sym, &bunit);
             if (bs) {
                 if (bs->type == TY_NONE)
                     ir4_die("':bytes' or 'data' symbol is already an address");
-                ins = emit_build_ir(IR_PUSH_DATA, ir);
-                ins->u.offset = bs->offset;
+                emit_push_buf_ir(ir, bs, bunit);
                 tpush(TY_A);
                 return 1;
             }
@@ -1955,7 +1965,8 @@ static int handle_var_op(const char *tok, IrVec *ir) {
         }
         sym = intern_find_n(tok, (size_t)lex_tok_len());
         {
-            const BufferSym *bs = find_buffer_sym(sym, NULL);
+            u16 bunit = 0;
+            const BufferSym *bs = find_buffer_sym(sym, &bunit);
             StackType dt;
             if (!bs)
                 ir4_die("unknown variable in '+->'");
@@ -1963,14 +1974,12 @@ static int handle_var_op(const char *tok, IrVec *ir) {
                 ir4_die("cannot '+->' to ':bytes' or 'data' symbol");
             dt = (bs->type == TY_A) ? TY_W : bs->type;
             tpop_expect(dt);
-            ins = emit_build_ir(IR_PUSH_DATA, ir);
-            ins->u.offset = bs->offset;
+            emit_push_buf_ir(ir, bs, bunit);
             ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_SWAP;
             ins->u.stk.t1 = dt;
             ins->u.stk.t2 = TY_A;
-            ins = emit_build_ir(IR_PUSH_DATA, ir);
-            ins->u.offset = bs->offset;
+            emit_push_buf_ir(ir, bs, bunit);
             ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = (bs->type == TY_F) ? OP_FETCH :
                         (bs->type == TY_I32) ? OP_FETCH :
@@ -2044,14 +2053,14 @@ static int handle_var_op(const char *tok, IrVec *ir) {
         }
         sym = intern_find_n(tok, (size_t)lex_tok_len());
         {
-            const BufferSym *bs = find_buffer_sym(sym, NULL);
+            u16 bunit = 0;
+            const BufferSym *bs = find_buffer_sym(sym, &bunit);
             if (!bs)
                 ir4_die("unknown variable in '->'");
             if (bs->type == TY_NONE)
                 ir4_die("cannot assign to ':bytes' or 'data' symbol");
             tpop_expect(bs->type);
-            ins = emit_build_ir(IR_PUSH_DATA, ir);
-            ins->u.offset = bs->offset;
+            emit_push_buf_ir(ir, bs, bunit);
             ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = global_store_op(bs->type);
         }
@@ -2407,16 +2416,15 @@ static void compile_body(IrVec *ir) {
             if (sym) {
                 /* Buffer address or typed global read */
                 {
-                    const BufferSym *bs = find_buffer_sym(sym, NULL);
+                    u16 bunit = 0;
+                    const BufferSym *bs = find_buffer_sym(sym, &bunit);
                     if (bs) {
                         if (bs->type == TY_NONE) {
                             tpush(TY_A);
-                            ins = emit_build_ir(IR_PUSH_DATA, ir);
-                            ins->u.offset = bs->offset;
+                            emit_push_buf_ir(ir, bs, bunit);
                         } else {
                             tpush(bs->type);
-                            ins = emit_build_ir(IR_PUSH_DATA, ir);
-                            ins->u.offset = bs->offset;
+                            emit_push_buf_ir(ir, bs, bunit);
                             ins = emit_build_ir(IR_ALU_OP, ir);
                             ins->u.op = global_fetch_op(bs->type);
                         }
@@ -2541,8 +2549,9 @@ static void compile_data(void) {
         ir4_die("duplicate global/data name");
     }
     bs.name_off = ir_unit_add_str(name);
-    bs.offset = cb_alloc_data(0, be->word_bytes);
+    bs.offset = cb_align_init_data(be->word_bytes);
     bs.type = TY_NONE;
+    bs.is_bss = 0;
     VEC_PUSH(ir_unit.buffers, bs);
     register_buf_sym(name, ir_unit.buffers.len - 1);
 
@@ -2568,7 +2577,7 @@ static void compile_data(void) {
                 flush_vals_word(pending);
                 has_pending = 0;
             }
-            cb_alloc_data(0, be->word_bytes);
+            (void)cb_align_init_data(be->word_bytes);
         } else if (strcmp(tok, "&") == 0) {
             const char *sym;
             int idx;
@@ -2581,12 +2590,15 @@ static void compile_data(void) {
             if (!tok)
                 ir4_die("expected identifier after '&' in 'data'");
             sym = intern_find_n(tok, (size_t)lex_tok_len());
-            patch_off = cb_data_size();
+            patch_off = cb_unit_init_data_size();
             {
-                const BufferSym *bs = find_buffer_sym(sym, NULL);
+                u16 bunit = 0;
+                const BufferSym *bs = find_buffer_sym(sym, &bunit);
                 if (bs) {
                     cb_emit_data_word(0, be->addr_bytes);
-                    cb_add_data_init_reloc(patch_off, bs->offset, be->addr_bytes, false);
+                    cb_add_data_init_reloc_ex(patch_off, bs->offset, bunit,
+                                              bs->is_bss ? CB_DATA_BSS : CB_DATA_INIT,
+                                              be->addr_bytes, false);
                 } else {
                     FnSig *fs;
                     if (find_const_sym(sym, NULL, NULL))
@@ -2598,7 +2610,8 @@ static void compile_data(void) {
                     if (FN_FLAG(fs, FN_FL_EXTERN))
                         ir4_die("cannot take address of 'extern' function in 'data'");
                     cb_emit_data_word(0, be->addr_bytes);
-                    cb_add_data_init_reloc(patch_off, (size_t)idx, be->addr_bytes, true);
+                    cb_add_data_init_reloc_ex(patch_off, (size_t)idx, active_unit_id,
+                                              CB_DATA_INIT, be->addr_bytes, true);
                     FN_SET_FLAG(fs, FN_FL_ADDR_TAKEN);
                     if (FN_FLAG(fs, FN_FL_IMPORT))
                         FN_SET_FLAG(&unit_ptr(fs->import_unit)->fn_sigs.data[fs->import_idx],
@@ -3025,8 +3038,9 @@ static void parse_toplevel(void) {
                 if (!tok || !parse_int(tok, &num_val) || num_val <= 0 || num_val > max_bytes) {
                     ir4_die("invalid byte count after ':bytes'");
                 }
-                bs.offset = cb_alloc_data((size_t)num_val, be->word_bytes);
+                bs.offset = cb_alloc_bss((size_t)num_val, be->word_bytes);
                 bs.type = TY_NONE;
+                bs.is_bss = 1;
             } else {
                 size_t sz;
                 ty = parse_type_tok(tok);
@@ -3034,8 +3048,9 @@ static void parse_toplevel(void) {
                     ir4_die("expected ':i', ':a', ':f', or ':bytes' after var name");
                 }
                 sz = global_type_bytes(ty);
-                bs.offset = cb_alloc_data(sz, (u8)sz);
+                bs.offset = cb_alloc_bss(sz, (u8)sz);
                 bs.type = ty;
+                bs.is_bss = 1;
             }
             VEC_PUSH(ir_unit.buffers, bs);
             register_buf_sym(name, ir_unit.buffers.len - 1);
@@ -3149,6 +3164,7 @@ void frontend_finish_unit(u16 uid) {
     units.data[saved_uid] = ir_unit;
     ir_unit = units.data[uid];
     active_unit_id = uid;
+    cb_set_cur_unit(uid);
     refresh_ir4_pools();
 
     emit_unit(uid, compiled_units, units.data, units.len);
@@ -3190,6 +3206,7 @@ void frontend_finish_unit(u16 uid) {
     units.data[uid] = ir_unit;
     ir_unit = units.data[saved_uid];
     active_unit_id = saved_uid;
+    cb_set_cur_unit(saved_uid);
     refresh_ir4_pools();
 }
 

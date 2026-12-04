@@ -32,6 +32,8 @@ typedef enum {
 
 typedef struct {
     u8 kind; /* IrKind */
+    u8 data_region;
+    u16 data_unit;
     union {
         i32 w;
         u32 a;
@@ -71,6 +73,8 @@ enum { CODE_REL_SELF = 1, CODE_REL_STACK = 2, CODE_REL_DATA = 3 };
 typedef struct {
     size_t ir_off;
     size_t addend;
+    u16 target_unit;
+    u8 data_region;
     u8 kind; /* CODE_REL_* */
 } CodeReloc;
 
@@ -97,6 +101,7 @@ typedef struct {
     u32 name_off;
     size_t offset;
     StackType type; /* TY_NONE for :bytes / data buffers; TY_W/TY_A/TY_F for typed globals */
+    u8 is_bss;
 } BufferSym;
 
 VEC_OF(BufVec, BufferSym);
