@@ -278,6 +278,8 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
     if (src_unit == active_unit_id)
         return (int)src_idx;
 
+    frontend_add_unit_dep(active_unit_id, src_unit);
+
     for (i = 0; i < ir_unit.fn_sigs.len; i++) {
         const FnSig *s = &ir_unit.fn_sigs.data[i];
         if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit == src_unit && s->import_idx == src_idx)
@@ -384,8 +386,10 @@ static const BufferSym *find_buffer_sym(const char *p, u16 *unit_out) {
     if (r < 0)
         return NULL;
     ref = buf_refs.data[r];
-    if (unit_out)
+    if (unit_out) {
         *unit_out = ref.unit_id;
+        frontend_add_unit_dep(active_unit_id, ref.unit_id);
+    }
     return &unit_ptr(ref.unit_id)->buffers.data[ref.idx];
 }
 
@@ -2456,8 +2460,10 @@ static void compile_body(IrVec *ir) {
                 }
 
                 {
-                    const ConstSym *cs = find_const_sym(sym, NULL, NULL);
+                    u16 cunit = 0;
+                    const ConstSym *cs = find_const_sym(sym, &cunit, NULL);
                     if (cs) {
+                        frontend_add_unit_dep(active_unit_id, cunit);
                         tpush(cs->type);
                         if (cs->type == TY_W) {
                             ins = emit_build_ir(IR_PUSH_W, ir);
