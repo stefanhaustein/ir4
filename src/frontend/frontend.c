@@ -50,6 +50,17 @@ static int be_is_bc_or_ez80 = 0;
 static char obj_dir_buf[512];
 static int obj_dir_set = 0;
 static size_t obj_base_addr = 0;
+static ByteVec unit_is_cached;
+
+static void mark_unit_cached(u16 uid, u8 val) {
+    while (unit_is_cached.len <= (size_t)uid)
+        VEC_PUSH(unit_is_cached, 0);
+    unit_is_cached.data[uid] = val;
+}
+
+static int unit_was_compiled_fresh(u16 uid) {
+    return (size_t)uid >= unit_is_cached.len || !unit_is_cached.data[uid];
+}
 
 static const char *last_path_sep(const char *p) {
     const char *slash = strrchr(p, '/');
@@ -2846,6 +2857,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     size_t i;
     all_init_fns.len = 0;
     all_cleanup_fns.len = 0;
+    unit_is_cached.len = 0;
     lex_init(in, path);
 
     be = target_be;
@@ -3191,22 +3203,12 @@ static int i4o_path_in_use(u16 uid, const char *path) {
     return 0;
 }
 
-static void write_unit_i4o(u16 uid) {
+static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out) {
     char stem[128];
-    char i4o_path[640];
-    const char *root_path = "unit";
     const char *base, *sep;
-    size_t slen, i;
-    unsigned suffix = (unsigned)uid;
-    I4oHeader hdr;
-    I4oSrcStat *stats = NULL;
-    size_t nstats = ir_unit.src_paths.len;
-    long code_off = -1;
-
-    if (!obj_dir_set)
-        return;
-    if (nstats > 0)
-        root_path = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[0]);
+    size_t slen;
+    if (!root_path || !root_path[0])
+        root_path = "unit";
     sep = last_path_sep(root_path);
     base = sep ? (sep + 1) : root_path;
     slen = strlen(base);
@@ -3221,16 +3223,48 @@ static void write_unit_i4o(u16 uid) {
     memcpy(stem, base, slen);
     stem[slen] = '\0';
 
-    if (obj_dir_buf[0] != '\0')
-        sprintf(i4o_path, "%.500s/%.120s.i4o", obj_dir_buf, stem);
-    else
-        sprintf(i4o_path, "%.120s.i4o", stem);
-
-    while (i4o_path_in_use(uid, i4o_path)) {
+    if (suffix_uid >= 0) {
         if (obj_dir_buf[0] != '\0')
-            sprintf(i4o_path, "%.500s/%.110s_%u.i4o", obj_dir_buf, stem, suffix);
+            sprintf(out, "%.500s/%.110s_%u.i4o", obj_dir_buf, stem, (unsigned)suffix_uid);
         else
-            sprintf(i4o_path, "%.110s_%u.i4o", stem, suffix);
+            sprintf(out, "%.110s_%u.i4o", stem, (unsigned)suffix_uid);
+    } else {
+        if (obj_dir_buf[0] != '\0')
+            sprintf(out, "%.500s/%.120s.i4o", obj_dir_buf, stem);
+        else
+            sprintf(out, "%.120s.i4o", stem);
+    }
+}
+
+static void init_i4o_header(I4oHeader *hdr, u32 code_len, u16 self_uid) {
+    hdr->version = I4O_VERSION;
+    hdr->flags = ir4_get_opt_mask();
+    hdr->base_addr = (u32)obj_base_addr;
+    hdr->code_len = code_len;
+    hdr->self_uid = self_uid;
+    hdr->target_name = be ? be->name : "";
+    hdr->platform_name = platform_name ? platform_name : "";
+}
+
+static void write_unit_i4o(u16 uid) {
+    char i4o_path[640];
+    const char *root_path = "unit";
+    size_t i;
+    int suffix = (int)uid;
+    I4oHeader hdr;
+    I4oSrcStat *stats = NULL;
+    I4oDep *deps = NULL;
+    size_t nstats = ir_unit.src_paths.len;
+    size_t ndeps = ir_unit.deps.len;
+    long code_off = -1;
+
+    if (!obj_dir_set)
+        return;
+    if (nstats > 0)
+        root_path = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[0]);
+    build_unit_i4o_path(root_path, -1, i4o_path);
+    while (i4o_path_in_use(uid, i4o_path)) {
+        build_unit_i4o_path(root_path, suffix, i4o_path);
         suffix++;
     }
 
@@ -3248,15 +3282,25 @@ static void write_unit_i4o(u16 uid) {
             }
         }
     }
+    if (ndeps > 0) {
+        deps = (I4oDep *)calloc(ndeps, sizeof(I4oDep));
+        if (!deps) {
+            free(stats);
+            return;
+        }
+        for (i = 0; i < ndeps; i++) {
+            u16 duid = ir_unit.deps.data[i];
+            const IrUnit *du = unit_ptr(duid);
+            deps[i].saved_uid = duid;
+            deps[i].path = (du->src_paths.len > 0)
+                               ? (char *)(du->str_pool.data + du->src_paths.data[0])
+                               : (char *)"";
+        }
+    }
 
-    hdr.version = I4O_VERSION;
-    hdr.flags = 0;
-    hdr.base_addr = (u32)obj_base_addr;
-    hdr.code_len = (u32)ir_unit.cb.code_len;
-    hdr.target_name = be ? be->name : "";
-    hdr.platform_name = platform_name ? platform_name : "";
+    init_i4o_header(&hdr, (u32)ir_unit.cb.code_len, uid);
 
-    if (i4o_write(i4o_path, &hdr, &ir_unit, stats, nstats, &code_off) == I4O_OK) {
+    if (i4o_write(i4o_path, &hdr, &ir_unit, stats, nstats, deps, ndeps, &code_off) == I4O_OK) {
         size_t plen = strlen(i4o_path) + 1;
         ir_unit.cb.code_path = (char *)malloc(plen);
         if (ir_unit.cb.code_path) {
@@ -3266,7 +3310,186 @@ static void write_unit_i4o(u16 uid) {
             ir_unit.cb.code = NULL;
         }
     }
+    free(deps);
     free(stats);
+}
+
+static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
+    size_t i;
+    for (i = 0; i < u->deps.len; i++) {
+        if (u->deps.data[i] < remap_len)
+            u->deps.data[i] = remap[u->deps.data[i]];
+    }
+    for (i = 0; i < u->fn_sigs.len; i++) {
+        FnSig *s = &u->fn_sigs.data[i];
+        if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit < remap_len)
+            s->import_unit = remap[s->import_unit];
+    }
+    for (i = 0; i < u->fwd_calls_len; i++) {
+        if (u->fwd_calls[i].target_unit < remap_len)
+            u->fwd_calls[i].target_unit = remap[u->fwd_calls[i].target_unit];
+    }
+    for (i = 0; i < u->cb.relocs_len; i++) {
+        CbReloc *r = &u->cb.relocs[i];
+        if (r->kind == CB_REL_DATA && r->target_unit < remap_len)
+            r->target_unit = remap[r->target_unit];
+    }
+    for (i = 0; i < u->cb.data_init_relocs_len; i++) {
+        if (u->cb.data_init_relocs[i].target_unit < remap_len)
+            u->cb.data_init_relocs[i].target_unit = remap[u->cb.data_init_relocs[i].target_unit];
+    }
+}
+
+static void register_loaded_unit_syms(u16 uid, const IrUnit *u) {
+    u16 saved_active = active_unit_id;
+    size_t i;
+    ensure_units_vec();
+    units.data[saved_active] = ir_unit;
+    active_unit_id = uid;
+    for (i = 0; i < u->fn_sigs.len; i++) {
+        const FnSig *s = &u->fn_sigs.data[i];
+        const char *nm;
+        if (FN_FLAG(s, FN_FL_INIT)) {
+            UnitFnRef *r = VEC_ADD(all_init_fns);
+            r->unit_id = uid;
+            r->fn_idx = (u32)i;
+        }
+        if (FN_FLAG(s, FN_FL_CLEANUP)) {
+            UnitFnRef *r = VEC_ADD(all_cleanup_fns);
+            r->unit_id = uid;
+            r->fn_idx = (u32)i;
+        }
+        if (FN_FLAG(s, FN_FL_IMPORT) || !s->name_off)
+            continue;
+        nm = intern_str((const char *)(u->str_pool.data + s->name_off));
+        if (FN_FLAG(s, FN_FL_DEFAULT)) {
+            int prev = sym_ht_find(&fn_ht, nm);
+            if (prev >= 0) {
+                SymRef pr = fn_refs.data[prev];
+                const FnSig *ps = &unit_ptr(pr.unit_id)->fn_sigs.data[pr.idx];
+                if (!FN_FLAG(ps, FN_FL_DEFAULT))
+                    continue;
+            }
+        }
+        register_fn_sym(nm, i);
+    }
+    for (i = 0; i < u->buffers.len; i++) {
+        const BufferSym *b = &u->buffers.data[i];
+        if (b->name_off) {
+            const char *nm = intern_str((const char *)(u->str_pool.data + b->name_off));
+            register_buf_sym(nm, i);
+        }
+    }
+    for (i = 0; i < u->consts.len; i++) {
+        const ConstSym *c = &u->consts.data[i];
+        if (c->name_off) {
+            const char *nm = intern_str((const char *)(u->str_pool.data + c->name_off));
+            if (c->is_default) {
+                const ConstSym *prev = find_const_sym(nm, NULL, NULL);
+                if (prev && !prev->is_default)
+                    continue;
+            }
+            register_const_sym(nm, i);
+        }
+    }
+    active_unit_id = saved_active;
+}
+
+static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int depth) {
+    char i4o_path[640];
+    I4oHeader expected;
+    IrUnit loaded;
+    long code_off = -1;
+    u16 saved_uid = 0, new_uid, max_uid;
+    I4oDep *deps = NULL;
+    size_t ndeps = 0, i;
+    u16 *remap = NULL;
+    int need_remap = 0;
+
+    if (!obj_dir_set || !root_path || depth > 64)
+        return 0;
+
+    build_unit_i4o_path(root_path, -1, i4o_path);
+    init_i4o_header(&expected, 0, 0);
+
+    if (i4o_read(i4o_path, &expected, root_path, 1, 0, &loaded, &code_off, &saved_uid, &deps,
+                 &ndeps) != I4O_OK) {
+        return 0;
+    }
+
+    max_uid = saved_uid;
+    for (i = 0; i < ndeps; i++) {
+        if (deps[i].saved_uid > max_uid)
+            max_uid = deps[i].saved_uid;
+    }
+    remap = (u16 *)calloc((size_t)max_uid + 1, sizeof(u16));
+    if (!remap) {
+        i4o_free_deps(deps, ndeps);
+        i4o_free_unit(&loaded);
+        return 0;
+    }
+
+    for (i = 0; i < ndeps; i++) {
+        u16 cur_dep = lex_find_seen_group(deps[i].path);
+        if (cur_dep != 0) {
+            if (unit_was_compiled_fresh(cur_dep)) {
+                free(remap);
+                i4o_free_deps(deps, ndeps);
+                i4o_free_unit(&loaded);
+                return 0;
+            }
+        } else if (!try_load_cached_unit_depth(deps[i].path, &cur_dep, depth + 1)) {
+            free(remap);
+            i4o_free_deps(deps, ndeps);
+            i4o_free_unit(&loaded);
+            return 0;
+        }
+        remap[deps[i].saved_uid] = cur_dep;
+        if (cur_dep != deps[i].saved_uid)
+            need_remap = 1;
+    }
+
+    new_uid = lex_alloc_unit_id();
+    if (new_uid != saved_uid)
+        need_remap = 1;
+    remap[saved_uid] = new_uid;
+    if (need_remap)
+        remap_loaded_unit(&loaded, remap, (size_t)max_uid + 1);
+    free(remap);
+    i4o_free_deps(deps, ndeps);
+
+    {
+        size_t plen = strlen(i4o_path) + 1;
+        loaded.cb.code_path = (char *)malloc(plen);
+        if (!loaded.cb.code_path) {
+            i4o_free_unit(&loaded);
+            return 0;
+        }
+        memcpy(loaded.cb.code_path, i4o_path, plen);
+        loaded.cb.code_file_off = code_off;
+    }
+
+    ensure_units_vec();
+    while (units.len <= (size_t)new_uid) {
+        IrUnit *nu = VEC_ADD(units);
+        memset(nu, 0, sizeof(*nu));
+    }
+    units.data[new_uid] = loaded;
+    mark_unit_cached(new_uid, 1);
+
+    for (i = 0; i < units.data[new_uid].src_paths.len; i++) {
+        const char *sp = (const char *)(units.data[new_uid].str_pool.data +
+                                        units.data[new_uid].src_paths.data[i]);
+        lex_mark_seen_file(sp, new_uid);
+    }
+    register_loaded_unit_syms(new_uid, &units.data[new_uid]);
+    if (uid_out)
+        *uid_out = new_uid;
+    return 1;
+}
+
+int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
+    return try_load_cached_unit_depth(root_path, uid_out, 0);
 }
 
 void frontend_finish_unit(u16 uid) {

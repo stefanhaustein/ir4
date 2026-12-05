@@ -152,9 +152,15 @@ test-path: $(BUILD)/path.o $(BUILD)/collections.o tests/test_path.c
 	$(CC) $(CFLAGS) tests/test_path.c $(BUILD)/path.o $(BUILD)/collections.o -o $(BUILD)/test_path
 	./$(BUILD)/test_path
 
-test-i4o: $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_i4o.c
+test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_i4o.c
 	$(CC) $(CFLAGS) tests/test_i4o.c $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collections.o -o $(BUILD)/test_i4o
 	./$(BUILD)/test_i4o
+	@rm -rf $(BUILD)/i4o_e2e && mkdir -p $(BUILD)/i4o_e2e && \
+	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/cold.bin tests/test_req.ir4 >/dev/null && \
+	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/warm.bin tests/test_req.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/cold.bin $(BUILD)/i4o_e2e/warm.bin && \
+	echo "OK: test_i4o_e2e" && \
+	rm -rf $(BUILD)/i4o_e2e
 
 test-examples: $(TARGET)
 	@for f in examples/*.ir4; do \

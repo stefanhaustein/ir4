@@ -189,12 +189,16 @@ void frontend_finish_unit(u16 uid);
 void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid);
 void frontend_add_unit_src_path(const char *path);
 void frontend_set_fn_addr(u16 unit_id, u32 fn_idx, size_t addr);
+int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out);
 
 /* Lexer & require loader (defined in lexer.c) */
 extern SrcFile cur_src;
 void frontend_switch_unit(u16 unit_id);
 void lex_init(FILE *in, const char *path);
 void lex_cleanup(void);
+u16 lex_find_seen_group(const char *path);
+void lex_mark_seen_file(const char *path, u16 req_group);
+u16 lex_alloc_unit_id(void);
 int cur_src_getc(void);
 void src_ungetc(int c);
 int skip_ws_and_comments(void);

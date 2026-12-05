@@ -15,6 +15,7 @@ typedef struct {
     u32 flags;
     u32 base_addr;
     u32 code_len;
+    u16 self_uid;
     u16 target_len;
     u16 plat_len;
     u32 src_count;
@@ -27,9 +28,9 @@ typedef struct {
 
 static u32 compute_abi_tag(void) {
     static const u8 sizes[] = {
-        (u8)sizeof(size_t),        (u8)sizeof(I4oDiskHdr),  (u8)sizeof(FnSig),
-        (u8)sizeof(BufferSym),     (u8)sizeof(ConstSym),    (u8)sizeof(UnitFwdCall),
-        (u8)sizeof(CbCodeSec),     (u8)sizeof(CbReloc),     (u8)sizeof(CbDataInitReloc)
+        (u8)sizeof(size_t),      (u8)sizeof(I4oDiskHdr), (u8)sizeof(FnSig),
+        (u8)sizeof(BufferSym),   (u8)sizeof(ConstSym),   (u8)sizeof(UnitFwdCall),
+        (u8)sizeof(CbCodeSec),   (u8)sizeof(CbReloc),    (u8)sizeof(CbDataInitReloc)
     };
     u32 h = 5381UL;
     size_t i;
@@ -118,11 +119,12 @@ int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime
 }
 
 I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
-                    const I4oSrcStat *src_stats, size_t src_stats_len, long *code_file_off_out) {
+                    const I4oSrcStat *src_stats, size_t src_stats_len, const I4oDep *deps,
+                    size_t deps_len, long *code_file_off_out) {
     FILE *fp;
     I4oDiskHdr dh;
     const char *tgt, *plat;
-    size_t i, num_fns;
+    size_t i;
     const CbUnitCode *cb;
     long code_off;
 
@@ -137,7 +139,6 @@ I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
         return I4O_ERR_FORMAT;
 
     cb = &ir->cb;
-    num_fns = ir->fn_sigs.len;
     memset(&dh, 0, sizeof(dh));
     memcpy(dh.magic, I4O_MAGIC, 4);
     dh.version = I4O_VERSION;
@@ -146,10 +147,11 @@ I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
     dh.flags = hdr->flags;
     dh.base_addr = hdr->base_addr;
     dh.code_len = (u32)cb->code_len;
+    dh.self_uid = hdr->self_uid;
     dh.target_len = (u16)strlen(tgt);
     dh.plat_len = (u16)strlen(plat);
     dh.src_count = (u32)src_stats_len;
-    dh.dep_count = (u32)ir->deps.len;
+    dh.dep_count = (u32)deps_len;
     dh.cleanup_dispatch_idx = ir->cleanup_dispatch_idx;
     dh.bss_len = cb->bss_len;
     dh.init_align = cb->init_align;
@@ -175,8 +177,16 @@ I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
             goto io_err;
     }
 
-    if (wr_raw(fp, ir->deps.data, ir->deps.len * sizeof(u16)) != 0 ||
-        wr_arr(fp, ir->fn_sigs.data, sizeof(FnSig), num_fns) != 0 ||
+    for (i = 0; i < deps_len; i++) {
+        const char *dp = deps[i].path ? deps[i].path : "";
+        u16 dlen = (u16)strlen(dp);
+        if (wr_raw(fp, &deps[i].saved_uid, sizeof(u16)) != 0 ||
+            wr_raw(fp, &dlen, sizeof(dlen)) != 0 || wr_raw(fp, dp, dlen) != 0)
+            goto io_err;
+    }
+
+    if (wr_arr(fp, ir->deps.data, sizeof(u16), ir->deps.len) != 0 ||
+        wr_arr(fp, ir->fn_sigs.data, sizeof(FnSig), ir->fn_sigs.len) != 0 ||
         wr_arr(fp, ir->buffers.data, sizeof(BufferSym), ir->buffers.len) != 0 ||
         wr_arr(fp, ir->consts.data, sizeof(ConstSym), ir->consts.len) != 0 ||
         wr_arr(fp, ir->type_pool.data, 1, ir->type_pool.len) != 0 ||
@@ -206,11 +216,13 @@ io_err:
     return I4O_ERR_IO;
 }
 
-I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh, int load_code,
-                   IrUnit *ir, long *code_file_off_out) {
+I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expected_root,
+                   int check_fresh, int load_code, IrUnit *ir, long *code_file_off_out,
+                   u16 *self_uid_out, I4oDep **deps_out, size_t *deps_len_out) {
     FILE *fp;
     I4oDiskHdr dh;
     char *tgt = NULL, *plat = NULL;
+    I4oDep *deps = NULL;
     u32 i;
     CbUnitCode *cb;
     long code_off;
@@ -222,6 +234,12 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
     memset(ir, 0, sizeof(*ir));
     if (code_file_off_out)
         *code_file_off_out = -1;
+    if (self_uid_out)
+        *self_uid_out = 0;
+    if (deps_out)
+        *deps_out = NULL;
+    if (deps_len_out)
+        *deps_len_out = 0;
 
     fp = fopen(path, "rb");
     if (!fp)
@@ -254,7 +272,7 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
     tgt = NULL;
     plat = NULL;
 
-    if (check_fresh && dh.src_count == 0) {
+    if ((check_fresh || expected_root) && dh.src_count == 0) {
         st = I4O_ERR_STALE;
         goto fail;
     }
@@ -267,6 +285,11 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
         sp = rd_str16(fp, slen);
         if (!sp || rd_raw(fp, meta, sizeof(meta)) != 0) {
             free(sp);
+            goto fail;
+        }
+        if (i == 0 && expected_root && strcmp(sp, expected_root) != 0) {
+            free(sp);
+            st = I4O_ERR_STALE;
             goto fail;
         }
         if (check_fresh) {
@@ -283,10 +306,18 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
     }
 
     if (dh.dep_count > 0) {
-        ir->deps.data = (u16 *)malloc((size_t)dh.dep_count * sizeof(u16));
-        if (!ir->deps.data || rd_raw(fp, ir->deps.data, (size_t)dh.dep_count * sizeof(u16)) != 0)
+        deps = (I4oDep *)calloc(dh.dep_count, sizeof(I4oDep));
+        if (!deps)
             goto fail;
-        ir->deps.len = ir->deps.cap = dh.dep_count;
+        for (i = 0; i < dh.dep_count; i++) {
+            u16 dlen;
+            if (rd_raw(fp, &deps[i].saved_uid, sizeof(u16)) != 0 ||
+                rd_raw(fp, &dlen, sizeof(dlen)) != 0)
+                goto fail;
+            deps[i].path = rd_str16(fp, dlen);
+            if (!deps[i].path)
+                goto fail;
+        }
     }
 
     ir->cleanup_dispatch_idx = dh.cleanup_dispatch_idx;
@@ -295,16 +326,15 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
     cb->init_align = dh.init_align;
     cb->bss_align = dh.bss_align;
 
-    if (rd_arr(fp, sizeof(FnSig), (void **)&ir->fn_sigs.data, &ir->fn_sigs.len, &ir->fn_sigs.cap) != 0 ||
+    if (rd_arr(fp, sizeof(u16), (void **)&ir->deps.data, &ir->deps.len, &ir->deps.cap) != 0 ||
+        rd_arr(fp, sizeof(FnSig), (void **)&ir->fn_sigs.data, &ir->fn_sigs.len, &ir->fn_sigs.cap) != 0 ||
         rd_arr(fp, sizeof(BufferSym), (void **)&ir->buffers.data, &ir->buffers.len, &ir->buffers.cap) != 0 ||
         rd_arr(fp, sizeof(ConstSym), (void **)&ir->consts.data, &ir->consts.len, &ir->consts.cap) != 0 ||
         rd_arr(fp, 1, (void **)&ir->type_pool.data, &ir->type_pool.len, &ir->type_pool.cap) != 0 ||
         rd_arr(fp, 1, (void **)&ir->str_pool.data, &ir->str_pool.len, &ir->str_pool.cap) != 0 ||
         rd_arr(fp, sizeof(u32), (void **)&ir->ext_pool.data, &ir->ext_pool.len, &ir->ext_pool.cap) != 0 ||
-        rd_arr(fp, sizeof(u32), (void **)&ir->src_paths.data, &ir->src_paths.len, &ir->src_paths.cap) != 0)
-        goto fail;
-
-    if (rd_arr(fp, sizeof(UnitFwdCall), (void **)&ir->fwd_calls, &ir->fwd_calls_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(u32), (void **)&ir->src_paths.data, &ir->src_paths.len, &ir->src_paths.cap) != 0 ||
+        rd_arr(fp, sizeof(UnitFwdCall), (void **)&ir->fwd_calls, &ir->fwd_calls_len, NULL) != 0 ||
         rd_arr(fp, sizeof(CbCodeSec), (void **)&cb->secs, &cb->secs_len, NULL) != 0 ||
         rd_arr(fp, sizeof(CbReloc), (void **)&cb->relocs, &cb->relocs_len, NULL) != 0 ||
         rd_arr(fp, sizeof(CbDataInitReloc), (void **)&cb->data_init_relocs, &cb->data_init_relocs_len, NULL) != 0 ||
@@ -327,11 +357,21 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
     }
 
     fclose(fp);
+    if (self_uid_out)
+        *self_uid_out = dh.self_uid;
+    if (deps_out) {
+        *deps_out = deps;
+        if (deps_len_out)
+            *deps_len_out = dh.dep_count;
+    } else {
+        i4o_free_deps(deps, dh.dep_count);
+    }
     return I4O_OK;
 
 fail:
     free(tgt);
     free(plat);
+    i4o_free_deps(deps, dh.dep_count);
     fclose(fp);
     i4o_free_unit(ir);
     return st;
@@ -357,4 +397,13 @@ void i4o_free_unit(IrUnit *ir) {
         free(ir->fwd_calls);
         memset(ir, 0, sizeof(*ir));
     }
+}
+
+void i4o_free_deps(I4oDep *deps, size_t deps_len) {
+    size_t i;
+    if (!deps)
+        return;
+    for (i = 0; i < deps_len; i++)
+        free(deps[i].path);
+    free(deps);
 }

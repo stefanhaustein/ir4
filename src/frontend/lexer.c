@@ -523,21 +523,37 @@ const char *next_tok_intern(void) {
 }
 
 static FILE *try_open_require(const char *path, int *already_seen, u16 *seen_group) {
-    size_t i;
-    const char *p = intern_find(path);
+    u16 grp = lex_find_seen_group(path);
     *already_seen = 0;
     *seen_group = 0;
-    if (p) {
-        for (i = 0; i < seen_files.len; i++) {
-            if (seen_files.data[i].path == p) {
-                *already_seen = 1;
-                *seen_group = seen_files.data[i].req_group;
-                return NULL;
-            }
-        }
+    if (grp != 0) {
+        *already_seen = 1;
+        *seen_group = grp;
+        return NULL;
     }
     return fopen(path, "r");
 }
+
+u16 lex_find_seen_group(const char *path) {
+    size_t i;
+    const char *p = intern_find(path);
+    if (!p)
+        return 0;
+    for (i = 0; i < seen_files.len; i++) {
+        if (seen_files.data[i].path == p)
+            return seen_files.data[i].req_group;
+    }
+    return 0;
+}
+
+void lex_mark_seen_file(const char *path, u16 req_group) {
+    SeenFile sf;
+    sf.path = intern_str(path);
+    sf.req_group = req_group;
+    VEC_PUSH(seen_files, sf);
+}
+
+u16 lex_alloc_unit_id(void) { return next_req_group++; }
 
 static void push_src_file(FILE *fp, const char *path, u16 req_group, u8 req_rank) {
     const char *ipath = intern_str(path);
@@ -639,8 +655,14 @@ void push_require_ex(const char *name, int lib_only) {
 
     if (found_cnt > 0) {
         u16 parent_uid = cur_src.req_group;
-        u16 grp = next_req_group++;
+        u16 grp;
         int i;
+        if (frontend_try_load_cached_unit(found_paths[0], &grp)) {
+            fclose(found_fp0);
+            frontend_add_unit_dep(parent_uid, grp);
+            return;
+        }
+        grp = next_req_group++;
         /* Push least-specific first so most-specific is parsed first on LIFO stack. */
         for (i = found_cnt - 1; i >= 0; i--) {
             push_src_file((i == 0) ? found_fp0 : NULL, found_paths[i], grp, found_ranks[i]);
