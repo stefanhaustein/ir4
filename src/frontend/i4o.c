@@ -5,126 +5,83 @@
 #include <sys/stat.h>
 #endif
 
-static int wr_bytes(FILE *fp, const void *buf, size_t n) {
-    if (n == 0)
-        return 0;
-    return fwrite(buf, 1, n, fp) == n ? 0 : -1;
+#define I4O_ENDIAN_TAG 0x01020304UL
+
+typedef struct {
+    char magic[4];
+    u32 version;
+    u32 abi_tag;
+    u32 endian_tag;
+    u32 flags;
+    u32 base_addr;
+    u32 code_len;
+    u16 target_len;
+    u16 plat_len;
+    u32 src_count;
+    u32 dep_count;
+    size_t cleanup_dispatch_idx;
+    size_t bss_len;
+    u8 init_align;
+    u8 bss_align;
+} I4oDiskHdr;
+
+static u32 compute_abi_tag(void) {
+    static const u8 sizes[] = {
+        (u8)sizeof(size_t),         (u8)sizeof(I4oDiskHdr),     (u8)sizeof(FnSig),
+        (u8)sizeof(BufferSym),      (u8)sizeof(ConstSym),       (u8)sizeof(UnitFwdCall),
+        (u8)sizeof(CbCodeSec),      (u8)sizeof(CbDataReloc),    (u8)sizeof(CbDataInitReloc),
+        (u8)sizeof(CbExternReloc),  (u8)sizeof(CbCodeReloc),    (u8)sizeof(CbSecCodeReloc),
+        (u8)sizeof(CbHelperReloc)
+    };
+    u32 h = 5381UL;
+    size_t i;
+    for (i = 0; i < sizeof(sizes); i++)
+        h = (((h << 5) + h) ^ (u32)sizes[i]) & 0xFFFFFFFFUL;
+    return h;
 }
 
-static int wr_u8(FILE *fp, u8 v) { return wr_bytes(fp, &v, 1); }
-
-static int wr_u16(FILE *fp, u16 v) {
-    u8 b[2];
-    b[0] = (u8)(v & 0xFFU);
-    b[1] = (u8)((v >> 8) & 0xFFU);
-    return wr_bytes(fp, b, 2);
+static int wr_raw(FILE *fp, const void *buf, size_t n) {
+    return n == 0 || fwrite(buf, 1, n, fp) == n ? 0 : -1;
 }
 
-static int wr_u32(FILE *fp, u32 v) {
-    u8 b[4];
-    b[0] = (u8)(v & 0xFFUL);
-    b[1] = (u8)((v >> 8) & 0xFFUL);
-    b[2] = (u8)((v >> 16) & 0xFFUL);
-    b[3] = (u8)((v >> 24) & 0xFFUL);
-    return wr_bytes(fp, b, 4);
-}
-
-static int wr_i32(FILE *fp, i32 v) { return wr_u32(fp, (u32)v); }
-
-static int wr_f64(FILE *fp, double v) {
-    u8 b[8];
-    memcpy(b, &v, 8);
-    return wr_bytes(fp, b, 8);
-}
-
-static int wr_str16(FILE *fp, const char *s) {
-    size_t len = s ? strlen(s) : 0;
-    if (len > 0xFFFFU)
+static int wr_arr(FILE *fp, const void *data, size_t elem_size, size_t len) {
+    u32 n = (u32)len;
+    if (fwrite(&n, sizeof(n), 1, fp) != 1)
         return -1;
-    if (wr_u16(fp, (u16)len) != 0)
-        return -1;
-    return wr_bytes(fp, s, len);
+    return (len == 0 || fwrite(data, elem_size, len, fp) == len) ? 0 : -1;
 }
 
-static int rd_bytes(FILE *fp, void *buf, size_t n) {
-    if (n == 0)
-        return 0;
-    return fread(buf, 1, n, fp) == n ? 0 : -1;
+static int rd_raw(FILE *fp, void *buf, size_t n) {
+    return n == 0 || fread(buf, 1, n, fp) == n ? 0 : -1;
 }
 
-static int rd_u8(FILE *fp, u8 *out) { return rd_bytes(fp, out, 1); }
-
-static int rd_u16(FILE *fp, u16 *out) {
-    u8 b[2];
-    if (rd_bytes(fp, b, 2) != 0)
+static int rd_arr(FILE *fp, size_t elem_size, void **out, size_t *len_out, size_t *cap_out) {
+    u32 n;
+    void *p = NULL;
+    if (fread(&n, sizeof(n), 1, fp) != 1)
         return -1;
-    *out = (u16)((u16)b[0] | ((u16)b[1] << 8));
+    if (n > 0) {
+        p = malloc((size_t)n * elem_size);
+        if (!p || fread(p, elem_size, n, fp) != n) {
+            free(p);
+            return -1;
+        }
+    }
+    *out = p;
+    *len_out = n;
+    if (cap_out)
+        *cap_out = n;
     return 0;
 }
 
-static int rd_u32(FILE *fp, u32 *out) {
-    u8 b[4];
-    if (rd_bytes(fp, b, 4) != 0)
-        return -1;
-    *out = (u32)b[0] | ((u32)b[1] << 8) | ((u32)b[2] << 16) | ((u32)b[3] << 24);
-    return 0;
-}
-
-static int rd_i32(FILE *fp, i32 *out) {
-    u32 u;
-    if (rd_u32(fp, &u) != 0)
-        return -1;
-    *out = (i32)u;
-    return 0;
-}
-
-static int rd_f64(FILE *fp, double *out) {
-    u8 b[8];
-    if (rd_bytes(fp, b, 8) != 0)
-        return -1;
-    memcpy(out, b, 8);
-    return 0;
-}
-
-static char *rd_str16_alloc(FILE *fp, u16 *len_out) {
-    u16 len;
-    char *s;
-    if (rd_u16(fp, &len) != 0)
-        return NULL;
-    s = (char *)malloc((size_t)len + 1);
-    if (!s)
-        return NULL;
-    if (rd_bytes(fp, s, len) != 0) {
+static char *rd_str16(FILE *fp, u16 len) {
+    char *s = (char *)malloc((size_t)len + 1);
+    if (!s || rd_raw(fp, s, len) != 0) {
         free(s);
         return NULL;
     }
     s[len] = '\0';
-    if (len_out)
-        *len_out = len;
     return s;
-}
-
-static void *alloc_array(size_t count, size_t elem_size) {
-    if (count == 0)
-        return NULL;
-    return calloc(count, elem_size);
-}
-
-static int rd_alloc_array(FILE *fp, size_t elem_size, void **out, u32 *len_out) {
-    u32 len;
-    void *p;
-    if (rd_u32(fp, &len) != 0)
-        return -1;
-    p = alloc_array(len, elem_size);
-    if (len > 0 && !p)
-        return -1;
-    *out = p;
-    *len_out = len;
-    return 0;
-}
-
-static size_t unpack_data_off(u32 v) {
-    return (v == 0xFFFFFFFFUL) ? CB_HEAP_START_OFF : (size_t)v;
 }
 
 int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime_hi_out) {
@@ -147,14 +104,11 @@ int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime
     fp = fopen(path, "rb");
     if (!fp)
         return -1;
-    if (fseek(fp, 0, SEEK_END) != 0) {
+    if (fseek(fp, 0, SEEK_END) != 0 || (sz = ftell(fp)) < 0) {
         fclose(fp);
         return -1;
     }
-    sz = ftell(fp);
     fclose(fp);
-    if (sz < 0)
-        return -1;
     if (size_out)
         *size_out = (u32)sz;
     if (mtime_lo_out)
@@ -165,544 +119,108 @@ int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime
 #endif
 }
 
-static int write_u32_vec(FILE *fp, const u32 *data, size_t len) {
-    size_t i;
-    if (wr_u32(fp, (u32)len) != 0)
-        return -1;
-    for (i = 0; i < len; i++) {
-        if (wr_u32(fp, data[i]) != 0)
-            return -1;
-    }
-    return 0;
-}
-
-static int write_size_vec_as_u32(FILE *fp, const size_t *data, size_t len) {
-    size_t i;
-    if (wr_u32(fp, (u32)len) != 0)
-        return -1;
-    for (i = 0; i < len; i++) {
-        if (wr_u32(fp, (u32)data[i]) != 0)
-            return -1;
-    }
-    return 0;
-}
-
-static int write_byte_blob(FILE *fp, const u8 *data, size_t len) {
-    if (wr_u32(fp, (u32)len) != 0)
-        return -1;
-    return wr_bytes(fp, data, len);
-}
-
-static int write_ir_unit(FILE *fp, const IrUnit *ir) {
-    size_t i;
-    if (wr_u32(fp, (u32)ir->fn_sigs.len) != 0)
-        return -1;
-    for (i = 0; i < ir->fn_sigs.len; i++) {
-        const FnSig *s = &ir->fn_sigs.data[i];
-        if (wr_u32(fp, s->name_off) != 0 || wr_u32(fp, (u32)s->addr) != 0 ||
-            wr_u32(fp, s->type_off) != 0 || wr_u32(fp, s->ext_off) != 0 ||
-            wr_u8(fp, s->flags) != 0 || wr_u8(fp, s->req_rank) != 0 ||
-            wr_u16(fp, s->req_group) != 0 || wr_u16(fp, s->bank) != 0 ||
-            wr_u16(fp, s->import_unit) != 0 || wr_u32(fp, s->import_idx) != 0 ||
-            wr_u8(fp, s->in_cnt) != 0 || wr_u8(fp, s->out_cnt) != 0)
-            return -1;
-    }
-    if (write_size_vec_as_u32(fp, ir->init_fns.data, ir->init_fns.len) != 0)
-        return -1;
-    if (write_size_vec_as_u32(fp, ir->cleanup_fns.data, ir->cleanup_fns.len) != 0)
-        return -1;
-    if (wr_u32(fp, (u32)ir->cleanup_dispatch_idx) != 0)
-        return -1;
-    if (wr_u32(fp, (u32)ir->buffers.len) != 0)
-        return -1;
-    for (i = 0; i < ir->buffers.len; i++) {
-        const BufferSym *b = &ir->buffers.data[i];
-        if (wr_u32(fp, b->name_off) != 0 || wr_u32(fp, (u32)b->offset) != 0 ||
-            wr_u8(fp, (u8)b->type) != 0 || wr_u8(fp, b->is_bss) != 0)
-            return -1;
-    }
-    if (wr_u32(fp, (u32)ir->consts.len) != 0)
-        return -1;
-    for (i = 0; i < ir->consts.len; i++) {
-        const ConstSym *c = &ir->consts.data[i];
-        if (wr_u32(fp, c->name_off) != 0 || wr_u8(fp, (u8)c->type) != 0 ||
-            wr_i32(fp, c->w_val) != 0 || wr_u32(fp, c->a_val) != 0 ||
-            wr_f64(fp, c->f_val) != 0 || wr_u16(fp, c->req_group) != 0 ||
-            wr_u8(fp, c->req_rank) != 0 || wr_u8(fp, c->is_default) != 0)
-            return -1;
-    }
-    if (write_byte_blob(fp, ir->type_pool.data, ir->type_pool.len) != 0)
-        return -1;
-    if (write_byte_blob(fp, ir->str_pool.data, ir->str_pool.len) != 0)
-        return -1;
-    if (write_u32_vec(fp, ir->ext_pool.data, ir->ext_pool.len) != 0)
-        return -1;
-    if (write_u32_vec(fp, ir->src_paths.data, ir->src_paths.len) != 0)
-        return -1;
-    return 0;
-}
-
-static int write_compiled_unit(FILE *fp, const IrUnit *ir, const CompiledUnit *cu) {
-    size_t i;
-    size_t num_fns = ir->fn_sigs.len;
-    const CbUnitCode *cb = &cu->cb;
-
-    for (i = 0; i < num_fns; i++) {
-        if (wr_u32(fp, cu->fn_sec_id[i]) != 0)
-            return -1;
-    }
-    if (wr_bytes(fp, cu->fn_is_code, num_fns) != 0)
-        return -1;
-    if (wr_bytes(fp, cu->fn_does_icall, num_fns) != 0)
-        return -1;
-
-    if (wr_u32(fp, (u32)cu->fwd_calls_len) != 0)
-        return -1;
-    for (i = 0; i < cu->fwd_calls_len; i++) {
-        const UnitFwdCall *fc = &cu->fwd_calls[i];
-        if (wr_u16(fp, fc->target_unit) != 0 || wr_u32(fp, fc->target_fn) != 0 ||
-            wr_u32(fp, fc->sec_id) != 0 || wr_u32(fp, (u32)fc->call_pc) != 0 ||
-            wr_u32(fp, (u32)fc->call_addr) != 0 || wr_u8(fp, fc->is_fn_ptr) != 0)
-            return -1;
-    }
-
-    if (wr_u32(fp, (u32)cb->bss_len) != 0 || wr_u8(fp, cb->init_align) != 0 ||
-        wr_u8(fp, cb->bss_align) != 0)
-        return -1;
-
-    if (wr_u32(fp, (u32)cb->secs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->secs_len; i++) {
-        const CbCodeSec *s = &cb->secs[i];
-        if (wr_u32(fp, (u32)s->start_pc) != 0 || wr_u32(fp, (u32)s->start_addr) != 0 ||
-            wr_u32(fp, (u32)s->len) != 0)
-            return -1;
-    }
-
-    if (wr_u32(fp, (u32)cb->relocs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->relocs_len; i++) {
-        const CbDataReloc *r = &cb->relocs[i];
-        if (wr_u8(fp, r->split) != 0 || wr_u8(fp, r->width) != 0 ||
-            wr_u8(fp, r->rel_kind) != 0 || wr_u8(fp, r->target_region) != 0 ||
-            wr_u16(fp, r->target_unit) != 0 || wr_u32(fp, r->sec_id) != 0 ||
-            wr_u32(fp, (u32)r->off1) != 0 || wr_u32(fp, (u32)r->off2) != 0 ||
-            wr_u32(fp, (u32)r->data_offset) != 0)
-            return -1;
-    }
-
-    if (wr_u32(fp, (u32)cb->data_init_relocs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->data_init_relocs_len; i++) {
-        const CbDataInitReloc *r = &cb->data_init_relocs[i];
-        if (wr_u32(fp, (u32)r->patch_data_off) != 0 || wr_u32(fp, (u32)r->target_val) != 0 ||
-            wr_u16(fp, r->target_unit) != 0 || wr_u8(fp, r->target_region) != 0 ||
-            wr_u8(fp, r->addr_bytes) != 0 || wr_u8(fp, r->is_code) != 0)
-            return -1;
-    }
-
-    if (wr_u32(fp, (u32)cb->ext_relocs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->ext_relocs_len; i++) {
-        const CbExternReloc *r = &cb->ext_relocs[i];
-        if (wr_u32(fp, r->sec_id) != 0 || wr_u32(fp, (u32)r->patch_offset) != 0 ||
-            wr_u32(fp, r->name_off) != 0)
-            return -1;
-    }
-
-    if (write_byte_blob(fp, (const u8 *)cb->ext_names, cb->ext_names_len) != 0)
-        return -1;
-
-    if (wr_u32(fp, (u32)cb->code_relocs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->code_relocs_len; i++) {
-        const CbCodeReloc *r = &cb->code_relocs[i];
-        if (wr_u32(fp, r->sec_id) != 0 || wr_u32(fp, (u32)r->patch_offset) != 0 ||
-            wr_u8(fp, r->target_hunk) != 0)
-            return -1;
-    }
-
-    if (wr_u32(fp, (u32)cb->sec_relocs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->sec_relocs_len; i++) {
-        const CbSecCodeReloc *r = &cb->sec_relocs[i];
-        if (wr_u32(fp, r->sec_id) != 0 || wr_u8(fp, r->width) != 0 ||
-            wr_u8(fp, r->split) != 0 || wr_u32(fp, (u32)r->off1) != 0 ||
-            wr_u32(fp, (u32)r->off2) != 0 || wr_u32(fp, (u32)r->target_sec_off) != 0)
-            return -1;
-    }
-
-    if (wr_u32(fp, (u32)cb->helper_relocs_len) != 0)
-        return -1;
-    for (i = 0; i < cb->helper_relocs_len; i++) {
-        const CbHelperReloc *r = &cb->helper_relocs[i];
-        if (wr_u32(fp, r->sec_id) != 0 || wr_u32(fp, (u32)r->call_pc) != 0 ||
-            wr_u32(fp, (u32)r->call_addr) != 0 || wr_u16(fp, r->helper_id) != 0 ||
-            wr_u16(fp, r->entry_off) != 0)
-            return -1;
-    }
-
-    if (write_byte_blob(fp, cb->init_data, cb->init_data_len) != 0)
-        return -1;
-
-    return 0;
-}
-
 I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
-                    const CompiledUnit *cu, const I4oSrcStat *src_stats, size_t src_stats_len) {
+                    const CompiledUnit *cu, const I4oSrcStat *src_stats, size_t src_stats_len,
+                    long *code_file_off_out) {
     FILE *fp;
-    size_t i;
-    u32 code_len;
+    I4oDiskHdr dh;
+    const char *tgt, *plat;
+    size_t i, num_fns;
+    const CbUnitCode *cb;
+    long code_off;
 
+    if (code_file_off_out)
+        *code_file_off_out = -1;
     if (!path || !hdr || !ir || !cu)
         return I4O_ERR_FORMAT;
 
-    code_len = (u32)cu->cb.code_len;
+    tgt = hdr->target_name ? hdr->target_name : "";
+    plat = hdr->platform_name ? hdr->platform_name : "";
+    if (strlen(tgt) > 0xFFFFU || strlen(plat) > 0xFFFFU)
+        return I4O_ERR_FORMAT;
+
+    cb = &cu->cb;
+    num_fns = ir->fn_sigs.len;
+    memset(&dh, 0, sizeof(dh));
+    memcpy(dh.magic, I4O_MAGIC, 4);
+    dh.version = I4O_VERSION;
+    dh.abi_tag = compute_abi_tag();
+    dh.endian_tag = I4O_ENDIAN_TAG;
+    dh.flags = hdr->flags;
+    dh.base_addr = hdr->base_addr;
+    dh.code_len = (u32)cb->code_len;
+    dh.target_len = (u16)strlen(tgt);
+    dh.plat_len = (u16)strlen(plat);
+    dh.src_count = (u32)src_stats_len;
+    dh.dep_count = (u32)ir->deps.len;
+    dh.cleanup_dispatch_idx = ir->cleanup_dispatch_idx;
+    dh.bss_len = cb->bss_len;
+    dh.init_align = cb->init_align;
+    dh.bss_align = cb->bss_align;
+
     fp = fopen(path, "wb");
     if (!fp)
         return I4O_ERR_IO;
 
-    /* 1. Fixed header */
-    if (wr_bytes(fp, I4O_MAGIC, 4) != 0 ||
-        wr_u32(fp, I4O_VERSION) != 0 ||
-        wr_u32(fp, hdr->flags) != 0 ||
-        wr_u32(fp, hdr->base_addr) != 0 ||
-        wr_str16(fp, hdr->target_name) != 0 ||
-        wr_str16(fp, hdr->platform_name) != 0 ||
-        wr_u32(fp, code_len) != 0) {
-        fclose(fp);
-        return I4O_ERR_IO;
-    }
+    if (wr_raw(fp, &dh, sizeof(dh)) != 0 || wr_raw(fp, tgt, dh.target_len) != 0 ||
+        wr_raw(fp, plat, dh.plat_len) != 0)
+        goto io_err;
 
-    /* 2. Invalidation block */
-    if (wr_u32(fp, (u32)src_stats_len) != 0) {
-        fclose(fp);
-        return I4O_ERR_IO;
-    }
     for (i = 0; i < src_stats_len; i++) {
-        if (wr_str16(fp, src_stats[i].path) != 0 ||
-            wr_u32(fp, src_stats[i].file_size) != 0 ||
-            wr_u32(fp, src_stats[i].mtime_lo) != 0 ||
-            wr_u32(fp, src_stats[i].mtime_hi) != 0) {
-            fclose(fp);
-            return I4O_ERR_IO;
-        }
-    }
-    if (wr_u32(fp, (u32)ir->deps.len) != 0) {
-        fclose(fp);
-        return I4O_ERR_IO;
-    }
-    for (i = 0; i < ir->deps.len; i++) {
-        if (wr_u16(fp, ir->deps.data[i]) != 0) {
-            fclose(fp);
-            return I4O_ERR_IO;
-        }
+        const char *sp = src_stats[i].path ? src_stats[i].path : "";
+        u16 slen = (u16)strlen(sp);
+        u32 meta[3];
+        meta[0] = src_stats[i].file_size;
+        meta[1] = src_stats[i].mtime_lo;
+        meta[2] = src_stats[i].mtime_hi;
+        if (wr_raw(fp, &slen, sizeof(slen)) != 0 || wr_raw(fp, sp, slen) != 0 ||
+            wr_raw(fp, meta, sizeof(meta)) != 0)
+            goto io_err;
     }
 
-    /* 3. IrUnit interface & CompiledUnit relocs/init_data */
-    if (write_ir_unit(fp, ir) != 0 || write_compiled_unit(fp, ir, cu) != 0) {
-        fclose(fp);
-        return I4O_ERR_IO;
-    }
+    if (wr_raw(fp, ir->deps.data, ir->deps.len * sizeof(u16)) != 0 ||
+        wr_arr(fp, ir->fn_sigs.data, sizeof(FnSig), num_fns) != 0 ||
+        wr_arr(fp, ir->buffers.data, sizeof(BufferSym), ir->buffers.len) != 0 ||
+        wr_arr(fp, ir->consts.data, sizeof(ConstSym), ir->consts.len) != 0 ||
+        wr_arr(fp, ir->type_pool.data, 1, ir->type_pool.len) != 0 ||
+        wr_arr(fp, ir->str_pool.data, 1, ir->str_pool.len) != 0 ||
+        wr_arr(fp, ir->ext_pool.data, sizeof(u32), ir->ext_pool.len) != 0 ||
+        wr_arr(fp, ir->src_paths.data, sizeof(u32), ir->src_paths.len) != 0 ||
+        wr_arr(fp, cu->fwd_calls, sizeof(UnitFwdCall), cu->fwd_calls_len) != 0 ||
+        wr_arr(fp, cb->secs, sizeof(CbCodeSec), cb->secs_len) != 0 ||
+        wr_arr(fp, cb->relocs, sizeof(CbDataReloc), cb->relocs_len) != 0 ||
+        wr_arr(fp, cb->data_init_relocs, sizeof(CbDataInitReloc), cb->data_init_relocs_len) != 0 ||
+        wr_arr(fp, cb->ext_relocs, sizeof(CbExternReloc), cb->ext_relocs_len) != 0 ||
+        wr_arr(fp, cb->ext_names, 1, cb->ext_names_len) != 0 ||
+        wr_arr(fp, cb->code_relocs, sizeof(CbCodeReloc), cb->code_relocs_len) != 0 ||
+        wr_arr(fp, cb->sec_relocs, sizeof(CbSecCodeReloc), cb->sec_relocs_len) != 0 ||
+        wr_arr(fp, cb->helper_relocs, sizeof(CbHelperReloc), cb->helper_relocs_len) != 0 ||
+        wr_arr(fp, cb->init_data, 1, cb->init_data_len) != 0)
+        goto io_err;
 
-    /* 4. Raw code blob at the end */
-    if (wr_bytes(fp, cu->cb.code, code_len) != 0) {
-        fclose(fp);
-        return I4O_ERR_IO;
-    }
+    code_off = ftell(fp);
+    if (code_off < 0 || wr_raw(fp, cb->code, cb->code_len) != 0)
+        goto io_err;
 
     if (fclose(fp) != 0)
         return I4O_ERR_IO;
+    if (code_file_off_out)
+        *code_file_off_out = code_off;
     return I4O_OK;
-}
 
-static int read_u32_vec(FILE *fp, U32Vec *v) {
-    u32 len, i;
-    if (rd_u32(fp, &len) != 0)
-        return -1;
-    v->data = (u32 *)alloc_array(len, sizeof(u32));
-    if (len > 0 && !v->data)
-        return -1;
-    v->len = len;
-    v->cap = len;
-    for (i = 0; i < len; i++) {
-        if (rd_u32(fp, &v->data[i]) != 0)
-            return -1;
-    }
-    return 0;
-}
-
-static int read_size_vec_from_u32(FILE *fp, SizeVec *v) {
-    u32 len, i;
-    if (rd_u32(fp, &len) != 0)
-        return -1;
-    v->data = (size_t *)alloc_array(len, sizeof(size_t));
-    if (len > 0 && !v->data)
-        return -1;
-    v->len = len;
-    v->cap = len;
-    for (i = 0; i < len; i++) {
-        u32 tmp;
-        if (rd_u32(fp, &tmp) != 0)
-            return -1;
-        v->data[i] = tmp;
-    }
-    return 0;
-}
-
-static int read_byte_vec(FILE *fp, ByteVec *v) {
-    u32 len;
-    if (rd_u32(fp, &len) != 0)
-        return -1;
-    v->data = (u8 *)alloc_array(len, 1);
-    if (len > 0 && !v->data)
-        return -1;
-    v->len = len;
-    v->cap = len;
-    return rd_bytes(fp, v->data, len);
-}
-
-static int read_raw_blob(FILE *fp, u8 **out, size_t *len_out) {
-    u32 len;
-    u8 *buf;
-    if (rd_u32(fp, &len) != 0)
-        return -1;
-    buf = (u8 *)alloc_array(len, 1);
-    if (len > 0 && !buf)
-        return -1;
-    if (rd_bytes(fp, buf, len) != 0) {
-        free(buf);
-        return -1;
-    }
-    *out = buf;
-    *len_out = len;
-    return 0;
-}
-
-static int read_ir_unit(FILE *fp, IrUnit *ir) {
-    u32 len, i;
-    if (rd_alloc_array(fp, sizeof(FnSig), (void **)&ir->fn_sigs.data, &len) != 0)
-        return -1;
-    ir->fn_sigs.len = ir->fn_sigs.cap = len;
-    for (i = 0; i < len; i++) {
-        FnSig *s = &ir->fn_sigs.data[i];
-        u32 addr32;
-        if (rd_u32(fp, &s->name_off) != 0 || rd_u32(fp, &addr32) != 0 ||
-            rd_u32(fp, &s->type_off) != 0 || rd_u32(fp, &s->ext_off) != 0 ||
-            rd_u8(fp, &s->flags) != 0 || rd_u8(fp, &s->req_rank) != 0 ||
-            rd_u16(fp, &s->req_group) != 0 || rd_u16(fp, &s->bank) != 0 ||
-            rd_u16(fp, &s->import_unit) != 0 || rd_u32(fp, &s->import_idx) != 0 ||
-            rd_u8(fp, &s->in_cnt) != 0 || rd_u8(fp, &s->out_cnt) != 0)
-            return -1;
-        s->addr = addr32;
-    }
-    if (read_size_vec_from_u32(fp, &ir->init_fns) != 0)
-        return -1;
-    if (read_size_vec_from_u32(fp, &ir->cleanup_fns) != 0)
-        return -1;
-    {
-        u32 idx32;
-        if (rd_u32(fp, &idx32) != 0)
-            return -1;
-        ir->cleanup_dispatch_idx = idx32;
-    }
-    if (rd_alloc_array(fp, sizeof(BufferSym), (void **)&ir->buffers.data, &len) != 0)
-        return -1;
-    ir->buffers.len = ir->buffers.cap = len;
-    for (i = 0; i < len; i++) {
-        BufferSym *b = &ir->buffers.data[i];
-        u32 off32;
-        u8 ty;
-        if (rd_u32(fp, &b->name_off) != 0 || rd_u32(fp, &off32) != 0 ||
-            rd_u8(fp, &ty) != 0 || rd_u8(fp, &b->is_bss) != 0)
-            return -1;
-        b->offset = off32;
-        b->type = (StackType)ty;
-    }
-    if (rd_alloc_array(fp, sizeof(ConstSym), (void **)&ir->consts.data, &len) != 0)
-        return -1;
-    ir->consts.len = ir->consts.cap = len;
-    for (i = 0; i < len; i++) {
-        ConstSym *c = &ir->consts.data[i];
-        u8 ty;
-        if (rd_u32(fp, &c->name_off) != 0 || rd_u8(fp, &ty) != 0 ||
-            rd_i32(fp, &c->w_val) != 0 || rd_u32(fp, &c->a_val) != 0 ||
-            rd_f64(fp, &c->f_val) != 0 || rd_u16(fp, &c->req_group) != 0 ||
-            rd_u8(fp, &c->req_rank) != 0 || rd_u8(fp, &c->is_default) != 0)
-            return -1;
-        c->type = (StackType)ty;
-    }
-    if (read_byte_vec(fp, &ir->type_pool) != 0)
-        return -1;
-    if (read_byte_vec(fp, &ir->str_pool) != 0)
-        return -1;
-    if (read_u32_vec(fp, &ir->ext_pool) != 0)
-        return -1;
-    if (read_u32_vec(fp, &ir->src_paths) != 0)
-        return -1;
-    return 0;
-}
-
-static int read_compiled_unit(FILE *fp, const IrUnit *ir, CompiledUnit *cu) {
-    u32 len, i;
-    size_t num_fns = ir->fn_sigs.len;
-    CbUnitCode *cb = &cu->cb;
-
-    if (num_fns > 0) {
-        cu->fn_sec_id = (u32 *)alloc_array(num_fns, sizeof(u32));
-        cu->fn_is_code = (u8 *)alloc_array(num_fns, 1);
-        cu->fn_does_icall = (u8 *)alloc_array(num_fns, 1);
-        if (!cu->fn_sec_id || !cu->fn_is_code || !cu->fn_does_icall)
-            return -1;
-        for (i = 0; i < num_fns; i++) {
-            if (rd_u32(fp, &cu->fn_sec_id[i]) != 0)
-                return -1;
-        }
-        if (rd_bytes(fp, cu->fn_is_code, num_fns) != 0)
-            return -1;
-        if (rd_bytes(fp, cu->fn_does_icall, num_fns) != 0)
-            return -1;
-    }
-
-    if (rd_alloc_array(fp, sizeof(UnitFwdCall), (void **)&cu->fwd_calls, &len) != 0)
-        return -1;
-    cu->fwd_calls_len = len;
-    for (i = 0; i < len; i++) {
-        UnitFwdCall *fc = &cu->fwd_calls[i];
-        u32 cp, ca;
-        if (rd_u16(fp, &fc->target_unit) != 0 || rd_u32(fp, &fc->target_fn) != 0 ||
-            rd_u32(fp, &fc->sec_id) != 0 || rd_u32(fp, &cp) != 0 ||
-            rd_u32(fp, &ca) != 0 || rd_u8(fp, &fc->is_fn_ptr) != 0)
-            return -1;
-        fc->call_pc = cp;
-        fc->call_addr = ca;
-    }
-
-    {
-        u32 bss32;
-        if (rd_u32(fp, &bss32) != 0 || rd_u8(fp, &cb->init_align) != 0 ||
-            rd_u8(fp, &cb->bss_align) != 0)
-            return -1;
-        cb->bss_len = bss32;
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbCodeSec), (void **)&cb->secs, &len) != 0)
-        return -1;
-    cb->secs_len = len;
-    for (i = 0; i < len; i++) {
-        CbCodeSec *s = &cb->secs[i];
-        u32 sp, sa, sl;
-        if (rd_u32(fp, &sp) != 0 || rd_u32(fp, &sa) != 0 || rd_u32(fp, &sl) != 0)
-            return -1;
-        s->start_pc = sp;
-        s->start_addr = sa;
-        s->len = sl;
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbDataReloc), (void **)&cb->relocs, &len) != 0)
-        return -1;
-    cb->relocs_len = len;
-    for (i = 0; i < len; i++) {
-        CbDataReloc *r = &cb->relocs[i];
-        u32 o1, o2, doff;
-        if (rd_u8(fp, &r->split) != 0 || rd_u8(fp, &r->width) != 0 ||
-            rd_u8(fp, &r->rel_kind) != 0 || rd_u8(fp, &r->target_region) != 0 ||
-            rd_u16(fp, &r->target_unit) != 0 || rd_u32(fp, &r->sec_id) != 0 ||
-            rd_u32(fp, &o1) != 0 || rd_u32(fp, &o2) != 0 || rd_u32(fp, &doff) != 0)
-            return -1;
-        r->off1 = o1;
-        r->off2 = o2;
-        r->data_offset = unpack_data_off(doff);
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbDataInitReloc), (void **)&cb->data_init_relocs, &len) != 0)
-        return -1;
-    cb->data_init_relocs_len = len;
-    for (i = 0; i < len; i++) {
-        CbDataInitReloc *r = &cb->data_init_relocs[i];
-        u32 po, tv;
-        if (rd_u32(fp, &po) != 0 || rd_u32(fp, &tv) != 0 ||
-            rd_u16(fp, &r->target_unit) != 0 || rd_u8(fp, &r->target_region) != 0 ||
-            rd_u8(fp, &r->addr_bytes) != 0 || rd_u8(fp, &r->is_code) != 0)
-            return -1;
-        r->patch_data_off = po;
-        r->target_val = unpack_data_off(tv);
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbExternReloc), (void **)&cb->ext_relocs, &len) != 0)
-        return -1;
-    cb->ext_relocs_len = len;
-    for (i = 0; i < len; i++) {
-        CbExternReloc *r = &cb->ext_relocs[i];
-        u32 po;
-        if (rd_u32(fp, &r->sec_id) != 0 || rd_u32(fp, &po) != 0 || rd_u32(fp, &r->name_off) != 0)
-            return -1;
-        r->patch_offset = po;
-    }
-
-    {
-        u8 *names = NULL;
-        size_t nlen = 0;
-        if (read_raw_blob(fp, &names, &nlen) != 0)
-            return -1;
-        cb->ext_names = (char *)names;
-        cb->ext_names_len = nlen;
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbCodeReloc), (void **)&cb->code_relocs, &len) != 0)
-        return -1;
-    cb->code_relocs_len = len;
-    for (i = 0; i < len; i++) {
-        CbCodeReloc *r = &cb->code_relocs[i];
-        u32 po;
-        if (rd_u32(fp, &r->sec_id) != 0 || rd_u32(fp, &po) != 0 || rd_u8(fp, &r->target_hunk) != 0)
-            return -1;
-        r->patch_offset = po;
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbSecCodeReloc), (void **)&cb->sec_relocs, &len) != 0)
-        return -1;
-    cb->sec_relocs_len = len;
-    for (i = 0; i < len; i++) {
-        CbSecCodeReloc *r = &cb->sec_relocs[i];
-        u32 o1, o2, toff;
-        if (rd_u32(fp, &r->sec_id) != 0 || rd_u8(fp, &r->width) != 0 ||
-            rd_u8(fp, &r->split) != 0 || rd_u32(fp, &o1) != 0 ||
-            rd_u32(fp, &o2) != 0 || rd_u32(fp, &toff) != 0)
-            return -1;
-        r->off1 = o1;
-        r->off2 = o2;
-        r->target_sec_off = toff;
-    }
-
-    if (rd_alloc_array(fp, sizeof(CbHelperReloc), (void **)&cb->helper_relocs, &len) != 0)
-        return -1;
-    cb->helper_relocs_len = len;
-    for (i = 0; i < len; i++) {
-        CbHelperReloc *r = &cb->helper_relocs[i];
-        u32 cp, ca;
-        if (rd_u32(fp, &r->sec_id) != 0 || rd_u32(fp, &cp) != 0 ||
-            rd_u32(fp, &ca) != 0 || rd_u16(fp, &r->helper_id) != 0 ||
-            rd_u16(fp, &r->entry_off) != 0)
-            return -1;
-        r->call_pc = cp;
-        r->call_addr = ca;
-    }
-
-    if (read_raw_blob(fp, &cb->init_data, &cb->init_data_len) != 0)
-        return -1;
-
-    return 0;
+io_err:
+    fclose(fp);
+    return I4O_ERR_IO;
 }
 
 I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh, int load_code,
                    IrUnit *ir, CompiledUnit *cu, long *code_file_off_out) {
     FILE *fp;
-    u8 magic[4];
-    u32 version, flags, base_addr, code_len;
-    u32 src_count, dep_count, i;
-    char *target_name = NULL;
-    char *platform_name = NULL;
+    I4oDiskHdr dh;
+    char *tgt = NULL, *plat = NULL;
+    u32 i;
+    CbUnitCode *cb;
+    long code_off;
     I4oStatus st = I4O_ERR_FORMAT;
 
     if (!path || !ir || !cu)
@@ -717,123 +235,115 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh,
     if (!fp)
         return I4O_ERR_IO;
 
-    /* 1. Fixed header */
-    if (rd_bytes(fp, magic, 4) != 0 || memcmp(magic, I4O_MAGIC, 4) != 0) {
-        st = I4O_ERR_FORMAT;
+    if (rd_raw(fp, &dh, sizeof(dh)) != 0 || memcmp(dh.magic, I4O_MAGIC, 4) != 0)
         goto fail;
-    }
-    if (rd_u32(fp, &version) != 0) {
-        st = I4O_ERR_FORMAT;
-        goto fail;
-    }
-    if (version != I4O_VERSION) {
+    if (dh.version != I4O_VERSION || dh.abi_tag != compute_abi_tag() ||
+        dh.endian_tag != I4O_ENDIAN_TAG) {
         st = I4O_ERR_VERSION;
         goto fail;
     }
-    if (rd_u32(fp, &flags) != 0 || rd_u32(fp, &base_addr) != 0) {
-        st = I4O_ERR_FORMAT;
+
+    tgt = rd_str16(fp, dh.target_len);
+    plat = rd_str16(fp, dh.plat_len);
+    if (!tgt || !plat)
         goto fail;
-    }
-    target_name = rd_str16_alloc(fp, NULL);
-    platform_name = rd_str16_alloc(fp, NULL);
-    if (!target_name || !platform_name || rd_u32(fp, &code_len) != 0) {
-        st = I4O_ERR_FORMAT;
-        goto fail;
-    }
 
     if (expected) {
         const char *exp_tgt = expected->target_name ? expected->target_name : "";
         const char *exp_plat = expected->platform_name ? expected->platform_name : "";
-        if (strcmp(target_name, exp_tgt) != 0 || strcmp(platform_name, exp_plat) != 0 ||
-            base_addr != expected->base_addr || flags != expected->flags) {
+        if (strcmp(tgt, exp_tgt) != 0 || strcmp(plat, exp_plat) != 0 ||
+            dh.base_addr != expected->base_addr || dh.flags != expected->flags) {
             st = I4O_ERR_TARGET;
             goto fail;
         }
     }
-    free(target_name);
-    free(platform_name);
-    target_name = NULL;
-    platform_name = NULL;
+    free(tgt);
+    free(plat);
+    tgt = NULL;
+    plat = NULL;
 
-    /* 2. Invalidation block */
-    if (rd_u32(fp, &src_count) != 0) {
-        st = I4O_ERR_FORMAT;
-        goto fail;
-    }
-    if (check_fresh && src_count == 0) {
+    if (check_fresh && dh.src_count == 0) {
         st = I4O_ERR_STALE;
         goto fail;
     }
-    for (i = 0; i < src_count; i++) {
-        char *spath = rd_str16_alloc(fp, NULL);
-        u32 fsz, mlo, mhi;
-        if (!spath || rd_u32(fp, &fsz) != 0 || rd_u32(fp, &mlo) != 0 || rd_u32(fp, &mhi) != 0) {
-            free(spath);
-            st = I4O_ERR_FORMAT;
+    for (i = 0; i < dh.src_count; i++) {
+        u16 slen;
+        u32 meta[3];
+        char *sp;
+        if (rd_raw(fp, &slen, sizeof(slen)) != 0)
+            goto fail;
+        sp = rd_str16(fp, slen);
+        if (!sp || rd_raw(fp, meta, sizeof(meta)) != 0) {
+            free(sp);
             goto fail;
         }
         if (check_fresh) {
             u32 cur_sz, cur_mlo, cur_mhi;
-            if ((mlo == 0 && mhi == 0) ||
-                i4o_stat_file(spath, &cur_sz, &cur_mlo, &cur_mhi) != 0 ||
-                cur_sz != fsz || cur_mlo != mlo || cur_mhi != mhi) {
-                free(spath);
+            if ((meta[1] == 0 && meta[2] == 0) ||
+                i4o_stat_file(sp, &cur_sz, &cur_mlo, &cur_mhi) != 0 ||
+                cur_sz != meta[0] || cur_mlo != meta[1] || cur_mhi != meta[2]) {
+                free(sp);
                 st = I4O_ERR_STALE;
                 goto fail;
             }
         }
-        free(spath);
+        free(sp);
     }
 
-    if (rd_u32(fp, &dep_count) != 0) {
-        st = I4O_ERR_FORMAT;
-        goto fail;
-    }
-    ir->deps.data = (u16 *)alloc_array(dep_count, sizeof(u16));
-    if (dep_count > 0 && !ir->deps.data) {
-        st = I4O_ERR_FORMAT;
-        goto fail;
-    }
-    ir->deps.len = dep_count;
-    ir->deps.cap = dep_count;
-    for (i = 0; i < dep_count; i++) {
-        if (rd_u16(fp, &ir->deps.data[i]) != 0) {
-            st = I4O_ERR_FORMAT;
+    if (dh.dep_count > 0) {
+        ir->deps.data = (u16 *)malloc((size_t)dh.dep_count * sizeof(u16));
+        if (!ir->deps.data || rd_raw(fp, ir->deps.data, (size_t)dh.dep_count * sizeof(u16)) != 0)
             goto fail;
-        }
+        ir->deps.len = ir->deps.cap = dh.dep_count;
     }
 
-    /* 3. IrUnit interface & CompiledUnit */
-    if (read_ir_unit(fp, ir) != 0 || read_compiled_unit(fp, ir, cu) != 0) {
-        st = I4O_ERR_FORMAT;
+    ir->cleanup_dispatch_idx = dh.cleanup_dispatch_idx;
+    cb = &cu->cb;
+    cb->bss_len = dh.bss_len;
+    cb->init_align = dh.init_align;
+    cb->bss_align = dh.bss_align;
+
+    if (rd_arr(fp, sizeof(FnSig), (void **)&ir->fn_sigs.data, &ir->fn_sigs.len, &ir->fn_sigs.cap) != 0 ||
+        rd_arr(fp, sizeof(BufferSym), (void **)&ir->buffers.data, &ir->buffers.len, &ir->buffers.cap) != 0 ||
+        rd_arr(fp, sizeof(ConstSym), (void **)&ir->consts.data, &ir->consts.len, &ir->consts.cap) != 0 ||
+        rd_arr(fp, 1, (void **)&ir->type_pool.data, &ir->type_pool.len, &ir->type_pool.cap) != 0 ||
+        rd_arr(fp, 1, (void **)&ir->str_pool.data, &ir->str_pool.len, &ir->str_pool.cap) != 0 ||
+        rd_arr(fp, sizeof(u32), (void **)&ir->ext_pool.data, &ir->ext_pool.len, &ir->ext_pool.cap) != 0 ||
+        rd_arr(fp, sizeof(u32), (void **)&ir->src_paths.data, &ir->src_paths.len, &ir->src_paths.cap) != 0)
+        goto fail;
+
+    if (rd_arr(fp, sizeof(UnitFwdCall), (void **)&cu->fwd_calls, &cu->fwd_calls_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbCodeSec), (void **)&cb->secs, &cb->secs_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbDataReloc), (void **)&cb->relocs, &cb->relocs_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbDataInitReloc), (void **)&cb->data_init_relocs, &cb->data_init_relocs_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbExternReloc), (void **)&cb->ext_relocs, &cb->ext_relocs_len, NULL) != 0 ||
+        rd_arr(fp, 1, (void **)&cb->ext_names, &cb->ext_names_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbCodeReloc), (void **)&cb->code_relocs, &cb->code_relocs_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbSecCodeReloc), (void **)&cb->sec_relocs, &cb->sec_relocs_len, NULL) != 0 ||
+        rd_arr(fp, sizeof(CbHelperReloc), (void **)&cb->helper_relocs, &cb->helper_relocs_len, NULL) != 0 ||
+        rd_arr(fp, 1, (void **)&cb->init_data, &cb->init_data_len, NULL) != 0)
+        goto fail;
+
+    cb->code_len = dh.code_len;
+    code_off = ftell(fp);
+    if (code_off < 0) {
+        st = I4O_ERR_IO;
         goto fail;
     }
-
-    /* 4. Raw code blob at the end */
-    cu->cb.code_len = code_len;
-    {
-        long code_off = ftell(fp);
-        if (code_off < 0) {
-            st = I4O_ERR_IO;
+    if (code_file_off_out)
+        *code_file_off_out = code_off;
+    if (load_code && dh.code_len > 0) {
+        cb->code = (u8 *)malloc(dh.code_len);
+        if (!cb->code || rd_raw(fp, cb->code, dh.code_len) != 0)
             goto fail;
-        }
-        if (code_file_off_out)
-            *code_file_off_out = code_off;
-    }
-    if (load_code && code_len > 0) {
-        cu->cb.code = (u8 *)malloc(code_len);
-        if (!cu->cb.code || rd_bytes(fp, cu->cb.code, code_len) != 0) {
-            st = I4O_ERR_FORMAT;
-            goto fail;
-        }
     }
 
     fclose(fp);
     return I4O_OK;
 
 fail:
-    free(target_name);
-    free(platform_name);
+    free(tgt);
+    free(plat);
     fclose(fp);
     i4o_free_unit(ir, cu);
     return st;
@@ -846,8 +356,6 @@ void i4o_free_unit(IrUnit *ir, CompiledUnit *cu) {
         free(ir->jtab_targets.data);
         free(ir->raw_code_buf.data);
         free(ir->code_relocs.data);
-        free(ir->init_fns.data);
-        free(ir->cleanup_fns.data);
         free(ir->buffers.data);
         free(ir->consts.data);
         free(ir->type_pool.data);
@@ -861,9 +369,6 @@ void i4o_free_unit(IrUnit *ir, CompiledUnit *cu) {
     }
     if (cu) {
         cb_free_unit_code(&cu->cb);
-        free(cu->fn_sec_id);
-        free(cu->fn_is_code);
-        free(cu->fn_does_icall);
         free(cu->fwd_calls);
         memset(cu, 0, sizeof(*cu));
     }

@@ -605,7 +605,7 @@ static u32 emit_fn(size_t fidx) {
 #endif /* IR4_HAS_STACK_BE */
 }
 
-static void compute_unit_recursion(u16 uid, const CompiledUnit *compiled, u8 *fn_does_icall) {
+static void compute_unit_recursion(u16 uid, const IrUnit *all_units) {
     size_t n_fns = ir_unit.fn_sigs.len;
     size_t n_nodes = n_fns + 1;
     size_t icall_hub = n_fns;
@@ -666,8 +666,8 @@ static void compute_unit_recursion(u16 uid, const CompiledUnit *compiled, u8 *fn
                     } else if (callee < n_fns) {
                         const FnSig *cs = &ir_unit.fn_sigs.data[callee];
                         if (FN_FLAG(cs, FN_FL_IMPORT)) {
-                            if (compiled[cs->import_unit].fn_does_icall &&
-                                compiled[cs->import_unit].fn_does_icall[cs->import_idx]) {
+                            if (FN_FLAG(&all_units[cs->import_unit].fn_sigs.data[cs->import_idx],
+                                        FN_FL_DOES_ICALL)) {
                                 if (seen_stamp[icall_hub] != stamp) {
                                     seen_stamp[icall_hub] = stamp;
                                     add_cg_edge(&fwd_to, &fwd_next, fwd_head,
@@ -713,7 +713,7 @@ static void compute_unit_recursion(u16 uid, const CompiledUnit *compiled, u8 *fn
                         state[p] = 1;
                         dfs_node[qt++] = p;
                         if (p < n_fns)
-                            fn_does_icall[p] = 1;
+                            FN_SET_FLAG(&ir_unit.fn_sigs.data[p], FN_FL_DOES_ICALL);
                     }
                     e = rev_next.data[e];
                 }
@@ -1019,24 +1019,15 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
     (void)num_units;
 
     memset(out, 0, sizeof(*out));
-    if (n_fns > 0) {
-        out->fn_sec_id = (u32 *)malloc(n_fns * sizeof(u32));
-        out->fn_is_code = (u8 *)vec_calloc(n_fns, sizeof(u8));
-        out->fn_does_icall = (u8 *)vec_calloc(n_fns, sizeof(u8));
-        if (!out->fn_sec_id)
-            ir4_die("out of memory in emit_unit");
-        for (f = 0; f < n_fns; f++)
-            out->fn_sec_id[f] = CB_NO_SEC;
-    }
-
     for (f = 0; f < n_fns; f++) {
         FnSig *s = &ir_unit.fn_sigs.data[f];
+        s->sec_id = CB_NO_SEC;
         if (FN_FLAG(s, FN_FL_IMPORT)) {
             s->bank = all_units[s->import_unit].fn_sigs.data[s->import_idx].bank;
         }
     }
 
-    compute_unit_recursion(uid, compiled, out->fn_does_icall);
+    compute_unit_recursion(uid, all_units);
 
     ensure_rt_bss_allocs();
 
@@ -1066,7 +1057,7 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
 
     for (pass = 0; pass < 2; pass++) {
         for (f = 0; f < n_fns; f++) {
-            const FnSig *sig = &ir_unit.fn_sigs.data[f];
+            FnSig *sig = &ir_unit.fn_sigs.data[f];
             const FnIR *w = &ir_unit.fn_irs.data[f];
             if (FN_FLAG(sig, FN_FL_EXTERN) || FN_FLAG(sig, FN_FL_IMPORT) ||
                 !FN_FLAG(sig, FN_FL_DEFINED))
@@ -1085,8 +1076,9 @@ void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t 
                 set_be_compact(0);
             }
 #endif
-            out->fn_is_code[f] = w->is_code ? 1 : 0;
-            out->fn_sec_id[f] = emit_fn(f);
+            if (w->is_code)
+                FN_SET_FLAG(sig, FN_FL_IS_CODE);
+            sig->sec_id = emit_fn(f);
         }
     }
 
@@ -1239,7 +1231,7 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
             continue;
         if (!FN_FLAG(csig, FN_FL_DEFINED))
             ir4_die("called 'fwd' function was never defined");
-        sec = cu->fn_sec_id[cur.fn_idx];
+        sec = all_units[cur.unit_id].fn_sigs.data[cur.fn_idx].sec_id;
         if (sec == CB_NO_SEC)
             continue;
         sec_alive[cur.unit_id][sec] = 1;
@@ -1267,13 +1259,13 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
                 for (f = 0; f < all_units[u].fn_sigs.len; f++) {
                     u32 old_sec, new_sec;
                     size_t final_addr = 0;
-                    if (!alive[u][f] || compiled[u].fn_sec_id[f] == CB_NO_SEC)
+                    if (!alive[u][f] || all_units[u].fn_sigs.data[f].sec_id == CB_NO_SEC)
                         continue;
                     if (cb_is_banked() && all_units[u].fn_sigs.data[f].bank != b)
                         continue;
-                    if ((compiled[u].fn_is_code[f] ? 0 : 1) != pass)
+                    if ((FN_FLAG(&all_units[u].fn_sigs.data[f], FN_FL_IS_CODE) ? 0 : 1) != pass)
                         continue;
-                    old_sec = compiled[u].fn_sec_id[f];
+                    old_sec = all_units[u].fn_sigs.data[f].sec_id;
 #if IR4_TARGET_65816
                     if (strcmp(be->name, "65816") == 0) {
                         size_t slen = compiled[u].cb.secs[old_sec].len;
@@ -1361,12 +1353,6 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
         free(sec_map[u]);
         free(sec_alive[u]);
         cb_free_unit_code(&compiled[u].cb);
-        free(compiled[u].fn_sec_id);
-        compiled[u].fn_sec_id = NULL;
-        free(compiled[u].fn_is_code);
-        compiled[u].fn_is_code = NULL;
-        free(compiled[u].fn_does_icall);
-        compiled[u].fn_does_icall = NULL;
         free(compiled[u].fwd_calls);
         compiled[u].fwd_calls = NULL;
         compiled[u].fwd_calls_len = 0;

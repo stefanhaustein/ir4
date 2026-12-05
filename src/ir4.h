@@ -198,14 +198,18 @@ typedef struct {
     size_t size;
 } LocalVar;
 
-#define FN_FL_EXTERN    0x01
-#define FN_FL_DEFINED   0x02
-#define FN_FL_DEFAULT   0x04
-#define FN_FL_HOT       0x08
-#define FN_FL_HAS_ADDR   0x10
-#define FN_FL_RECURSIVE  0x20
-#define FN_FL_ADDR_TAKEN 0x40
-#define FN_FL_IMPORT     0x80
+#define FN_FL_EXTERN     0x0001
+#define FN_FL_DEFINED    0x0002
+#define FN_FL_DEFAULT    0x0004
+#define FN_FL_HOT        0x0008
+#define FN_FL_HAS_ADDR   0x0010
+#define FN_FL_RECURSIVE  0x0020
+#define FN_FL_ADDR_TAKEN 0x0040
+#define FN_FL_IMPORT     0x0080
+#define FN_FL_IS_CODE    0x0100
+#define FN_FL_DOES_ICALL 0x0200
+#define FN_FL_INIT       0x0400
+#define FN_FL_CLEANUP    0x0800
 
 VEC_OF(TypeVec, StackType);
 VEC_OF(StrVec, const char *);
@@ -214,9 +218,10 @@ VEC_OF(U32Vec, u32);
 typedef struct {
     u32 name_off;
     size_t addr;
+    u32 sec_id;
     u32 type_off;
     u32 ext_off;
-    u8 flags;
+    u16 flags;
     u8 req_rank;
     u16 req_group;
     u16 bank;
@@ -236,8 +241,8 @@ extern const u32 *ir4_ext_pool;
 #define FN_EXT_IN_REG(s, i) ((s)->ext_off ? (ir4_str_pool + ir4_ext_pool[(s)->ext_off + 1 + (i)]) : "")
 
 #define FN_FLAG(s, f)      (((s)->flags & (f)) != 0)
-#define FN_SET_FLAG(s, f)  ((s)->flags |= (u8)(f))
-#define FN_CLR_FLAG(s, f)  ((s)->flags &= (u8)~(f))
+#define FN_SET_FLAG(s, f)  ((s)->flags |= (u16)(f))
+#define FN_CLR_FLAG(s, f)  ((s)->flags &= (u16)~(f))
 
 #define FN_TYPES_PTR(s)    (ir4_type_pool + (s)->type_off)
 #define FN_IN_TYPE(s, i)   ((StackType)ir4_type_pool[(s)->type_off + (i)])

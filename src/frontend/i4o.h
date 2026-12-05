@@ -35,9 +35,11 @@ typedef struct {
 /* Query file size and mtime (0/0 when unavailable on the host). Returns 0 on success, -1 on error. */
 int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime_hi_out);
 
-/* Write IrUnit (interface/link metadata) and CompiledUnit (with raw code at end) to path. */
+/* Write IrUnit (interface/link metadata) and CompiledUnit (with raw code at end) to path.
+ * If code_file_off_out != NULL, stores the file offset where the raw code blob starts. */
 I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
-                    const CompiledUnit *cu, const I4oSrcStat *src_stats, size_t src_stats_len);
+                    const CompiledUnit *cu, const I4oSrcStat *src_stats, size_t src_stats_len,
+                    long *code_file_off_out);
 
 /* Read a .i4o file into ir and cu (both zero-initialized by i4o_read).
  * - If expected != NULL, verifies target_name, platform_name, and base_addr.

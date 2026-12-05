@@ -46,15 +46,17 @@ static void fill_sample_unit(IrUnit *ir, CompiledUnit *cu) {
     ir->fn_sigs.len = ir->fn_sigs.cap = 2;
     ir->fn_sigs.data[0].name_off = 0;
     ir->fn_sigs.data[0].addr = 0x1000;
+    ir->fn_sigs.data[0].sec_id = 0;
     ir->fn_sigs.data[0].type_off = 0;
-    ir->fn_sigs.data[0].flags = FN_FL_DEFINED;
+    ir->fn_sigs.data[0].flags = FN_FL_DEFINED | FN_FL_IS_CODE | FN_FL_INIT;
     ir->fn_sigs.data[0].in_cnt = 1;
     ir->fn_sigs.data[0].out_cnt = 1;
     ir->fn_sigs.data[1].name_off = 5;
     ir->fn_sigs.data[1].addr = 0x1020;
+    ir->fn_sigs.data[1].sec_id = CB_NO_SEC;
     ir->fn_sigs.data[1].type_off = 2;
     ir->fn_sigs.data[1].ext_off = 1;
-    ir->fn_sigs.data[1].flags = FN_FL_EXTERN | FN_FL_IMPORT;
+    ir->fn_sigs.data[1].flags = FN_FL_EXTERN | FN_FL_IMPORT | FN_FL_DOES_ICALL | FN_FL_CLEANUP;
     ir->fn_sigs.data[1].req_rank = 2;
     ir->fn_sigs.data[1].req_group = 3;
     ir->fn_sigs.data[1].bank = 1;
@@ -63,13 +65,6 @@ static void fill_sample_unit(IrUnit *ir, CompiledUnit *cu) {
     ir->fn_sigs.data[1].in_cnt = 1;
     ir->fn_sigs.data[1].out_cnt = 1;
 
-    ir->init_fns.data = (size_t *)malloc(sizeof(size_t));
-    ir->init_fns.data[0] = 0;
-    ir->init_fns.len = ir->init_fns.cap = 1;
-
-    ir->cleanup_fns.data = (size_t *)malloc(sizeof(size_t));
-    ir->cleanup_fns.data[0] = 1;
-    ir->cleanup_fns.len = ir->cleanup_fns.cap = 1;
     ir->cleanup_dispatch_idx = 1;
 
     ir->buffers.data = (BufferSym *)calloc(1, sizeof(BufferSym));
@@ -98,16 +93,6 @@ static void fill_sample_unit(IrUnit *ir, CompiledUnit *cu) {
     ir->src_paths.data = (u32 *)malloc(sizeof(u32));
     ir->src_paths.data[0] = 20;
     ir->src_paths.len = ir->src_paths.cap = 1;
-
-    cu->fn_sec_id = (u32 *)malloc(2 * sizeof(u32));
-    cu->fn_sec_id[0] = 0;
-    cu->fn_sec_id[1] = CB_NO_SEC;
-    cu->fn_is_code = (u8 *)malloc(2);
-    cu->fn_is_code[0] = 1;
-    cu->fn_is_code[1] = 0;
-    cu->fn_does_icall = (u8 *)malloc(2);
-    cu->fn_does_icall[0] = 0;
-    cu->fn_does_icall[1] = 1;
 
     cu->fwd_calls = (UnitFwdCall *)calloc(1, sizeof(UnitFwdCall));
     cu->fwd_calls_len = 1;
@@ -208,10 +193,6 @@ static void assert_units_equal(const IrUnit *a_ir, const CompiledUnit *a_cu,
                                const IrUnit *b_ir, const CompiledUnit *b_cu, int check_code) {
     CHECK(a_ir->fn_sigs.len == b_ir->fn_sigs.len);
     CHECK(memcmp(a_ir->fn_sigs.data, b_ir->fn_sigs.data, a_ir->fn_sigs.len * sizeof(FnSig)) == 0);
-    CHECK(a_ir->init_fns.len == b_ir->init_fns.len);
-    CHECK(memcmp(a_ir->init_fns.data, b_ir->init_fns.data, a_ir->init_fns.len * sizeof(size_t)) == 0);
-    CHECK(a_ir->cleanup_fns.len == b_ir->cleanup_fns.len);
-    CHECK(memcmp(a_ir->cleanup_fns.data, b_ir->cleanup_fns.data, a_ir->cleanup_fns.len * sizeof(size_t)) == 0);
     CHECK(a_ir->cleanup_dispatch_idx == b_ir->cleanup_dispatch_idx);
     CHECK(a_ir->buffers.len == b_ir->buffers.len);
     CHECK(memcmp(a_ir->buffers.data, b_ir->buffers.data, a_ir->buffers.len * sizeof(BufferSym)) == 0);
@@ -228,11 +209,6 @@ static void assert_units_equal(const IrUnit *a_ir, const CompiledUnit *a_cu,
     CHECK(a_ir->src_paths.len == b_ir->src_paths.len);
     CHECK(memcmp(a_ir->src_paths.data, b_ir->src_paths.data, a_ir->src_paths.len * sizeof(u32)) == 0);
 
-    if (a_ir->fn_sigs.len > 0) {
-        CHECK(memcmp(a_cu->fn_sec_id, b_cu->fn_sec_id, a_ir->fn_sigs.len * sizeof(u32)) == 0);
-        CHECK(memcmp(a_cu->fn_is_code, b_cu->fn_is_code, a_ir->fn_sigs.len) == 0);
-        CHECK(memcmp(a_cu->fn_does_icall, b_cu->fn_does_icall, a_ir->fn_sigs.len) == 0);
-    }
     CHECK(a_cu->fwd_calls_len == b_cu->fwd_calls_len);
     if (a_cu->fwd_calls_len > 0)
         CHECK(memcmp(a_cu->fwd_calls, b_cu->fwd_calls, a_cu->fwd_calls_len * sizeof(UnitFwdCall)) == 0);
@@ -308,9 +284,12 @@ int main(void) {
     hdr.platform_name = "c64";
 
     /* 1. Write and read back with load_code = 1 */
-    CHECK(i4o_write(obj_path, &hdr, &ir_w, &cu_w, &st, 1) == I4O_OK);
-    CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, &cu_r, &code_off) == I4O_OK);
-    CHECK(code_off > 0);
+    {
+        long write_code_off = -1;
+        CHECK(i4o_write(obj_path, &hdr, &ir_w, &cu_w, &st, 1, &write_code_off) == I4O_OK);
+        CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, &cu_r, &code_off) == I4O_OK);
+        CHECK(code_off > 0 && code_off == write_code_off);
+    }
     assert_units_equal(&ir_w, &cu_w, &ir_r, &cu_r, 1);
     i4o_free_unit(&ir_r, &cu_r);
 
@@ -381,7 +360,7 @@ int main(void) {
     memset(&ir_w, 0, sizeof(ir_w));
     memset(&cu_w, 0, sizeof(cu_w));
     hdr.code_len = 0;
-    CHECK(i4o_write(obj_path, &hdr, &ir_w, &cu_w, NULL, 0) == I4O_OK);
+    CHECK(i4o_write(obj_path, &hdr, &ir_w, &cu_w, NULL, 0, NULL) == I4O_OK);
     CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, &cu_r, &code_off) == I4O_OK);
     assert_units_equal(&ir_w, &cu_w, &ir_r, &cu_r, 1);
     /* Empty src_stats must fail check_fresh = 1 */

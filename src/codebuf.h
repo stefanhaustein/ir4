@@ -233,6 +233,8 @@ typedef struct {
 typedef struct {
     u8 *code;
     size_t code_len;
+    char *code_path;
+    long code_file_off;
     CbCodeSec *secs;
     size_t secs_len;
     CbDataReloc *relocs;

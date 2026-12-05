@@ -427,6 +427,7 @@ int main(int argc, char **argv) {
     if (plat && plat->begin) {
         plat->begin(base);
     }
+    ir4_set_obj_dir(out_path, base);
     ir4_compile_stream(in_fp, in_path, be, platform);
     /* lexer.c closes sf->fp on EOF to conserve file handles on 8-slot targets */
 

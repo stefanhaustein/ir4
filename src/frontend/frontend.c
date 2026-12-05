@@ -49,6 +49,124 @@ static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
 static int be_is_65816 = 0;
 static int be_is_bc_or_ez80 = 0;
+static char obj_dir_buf[512];
+static int obj_dir_set = 0;
+static size_t obj_base_addr = 0;
+
+static const char *last_path_sep(const char *p) {
+    const char *slash = strrchr(p, '/');
+    const char *bslash = strrchr(p, '\\');
+    return (bslash && (!slash || bslash > slash)) ? bslash : slash;
+}
+
+void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
+    obj_base_addr = base_addr;
+    if (!out_path) {
+        obj_dir_set = 0;
+        obj_dir_buf[0] = '\0';
+        return;
+    }
+    {
+        const char *sep = last_path_sep(out_path);
+        size_t len = sep ? (size_t)(sep - out_path) : 0;
+        if (len >= sizeof(obj_dir_buf))
+            len = sizeof(obj_dir_buf) - 1;
+        if (len > 0)
+            memcpy(obj_dir_buf, out_path, len);
+        obj_dir_buf[len] = '\0';
+        obj_dir_set = 1;
+    }
+}
+
+static int i4o_path_in_use(u16 uid, const char *path) {
+    size_t i;
+    for (i = 0; i < compiled_cap; i++) {
+        if (i != (size_t)uid && compiled_units[i].cb.code_path &&
+            strcmp(compiled_units[i].cb.code_path, path) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void write_unit_i4o(u16 uid) {
+    char stem[128];
+    char i4o_path[640];
+    const char *root_path = "unit";
+    const char *base, *sep;
+    size_t slen, i;
+    unsigned suffix = (unsigned)uid;
+    I4oHeader hdr;
+    I4oSrcStat *stats = NULL;
+    size_t nstats = ir_unit.src_paths.len;
+    long code_off = -1;
+
+    if (!obj_dir_set)
+        return;
+    if (nstats > 0)
+        root_path = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[0]);
+    sep = last_path_sep(root_path);
+    base = sep ? (sep + 1) : root_path;
+    slen = strlen(base);
+    if (slen > 4 && strcmp(base + slen - 4, ".ir4") == 0)
+        slen -= 4;
+    if (slen == 0) {
+        base = "unit";
+        slen = 4;
+    }
+    if (slen >= sizeof(stem))
+        slen = sizeof(stem) - 1;
+    memcpy(stem, base, slen);
+    stem[slen] = '\0';
+
+    if (obj_dir_buf[0] != '\0')
+        sprintf(i4o_path, "%.500s/%.120s.i4o", obj_dir_buf, stem);
+    else
+        sprintf(i4o_path, "%.120s.i4o", stem);
+
+    while (i4o_path_in_use(uid, i4o_path)) {
+        if (obj_dir_buf[0] != '\0')
+            sprintf(i4o_path, "%.500s/%.110s_%u.i4o", obj_dir_buf, stem, suffix);
+        else
+            sprintf(i4o_path, "%.110s_%u.i4o", stem, suffix);
+        suffix++;
+    }
+
+    if (nstats > 0) {
+        stats = (I4oSrcStat *)calloc(nstats, sizeof(I4oSrcStat));
+        if (!stats)
+            return;
+        for (i = 0; i < nstats; i++) {
+            const char *sp = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[i]);
+            stats[i].path = sp;
+            if (i4o_stat_file(sp, &stats[i].file_size, &stats[i].mtime_lo, &stats[i].mtime_hi) != 0) {
+                stats[i].file_size = 0;
+                stats[i].mtime_lo = 0;
+                stats[i].mtime_hi = 0;
+            }
+        }
+    }
+
+    hdr.version = I4O_VERSION;
+    hdr.flags = 0;
+    hdr.base_addr = (u32)obj_base_addr;
+    hdr.code_len = (u32)compiled_units[uid].cb.code_len;
+    hdr.target_name = be ? be->name : "";
+    hdr.platform_name = platform_name ? platform_name : "";
+
+    if (i4o_write(i4o_path, &hdr, &ir_unit, &compiled_units[uid], stats, nstats, &code_off) ==
+        I4O_OK) {
+        size_t plen = strlen(i4o_path) + 1;
+        compiled_units[uid].cb.code_path = (char *)malloc(plen);
+        if (compiled_units[uid].cb.code_path) {
+            memcpy(compiled_units[uid].cb.code_path, i4o_path, plen);
+            compiled_units[uid].cb.code_file_off = code_off;
+            free(compiled_units[uid].cb.code);
+            compiled_units[uid].cb.code = NULL;
+        }
+    }
+    free(stats);
+}
 
 void ir4_set_opt_level(int level) { ir4_opt_mask = level ? IR4_OPT_ALL : 0; }
 int ir4_get_opt_level(void) { return ir4_opt_mask != 0; }
@@ -1415,6 +1533,7 @@ size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
     FnSig sig_init;
     FnIR w_init;
     memset(&sig_init, 0, sizeof(sig_init));
+    sig_init.sec_id = CB_NO_SEC;
     memset(&w_init, 0, sizeof(w_init));
     VEC_PUSH(ir_unit.fn_sigs, sig_init);
     VEC_PUSH(ir_unit.fn_irs, w_init);
@@ -1741,11 +1860,10 @@ static void compile_init(void) {
     char iname[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(iname, "__init_%u_%u", (unsigned)active_unit_id, (unsigned)ir_unit.init_fns.len);
+    sprintf(iname, "__init_%u_%u", (unsigned)active_unit_id, (unsigned)fidx);
     sig->name_off = ir_unit_add_str(iname);
-    FN_SET_FLAG(sig, FN_FL_DEFINED);
+    FN_SET_FLAG(sig, FN_FL_DEFINED | FN_FL_INIT);
     register_fn_sym(intern_str(iname), fidx);
-    VEC_PUSH(ir_unit.init_fns, fidx);
     {
         UnitFnRef *r = VEC_ADD(all_init_fns);
         r->unit_id = active_unit_id;
@@ -1769,11 +1887,10 @@ static void compile_cleanup(void) {
     char cname[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(cname, "__cleanup_%u_%u", (unsigned)active_unit_id, (unsigned)ir_unit.cleanup_fns.len);
+    sprintf(cname, "__cleanup_%u_%u", (unsigned)active_unit_id, (unsigned)fidx);
     sig->name_off = ir_unit_add_str(cname);
-    FN_SET_FLAG(sig, FN_FL_DEFINED);
+    FN_SET_FLAG(sig, FN_FL_DEFINED | FN_FL_CLEANUP);
     register_fn_sym(intern_str(cname), fidx);
-    VEC_PUSH(ir_unit.cleanup_fns, fidx);
     {
         UnitFnRef *r = VEC_ADD(all_cleanup_fns);
         r->unit_id = active_unit_id;
@@ -2821,9 +2938,6 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     size_t i;
     for (i = 0; i < compiled_cap; i++) {
         cb_free_unit_code(&compiled_units[i].cb);
-        free(compiled_units[i].fn_sec_id);
-        free(compiled_units[i].fn_is_code);
-        free(compiled_units[i].fn_does_icall);
         free(compiled_units[i].fwd_calls);
     }
     free(compiled_units);
@@ -2892,8 +3006,6 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     ir_unit.raw_code_buf.len = 0;
     ir_unit.code_relocs.len = 0;
     ir_emit_reset();
-    ir_unit.init_fns.len = 0;
-    ir_unit.cleanup_fns.len = 0;
     {
         FnSig *csig;
         ir_unit.cleanup_dispatch_idx = alloc_fn(&csig, NULL);
@@ -3177,6 +3289,7 @@ void frontend_finish_unit(u16 uid) {
     refresh_ir4_pools();
 
     emit_unit(uid, compiled_units, units.data, units.len);
+    write_unit_i4o(uid);
 
     u = &ir_unit;
     free(u->fn_irs.data);

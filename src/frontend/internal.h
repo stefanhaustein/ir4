@@ -126,8 +126,6 @@ typedef struct {
     SizeVec jtab_targets;
     ByteVec raw_code_buf;
     CodeRelocVec code_relocs;
-    SizeVec init_fns;
-    SizeVec cleanup_fns;
     size_t cleanup_dispatch_idx;
     BufVec buffers;
     ConstVec consts;
@@ -221,9 +219,6 @@ typedef struct {
 
 typedef struct {
     CbUnitCode cb;
-    u32 *fn_sec_id;
-    u8 *fn_is_code;
-    u8 *fn_does_icall;
     UnitFwdCall *fwd_calls;
     size_t fwd_calls_len;
 } CompiledUnit;

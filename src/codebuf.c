@@ -33,6 +33,16 @@ static ByteVec code_buf;
 static size_t flushed_len = 0;
 static size_t flush_watermark = 0;
 static FILE *spill_fp = NULL;
+static FILE *unit_stream_fp = NULL;
+static const CbUnitCode *unit_stream_uc = NULL;
+
+static void close_unit_stream(void) {
+    if (unit_stream_fp) {
+        fclose(unit_stream_fp);
+        unit_stream_fp = NULL;
+    }
+    unit_stream_uc = NULL;
+}
 static size_t base_addr = 0x0100; /* Default: CP/M .COM load address */
 static Bool target_big_endian = false;
 static ByteVec data_buf;
@@ -160,6 +170,7 @@ void cb_cleanup(void) {
     virtual_bank = 0;
     flushed_len = 0;
     flush_watermark = 0;
+    close_unit_stream();
 }
 
 void cb_set_spill_file(FILE *fp) {
@@ -168,6 +179,7 @@ void cb_set_spill_file(FILE *fp) {
 }
 
 void cb_reset(size_t base, Bool big_endian) {
+    close_unit_stream();
     BankDesc *b0;
     cb_cleanup();
     code_buf.len = 0;
@@ -270,6 +282,7 @@ Bool cb_write_code(FILE *fp, size_t len) {
 }
 
 void cb_flush(void) {
+    close_unit_stream();
     if (!spill_fp) {
         flush_watermark = code_buf.len;
         return;
@@ -1260,7 +1273,10 @@ void cb_end_unit_emit(CbUnitCode *out) {
 }
 
 void cb_free_unit_code(CbUnitCode *uc) {
+    if (uc == unit_stream_uc)
+        close_unit_stream();
     free(uc->code);
+    free(uc->code_path);
     free(uc->secs);
     free(uc->relocs);
     free(uc->ext_relocs);
@@ -1398,7 +1414,22 @@ u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_a
         *out_addr = cb_sec_addr(new_sec_id);
     if (s->len > 0) {
         VEC_ENSURE(code_buf, code_buf.len + s->len);
-        memcpy(code_buf.data + code_buf.len, uc->code + s->start_pc, s->len);
+        if (uc->code) {
+            memcpy(code_buf.data + code_buf.len, uc->code + s->start_pc, s->len);
+        } else {
+            if (!uc->code_path || uc->code_file_off < 0)
+                ir4_die("unit code missing in cb_append_unit_sec_bytes");
+            if (unit_stream_uc != uc) {
+                close_unit_stream();
+                unit_stream_fp = fopen(uc->code_path, "rb");
+                if (!unit_stream_fp)
+                    ir4_die("cannot reopen unit .i4o for streaming");
+                unit_stream_uc = uc;
+            }
+            if (fseek(unit_stream_fp, uc->code_file_off + (long)s->start_pc, SEEK_SET) != 0 ||
+                fread(code_buf.data + code_buf.len, 1, s->len, unit_stream_fp) != s->len)
+                ir4_die("error reading unit code from .i4o");
+        }
         code_buf.len += s->len;
     }
     cb_end_sec();
