@@ -83,8 +83,14 @@ static void amiga_end(int main_idx) {
 
 typedef void (*RelocGetFn)(size_t idx, size_t *off, u8 *hunk);
 
+static size_t code_reloc_cursor;
 static void get_code_reloc_adapter(size_t idx, size_t *off, u8 *hunk) {
-    cb_get_code_reloc(idx, off, hunk);
+    const CbReloc *r;
+    if (idx == 0)
+        code_reloc_cursor = 0;
+    r = cb_next_reloc(CB_REL_CODE, &code_reloc_cursor);
+    *off = cb_sec_pc(r->sec_id) + r->off1;
+    *hunk = r->sub_kind;
 }
 
 static void get_data_reloc_adapter(size_t idx, size_t *off, u8 *hunk) {
@@ -148,7 +154,7 @@ static int amiga_write(FILE *fp, size_t base) {
     if (!write_be32(fp, HUNK_CODE) ||
         !write_be32(fp, code_longs) ||
         !cb_write_code(fp, code_bytes) ||
-        !write_hunk_reloc32(fp, cb_code_reloc_count(), get_code_reloc_adapter) ||
+        !write_hunk_reloc32(fp, cb_reloc_count(CB_REL_CODE), get_code_reloc_adapter) ||
         !write_be32(fp, HUNK_END))
         return 0;
 

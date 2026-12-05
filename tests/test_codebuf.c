@@ -201,28 +201,29 @@ static void test_code_align(void) {
 }
 
 static void test_code_relocs(void) {
-    size_t off;
-    u8 hunk;
+    size_t cur = 0;
+    const CbReloc *r;
 
     cb_reset(0, true);
     cb_add_code_reloc32(0x10, 0);
     cb_add_code_reloc32(0x24, 1);
-    if (cb_code_reloc_count() != 2) {
-        fprintf(stderr, "FAIL code_reloc_count=%lu\n", (unsigned long)cb_code_reloc_count());
+    if (cb_reloc_count(CB_REL_CODE) != 2) {
+        fprintf(stderr, "FAIL code_reloc_count=%lu\n",
+                (unsigned long)cb_reloc_count(CB_REL_CODE));
         exit(1);
     }
-    cb_get_code_reloc(0, &off, &hunk);
-    if (off != 0x10 || hunk != 0) {
+    r = cb_next_reloc(CB_REL_CODE, &cur);
+    if (!r || cb_sec_pc(r->sec_id) + r->off1 != 0x10 || r->sub_kind != 0) {
         fprintf(stderr, "FAIL code_reloc[0]\n");
         exit(1);
     }
-    cb_get_code_reloc(1, &off, &hunk);
-    if (off != 0x24 || hunk != 1) {
+    r = cb_next_reloc(CB_REL_CODE, &cur);
+    if (!r || cb_sec_pc(r->sec_id) + r->off1 != 0x24 || r->sub_kind != 1) {
         fprintf(stderr, "FAIL code_reloc[1]\n");
         exit(1);
     }
     cb_reset(0, false);
-    if (cb_code_reloc_count() != 0) {
+    if (cb_reloc_count(CB_REL_CODE) != 0) {
         fprintf(stderr, "FAIL code_reloc reset\n");
         exit(1);
     }

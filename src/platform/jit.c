@@ -115,10 +115,11 @@ static void arm64_run_jit(int main_idx) {
         }
 
         {
-            size_t i;
-            for (i = 0; i < cb_extern_reloc_count(); i++) {
-                size_t off;
-                const char *name = cb_extern_reloc_name(i, &off);
+            size_t cur = 0;
+            const CbReloc *r;
+            while ((r = cb_next_reloc(CB_REL_EXTERN, &cur)) != NULL) {
+                size_t off = cb_sec_pc(r->sec_id) + r->off1;
+                const char *name = cb_reloc_ext_name(r);
                 void *sym;
                 unsigned long addr;
                 if (strcmp(name, "__ir4_jit_argc") == 0) {

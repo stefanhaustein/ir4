@@ -506,7 +506,7 @@ rt-rv32:
 rt-m68k:
 	python3 tools/m68k/gen_m68k_fp.py --input tools/m68k/m68k_fp.c --output src/backend/m68k_fp.h
 
-AGON_SRCS = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/codebuf.c src/path.c src/collections.c \
+AGON_SRCS = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
             src/backend/ez80.c src/backend/bc.c src/platform/agon.c
 
 agon: $(AGON_SRCS)
@@ -529,7 +529,7 @@ agon: $(AGON_SRCS)
 	echo "Built $(BUILD)/ir4c_agon.bin"
 
 X16GS_SRCS = src/collections.c src/path.c src/codebuf.c \
-             src/frontend/frontend.c src/frontend/lexer.c \
+             src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
              src/backend/reg_lower.c src/backend/65816.c \
              src/frontend/ir_emit.c src/platform/x16gs.c src/ir4c.c
 
@@ -564,7 +564,7 @@ $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h sr
 	@echo "Built $(BUILD)/x16gs/ir4c.prg + $(BUILD)/x16gs/IR4C.BIN"
 
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
-             src/frontend/frontend.c src/frontend/lexer.c \
+             src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
              src/backend/reg_lower.c src/backend/m68k.c \
              src/frontend/ir_emit.c src/platform/amiga.c src/ir4c.c
 

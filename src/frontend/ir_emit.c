@@ -994,12 +994,13 @@ static void ensure_rt_bss_allocs(void) {
 #endif
 }
 
-static void ensure_rt_heap_alloc(const CompiledUnit *compiled, size_t num_units) {
+static void ensure_rt_heap_alloc(const IrUnit *all_units, size_t num_units) {
     size_t u, c;
     for (u = 0; u < num_units; u++) {
-        const CbUnitCode *uc = &compiled[u].cb;
+        const CbUnitCode *uc = &all_units[u].cb;
         for (c = 0; c < uc->relocs_len; c++) {
-            if (uc->relocs[c].target_region == CB_DATA_RT_INIT) {
+            if (uc->relocs[c].kind == CB_REL_DATA &&
+                uc->relocs[c].target_region == CB_DATA_RT_INIT) {
                 (void)cb_heap_ptr_off(be->word_bytes);
                 return;
             }
@@ -1007,18 +1008,20 @@ static void ensure_rt_heap_alloc(const CompiledUnit *compiled, size_t num_units)
     }
 }
 
-void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t num_units) {
-    CompiledUnit *out = &compiled[uid];
-    size_t n_fns = ir_unit.fn_sigs.len;
-    size_t f, c;
+void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units) {
+    IrUnit *out = &ir_unit;
+    size_t f, c, n_fns = ir_unit.fn_sigs.len;
     int pass;
     Bool *fn_compact = NULL;
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
     int saved_compact = get_be_compact();
 #endif
+    (void)uid;
     (void)num_units;
 
-    memset(out, 0, sizeof(*out));
+    memset(&out->cb, 0, sizeof(out->cb));
+    out->fwd_calls = NULL;
+    out->fwd_calls_len = 0;
     for (f = 0; f < n_fns; f++) {
         FnSig *s = &ir_unit.fn_sigs.data[f];
         s->sec_id = CB_NO_SEC;
@@ -1125,7 +1128,7 @@ static void resolve_import_ref(const IrUnit *all_units, u16 u, u32 f, u16 *out_u
     }
 }
 
-void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_units, int main_idx) {
+void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     u8 **alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
     u32 **sec_map = (u32 **)vec_calloc(num_units, sizeof(u32 *));
     u8 **sec_alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
@@ -1139,7 +1142,7 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
 
     for (u = 0; u < num_units; u++) {
         size_t nf = all_units[u].fn_sigs.len;
-        size_t ns = compiled[u].cb.secs_len;
+        size_t ns = all_units[u].cb.secs_len;
         if (nf > 0)
             alive[u] = (u8 *)vec_calloc(nf, sizeof(u8));
         if (ns > 0) {
@@ -1154,16 +1157,16 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
     }
 
     ir4_status("Linking sections...");
-    ensure_rt_heap_alloc(compiled, num_units);
+    ensure_rt_heap_alloc(all_units, num_units);
     ensure_rt_bss_allocs();
     cb_begin_data_link(num_units);
     for (u = 0; u < num_units; u++)
-        cb_link_unit_init((u16)u, &compiled[u].cb);
+        cb_link_unit_init((u16)u, &all_units[u].cb);
     cb_link_rt_data();
     for (u = 0; u < num_units; u++)
-        cb_link_unit_bss((u16)u, &compiled[u].cb);
+        cb_link_unit_bss((u16)u, &all_units[u].cb);
     for (u = 0; u < num_units; u++)
-        cb_link_unit_init_relocs((u16)u, &compiled[u].cb);
+        cb_link_unit_init_relocs((u16)u, &all_units[u].cb);
     cb_finalize_data_link();
 
     if (main_idx >= 0) {
@@ -1224,14 +1227,14 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
 
     while (qh < q.len) {
         UnitFnRef cur = q.data[qh++];
-        const CompiledUnit *cu = &compiled[cur.unit_id];
-        const FnSig *csig = &all_units[cur.unit_id].fn_sigs.data[cur.fn_idx];
+        const IrUnit *cu = &all_units[cur.unit_id];
+        const FnSig *csig = &cu->fn_sigs.data[cur.fn_idx];
         u32 sec;
         if (FN_FLAG(csig, FN_FL_EXTERN))
             continue;
         if (!FN_FLAG(csig, FN_FL_DEFINED))
             ir4_die("called 'fwd' function was never defined");
-        sec = all_units[cur.unit_id].fn_sigs.data[cur.fn_idx].sec_id;
+        sec = csig->sec_id;
         if (sec == CB_NO_SEC)
             continue;
         sec_alive[cur.unit_id][sec] = 1;
@@ -1268,7 +1271,7 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
                     old_sec = all_units[u].fn_sigs.data[f].sec_id;
 #if IR4_TARGET_65816
                     if (strcmp(be->name, "65816") == 0) {
-                        size_t slen = compiled[u].cb.secs[old_sec].len;
+                        size_t slen = all_units[u].cb.secs[old_sec].len;
                         size_t cstart = cb_cur_addr();
                         if (slen > 0 && ((cstart >> 16) != ((cstart + slen) >> 16))) {
                             size_t pad = 0x10000UL - (cstart & 0xFFFFUL);
@@ -1277,7 +1280,7 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
                         }
                     }
 #endif
-                    new_sec = cb_append_unit_sec_bytes(&compiled[u].cb, old_sec, &final_addr);
+                    new_sec = cb_append_unit_sec_bytes(&all_units[u].cb, old_sec, &final_addr);
                     sec_map[u][old_sec] = new_sec;
                     frontend_set_fn_addr((u16)u, (u32)f, final_addr);
                 }
@@ -1285,11 +1288,12 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
         }
         if (b == 0 && be->emit_helpers) {
             for (u = 0; u < num_units; u++) {
-                const CbUnitCode *uc = &compiled[u].cb;
-                for (c = 0; c < uc->helper_relocs_len; c++) {
-                    const CbHelperReloc *hr = &uc->helper_relocs[c];
-                    if (hr->sec_id < uc->secs_len && sec_alive[u][hr->sec_id])
-                        cb_require_helper(hr->helper_id);
+                const CbUnitCode *uc = &all_units[u].cb;
+                for (c = 0; c < uc->relocs_len; c++) {
+                    const CbReloc *hr = &uc->relocs[c];
+                    if (hr->kind == CB_REL_HELPER && hr->sec_id < uc->secs_len &&
+                        sec_alive[u][hr->sec_id])
+                        cb_require_helper(hr->target_unit);
                 }
             }
             be->emit_helpers();
@@ -1299,8 +1303,8 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
         cb_end_banks();
 
     for (u = 0; u < num_units; u++) {
-        cb_copy_unit_relocs(&compiled[u].cb, sec_map[u]);
-        for (c = 0; c < compiled[u].cb.secs_len; c++) {
+        cb_copy_unit_relocs(&all_units[u].cb, sec_map[u]);
+        for (c = 0; c < all_units[u].cb.secs_len; c++) {
             if (sec_map[u][c] != CB_NO_SEC)
                 cb_patch_sec_relocs(sec_map[u][c]);
         }
@@ -1310,7 +1314,7 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
 
     ir4_status("Patching relocations...");
     for (u = 0; u < num_units; u++) {
-        const CompiledUnit *cu = &compiled[u];
+        const IrUnit *cu = &all_units[u];
         for (c = 0; c < cu->fwd_calls_len; c++) {
             const UnitFwdCall *fc = &cu->fwd_calls[c];
             u32 new_sec = sec_map[u][fc->sec_id];
@@ -1326,14 +1330,17 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
                 be->patch_call(abs_pc, abs_addr, target_addr);
         }
     }
-    for (c = 0; c < cb_helper_reloc_count(); c++) {
-        size_t abs_pc, abs_addr, addr;
-        u16 hid, entry_off;
-        cb_get_helper_reloc(c, &abs_pc, &abs_addr, &hid, &entry_off);
-        addr = cb_helper_addr(hid);
-        if (addr == 0)
-            ir4_die("unemitted runtime helper");
-        be->patch_call(abs_pc, abs_addr, addr + entry_off);
+    {
+        size_t cur = 0;
+        const CbReloc *r;
+        while ((r = cb_next_reloc(CB_REL_HELPER, &cur)) != NULL) {
+            size_t abs_pc = (r->sec_id == CB_NO_SEC) ? r->off1 : (cb_sec_pc(r->sec_id) + r->off1);
+            size_t abs_addr = (r->sec_id == CB_NO_SEC) ? r->off2 : (cb_sec_addr(r->sec_id) + r->off2);
+            size_t addr = cb_helper_addr(r->target_unit);
+            if (addr == 0)
+                ir4_die("unemitted runtime helper");
+            be->patch_call(abs_pc, abs_addr, addr + r->arg);
+        }
     }
     for (c = 0; c < cb_data_init_reloc_count(); c++) {
         size_t po, tv;
@@ -1352,10 +1359,10 @@ void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_un
         free(alive[u]);
         free(sec_map[u]);
         free(sec_alive[u]);
-        cb_free_unit_code(&compiled[u].cb);
-        free(compiled[u].fwd_calls);
-        compiled[u].fwd_calls = NULL;
-        compiled[u].fwd_calls_len = 0;
+        cb_free_unit_code(&all_units[u].cb);
+        free(all_units[u].fwd_calls);
+        all_units[u].fwd_calls = NULL;
+        all_units[u].fwd_calls_len = 0;
     }
     free(alive);
     free(sec_map);

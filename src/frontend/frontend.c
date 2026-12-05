@@ -30,8 +30,6 @@ IrInstr *ir4_ir_pool = NULL;
 LocalVar *ir4_local_pool = NULL;
 static UnitFnRefVec all_init_fns;
 static UnitFnRefVec all_cleanup_fns;
-static CompiledUnit *compiled_units = NULL;
-static size_t compiled_cap = 0;
 
 u32 ir_unit_add_str(const char *s) {
     size_t off = ir_unit.str_pool.len;
@@ -76,96 +74,6 @@ void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
         obj_dir_buf[len] = '\0';
         obj_dir_set = 1;
     }
-}
-
-static int i4o_path_in_use(u16 uid, const char *path) {
-    size_t i;
-    for (i = 0; i < compiled_cap; i++) {
-        if (i != (size_t)uid && compiled_units[i].cb.code_path &&
-            strcmp(compiled_units[i].cb.code_path, path) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static void write_unit_i4o(u16 uid) {
-    char stem[128];
-    char i4o_path[640];
-    const char *root_path = "unit";
-    const char *base, *sep;
-    size_t slen, i;
-    unsigned suffix = (unsigned)uid;
-    I4oHeader hdr;
-    I4oSrcStat *stats = NULL;
-    size_t nstats = ir_unit.src_paths.len;
-    long code_off = -1;
-
-    if (!obj_dir_set)
-        return;
-    if (nstats > 0)
-        root_path = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[0]);
-    sep = last_path_sep(root_path);
-    base = sep ? (sep + 1) : root_path;
-    slen = strlen(base);
-    if (slen > 4 && strcmp(base + slen - 4, ".ir4") == 0)
-        slen -= 4;
-    if (slen == 0) {
-        base = "unit";
-        slen = 4;
-    }
-    if (slen >= sizeof(stem))
-        slen = sizeof(stem) - 1;
-    memcpy(stem, base, slen);
-    stem[slen] = '\0';
-
-    if (obj_dir_buf[0] != '\0')
-        sprintf(i4o_path, "%.500s/%.120s.i4o", obj_dir_buf, stem);
-    else
-        sprintf(i4o_path, "%.120s.i4o", stem);
-
-    while (i4o_path_in_use(uid, i4o_path)) {
-        if (obj_dir_buf[0] != '\0')
-            sprintf(i4o_path, "%.500s/%.110s_%u.i4o", obj_dir_buf, stem, suffix);
-        else
-            sprintf(i4o_path, "%.110s_%u.i4o", stem, suffix);
-        suffix++;
-    }
-
-    if (nstats > 0) {
-        stats = (I4oSrcStat *)calloc(nstats, sizeof(I4oSrcStat));
-        if (!stats)
-            return;
-        for (i = 0; i < nstats; i++) {
-            const char *sp = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[i]);
-            stats[i].path = sp;
-            if (i4o_stat_file(sp, &stats[i].file_size, &stats[i].mtime_lo, &stats[i].mtime_hi) != 0) {
-                stats[i].file_size = 0;
-                stats[i].mtime_lo = 0;
-                stats[i].mtime_hi = 0;
-            }
-        }
-    }
-
-    hdr.version = I4O_VERSION;
-    hdr.flags = 0;
-    hdr.base_addr = (u32)obj_base_addr;
-    hdr.code_len = (u32)compiled_units[uid].cb.code_len;
-    hdr.target_name = be ? be->name : "";
-    hdr.platform_name = platform_name ? platform_name : "";
-
-    if (i4o_write(i4o_path, &hdr, &ir_unit, &compiled_units[uid], stats, nstats, &code_off) ==
-        I4O_OK) {
-        size_t plen = strlen(i4o_path) + 1;
-        compiled_units[uid].cb.code_path = (char *)malloc(plen);
-        if (compiled_units[uid].cb.code_path) {
-            memcpy(compiled_units[uid].cb.code_path, i4o_path, plen);
-            compiled_units[uid].cb.code_file_off = code_off;
-            free(compiled_units[uid].cb.code);
-            compiled_units[uid].cb.code = NULL;
-        }
-    }
-    free(stats);
 }
 
 void ir4_set_opt_level(int level) { ir4_opt_mask = level ? IR4_OPT_ALL : 0; }
@@ -2936,13 +2844,6 @@ static void add_builtin_const(const char *name, i32 val) {
 static void init_frontend(FILE *in, const char *path, const Backend *target_be,
                           const char *platform) {
     size_t i;
-    for (i = 0; i < compiled_cap; i++) {
-        cb_free_unit_code(&compiled_units[i].cb);
-        free(compiled_units[i].fwd_calls);
-    }
-    free(compiled_units);
-    compiled_units = NULL;
-    compiled_cap = 0;
     all_init_fns.len = 0;
     all_cleanup_fns.len = 0;
     lex_init(in, path);
@@ -2977,8 +2878,20 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     fn_refs.len = 0;
     buf_refs.len = 0;
     const_refs.len = 0;
+    if (units.len > 0) {
+        cb_free_unit_code(&units.data[0].cb);
+        free(units.data[0].fwd_calls);
+        units.data[0].fwd_calls = NULL;
+        units.data[0].fwd_calls_len = 0;
+    } else {
+        cb_free_unit_code(&ir_unit.cb);
+        free(ir_unit.fwd_calls);
+    }
+    memset(&ir_unit.cb, 0, sizeof(ir_unit.cb));
+    ir_unit.fwd_calls = NULL;
+    ir_unit.fwd_calls_len = 0;
     for (i = 1; i < units.len; i++) {
-        i4o_free_unit(&units.data[i], NULL);
+        i4o_free_unit(&units.data[i]);
     }
     units.len = 0;
     active_unit_id = 0;
@@ -3267,28 +3180,108 @@ static void purge_pass1_tables(void) {
     lex_cleanup();
 }
 
+static int i4o_path_in_use(u16 uid, const char *path) {
+    size_t i;
+    for (i = 0; i < units.len; i++) {
+        if (i != (size_t)uid && units.data[i].cb.code_path &&
+            strcmp(units.data[i].cb.code_path, path) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void write_unit_i4o(u16 uid) {
+    char stem[128];
+    char i4o_path[640];
+    const char *root_path = "unit";
+    const char *base, *sep;
+    size_t slen, i;
+    unsigned suffix = (unsigned)uid;
+    I4oHeader hdr;
+    I4oSrcStat *stats = NULL;
+    size_t nstats = ir_unit.src_paths.len;
+    long code_off = -1;
+
+    if (!obj_dir_set)
+        return;
+    if (nstats > 0)
+        root_path = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[0]);
+    sep = last_path_sep(root_path);
+    base = sep ? (sep + 1) : root_path;
+    slen = strlen(base);
+    if (slen > 4 && strcmp(base + slen - 4, ".ir4") == 0)
+        slen -= 4;
+    if (slen == 0) {
+        base = "unit";
+        slen = 4;
+    }
+    if (slen >= sizeof(stem))
+        slen = sizeof(stem) - 1;
+    memcpy(stem, base, slen);
+    stem[slen] = '\0';
+
+    if (obj_dir_buf[0] != '\0')
+        sprintf(i4o_path, "%.500s/%.120s.i4o", obj_dir_buf, stem);
+    else
+        sprintf(i4o_path, "%.120s.i4o", stem);
+
+    while (i4o_path_in_use(uid, i4o_path)) {
+        if (obj_dir_buf[0] != '\0')
+            sprintf(i4o_path, "%.500s/%.110s_%u.i4o", obj_dir_buf, stem, suffix);
+        else
+            sprintf(i4o_path, "%.110s_%u.i4o", stem, suffix);
+        suffix++;
+    }
+
+    if (nstats > 0) {
+        stats = (I4oSrcStat *)calloc(nstats, sizeof(I4oSrcStat));
+        if (!stats)
+            return;
+        for (i = 0; i < nstats; i++) {
+            const char *sp = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[i]);
+            stats[i].path = sp;
+            if (i4o_stat_file(sp, &stats[i].file_size, &stats[i].mtime_lo, &stats[i].mtime_hi) != 0) {
+                stats[i].file_size = 0;
+                stats[i].mtime_lo = 0;
+                stats[i].mtime_hi = 0;
+            }
+        }
+    }
+
+    hdr.version = I4O_VERSION;
+    hdr.flags = 0;
+    hdr.base_addr = (u32)obj_base_addr;
+    hdr.code_len = (u32)ir_unit.cb.code_len;
+    hdr.target_name = be ? be->name : "";
+    hdr.platform_name = platform_name ? platform_name : "";
+
+    if (i4o_write(i4o_path, &hdr, &ir_unit, stats, nstats, &code_off) == I4O_OK) {
+        size_t plen = strlen(i4o_path) + 1;
+        ir_unit.cb.code_path = (char *)malloc(plen);
+        if (ir_unit.cb.code_path) {
+            memcpy(ir_unit.cb.code_path, i4o_path, plen);
+            ir_unit.cb.code_file_off = code_off;
+            free(ir_unit.cb.code);
+            ir_unit.cb.code = NULL;
+        }
+    }
+    free(stats);
+}
+
 void frontend_finish_unit(u16 uid) {
     u16 saved_uid = active_unit_id;
     IrUnit *u;
     ensure_units_vec();
     if (units.len == 1 && active_unit_id == 0)
         saved_uid = 0;
-    if ((size_t)uid >= compiled_cap) {
-        size_t new_cap = (size_t)uid + 8;
-        compiled_units = (CompiledUnit *)realloc(compiled_units, new_cap * sizeof(CompiledUnit));
-        if (!compiled_units)
-            ir4_die("out of memory in compiled_units");
-        memset(compiled_units + compiled_cap, 0,
-               (new_cap - compiled_cap) * sizeof(CompiledUnit));
-        compiled_cap = new_cap;
-    }
     units.data[saved_uid] = ir_unit;
     ir_unit = units.data[uid];
     active_unit_id = uid;
     cb_set_cur_unit(uid);
     refresh_ir4_pools();
 
-    emit_unit(uid, compiled_units, units.data, units.len);
+    emit_unit(uid, units.data, units.len);
     write_unit_i4o(uid);
 
     u = &ir_unit;
@@ -3395,5 +3388,8 @@ void ir4_compile_stream(FILE *in, const char *path, const Backend *target_be,
     }
     frontend_finish_unit(0);
     intern_drop_table();
-    link_program(units.data, compiled_units, units.len, main_idx);
+    link_program(units.data, units.len, main_idx);
+    memset(&ir_unit.cb, 0, sizeof(ir_unit.cb));
+    ir_unit.fwd_calls = NULL;
+    ir_unit.fwd_calls_len = 0;
 }

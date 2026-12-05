@@ -19,7 +19,7 @@ void ir4_die(const char *msg) { fail(msg); }
         }                                                                                          \
     } while (0)
 
-static void fill_sample_unit(IrUnit *ir, CompiledUnit *cu) {
+static void fill_sample_unit(IrUnit *ir) {
     static const char strs[] = "main\0helper\0buf0\0PI\0puts\0";
     static const u8 types[] = {TY_NONE, TY_W, TY_A, TY_F};
     static const u32 exts[] = {0, 12};
@@ -28,7 +28,6 @@ static void fill_sample_unit(IrUnit *ir, CompiledUnit *cu) {
     static const char ext_names[] = "puts\0printf\0";
 
     memset(ir, 0, sizeof(*ir));
-    memset(cu, 0, sizeof(*cu));
 
     ir->str_pool.data = (u8 *)malloc(sizeof(strs));
     memcpy(ir->str_pool.data, strs, sizeof(strs));
@@ -94,103 +93,96 @@ static void fill_sample_unit(IrUnit *ir, CompiledUnit *cu) {
     ir->src_paths.data[0] = 20;
     ir->src_paths.len = ir->src_paths.cap = 1;
 
-    cu->fwd_calls = (UnitFwdCall *)calloc(1, sizeof(UnitFwdCall));
-    cu->fwd_calls_len = 1;
-    cu->fwd_calls[0].target_unit = 2;
-    cu->fwd_calls[0].target_fn = 5;
-    cu->fwd_calls[0].sec_id = 0;
-    cu->fwd_calls[0].call_pc = 3;
-    cu->fwd_calls[0].call_addr = 0x1003;
-    cu->fwd_calls[0].is_fn_ptr = 1;
+    ir->fwd_calls = (UnitFwdCall *)calloc(1, sizeof(UnitFwdCall));
+    ir->fwd_calls_len = 1;
+    ir->fwd_calls[0].target_unit = 2;
+    ir->fwd_calls[0].target_fn = 5;
+    ir->fwd_calls[0].sec_id = 0;
+    ir->fwd_calls[0].call_pc = 3;
+    ir->fwd_calls[0].call_addr = 0x1003;
+    ir->fwd_calls[0].is_fn_ptr = 1;
 
-    cu->cb.code = (u8 *)malloc(sizeof(code_bytes));
-    memcpy(cu->cb.code, code_bytes, sizeof(code_bytes));
-    cu->cb.code_len = sizeof(code_bytes);
+    ir->cb.code = (u8 *)malloc(sizeof(code_bytes));
+    memcpy(ir->cb.code, code_bytes, sizeof(code_bytes));
+    ir->cb.code_len = sizeof(code_bytes);
 
-    cu->cb.secs = (CbCodeSec *)calloc(1, sizeof(CbCodeSec));
-    cu->cb.secs_len = 1;
-    cu->cb.secs[0].start_pc = 0;
-    cu->cb.secs[0].start_addr = 0x1000;
-    cu->cb.secs[0].len = sizeof(code_bytes);
+    ir->cb.secs = (CbCodeSec *)calloc(1, sizeof(CbCodeSec));
+    ir->cb.secs_len = 1;
+    ir->cb.secs[0].start_pc = 0;
+    ir->cb.secs[0].start_addr = 0x1000;
+    ir->cb.secs[0].len = sizeof(code_bytes);
 
-    cu->cb.relocs = (CbDataReloc *)calloc(2, sizeof(CbDataReloc));
-    cu->cb.relocs_len = 2;
-    cu->cb.relocs[0].split = 1;
-    cu->cb.relocs[0].width = 3;
-    cu->cb.relocs[0].rel_kind = CB_DREL_ABS;
-    cu->cb.relocs[0].target_region = CB_DATA_BSS;
-    cu->cb.relocs[0].target_unit = 1;
-    cu->cb.relocs[0].sec_id = 0;
-    cu->cb.relocs[0].off1 = 2;
-    cu->cb.relocs[0].off2 = 4;
-    cu->cb.relocs[0].data_offset = 64;
-    cu->cb.relocs[1].split = 0;
-    cu->cb.relocs[1].width = 4;
-    cu->cb.relocs[1].rel_kind = CB_DREL_ABS;
-    cu->cb.relocs[1].target_region = CB_DATA_BSS;
-    cu->cb.relocs[1].target_unit = 0;
-    cu->cb.relocs[1].sec_id = 0;
-    cu->cb.relocs[1].off1 = 5;
-    cu->cb.relocs[1].data_offset = CB_HEAP_START_OFF;
+    ir->cb.relocs = (CbReloc *)calloc(6, sizeof(CbReloc));
+    ir->cb.relocs_len = 6;
+    ir->cb.relocs[0].kind = CB_REL_DATA;
+    ir->cb.relocs[0].split = 1;
+    ir->cb.relocs[0].width = 3;
+    ir->cb.relocs[0].sub_kind = CB_DREL_ABS;
+    ir->cb.relocs[0].target_region = CB_DATA_BSS;
+    ir->cb.relocs[0].target_unit = 1;
+    ir->cb.relocs[0].sec_id = 0;
+    ir->cb.relocs[0].off1 = 2;
+    ir->cb.relocs[0].off2 = 4;
+    ir->cb.relocs[0].target_val = 64;
+    ir->cb.relocs[1].kind = CB_REL_DATA;
+    ir->cb.relocs[1].split = 0;
+    ir->cb.relocs[1].width = 4;
+    ir->cb.relocs[1].sub_kind = CB_DREL_ABS;
+    ir->cb.relocs[1].target_region = CB_DATA_BSS;
+    ir->cb.relocs[1].target_unit = 0;
+    ir->cb.relocs[1].sec_id = 0;
+    ir->cb.relocs[1].off1 = 5;
+    ir->cb.relocs[1].target_val = CB_HEAP_START_OFF;
+    ir->cb.relocs[2].kind = CB_REL_EXTERN;
+    ir->cb.relocs[2].sec_id = 0;
+    ir->cb.relocs[2].off1 = 4;
+    ir->cb.relocs[2].target_val = 5;
+    ir->cb.relocs[3].kind = CB_REL_CODE;
+    ir->cb.relocs[3].sec_id = 0;
+    ir->cb.relocs[3].off1 = 1;
+    ir->cb.relocs[3].sub_kind = 2;
+    ir->cb.relocs[4].kind = CB_REL_SEC;
+    ir->cb.relocs[4].sec_id = 0;
+    ir->cb.relocs[4].width = 4;
+    ir->cb.relocs[4].split = 1;
+    ir->cb.relocs[4].off1 = 1;
+    ir->cb.relocs[4].off2 = 3;
+    ir->cb.relocs[4].target_val = 5;
+    ir->cb.relocs[5].kind = CB_REL_HELPER;
+    ir->cb.relocs[5].sec_id = 0;
+    ir->cb.relocs[5].off1 = 2;
+    ir->cb.relocs[5].off2 = 0x1002;
+    ir->cb.relocs[5].target_unit = 9;
+    ir->cb.relocs[5].arg = 4;
 
-    cu->cb.data_init_relocs = (CbDataInitReloc *)calloc(2, sizeof(CbDataInitReloc));
-    cu->cb.data_init_relocs_len = 2;
-    cu->cb.data_init_relocs[0].patch_data_off = 0;
-    cu->cb.data_init_relocs[0].target_val = 4;
-    cu->cb.data_init_relocs[0].target_unit = 0;
-    cu->cb.data_init_relocs[0].target_region = CB_DATA_INIT;
-    cu->cb.data_init_relocs[0].addr_bytes = 4;
-    cu->cb.data_init_relocs[0].is_code = 1;
-    cu->cb.data_init_relocs[1].patch_data_off = 2;
-    cu->cb.data_init_relocs[1].target_val = CB_HEAP_START_OFF;
-    cu->cb.data_init_relocs[1].target_unit = 0;
-    cu->cb.data_init_relocs[1].target_region = CB_DATA_BSS;
-    cu->cb.data_init_relocs[1].addr_bytes = 4;
-    cu->cb.data_init_relocs[1].is_code = 0;
+    ir->cb.data_init_relocs = (CbDataInitReloc *)calloc(2, sizeof(CbDataInitReloc));
+    ir->cb.data_init_relocs_len = 2;
+    ir->cb.data_init_relocs[0].patch_data_off = 0;
+    ir->cb.data_init_relocs[0].target_val = 4;
+    ir->cb.data_init_relocs[0].target_unit = 0;
+    ir->cb.data_init_relocs[0].target_region = CB_DATA_INIT;
+    ir->cb.data_init_relocs[0].addr_bytes = 4;
+    ir->cb.data_init_relocs[0].is_code = 1;
+    ir->cb.data_init_relocs[1].patch_data_off = 2;
+    ir->cb.data_init_relocs[1].target_val = CB_HEAP_START_OFF;
+    ir->cb.data_init_relocs[1].target_unit = 0;
+    ir->cb.data_init_relocs[1].target_region = CB_DATA_BSS;
+    ir->cb.data_init_relocs[1].addr_bytes = 4;
+    ir->cb.data_init_relocs[1].is_code = 0;
 
-    cu->cb.ext_relocs = (CbExternReloc *)calloc(1, sizeof(CbExternReloc));
-    cu->cb.ext_relocs_len = 1;
-    cu->cb.ext_relocs[0].sec_id = 0;
-    cu->cb.ext_relocs[0].patch_offset = 4;
-    cu->cb.ext_relocs[0].name_off = 5;
+    ir->cb.ext_names = (char *)malloc(sizeof(ext_names));
+    memcpy(ir->cb.ext_names, ext_names, sizeof(ext_names));
+    ir->cb.ext_names_len = sizeof(ext_names);
 
-    cu->cb.ext_names = (char *)malloc(sizeof(ext_names));
-    memcpy(cu->cb.ext_names, ext_names, sizeof(ext_names));
-    cu->cb.ext_names_len = sizeof(ext_names);
-
-    cu->cb.code_relocs = (CbCodeReloc *)calloc(1, sizeof(CbCodeReloc));
-    cu->cb.code_relocs_len = 1;
-    cu->cb.code_relocs[0].sec_id = 0;
-    cu->cb.code_relocs[0].patch_offset = 1;
-    cu->cb.code_relocs[0].target_hunk = 2;
-
-    cu->cb.sec_relocs = (CbSecCodeReloc *)calloc(1, sizeof(CbSecCodeReloc));
-    cu->cb.sec_relocs_len = 1;
-    cu->cb.sec_relocs[0].sec_id = 0;
-    cu->cb.sec_relocs[0].width = 4;
-    cu->cb.sec_relocs[0].split = 1;
-    cu->cb.sec_relocs[0].off1 = 1;
-    cu->cb.sec_relocs[0].off2 = 3;
-    cu->cb.sec_relocs[0].target_sec_off = 5;
-
-    cu->cb.helper_relocs = (CbHelperReloc *)calloc(1, sizeof(CbHelperReloc));
-    cu->cb.helper_relocs_len = 1;
-    cu->cb.helper_relocs[0].sec_id = 0;
-    cu->cb.helper_relocs[0].call_pc = 2;
-    cu->cb.helper_relocs[0].call_addr = 0x1002;
-    cu->cb.helper_relocs[0].helper_id = 9;
-    cu->cb.helper_relocs[0].entry_off = 4;
-
-    cu->cb.init_data = (u8 *)malloc(sizeof(init_bytes));
-    memcpy(cu->cb.init_data, init_bytes, sizeof(init_bytes));
-    cu->cb.init_data_len = sizeof(init_bytes);
-    cu->cb.bss_len = 128;
-    cu->cb.init_align = 4;
-    cu->cb.bss_align = 8;
+    ir->cb.init_data = (u8 *)malloc(sizeof(init_bytes));
+    memcpy(ir->cb.init_data, init_bytes, sizeof(init_bytes));
+    ir->cb.init_data_len = sizeof(init_bytes);
+    ir->cb.bss_len = 128;
+    ir->cb.init_align = 4;
+    ir->cb.bss_align = 8;
 }
 
-static void assert_units_equal(const IrUnit *a_ir, const CompiledUnit *a_cu,
-                               const IrUnit *b_ir, const CompiledUnit *b_cu, int check_code) {
+static void assert_units_equal(const IrUnit *a_ir, const IrUnit *b_ir, int check_code) {
     CHECK(a_ir->fn_sigs.len == b_ir->fn_sigs.len);
     CHECK(memcmp(a_ir->fn_sigs.data, b_ir->fn_sigs.data, a_ir->fn_sigs.len * sizeof(FnSig)) == 0);
     CHECK(a_ir->cleanup_dispatch_idx == b_ir->cleanup_dispatch_idx);
@@ -209,55 +201,38 @@ static void assert_units_equal(const IrUnit *a_ir, const CompiledUnit *a_cu,
     CHECK(a_ir->src_paths.len == b_ir->src_paths.len);
     CHECK(memcmp(a_ir->src_paths.data, b_ir->src_paths.data, a_ir->src_paths.len * sizeof(u32)) == 0);
 
-    CHECK(a_cu->fwd_calls_len == b_cu->fwd_calls_len);
-    if (a_cu->fwd_calls_len > 0)
-        CHECK(memcmp(a_cu->fwd_calls, b_cu->fwd_calls, a_cu->fwd_calls_len * sizeof(UnitFwdCall)) == 0);
+    CHECK(a_ir->fwd_calls_len == b_ir->fwd_calls_len);
+    if (a_ir->fwd_calls_len > 0)
+        CHECK(memcmp(a_ir->fwd_calls, b_ir->fwd_calls, a_ir->fwd_calls_len * sizeof(UnitFwdCall)) == 0);
 
-    CHECK(a_cu->cb.code_len == b_cu->cb.code_len);
-    if (check_code && a_cu->cb.code_len > 0)
-        CHECK(memcmp(a_cu->cb.code, b_cu->cb.code, a_cu->cb.code_len) == 0);
-    CHECK(a_cu->cb.secs_len == b_cu->cb.secs_len);
-    if (a_cu->cb.secs_len > 0)
-        CHECK(memcmp(a_cu->cb.secs, b_cu->cb.secs, a_cu->cb.secs_len * sizeof(CbCodeSec)) == 0);
-    CHECK(a_cu->cb.relocs_len == b_cu->cb.relocs_len);
-    if (a_cu->cb.relocs_len > 0)
-        CHECK(memcmp(a_cu->cb.relocs, b_cu->cb.relocs, a_cu->cb.relocs_len * sizeof(CbDataReloc)) == 0);
-    CHECK(a_cu->cb.data_init_relocs_len == b_cu->cb.data_init_relocs_len);
-    if (a_cu->cb.data_init_relocs_len > 0)
-        CHECK(memcmp(a_cu->cb.data_init_relocs, b_cu->cb.data_init_relocs,
-                     a_cu->cb.data_init_relocs_len * sizeof(CbDataInitReloc)) == 0);
-    CHECK(a_cu->cb.ext_relocs_len == b_cu->cb.ext_relocs_len);
-    if (a_cu->cb.ext_relocs_len > 0)
-        CHECK(memcmp(a_cu->cb.ext_relocs, b_cu->cb.ext_relocs,
-                     a_cu->cb.ext_relocs_len * sizeof(CbExternReloc)) == 0);
-    CHECK(a_cu->cb.ext_names_len == b_cu->cb.ext_names_len);
-    if (a_cu->cb.ext_names_len > 0)
-        CHECK(memcmp(a_cu->cb.ext_names, b_cu->cb.ext_names, a_cu->cb.ext_names_len) == 0);
-    CHECK(a_cu->cb.code_relocs_len == b_cu->cb.code_relocs_len);
-    if (a_cu->cb.code_relocs_len > 0)
-        CHECK(memcmp(a_cu->cb.code_relocs, b_cu->cb.code_relocs,
-                     a_cu->cb.code_relocs_len * sizeof(CbCodeReloc)) == 0);
-    CHECK(a_cu->cb.sec_relocs_len == b_cu->cb.sec_relocs_len);
-    if (a_cu->cb.sec_relocs_len > 0)
-        CHECK(memcmp(a_cu->cb.sec_relocs, b_cu->cb.sec_relocs,
-                     a_cu->cb.sec_relocs_len * sizeof(CbSecCodeReloc)) == 0);
-    CHECK(a_cu->cb.helper_relocs_len == b_cu->cb.helper_relocs_len);
-    if (a_cu->cb.helper_relocs_len > 0)
-        CHECK(memcmp(a_cu->cb.helper_relocs, b_cu->cb.helper_relocs,
-                     a_cu->cb.helper_relocs_len * sizeof(CbHelperReloc)) == 0);
-    CHECK(a_cu->cb.init_data_len == b_cu->cb.init_data_len);
-    if (a_cu->cb.init_data_len > 0)
-        CHECK(memcmp(a_cu->cb.init_data, b_cu->cb.init_data, a_cu->cb.init_data_len) == 0);
-    CHECK(a_cu->cb.bss_len == b_cu->cb.bss_len);
-    CHECK(a_cu->cb.init_align == b_cu->cb.init_align);
-    CHECK(a_cu->cb.bss_align == b_cu->cb.bss_align);
+    CHECK(a_ir->cb.code_len == b_ir->cb.code_len);
+    if (check_code && a_ir->cb.code_len > 0)
+        CHECK(memcmp(a_ir->cb.code, b_ir->cb.code, a_ir->cb.code_len) == 0);
+    CHECK(a_ir->cb.secs_len == b_ir->cb.secs_len);
+    if (a_ir->cb.secs_len > 0)
+        CHECK(memcmp(a_ir->cb.secs, b_ir->cb.secs, a_ir->cb.secs_len * sizeof(CbCodeSec)) == 0);
+    CHECK(a_ir->cb.relocs_len == b_ir->cb.relocs_len);
+    if (a_ir->cb.relocs_len > 0)
+        CHECK(memcmp(a_ir->cb.relocs, b_ir->cb.relocs, a_ir->cb.relocs_len * sizeof(CbReloc)) == 0);
+    CHECK(a_ir->cb.data_init_relocs_len == b_ir->cb.data_init_relocs_len);
+    if (a_ir->cb.data_init_relocs_len > 0)
+        CHECK(memcmp(a_ir->cb.data_init_relocs, b_ir->cb.data_init_relocs,
+                     a_ir->cb.data_init_relocs_len * sizeof(CbDataInitReloc)) == 0);
+    CHECK(a_ir->cb.ext_names_len == b_ir->cb.ext_names_len);
+    if (a_ir->cb.ext_names_len > 0)
+        CHECK(memcmp(a_ir->cb.ext_names, b_ir->cb.ext_names, a_ir->cb.ext_names_len) == 0);
+    CHECK(a_ir->cb.init_data_len == b_ir->cb.init_data_len);
+    if (a_ir->cb.init_data_len > 0)
+        CHECK(memcmp(a_ir->cb.init_data, b_ir->cb.init_data, a_ir->cb.init_data_len) == 0);
+    CHECK(a_ir->cb.bss_len == b_ir->cb.bss_len);
+    CHECK(a_ir->cb.init_align == b_ir->cb.init_align);
+    CHECK(a_ir->cb.bss_align == b_ir->cb.bss_align);
 }
 
 int main(void) {
     const char *obj_path = "build/test_unit.i4o";
     const char *src_path = "build/test_i4o_src.ir4";
     IrUnit ir_w, ir_r;
-    CompiledUnit cu_w, cu_r;
     I4oHeader hdr, bad_hdr;
     I4oSrcStat st;
     FILE *fp;
@@ -275,58 +250,58 @@ int main(void) {
     CHECK(i4o_stat_file(src_path, &st.file_size, &st.mtime_lo, &st.mtime_hi) == 0);
     CHECK(st.file_size == 11);
 
-    fill_sample_unit(&ir_w, &cu_w);
+    fill_sample_unit(&ir_w);
     hdr.version = I4O_VERSION;
     hdr.flags = 0;
     hdr.base_addr = 0x0801;
-    hdr.code_len = (u32)cu_w.cb.code_len;
+    hdr.code_len = (u32)ir_w.cb.code_len;
     hdr.target_name = "6502";
     hdr.platform_name = "c64";
 
     /* 1. Write and read back with load_code = 1 */
     {
         long write_code_off = -1;
-        CHECK(i4o_write(obj_path, &hdr, &ir_w, &cu_w, &st, 1, &write_code_off) == I4O_OK);
-        CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, &cu_r, &code_off) == I4O_OK);
+        CHECK(i4o_write(obj_path, &hdr, &ir_w, &st, 1, &write_code_off) == I4O_OK);
+        CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, &code_off) == I4O_OK);
         CHECK(code_off > 0 && code_off == write_code_off);
     }
-    assert_units_equal(&ir_w, &cu_w, &ir_r, &cu_r, 1);
-    i4o_free_unit(&ir_r, &cu_r);
+    assert_units_equal(&ir_w, &ir_r, 1);
+    i4o_free_unit(&ir_r);
 
     /* 2. Read back with load_code = 0 and verify disk code offset */
     code_off = -1;
-    CHECK(i4o_read(obj_path, &hdr, 1, 0, &ir_r, &cu_r, &code_off) == I4O_OK);
-    CHECK(cu_r.cb.code == NULL);
+    CHECK(i4o_read(obj_path, &hdr, 1, 0, &ir_r, &code_off) == I4O_OK);
+    CHECK(ir_r.cb.code == NULL);
     CHECK(code_off > 0);
-    assert_units_equal(&ir_w, &cu_w, &ir_r, &cu_r, 0);
+    assert_units_equal(&ir_w, &ir_r, 0);
     fp = fopen(obj_path, "rb");
     CHECK(fp != NULL);
     CHECK(fseek(fp, code_off, SEEK_SET) == 0);
-    CHECK(fread(disk_code, 1, cu_w.cb.code_len, fp) == cu_w.cb.code_len);
+    CHECK(fread(disk_code, 1, ir_w.cb.code_len, fp) == ir_w.cb.code_len);
     fclose(fp);
-    CHECK(memcmp(disk_code, cu_w.cb.code, cu_w.cb.code_len) == 0);
-    i4o_free_unit(&ir_r, &cu_r);
+    CHECK(memcmp(disk_code, ir_w.cb.code, ir_w.cb.code_len) == 0);
+    i4o_free_unit(&ir_r);
 
     /* 3. Target / platform / base_addr mismatch */
     bad_hdr = hdr;
     bad_hdr.target_name = "z80";
-    CHECK(i4o_read(obj_path, &bad_hdr, 0, 1, &ir_r, &cu_r, NULL) == I4O_ERR_TARGET);
+    CHECK(i4o_read(obj_path, &bad_hdr, 0, 1, &ir_r, NULL) == I4O_ERR_TARGET);
     bad_hdr = hdr;
     bad_hdr.platform_name = "sim65";
-    CHECK(i4o_read(obj_path, &bad_hdr, 0, 1, &ir_r, &cu_r, NULL) == I4O_ERR_TARGET);
+    CHECK(i4o_read(obj_path, &bad_hdr, 0, 1, &ir_r, NULL) == I4O_ERR_TARGET);
     bad_hdr = hdr;
     bad_hdr.base_addr = 0x0100;
-    CHECK(i4o_read(obj_path, &bad_hdr, 0, 1, &ir_r, &cu_r, NULL) == I4O_ERR_TARGET);
+    CHECK(i4o_read(obj_path, &bad_hdr, 0, 1, &ir_r, NULL) == I4O_ERR_TARGET);
 
     /* 4. Stale detection when source changes size */
     fp = fopen(src_path, "wb");
     CHECK(fp != NULL);
     fwrite(": main 1 ;\n ", 1, 12, fp);
     fclose(fp);
-    CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, &cu_r, NULL) == I4O_ERR_STALE);
+    CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, NULL) == I4O_ERR_STALE);
     /* With check_fresh = 0 (explicit mode), still loads */
-    CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, &cu_r, NULL) == I4O_OK);
-    i4o_free_unit(&ir_r, &cu_r);
+    CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, NULL) == I4O_OK);
+    i4o_free_unit(&ir_r);
 
     /* 5. Version mismatch and truncation checks */
     {
@@ -344,7 +319,7 @@ int main(void) {
         CHECK(fp != NULL);
         fwrite(buf, 1, n, fp);
         fclose(fp);
-        CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, &cu_r, NULL) == I4O_ERR_VERSION);
+        CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, NULL) == I4O_ERR_VERSION);
 
         /* Restore version, truncate file */
         buf[4] = 1;
@@ -352,20 +327,19 @@ int main(void) {
         CHECK(fp != NULL);
         fwrite(buf, 1, n - 10, fp);
         fclose(fp);
-        CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, &cu_r, NULL) == I4O_ERR_FORMAT);
+        CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, NULL) == I4O_ERR_FORMAT);
     }
 
     /* 6. Empty unit round-trip */
-    i4o_free_unit(&ir_w, &cu_w);
+    i4o_free_unit(&ir_w);
     memset(&ir_w, 0, sizeof(ir_w));
-    memset(&cu_w, 0, sizeof(cu_w));
     hdr.code_len = 0;
-    CHECK(i4o_write(obj_path, &hdr, &ir_w, &cu_w, NULL, 0, NULL) == I4O_OK);
-    CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, &cu_r, &code_off) == I4O_OK);
-    assert_units_equal(&ir_w, &cu_w, &ir_r, &cu_r, 1);
+    CHECK(i4o_write(obj_path, &hdr, &ir_w, NULL, 0, NULL) == I4O_OK);
+    CHECK(i4o_read(obj_path, &hdr, 0, 1, &ir_r, &code_off) == I4O_OK);
+    assert_units_equal(&ir_w, &ir_r, 1);
     /* Empty src_stats must fail check_fresh = 1 */
-    i4o_free_unit(&ir_r, &cu_r);
-    CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, &cu_r, NULL) == I4O_ERR_STALE);
+    i4o_free_unit(&ir_r);
+    CHECK(i4o_read(obj_path, &hdr, 1, 1, &ir_r, NULL) == I4O_ERR_STALE);
 
     remove(obj_path);
     remove(src_path);

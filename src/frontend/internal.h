@@ -121,6 +121,15 @@ typedef struct {
 VEC_OF(ConstVec, ConstSym);
 
 typedef struct {
+    u16 target_unit;
+    u32 target_fn;
+    u32 sec_id;
+    size_t call_pc;
+    size_t call_addr;
+    u8 is_fn_ptr;
+} UnitFwdCall;
+
+typedef struct {
     FnSigVec fn_sigs;
     FnIRVec fn_irs;
     SizeVec jtab_targets;
@@ -136,6 +145,9 @@ typedef struct {
     U32Vec ext_pool;
     U16Vec deps;
     U32Vec src_paths;
+    CbUnitCode cb;
+    UnitFwdCall *fwd_calls;
+    size_t fwd_calls_len;
 } IrUnit;
 
 extern IrInstr *ir4_ir_pool;
@@ -208,23 +220,8 @@ typedef struct {
 
 VEC_OF(UnitFnRefVec, UnitFnRef);
 
-typedef struct {
-    u16 target_unit;
-    u32 target_fn;
-    u32 sec_id;
-    size_t call_pc;
-    size_t call_addr;
-    u8 is_fn_ptr;
-} UnitFwdCall;
-
-typedef struct {
-    CbUnitCode cb;
-    UnitFwdCall *fwd_calls;
-    size_t fwd_calls_len;
-} CompiledUnit;
-
 void ir_emit_reset(void);
-void emit_unit(u16 uid, CompiledUnit *compiled, const IrUnit *all_units, size_t num_units);
-void link_program(const IrUnit *all_units, CompiledUnit *compiled, size_t num_units, int main_idx);
+void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units);
+void link_program(IrUnit *all_units, size_t num_units, int main_idx);
 
 #endif /* FRONTEND_INT_H */

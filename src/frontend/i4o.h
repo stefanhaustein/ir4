@@ -35,21 +35,20 @@ typedef struct {
 /* Query file size and mtime (0/0 when unavailable on the host). Returns 0 on success, -1 on error. */
 int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime_hi_out);
 
-/* Write IrUnit (interface/link metadata) and CompiledUnit (with raw code at end) to path.
+/* Write IrUnit (interface/link metadata + compiled code/relocs, with raw code at end) to path.
  * If code_file_off_out != NULL, stores the file offset where the raw code blob starts. */
 I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
-                    const CompiledUnit *cu, const I4oSrcStat *src_stats, size_t src_stats_len,
-                    long *code_file_off_out);
+                    const I4oSrcStat *src_stats, size_t src_stats_len, long *code_file_off_out);
 
-/* Read a .i4o file into ir and cu (both zero-initialized by i4o_read).
+/* Read a .i4o file into ir (zero-initialized by i4o_read).
  * - If expected != NULL, verifies target_name, platform_name, and base_addr.
  * - If check_fresh != 0, verifies every recorded source file's (size, mtime) with stat().
- * - If load_code != 0, loads cu->cb.code into memory; otherwise leaves cu->cb.code == NULL
+ * - If load_code != 0, loads ir->cb.code into memory; otherwise leaves ir->cb.code == NULL
  *   and sets *code_file_off_out (when non-NULL) to the file offset of the raw code blob. */
 I4oStatus i4o_read(const char *path, const I4oHeader *expected, int check_fresh, int load_code,
-                   IrUnit *ir, CompiledUnit *cu, long *code_file_off_out);
+                   IrUnit *ir, long *code_file_off_out);
 
-/* Free all allocations inside an IrUnit and CompiledUnit populated by i4o_read. */
-void i4o_free_unit(IrUnit *ir, CompiledUnit *cu);
+/* Free all allocations inside an IrUnit populated by i4o_read. */
+void i4o_free_unit(IrUnit *ir);
 
 #endif /* I4O_H */

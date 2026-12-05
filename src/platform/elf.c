@@ -248,8 +248,8 @@ static int obj_write(FILE *fp, size_t base) {
     u32 data_pad = (4U - (data_sz & 3U)) & 3U;
     u32 rela_sz, sym_sz, shstr_sz, str_pad;
     u32 off_text, off_data, off_rela, off_sym, off_str, off_shstr, off_shdr;
-    size_t reloc_cnt = cb_extern_reloc_count();
-    size_t i;
+    size_t cur = 0;
+    const CbReloc *r;
     (void)base;
 
     strtab[0] = '\0';
@@ -272,9 +272,9 @@ static int obj_write(FILE *fp, size_t base) {
         }
     }
 
-    for (i = 0; i < reloc_cnt; i++) {
-        size_t patch_off = 0;
-        const char *name = cb_extern_reloc_name(i, &patch_off);
+    while ((r = cb_next_reloc(CB_REL_EXTERN, &cur)) != NULL) {
+        size_t patch_off = cb_sec_pc(r->sec_id) + r->off1;
+        const char *name = cb_reloc_ext_name(r);
         u32 sym_idx = 0;
         u32 j;
         for (j = 0; j < ext_cnt; j++) {
