@@ -1,5 +1,6 @@
 /* frontend.c - Parser, type-checker, constant folder, and IR builder */
 #include "internal.h"
+#include "i4o.h"
 #include "codebuf.h"
 
 typedef enum { BLOCK_IF = 1, BLOCK_BEGIN = 2 } BlockKind;
@@ -2863,23 +2864,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     buf_refs.len = 0;
     const_refs.len = 0;
     for (i = 1; i < units.len; i++) {
-        IrUnit *uu = &units.data[i];
-        free(uu->fn_sigs.data);
-        free(uu->fn_irs.data);
-        free(uu->jtab_targets.data);
-        free(uu->raw_code_buf.data);
-        free(uu->code_relocs.data);
-        free(uu->init_fns.data);
-        free(uu->cleanup_fns.data);
-        free(uu->buffers.data);
-        free(uu->consts.data);
-        free(uu->type_pool.data);
-        free(uu->ir_pool.data);
-        free(uu->local_pool.data);
-        free(uu->str_pool.data);
-        free(uu->ext_pool.data);
-        free(uu->deps.data);
-        free(uu->src_paths.data);
+        i4o_free_unit(&units.data[i], NULL);
     }
     units.len = 0;
     active_unit_id = 0;

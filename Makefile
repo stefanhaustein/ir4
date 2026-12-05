@@ -3,7 +3,7 @@ CFLAGS  = -std=c89 -Wall -Wextra -O2 -Isrc
 
 BUILD   = build
 TARGET  = $(BUILD)/ir4c
-SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/codebuf.c src/path.c src/collections.c \
+SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
           src/platform/cpm.c src/platform/zx81.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
           src/platform/jit.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/bc.c
@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -35,9 +35,10 @@ $(BUILD)/%.o: src/%.c src/ir4.h src/collections.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/ir4c.o: src/codebuf.h src/frontend.h src/path.h src/backend/bc.h
-$(BUILD)/frontend/frontend.o: src/codebuf.h src/frontend.h src/frontend/internal.h
+$(BUILD)/frontend/frontend.o: src/codebuf.h src/frontend.h src/frontend/internal.h src/frontend/i4o.h
 $(BUILD)/frontend/lexer.o: src/frontend.h src/frontend/internal.h src/path.h
 $(BUILD)/frontend/ir_emit.o: src/codebuf.h src/frontend.h src/frontend/internal.h
+$(BUILD)/frontend/i4o.o: src/codebuf.h src/frontend.h src/frontend/internal.h src/frontend/i4o.h
 $(BUILD)/codebuf.o: src/codebuf.h
 $(BUILD)/path.o: src/path.h
 $(BUILD)/backend/bc.o: src/backend/bc.h src/codebuf.h
@@ -133,6 +134,7 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	$(MAKE) test-codebuf
 	$(MAKE) test-reg-lower
 	$(MAKE) test-path
+	$(MAKE) test-i4o
 	$(MAKE) test-m68k
 	$(MAKE) test-amiga
 	$(MAKE) test-err
@@ -149,6 +151,10 @@ test-reg-lower: $(BUILD)/backend/reg_lower.o $(BUILD)/codebuf.o $(BUILD)/collect
 test-path: $(BUILD)/path.o $(BUILD)/collections.o tests/test_path.c
 	$(CC) $(CFLAGS) tests/test_path.c $(BUILD)/path.o $(BUILD)/collections.o -o $(BUILD)/test_path
 	./$(BUILD)/test_path
+
+test-i4o: $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_i4o.c
+	$(CC) $(CFLAGS) tests/test_i4o.c $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collections.o -o $(BUILD)/test_i4o
+	./$(BUILD)/test_i4o
 
 test-examples: $(TARGET)
 	@for f in examples/*.ir4; do \
