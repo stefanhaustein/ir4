@@ -16,6 +16,7 @@ void ir4_jit_set_args(const char *prog, int argc, char **argv) {
 #include <dlfcn.h>
 #include <libkern/OSCacheControl.h>
 #include <pthread.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 
 static long jit_get_argc(void) { return jit_prog_name ? (long)(1 + jit_user_argc) : 0; }
@@ -26,6 +27,18 @@ static const char *jit_get_argv(long idx) {
     if (idx > 0 && idx <= (long)jit_user_argc)
         return jit_user_argv[idx - 1];
     return NULL;
+}
+
+static long jit_winsize(long *cols, long *rows) {
+    struct winsize ws;
+    if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) {
+        if (cols)
+            *cols = (long)ws.ws_col;
+        if (rows)
+            *rows = (long)ws.ws_row;
+        return 0;
+    }
+    return -1;
 }
 
 /* Tiny ARM64 C-to-IR4th wrapper emitted at the end of code_buf:
@@ -126,6 +139,8 @@ static void arm64_run_jit(int main_idx) {
                     sym = (void *)jit_get_argc;
                 } else if (strcmp(name, "__ir4_jit_argv") == 0) {
                     sym = (void *)jit_get_argv;
+                } else if (strcmp(name, "__ir4_jit_winsize") == 0) {
+                    sym = (void *)jit_winsize;
                 } else {
                     sym = dlsym(RTLD_DEFAULT, name);
                 }

@@ -1,10 +1,143 @@
-extern putchar ( c :i -> :i )
-extern getchar ( -> :i )
+\ lib/arm64/stdio.ir4 - macOS ARM64 console I/O, raw termios, keyavail, and xkey
+
+require "memory.ir4"
+
+extern isatty ( fd :i -> :i )
+extern tcgetattr ( fd :i tp :a -> :i )
+extern tcsetattr ( fd :i act :i tp :a -> :i )
+extern poll ( fds :a nfds :i timeout :i -> :i )
+extern read ( fd :i buf :a count :i -> :i )
+extern write ( fd :i buf :a count :i -> :i )
+
+var __arm64_tty_state :i
+var __arm64_orig_tty :bytes 72
+var __arm64_raw_tty :bytes 72
+var __arm64_pfd :bytes 8
+var __arm64_rbuf :bytes 4
+var __arm64_wbuf :bytes 4
+var __arm64_q_has :i
+var __arm64_q_ch :i
+
+fn __arm64_tty_init ( )
+  __arm64_tty_state 0 <> if return then
+  0 isatty 0 = if
+    -1 -> __arm64_tty_state
+    return
+  then
+  0 __arm64_orig_tty tcgetattr 0 <> if
+    -1 -> __arm64_tty_state
+    return
+  then
+  __arm64_raw_tty __arm64_orig_tty 72 memcpy
+  \ Clear ICANON (0x100) and ECHO (0x8) in c_lflag (offset 24, 64-bit)
+  __arm64_raw_tty 24 a+ @ 0x108 -1 xor and __arm64_raw_tty 24 a+ !
+  \ VMIN = 1 (offset 48), VTIME = 0 (offset 49)
+  1 __arm64_raw_tty 48 a+ i8!
+  0 __arm64_raw_tty 49 a+ i8!
+  0 0 __arm64_raw_tty tcsetattr drop
+  1 -> __arm64_tty_state
+end
+
+fn __arm64_tty_restore ( )
+  __arm64_tty_state 1 = if
+    0 0 __arm64_orig_tty tcsetattr drop
+    0 -> __arm64_tty_state
+  then
+end
+
+cleanup
+  __arm64_tty_restore
+end
 
 fn emit ( c :i )
-  c putchar drop
+  c __arm64_wbuf i8!
+  1 __arm64_wbuf 1 write drop
+end
+
+fn __arm64_poll_in ( timeout_ms :i -> :i )
+  0 __arm64_pfd !
+  1 __arm64_pfd 4 a+ i16!
+  __arm64_pfd 1 timeout_ms poll 0 > if
+    __arm64_pfd 6 a+ u16@ 1 and 0 <> if 1 return then
+  then
+  0
+end
+
+fn __arm64_read_byte ( -> :i )
+  0 __arm64_rbuf 1 read 1 = if
+    __arm64_rbuf u8@ return
+  then
+  -1
+end
+
+fn keyavail ( -> :i )
+  __arm64_q_has 0 <> if 1 return then
+  __arm64_tty_init
+  0 __arm64_poll_in
 end
 
 fn key ( -> :i )
-  getchar
+  __arm64_q_has 0 <> if
+    0 -> __arm64_q_has
+    __arm64_q_ch return
+  then
+  __arm64_tty_init
+  __arm64_read_byte -> var b :i
+  b 0 < if 0 else b then
+end
+
+fn __arm64_decode_csi ( -> :i )
+  0 -> var param :i
+  __arm64_read_byte -> var c :i
+  begin
+    c 48 >= c 57 <= and
+    c 59 = or
+  while
+    c 48 >= c 57 <= and if
+      param 10 * c 48 - + -> param
+    else
+      0 -> param
+    then
+    __arm64_read_byte -> c
+  repeat
+  c 65 = if 0x4800 return then \ xkey_up
+  c 66 = if 0x5000 return then \ xkey_down
+  c 67 = if 0x4D00 return then \ xkey_right
+  c 68 = if 0x4B00 return then \ xkey_left
+  c 72 = if 0x4700 return then \ xkey_home
+  c 70 = if 0x4F00 return then \ xkey_end
+  c 126 = if
+    param 3 = if 0x5300 return then \ xkey_del
+    param 5 = if 0x4900 return then \ xkey_pgup
+    param 6 = if 0x5100 return then \ xkey_pgdn
+    param 1 = param 7 = or if 0x4700 return then \ xkey_home
+    param 4 = param 8 = or if 0x4F00 return then \ xkey_end
+  then
+  0
+end
+
+fn xkey ( -> :i )
+  key -> var c :i
+  c 27 = if
+    20 __arm64_poll_in 0 = if 27 return then
+    __arm64_read_byte -> var c2 :i
+    c2 0 < if 27 return then
+    c2 91 = if __arm64_decode_csi return then
+    c2 79 = if
+      __arm64_read_byte -> var c3 :i
+      c3 72 = if 0x4700 return then \ xkey_home
+      c3 70 = if 0x4F00 return then \ xkey_end
+      c3 65 = if 0x4800 return then \ xkey_up
+      c3 66 = if 0x5000 return then \ xkey_down
+      c3 67 = if 0x4D00 return then \ xkey_right
+      c3 68 = if 0x4B00 return then \ xkey_left
+      0 return
+    then
+    c2 -> __arm64_q_ch
+    1 -> __arm64_q_has
+    27 return
+  then
+  c 127 = if 8 return then  \ Backspace -> #8
+  c 10 = if 13 return then  \ LF -> CR (#13)
+  c
 end

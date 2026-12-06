@@ -1,0 +1,19 @@
+\ lib/arm64/terminal.ir4 - macOS ARM64 terminal size via ioctl(TIOCGWINSZ)
+
+extern __ir4_jit_winsize ( cols :a rows :a -> :i )
+
+var __arm64_ws :bytes 16
+
+fn termwidth ( -> :i )
+  __arm64_ws __arm64_ws 8 a+ __ir4_jit_winsize 0 = if
+    __arm64_ws @ return
+  then
+  80
+end
+
+fn termheight ( -> :i )
+  __arm64_ws __arm64_ws 8 a+ __ir4_jit_winsize 0 = if
+    __arm64_ws 8 a+ @ return
+  then
+  24
+end
