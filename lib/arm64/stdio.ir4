@@ -24,7 +24,7 @@ fn __arm64_tty_init ( )
     -1 -> __arm64_tty_state
     return
   then
-  0 __arm64_orig_tty tcgetattr 0 <> if
+  0 __arm64_orig_tty tcgetattr 32 << 32 >> 0 <> if
     -1 -> __arm64_tty_state
     return
   then
@@ -57,7 +57,7 @@ end
 fn __arm64_poll_in ( timeout_ms :i -> :i )
   0 __arm64_pfd !
   1 __arm64_pfd 4 a+ i16!
-  __arm64_pfd 1 timeout_ms poll 0 > if
+  __arm64_pfd 1 timeout_ms poll 32 << 32 >> 0 > if
     __arm64_pfd 6 a+ u16@ 1 and 0 <> if 1 return then
   then
   0

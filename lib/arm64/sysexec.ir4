@@ -1,0 +1,42 @@
+\ lib/arm64/sysexec.ir4 - macOS ARM64 synchronous child process execution
+
+require "system.ir4"
+require "stdio.ir4"
+
+extern system ( cmd0 :a -> :i )
+
+var __arm64_cmd :bytes 4096
+
+fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  plen 0 <= if -1 return then
+  plen alen 0 > if 1 alen + + then 4095 > if -1 return then
+  0 -> var n :i
+  0 -> var i :i
+  begin i plen < while
+    prog i a+ u8@ __arm64_cmd n a+ i8!
+    1 +-> n
+    1 +-> i
+  repeat
+  alen 0 > if
+    32 __arm64_cmd n a+ i8!
+    1 +-> n
+    0 -> i
+    begin i alen < while
+      args i a+ u8@ __arm64_cmd n a+ i8!
+      1 +-> n
+      1 +-> i
+    repeat
+  then
+  0 __arm64_cmd n a+ i8!
+
+  __arm64_tty_state 1 = -> var was_raw :i
+  was_raw 0 <> if __arm64_tty_restore then
+  __arm64_cmd system 32 << 32 >> -> var st :i
+  was_raw 0 <> if __arm64_tty_init then
+
+  st 0 < if -1 return then
+  st 0x7F and 0 = if
+    st 8 >> 0xFF and return
+  then
+  128 st 0x7F and +
+end

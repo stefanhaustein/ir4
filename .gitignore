@@ -1,6 +1,7 @@
 .agents
 build/
 *.o
+*.i4o
 *.bin
 ir4c
 __pycache__/
