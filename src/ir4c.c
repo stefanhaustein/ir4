@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
     int base_set = 0;
     int run_argc = 0;
     char **run_argv = NULL;
+    int quiet = 0;
     int i;
     int j;
     FILE *in_fp;
@@ -313,6 +314,9 @@ int main(int argc, char **argv) {
             ir4_set_spill(0);
         } else if (strcmp(argv[i], "--verbose") == 0) {
             ir4_set_verbose(1);
+        } else if (strcmp(argv[i], "--quiet") == 0 || strcmp(argv[i], "-q") == 0) {
+            quiet = 1;
+            ir4_jit_set_quiet(1);
         } else if (strcmp(argv[i], "--errfile") == 0 && i + 1 < argc) {
             i++;
             ir4_set_errfile(argv[i]);
@@ -510,8 +514,10 @@ int main(int argc, char **argv) {
     }
     ir4_status_clear();
 
-    printf("Compiled %s -> %s (target: %s, base: 0x%04lX, size: %lu bytes)\n", in_path, out_path,
-           be->name, (unsigned long)base, (unsigned long)cb_pc());
+    if (!quiet) {
+        printf("Compiled %s -> %s (target: %s, base: 0x%04lX, size: %lu bytes)\n", in_path, out_path,
+               be->name, (unsigned long)base, (unsigned long)cb_pc());
+    }
 
     if (plat && plat->run) {
         int main_idx = ir4_find_fn("main");

@@ -5,12 +5,15 @@
 static const char *jit_prog_name = NULL;
 static int jit_user_argc = 0;
 static char **jit_user_argv = NULL;
+static int jit_quiet = 0;
 
 void ir4_jit_set_args(const char *prog, int argc, char **argv) {
     jit_prog_name = prog;
     jit_user_argc = (argc > 0 && argv) ? argc : 0;
     jit_user_argv = jit_user_argc ? argv : NULL;
 }
+
+void ir4_jit_set_quiet(int quiet) { jit_quiet = quiet ? 1 : 0; }
 
 #if defined(__APPLE__) && defined(__aarch64__)
 #include <dlfcn.h>
@@ -163,7 +166,8 @@ static void arm64_run_jit(int main_idx) {
 
         jit_fn = (long (*)(void *))((u8 *)mem + entry_pc);
         result = jit_fn(data_mem);
-        printf("JIT main() returned: %ld\n", result);
+        if (!jit_quiet)
+            printf("JIT main() returned: %ld\n", result);
 
         free(data_mem);
         munmap(mem, map_sz);

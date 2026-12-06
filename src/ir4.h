@@ -403,5 +403,6 @@ void be_z80_set_trampoline(u16 bank_call_addr);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_rv32_set_obj(int obj);
 void ir4_jit_set_args(const char *prog, int argc, char **argv);
+void ir4_jit_set_quiet(int quiet);
 
 #endif /* IR4_H */

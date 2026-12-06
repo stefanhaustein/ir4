@@ -112,6 +112,8 @@ fn __arm64_decode_csi ( -> :i )
     param 6 = if 0x5100 return then \ xkey_pgdn
     param 1 = param 7 = or if 0x4700 return then \ xkey_home
     param 4 = param 8 = or if 0x4F00 return then \ xkey_end
+    param 13 = if 0x3D00 return then \ xkey_f3
+    param 21 = if 0x4400 return then \ xkey_f10
   then
   0
 end
@@ -131,6 +133,7 @@ fn xkey ( -> :i )
       c3 66 = if 0x5000 return then \ xkey_down
       c3 67 = if 0x4D00 return then \ xkey_right
       c3 68 = if 0x4B00 return then \ xkey_left
+      c3 82 = if 0x3D00 return then \ xkey_f3
       0 return
     then
     c2 -> __arm64_q_ch
