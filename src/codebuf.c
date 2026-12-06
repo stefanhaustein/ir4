@@ -64,6 +64,8 @@ static size_t prefix_len = 0;
 static u8 *prefix_data_bytes = NULL;
 static size_t prefix_data_len = 0;
 static size_t prefix_data_init_len = 0;
+static CbReloc *prefix_relocs = NULL;
+static size_t prefix_reloc_len = 0;
 static UnitDataVec unit_data;
 static ByteVec rt_init_buf;
 static DataInitRelocVec rt_init_relocs;
@@ -140,6 +142,9 @@ void cb_cleanup(void) {
     prefix_data_bytes = NULL;
     prefix_data_len = 0;
     prefix_data_init_len = 0;
+    free(prefix_relocs);
+    prefix_relocs = NULL;
+    prefix_reloc_len = 0;
     free_unit_data_vecs();
     free(linked_unit_init_base);
     linked_unit_init_base = NULL;
@@ -1157,6 +1162,15 @@ void cb_save_prefix(void) {
             ir4_die("out of memory saving data prefix");
         memcpy(prefix_data_bytes, data_buf.data, prefix_data_len);
     }
+    free(prefix_relocs);
+    prefix_relocs = NULL;
+    prefix_reloc_len = relocs.len;
+    if (prefix_reloc_len > 0) {
+        prefix_relocs = (CbReloc *)malloc(prefix_reloc_len * sizeof(CbReloc));
+        if (!prefix_relocs)
+            ir4_die("out of memory saving reloc prefix");
+        memcpy(prefix_relocs, relocs.data, prefix_reloc_len * sizeof(CbReloc));
+    }
     data_buf.len = 0;
     data_init_size = 0;
     data_init_relocs.len = 0;
@@ -1354,6 +1368,14 @@ void cb_begin_link(void) {
         free(prefix_bytes);
         prefix_bytes = NULL;
         prefix_len = 0;
+    }
+    if (prefix_reloc_len > 0) {
+        size_t i;
+        for (i = 0; i < prefix_reloc_len; i++)
+            VEC_PUSH(relocs, prefix_relocs[i]);
+        free(prefix_relocs);
+        prefix_relocs = NULL;
+        prefix_reloc_len = 0;
     }
 }
 
