@@ -236,7 +236,7 @@ static void emit_stack_op(u8 opcode, u8 disp) {
     }
     ensure_data_alloc();
     cb_emit8(opcode);
-    cb_add_data_reloc(cb_pc(), (u16)(stack_data_off + disp));
+    cb_add_rt_bss_reloc(cb_pc(), (u16)(stack_data_off + disp));
     cb_emit16(0x0000);
 }
 

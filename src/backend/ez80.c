@@ -2608,6 +2608,7 @@ static void ez_emit_bc_vm_helper(void) {
 }
 
 static void ez_emit_helpers(void) {
+    cb_set_data_target(0, CB_DATA_RT_BSS);
     if (cb_helper_needed(HEZ_VM) && cb_helper_addr(HEZ_VM) == 0)
         ez_emit_bc_vm_helper();
     if (cb_helper_needed(HEZ_MUL24) && cb_helper_addr(HEZ_MUL24) == 0)
@@ -2625,6 +2626,7 @@ static void ez_emit_helpers(void) {
         ez_emit_rt_helper();
     if (cb_helper_needed(HEZ_FCMP) && cb_helper_addr(HEZ_FCMP) == 0)
         ez_emit_fcmp_helper();
+    cb_reset_data_target();
 }
 
 const Backend be_ez80 = {"ez80",

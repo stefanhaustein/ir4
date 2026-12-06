@@ -142,6 +142,7 @@ typedef enum {
     BC_UDIVMOD32
 } BcOp;
 
+void bc_resolve_externs(void);
 u16 bc_extern_count(void);
 const char *bc_extern_name(u16 id);
 

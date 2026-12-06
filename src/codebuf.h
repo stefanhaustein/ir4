@@ -102,6 +102,7 @@ void cb_set_data_target(u16 unit_id, u8 region);
 void cb_reset_data_target(void);
 
 void cb_add_data_reloc(size_t patch_offset, size_t data_offset);
+void cb_add_rt_bss_reloc(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc24(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc32(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc_bank(size_t patch_offset, size_t data_offset);

@@ -772,6 +772,13 @@ void cb_add_data_reloc(size_t patch_offset, size_t data_offset) {
     (void)alloc_data_reloc(false, 2, CB_DREL_ABS, patch_offset - cur_sec_start, 0, data_offset);
 }
 
+void cb_add_rt_bss_reloc(size_t patch_offset, size_t data_offset) {
+    size_t off = unit_data_mode ? data_offset : cb_rt_bss_off(data_offset);
+    CbReloc *r = alloc_data_reloc(false, 2, CB_DREL_ABS, patch_offset - cur_sec_start, 0, off);
+    r->target_unit = 0;
+    r->target_region = unit_data_mode ? CB_DATA_RT_BSS : CB_DATA_INIT;
+}
+
 void cb_add_data_reloc24(size_t patch_offset, size_t data_offset) {
     (void)alloc_data_reloc(false, 3, CB_DREL_ABS, patch_offset - cur_sec_start, 0, data_offset);
 }
@@ -854,6 +861,12 @@ void cb_patch_data_relocs(size_t data_base) {
         if (relocs.data[i].kind != CB_REL_DATA || relocs.data[i].sub_kind != CB_DREL_ABS)
             continue;
         off = relocs.data[i].target_val;
+        if (off != CB_HEAP_START_OFF) {
+            if (relocs.data[i].target_region == CB_DATA_RT_BSS)
+                off = cb_rt_bss_off(off);
+            else if (relocs.data[i].target_region == CB_DATA_RT_INIT)
+                off = linked_rt_init_base + off;
+        }
         addr = data_base + (off == CB_HEAP_START_OFF ? heap_off : off);
         sec_base = cb_sec_pc(relocs.data[i].sec_id);
         p1 = sec_base + relocs.data[i].off1;
@@ -1386,6 +1399,7 @@ void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map) {
             if (r->kind == CB_REL_DATA) {
                 nr->target_val =
                     resolve_linked_data_off(r->target_unit, r->target_region, r->target_val);
+                nr->target_region = CB_DATA_INIT;
             } else if (r->kind == CB_REL_EXTERN) {
                 nr->target_val = add_ext_name(uc->ext_names + r->target_val);
             }

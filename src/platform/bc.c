@@ -71,6 +71,7 @@ static void bc_run_vm(int main_idx) {
     if (init_sz > 0)
         memcpy(mem + data_addr, cb_init_data(), init_sz);
 
+    bc_resolve_externs();
     pc = (u16)sig->addr;
     call_stack[csp++] = 0xFFFF; /* sentinel return address */
 
@@ -841,15 +842,25 @@ static void wr32_mem(U8Vec *v, u32 val) {
 }
 
 static Bool bc32_build(U8Vec *out, size_t base) {
-    int main_idx = ir4_find_fn("main");
-    u32 entry = (main_idx >= 0) ? (u32)ir4_fn_addr(main_idx) : (u32)base;
-    u32 code_sz = (u32)cb_pc();
-    u32 init_sz = (u32)cb_init_data_size();
-    u32 total_data = (u32)cb_data_size();
-    u32 bss_sz = (total_data > init_sz) ? (total_data - init_sz) : 0;
-    u16 ext_cnt = bc_extern_count();
+    int main_idx;
+    u32 entry;
+    u32 code_sz;
+    u32 init_sz;
+    u32 total_data;
+    u32 bss_sz;
+    u16 ext_cnt;
     u16 i;
-    const u8 *init_d = cb_init_data();
+    const u8 *init_d;
+
+    bc_resolve_externs();
+    main_idx = ir4_find_fn("main");
+    entry = (main_idx >= 0) ? (u32)ir4_fn_addr(main_idx) : (u32)base;
+    code_sz = (u32)cb_pc();
+    init_sz = (u32)cb_init_data_size();
+    total_data = (u32)cb_data_size();
+    bss_sz = (total_data > init_sz) ? (total_data - init_sz) : 0;
+    ext_cnt = bc_extern_count();
+    init_d = cb_init_data();
 
     VEC_PUSH(*out, 'I'); VEC_PUSH(*out, 'R'); VEC_PUSH(*out, '4'); VEC_PUSH(*out, 'B');
     wr32_mem(out, (u32)base);

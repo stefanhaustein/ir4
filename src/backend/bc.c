@@ -129,18 +129,31 @@ static void bc32_call(size_t target_addr) {
     cb_emit32((u32)target_addr);
 }
 
-static void bc_call_extern(const FnSig *sig) {
+static u16 intern_extern_name(const char *name) {
     size_t i;
     for (i = 0; i < extern_names.len; i++) {
-        if (strcmp(extern_names.data[i], FN_NAME(sig)) == 0) {
-            cb_emit8(BC_CALL_EXTERN);
-            cb_emit16((u16)i);
-            return;
-        }
+        if (strcmp(extern_names.data[i], name) == 0)
+            return (u16)i;
     }
-    VEC_PUSH(extern_names, FN_NAME(sig));
+    VEC_PUSH(extern_names, name);
+    return (u16)(extern_names.len - 1);
+}
+
+void bc_resolve_externs(void) {
+    size_t cur = 0;
+    const CbReloc *r;
+    extern_names.len = 0;
+    while ((r = cb_next_reloc(CB_REL_EXTERN, &cur)) != NULL) {
+        const char *name = cb_reloc_ext_name(r);
+        u16 id = intern_extern_name(name);
+        cb_patch_globally16(cb_sec_pc(r->sec_id) + r->off1, id);
+    }
+}
+
+static void bc_call_extern(const FnSig *sig) {
     cb_emit8(BC_CALL_EXTERN);
-    cb_emit16((u16)(extern_names.len - 1));
+    cb_add_extern_reloc(cb_pc(), FN_NAME(sig));
+    cb_emit16(0);
 }
 
 void bc_emit_addr(size_t val, u8 addr_bytes) {
