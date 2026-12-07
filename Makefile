@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga web clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -604,6 +604,51 @@ $(BUILD)/amiga/ir4c: $(BUILD)/.asm_sync $(TARGET) $(AMIGA_SRCS) src/ir4.h src/co
 	./$(TARGET) -t amiga -I lcc/lib -I $(BUILD)/amiga-build -o $(BUILD)/amiga/ir4c $(BUILD)/amiga-build/ir4c_all.ir4
 	@python3 tools/m68k/check_hunk.py $(BUILD)/amiga/ir4c
 	@echo "Built $(BUILD)/amiga/ir4c"
+
+WEB_SRCS = src/collections.c src/path.c src/codebuf.c \
+           src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
+           src/backend/bc.c \
+           src/frontend/ir_emit.c src/platform/bc.c src/ir4c.c
+
+WEB_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
+                -D__IR4_32__ -DIR4_HOST_WEB -DIR4_TARGETED -DIR4_TARGET_BC=1
+
+web: $(BUILD)/web/ir4c.bc $(BUILD)/web/pasta80.bc
+
+$(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/web/*.ir4
+	@if [ ! -x "$(LCC_RCC)" ]; then \
+		if [ -d lcc ]; then \
+			mkdir -p lcc/build && $(MAKE) -C lcc BUILDDIR=build rcc; \
+		else \
+			echo "$(LCC_RCC) not found (build lcc or set LCC_RCC=...)"; exit 1; \
+		fi; \
+	fi
+	@mkdir -p $(BUILD)/web-build $(BUILD)/web
+	@if [ ! -f lcc/lib/libc32.ir4 ] || [ lcc/lib/libc.c -nt lcc/lib/libc32.ir4 ] || [ "$(LCC_RCC)" -nt lcc/lib/libc32.ir4 ]; then \
+		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_32__ lcc/lib/libc.c -o $(BUILD)/web-build/libc32.i && \
+		"$(LCC_RCC)" -target=ir4/32 $(BUILD)/web-build/libc32.i lcc/lib/libc32.ir4; \
+	fi
+	@rm -f $(BUILD)/web-build/ir4c_all.ir4; \
+	i=0; \
+	for s in $(WEB_SRCS); do \
+		$(CC) $(WEB_CPP_FLAGS) "$$s" -o "$(BUILD)/web-build/m$$i.i" || exit 1; \
+		"$(LCC_RCC)" -target=ir4/32 -prefix="p$${i}_" "$(BUILD)/web-build/m$$i.i" "$(BUILD)/web-build/m$$i.ir4" || exit 1; \
+		echo "require \"m$$i.ir4\"" >> $(BUILD)/web-build/ir4c_all.ir4; \
+		i=$$((i + 1)); \
+	done
+	./$(TARGET) -t bc32 --platform web -I lcc/lib -I $(BUILD)/web-build -o $(BUILD)/web/ir4c.bc $(BUILD)/web-build/ir4c_all.ir4
+	@echo "Built $(BUILD)/web/ir4c.bc"
+
+$(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta84/rtl/*.ir4 lib/*.ir4 lib/web/*.ir4
+	@mkdir -p $(BUILD)/web
+	@if [ -x pasta84/pasta80 ]; then \
+		HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas && \
+		./$(TARGET) -t bc32 --platform web -I pasta84/rtl -o $(BUILD)/web/pasta80.bc pasta84/pasta80.ir4 && \
+		rm -f pasta84/pasta80.ir4 && \
+		echo "Built $(BUILD)/web/pasta80.bc"; \
+	else \
+		echo "pasta84/pasta80 not found; skipping pasta80.bc"; \
+	fi
 
 test-x16gs: $(BUILD)/x16gs/ir4c.prg test-65816 examples/hello.ir4 examples/spheres.ir4
 	rm -f $(BUILD)/*.i4o

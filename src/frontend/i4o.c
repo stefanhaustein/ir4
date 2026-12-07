@@ -111,7 +111,7 @@ int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime
     if (mtime_hi_out)
         *mtime_hi_out = 0U;
     return 0;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_X16GS)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_X16GS) || defined(IR4_HOST_WEB)
     extern int __c_fsstat(const char *path, int len, u32 *size_out, u32 *mlo_out, u32 *mhi_out);
     u32 sz = 0, mlo = 0, mhi = 0;
     if (!path || __c_fsstat(path, (int)strlen(path), &sz, &mlo, &mhi) != 0)

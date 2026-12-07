@@ -47,7 +47,11 @@ static const Platform *const platforms[] = {
     &plat_m68k_amiga,
 #endif
 #if IR4_TARGET_BC
+#ifdef IR4_HOST_WEB
+    &plat_bc32,
+#else
     &plat_bc32, &plat_web, &plat_web_js,
+#endif
 #endif
     NULL};
 
@@ -62,7 +66,7 @@ int main(void) {
     int argc = 1;
     char *argv_buf[2];
     char **argv = argv_buf;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
 extern int sysargc(void);
 extern int sysargv(int idx, char *buf, int max);
 
@@ -142,7 +146,7 @@ int main(int argc, char **argv) {
 #ifdef IR4_HOST_X16GS
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
     argc = path_collect_sysargv(argc, sysargv, ami_argv, 32, ami_argbuf, (int)sizeof(ami_argbuf));
 #endif
     path_set_exe(argc > 0 ? argv[0] : NULL);

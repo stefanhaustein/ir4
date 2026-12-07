@@ -2,7 +2,9 @@
 #include "backend/bc.h"
 #include "codebuf.h"
 #include "frontend.h"
+#ifndef IR4_HOST_WEB
 #include "plat_web_vm.h"
+#endif
 
 VEC_OF(U8Vec, u8);
 
@@ -896,6 +898,7 @@ static int bc32_write(FILE *fp, size_t base) {
     return ok;
 }
 
+#ifndef IR4_HOST_WEB
 static void write_base64(FILE *fp, const u8 *d, size_t len) {
     static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     size_t i;
@@ -938,10 +941,14 @@ static int web_js_write(FILE *fp, size_t base) {
     write_base64(fp, bin.data, bin.len);
     fprintf(fp, "\");\n})();\n");
     free(bin.data);
+    free(bin.data);
     return ferror(fp) == 0;
 }
+#endif
 
 const Platform plat_bc_run = {"--run", &be_bc, 0x0100, NULL, true, NULL, NULL, NULL, bc_run_vm, "bin"};
 const Platform plat_bc32 = {"--bc32", &be_bc32, 0x0100, "bc", true, NULL, NULL, bc32_write, NULL, "bin"};
+#ifndef IR4_HOST_WEB
 const Platform plat_web = {"--web", &be_bc32, 0x0100, "web", true, NULL, NULL, web_write, NULL, "html"};
 const Platform plat_web_js = {"--web-js", &be_bc32, 0x0100, "web", true, NULL, NULL, web_js_write, NULL, "js"};
+#endif

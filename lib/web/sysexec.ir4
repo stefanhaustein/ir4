@@ -1,0 +1,9 @@
+\ lib/web/sysexec.ir4 - Web VM synchronous child execution
+
+require "system.ir4"
+
+extern web_sysexec ( prog :a plen :i args :a alen :i -> :i )
+
+fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  prog plen args alen web_sysexec
+end

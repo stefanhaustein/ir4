@@ -659,8 +659,14 @@
     var storagePrefix = opts.storagePrefix || null;
     var entries = Object.create(null);
     entries[""] = { dir: true, data: null, mtime: Date.now(), ro: false };
-    var fds = new Array(16);
-    var dirs = new Array(8);
+
+    function getFds(vm) {
+      return vm._vfsFds || (vm._vfsFds = new Array(16));
+    }
+
+    function getDirs(vm) {
+      return vm._vfsDirs || (vm._vfsDirs = new Array(8));
+    }
 
     function normPath(p) {
       if (!p || p === ".") return "";
@@ -749,6 +755,7 @@
         if (mode < 0 || mode > 3 || len <= 0) { vm.pushI32(-1); return; }
         var p = normPath(readBytes(vm, addr, len));
         if (p === "") { vm.pushI32(-1); return; }
+        var fds = getFds(vm);
         var slotIdx = -1;
         for (var i = 0; i < fds.length; i++) {
           if (!fds[i]) { slotIdx = i; break; }
@@ -781,6 +788,7 @@
       },
       web_fsclose: function (vm) {
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         if (!slot) { vm.pushI32(-1); return; }
         flushFd(slot);
@@ -791,6 +799,7 @@
         var len = vm.popI32();
         var buf = vm.popU32();
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         if (!slot || len < 0 || slot.mode === 2) { vm.pushI32(-1); return; }
         if (len === 0) { vm.pushI32(0); return; }
@@ -806,6 +815,7 @@
         var len = vm.popI32();
         var buf = vm.popU32();
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         if (!slot || len < 0 || slot.mode === 0) { vm.pushI32(-1); return; }
         if (len === 0) { vm.pushI32(0); return; }
@@ -826,6 +836,7 @@
       web_fsseek: function (vm) {
         var pos = vm.popI32();
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         if (!slot || pos < 0) { vm.pushI32(-1); return; }
         slot.pos = pos;
@@ -833,16 +844,19 @@
       },
       web_fspos: function (vm) {
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         vm.pushI32(slot ? slot.pos : -1);
       },
       web_fssize: function (vm) {
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         vm.pushI32(slot ? slot.entry.data.length : -1);
       },
       web_fsflush: function (vm) {
         var fd = vm.popI32();
+        var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         if (!slot) { vm.pushI32(-1); return; }
         flushFd(slot);
@@ -884,6 +898,7 @@
         var p = normPath(len === 0 ? "" : readBytes(vm, addr, len));
         var e = entries[p];
         if (!e || !e.dir) { vm.pushI32(-1); return; }
+        var dirs = getDirs(vm);
         var dd = -1;
         for (var i = 0; i < dirs.length; i++) {
           if (!dirs[i]) { dd = i; break; }
@@ -907,6 +922,7 @@
         var max = vm.popI32();
         var buf = vm.popU32();
         var dd = vm.popI32();
+        var dirs = getDirs(vm);
         var d = (dd >= 0 && dd < dirs.length) ? dirs[dd] : null;
         if (!d || max < 0) { vm.pushI32(-1); return; }
         if (d.idx >= d.list.length) {
@@ -930,6 +946,7 @@
       },
       web_fsdirclose: function (vm) {
         var dd = vm.popI32();
+        var dirs = getDirs(vm);
         if (dd < 0 || dd >= dirs.length || !dirs[dd]) { vm.pushI32(-1); return; }
         dirs[dd] = null;
         vm.pushI32(0);
@@ -973,7 +990,77 @@
 
     return {
       entries: entries,
+      normPath: normPath,
       externs: externs
+    };
+  }
+
+  function parseExecArgs(s) {
+    var out = [];
+    var i = 0;
+    while (i < s.length) {
+      while (i < s.length && (s[i] === " " || s[i] === "\t")) i++;
+      if (i >= s.length) break;
+      var q = (s[i] === '"' || s[i] === "'") ? s[i++] : null;
+      var tok = "";
+      while (i < s.length) {
+        if (q) {
+          if (s[i] === q) { i++; break; }
+          tok += s[i++];
+        } else {
+          if (s[i] === " " || s[i] === "\t") break;
+          tok += s[i++];
+        }
+      }
+      out.push(tok);
+    }
+    return out;
+  }
+
+  function makeSysExterns(getArgs, vfs, onExec) {
+    function readStrLen(vm, addr, len) {
+      var s = "";
+      for (var i = 0; i < len; i++) s += String.fromCharCode(vm.mem[(addr + i) >>> 0]);
+      return s;
+    }
+    return {
+      web_sysargc: function (vm) {
+        vm.pushI32(getArgs().length);
+      },
+      web_sysargv: function (vm) {
+        var max = vm.popI32();
+        var buf = vm.popU32();
+        var idx = vm.popI32();
+        var args = getArgs();
+        if (idx < 0 || idx >= args.length || max < 0) { vm.pushI32(-1); return; }
+        var s = String(args[idx]);
+        var n = Math.min(s.length, max);
+        for (var i = 0; i < n; i++) vm.mem[buf + i] = s.charCodeAt(i) & 0xFF;
+        if (n < max) vm.mem[buf + n] = 0;
+        vm.pushI32(n);
+      },
+      web_syscwd: function (vm) {
+        var max = vm.popI32();
+        var buf = vm.popU32();
+        if (max < 0) { vm.pushI32(-1); return; }
+        if (max === 0) { vm.pushI32(0); return; }
+        vm.mem[buf] = 47;
+        if (max > 1) vm.mem[buf + 1] = 0;
+        vm.pushI32(1);
+      },
+      web_sysexec: function (vm) {
+        var alen = vm.popI32();
+        var argsAddr = vm.popU32();
+        var plen = vm.popI32();
+        var progAddr = vm.popU32();
+        if (plen <= 0 || alen < 0) { vm.pushI32(-1); return; }
+        var prog = readStrLen(vm, progAddr, plen);
+        var p = vfs.normPath(prog);
+        var e = vfs.entries[p];
+        if (!e || e.dir || !e.data) { vm.pushI32(-1); return; }
+        var argv = [prog].concat(parseExecArgs(alen > 0 ? readStrLen(vm, argsAddr, alen) : ""));
+        onExec(vm, e.data, argv);
+      }
     };
   }
 
@@ -1194,6 +1281,8 @@
     var audioCtx = null;
     var voices = [null, null, null, null];
     var vfs = opts.vfs || createVfs({ storagePrefix: opts.storagePrefix || null });
+    var argsStack = [opts.args || ["prog.bc"]];
+    var memSize = opts.memSize || (1024 * 1024);
 
     var externs = {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; termPutChar(c); vm.pushI32(c); },
@@ -1474,8 +1563,34 @@
         web_sysexit: function (vm) { vm.halt(vm.popI32()); }
       };
     for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
+    var sysEx = makeSysExterns(
+      function () { return argsStack[argsStack.length - 1]; },
+      vfs,
+      function (parentVm, binBytes, childArgv) {
+        parentVm.yieldNow();
+        var parentResume = resumeFn;
+        resumeFn = null;
+        argsStack.push(childArgv);
+        var childVm = createIr4VM(binBytes, hostObj, memSize);
+        function pumpChild() {
+          var st = childVm.step(50000);
+          if (st === "running") {
+            setTimeout(pumpChild, 0);
+          } else if (st === "yield") {
+            resumeFn = pumpChild;
+          } else {
+            argsStack.pop();
+            parentVm.pushI32(childVm.exitCode);
+            resumeFn = parentResume;
+            if (parentResume) parentResume();
+          }
+        }
+        setTimeout(pumpChild, 0);
+      }
+    );
+    for (var sk in sysEx) externs[sk] = sysEx[sk];
 
-    return {
+    var hostObj = {
       setResume: function (fn) { resumeFn = fn; },
       onYield: function (vm, kind, arg) {
         if (kind === "vsync") {
@@ -1487,6 +1602,7 @@
       },
       externs: externs
     };
+    return hostObj;
   }
 
   if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" &&
@@ -1516,7 +1632,8 @@
     customElements.define("ir4-screen", Ir4Screen);
   }
 
-  function runCli(bytes) {
+  function runCli(bytes, cliOpts) {
+    cliOpts = cliOpts || {};
     var out = "";
     var gfxW = 320, gfxH = 240, gfxD = 24, gfxCol = 0, ticks = 0;
     var gfxFb = new Int32Array(gfxW * gfxH);
@@ -1535,7 +1652,8 @@
         out += String.fromCharCode(c);
       }
     }
-    var vfs = createVfs();
+    var vfs = cliOpts.vfs || createVfs();
+    var argsStack = [cliOpts.args || ["prog.bc"]];
     var externs = {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; emitChar(c); vm.pushI32(c); },
         web_keyavail: function (vm) { vm.pushI32(0); },
@@ -1639,6 +1757,18 @@
       };
     for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
     var host = { externs: externs };
+    var sysEx = makeSysExterns(
+      function () { return argsStack[argsStack.length - 1]; },
+      vfs,
+      function (parentVm, binBytes, childArgv) {
+        argsStack.push(childArgv);
+        var child = createIr4VM(binBytes, host);
+        while (child.step(1000000) !== "halted") {}
+        argsStack.pop();
+        parentVm.pushI32(child.exitCode);
+      }
+    );
+    for (var sk in sysEx) externs[sk] = sysEx[sk];
     var vm = createIr4VM(bytes, host);
     while (vm.step(1000000) !== "halted") {}
     if (out.length > 0 && typeof print === "function") print(out);
