@@ -93,12 +93,51 @@ fn termheight ( -> :i ) __x16gs_screen 8 u>> 255 and end
 fn termx ( -> :i ) __x16gs_plot_get 8 u>> 255 and end
 fn termy ( -> :i ) __x16gs_plot_get 255 and end
 
-fn termclear ( ) 147 emit end
+var __x16gs_cur_drawn :i
+var __x16gs_cur_x :i
+var __x16gs_cur_y :i
+
+fn __x16gs_cur_flip ( x :i y :i )
+  0x009F35 i>a u8@ 1 << y + -> var mid :i
+  0 0x009F25 i>a i8!
+  x 1 << 1 + 0x009F20 i>a i8!
+  mid 255 and 0x009F21 i>a i8!
+  mid 8 u>> 1 and 0x009F22 i>a i8!
+  0x009F23 i>a u8@ -> var attr :i
+  attr 4 << attr 4 u>> or 255 and 0x009F23 i>a i8!
+end
+
+fn __x16gs_cur_hide ( )
+  __x16gs_cur_drawn 0 <> if
+    __x16gs_cur_x __x16gs_cur_y __x16gs_cur_flip
+    0 -> __x16gs_cur_drawn
+  then
+end
+
+fn __x16gs_cur_show ( )
+  __x16gs_cur_drawn 0 = if
+    termx -> __x16gs_cur_x
+    termy -> __x16gs_cur_y
+    __x16gs_cur_x __x16gs_cur_y __x16gs_cur_flip
+    1 -> __x16gs_cur_drawn
+  then
+end
+
+fn termclear ( )
+  0 -> __x16gs_cur_drawn
+  147 emit
+end
 
 fn termgoto ( x :i y :i )
   x 0 < if 0 -> x then
   y 0 < if 0 -> y then
-  x y __x16gs_plot
+  __x16gs_cur_drawn 0 <> if
+    __x16gs_cur_hide
+    x y __x16gs_plot
+    __x16gs_cur_show
+  else
+    x y __x16gs_plot
+  then
 end
 
 fn __x16gs_clr_span ( x :i y :i to_end :i )
@@ -130,26 +169,27 @@ fn termcleareos ( )
   termx termy 1 __x16gs_clr_span
 end
 
-\ Toggle VERA Layer 1 text cursor cell attribute nibbles at current KERNAL (x, y).
-fn __x16gs_cur_blink ( )
-  termx -> var x :i
-  termy -> var y :i
-  0x009F35 i>a u8@ 1 << y + -> var mid :i
-  0 0x009F25 i>a i8!
-  x 1 << 1 + 0x009F20 i>a i8!
-  mid 255 and 0x009F21 i>a i8!
-  mid 8 u>> 1 and 0x009F22 i>a i8!
-  0x009F23 i>a u8@ -> var attr :i
-  attr 4 << attr 4 u>> or 255 and 0x009F23 i>a i8!
+\ Toggle or hide VERA Layer 1 text cursor cell attribute nibbles (mode: 0=hide, 1=toggle).
+fn __x16gs_cur_blink ( mode :i )
+  mode 0 = if
+    __x16gs_cur_hide
+  else __x16gs_cur_drawn 0 <> if
+    __x16gs_cur_hide
+  else
+    __x16gs_cur_show
+  then then
 end
 
-\ Enable (*visible* <> 0) or disable (*visible* = 0) cursor blinking during xkey.
+\ Enable (*visible* <> 0) or disable (*visible* = 0) text cursor display & blinking.
 fn termcursor ( visible :i )
   visible 0 <> if
     1 -> __x16_cur_vis
+    0 -> __x16_cur_tick
     & __x16gs_cur_blink -> __x16_cur_hook
+    __x16gs_cur_show
   else
     0 -> __x16_cur_vis
+    __x16gs_cur_hide
   then
 end
 

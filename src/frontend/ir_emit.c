@@ -1169,6 +1169,33 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         cb_link_unit_init_relocs((u16)u, &all_units[u].cb);
     cb_finalize_data_link();
 
+    for (u = 0; u < num_units; u++) {
+        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+            FnSig *s = &all_units[u].fn_sigs.data[f];
+            const char *nm;
+            size_t du, df;
+            if (FN_FLAG(s, FN_FL_DEFINED) || FN_FLAG(s, FN_FL_IMPORT) ||
+                FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
+                continue;
+            nm = (const char *)(all_units[u].str_pool.data + s->name_off);
+            for (du = 0; du < num_units; du++) {
+                for (df = 0; df < all_units[du].fn_sigs.len; df++) {
+                    FnSig *ds = &all_units[du].fn_sigs.data[df];
+                    if (FN_FLAG(ds, FN_FL_DEFINED) && !FN_FLAG(ds, FN_FL_IMPORT) && ds->name_off &&
+                        strcmp(nm, (const char *)(all_units[du].str_pool.data + ds->name_off)) == 0) {
+                        s->flags |= FN_FL_IMPORT;
+                        s->import_unit = (u16)du;
+                        s->import_idx = (u32)df;
+                        if (FN_FLAG(s, FN_FL_ADDR_TAKEN))
+                            FN_SET_FLAG(ds, FN_FL_ADDR_TAKEN);
+                        du = num_units;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     if (main_idx >= 0) {
         u32 di;
         alive[0][main_idx] = 1;
@@ -1242,11 +1269,16 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             max_bank = csig->bank;
         for (c = 0; c < cu->fwd_calls_len; c++) {
             const UnitFwdCall *fc = &cu->fwd_calls[c];
-            if (fc->sec_id == sec && !alive[fc->target_unit][fc->target_fn]) {
+            u16 tu;
+            u32 tf;
+            if (fc->sec_id != sec)
+                continue;
+            resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
+            if (!alive[tu][tf]) {
                 UnitFnRef *nr = VEC_ADD(q);
-                alive[fc->target_unit][fc->target_fn] = 1;
-                nr->unit_id = fc->target_unit;
-                nr->fn_idx = fc->target_fn;
+                alive[tu][tf] = 1;
+                nr->unit_id = tu;
+                nr->fn_idx = tf;
             }
         }
     }
@@ -1266,8 +1298,11 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
                         continue;
                     if (cb_is_banked() && all_units[u].fn_sigs.data[f].bank != b)
                         continue;
-                    if ((FN_FLAG(&all_units[u].fn_sigs.data[f], FN_FL_IS_CODE) ? 0 : 1) != pass)
-                        continue;
+                    {
+                        int is_code = FN_FLAG(&all_units[u].fn_sigs.data[f], FN_FL_IS_CODE);
+                        if ((pass == 0 && !is_code) || (pass != 0 && is_code))
+                            continue;
+                    }
                     old_sec = all_units[u].fn_sigs.data[f].sec_id;
 #if IR4_TARGET_65816
                     if (strcmp(be->name, "65816") == 0) {
@@ -1319,11 +1354,14 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             const UnitFwdCall *fc = &cu->fwd_calls[c];
             u32 new_sec = sec_map[u][fc->sec_id];
             size_t abs_pc, abs_addr, target_addr;
+            u16 tu;
+            u32 tf;
             if (new_sec == CB_NO_SEC)
                 continue;
             abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
             abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
-            target_addr = all_units[fc->target_unit].fn_sigs.data[fc->target_fn].addr;
+            resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
+            target_addr = all_units[tu].fn_sigs.data[tf].addr;
             if (fc->is_fn_ptr)
                 be->patch_fn(abs_pc, abs_addr, target_addr);
             else

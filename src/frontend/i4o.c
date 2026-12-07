@@ -3,14 +3,15 @@
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <sys/stat.h>
+#elif defined(IR4_TARGET_AGON)
+#include <agon/mos.h>
 #endif
 
 #define I4O_ENDIAN_TAG 0x01020304UL
 
 typedef struct {
     char magic[4];
-    u32 version;
-    u32 abi_tag;
+    u32 build_tag;
     u32 endian_tag;
     u32 flags;
     u32 base_addr;
@@ -26,16 +27,20 @@ typedef struct {
     u8 bss_align;
 } I4oDiskHdr;
 
-static u32 compute_abi_tag(void) {
+static u32 compute_build_tag(void) {
     static const u8 sizes[] = {
         (u8)sizeof(size_t),      (u8)sizeof(I4oDiskHdr), (u8)sizeof(FnSig),
         (u8)sizeof(BufferSym),   (u8)sizeof(ConstSym),   (u8)sizeof(UnitFwdCall),
         (u8)sizeof(CbCodeSec),   (u8)sizeof(CbReloc),    (u8)sizeof(CbDataInitReloc)
     };
+    const u8 *p = sizes;
+    const u8 *end = sizes + sizeof(sizes);
+    const char *s = __DATE__ " " __TIME__;
     u32 h = 5381UL;
-    size_t i;
-    for (i = 0; i < sizeof(sizes); i++)
-        h = (((h << 5) + h) ^ (u32)sizes[i]) & 0xFFFFFFFFUL;
+    while (p < end)
+        h = (((h << 5) + h) ^ (u32)*p++) & 0xFFFFFFFFUL;
+    while (*s)
+        h = (((h << 5) + h) ^ (u32)(unsigned char)*s++) & 0xFFFFFFFFUL;
     return h;
 }
 
@@ -95,6 +100,29 @@ int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime
     if (mtime_hi_out)
         *mtime_hi_out = (sizeof(st.st_mtime) > 4) ? (u32)((unsigned long)st.st_mtime >> 32) : 0U;
     return 0;
+#elif defined(IR4_TARGET_AGON)
+    FILINFO fi;
+    if (!path || ffs_stat(&fi, path) != 0)
+        return -1;
+    if (size_out)
+        *size_out = (u32)fi.fsize;
+    if (mtime_lo_out)
+        *mtime_lo_out = ((u32)fi.fdate << 16) | (u32)fi.ftime;
+    if (mtime_hi_out)
+        *mtime_hi_out = 0U;
+    return 0;
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_X16GS)
+    extern int __c_fsstat(const char *path, int len, u32 *size_out, u32 *mlo_out, u32 *mhi_out);
+    u32 sz = 0, mlo = 0, mhi = 0;
+    if (!path || __c_fsstat(path, (int)strlen(path), &sz, &mlo, &mhi) != 0)
+        return -1;
+    if (size_out)
+        *size_out = sz;
+    if (mtime_lo_out)
+        *mtime_lo_out = mlo;
+    if (mtime_hi_out)
+        *mtime_hi_out = mhi;
+    return 0;
 #else
     FILE *fp;
     long sz;
@@ -141,8 +169,7 @@ I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
     cb = &ir->cb;
     memset(&dh, 0, sizeof(dh));
     memcpy(dh.magic, I4O_MAGIC, 4);
-    dh.version = I4O_VERSION;
-    dh.abi_tag = compute_abi_tag();
+    dh.build_tag = compute_build_tag();
     dh.endian_tag = I4O_ENDIAN_TAG;
     dh.flags = hdr->flags;
     dh.base_addr = hdr->base_addr;
@@ -247,8 +274,7 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expe
 
     if (rd_raw(fp, &dh, sizeof(dh)) != 0 || memcmp(dh.magic, I4O_MAGIC, 4) != 0)
         goto fail;
-    if (dh.version != I4O_VERSION || dh.abi_tag != compute_abi_tag() ||
-        dh.endian_tag != I4O_ENDIAN_TAG) {
+    if (dh.build_tag != compute_build_tag() || dh.endian_tag != I4O_ENDIAN_TAG) {
         st = I4O_ERR_VERSION;
         goto fail;
     }

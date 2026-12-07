@@ -192,6 +192,8 @@ fn __ami_decode_csi ( blocking :i -> :i )
     0 return
   then
   c 126 = if
+    param 2 = param 13 = or if 0x3D00 return then \ xkey_f3
+    param 9 = param 21 = or if 0x4400 return then \ xkey_f10
     param 3 = if 0x5300 return then \ xkey_del
     param 5 = if 0x4900 return then \ xkey_pgup
     param 6 = if 0x5100 return then \ xkey_pgdn
@@ -205,7 +207,7 @@ fn __ami_xkey_from ( c :i blocking :i -> :i )
   var c2 :i
   c 155 = if blocking __ami_decode_csi return then
   c 27 = if
-    20000 __ami_read_raw_timeout -> c2
+    50000 __ami_read_raw_timeout -> c2
     c2 0 < if 27 return then
     c2 91 = if blocking __ami_decode_csi return then
     c2 __ami_q_push

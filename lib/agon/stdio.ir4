@@ -53,6 +53,17 @@ code agon __agon_inkey ( -> :i )
   0xD5 :i8                             \\   PUSH DE
 end \\ 82a2
 
+\ Returns sysvar_keymods (bit 0 = Ctrl, bit 1 = Shift, bit 2 = LAlt, bit 3 = RAlt).
+code agon __agon_keymods ( -> :i )
+  0x3E :i8 0x08 :i8                    \\   LD A, 0x08
+  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
+  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
+  0xDD :i8 0x6E :i8 0x06 :i8           \\   LD L, (IX + 0x06)
+  0xD1 :i8                             \\   POP DE
+  0xE5 :i8                             \\   PUSH HL
+  0xD5 :i8                             \\   PUSH DE
+end \\ ebc4
+
 \ Blocking read of next native key event: (vkeycode << 8) | keyascii.
 fn key ( -> :i )
   0 -> var k :i
@@ -65,16 +76,30 @@ end
 
 \ Blocking read of next key mapped to normalized ASCII or xkey_*.
 fn xkey ( -> :i )
-  key -> var k :i
-  k 8 >> -> var vk :i
-  vk 0x96 = if 0x4800 return then \ xkey_up
-  vk 0x98 = if 0x5000 return then \ xkey_down
-  vk 0x9A = if 0x4B00 return then \ xkey_left
-  vk 0x9C = if 0x4D00 return then \ xkey_right
-  vk 0x85 = if 0x4700 return then \ xkey_home
-  vk 0x87 = if 0x4F00 return then \ xkey_end
-  vk 0x92 = if 0x4900 return then \ xkey_pgup
-  vk 0x94 = if 0x5100 return then \ xkey_pgdn
-  vk 0x82 = if 0x5300 return then \ xkey_del
-  k 255 and
+  begin
+    1
+  while
+    key -> var k :i
+    __agon_keymods -> var mods :i
+    k 8 >> -> var vk :i
+    k 255 and -> var ch :i
+    vk 0x96 = vk 0x97 = or if 0x4800 return then \ xkey_up
+    vk 0x98 = vk 0x99 = or if 0x5000 return then \ xkey_down
+    vk 0x9A = vk 0x9B = or if 0x4B00 return then \ xkey_left
+    vk 0x9C = vk 0x9D = or if 0x4D00 return then \ xkey_right
+    vk 0x85 = vk 0x86 = or if 0x4700 return then \ xkey_home
+    vk 0x87 = vk 0x88 = or if 0x4F00 return then \ xkey_end
+    vk 0x92 = vk 0x93 = or if 0x4900 return then \ xkey_pgup
+    vk 0x94 = vk 0x95 = or if 0x5100 return then \ xkey_pgdn
+    vk 0x82 = vk 0x83 = or if 0x5300 return then \ xkey_del
+    vk 0xA1 = if 0x3D00 return then              \ xkey_f3
+    vk 0xA8 = if 0x4400 return then              \ xkey_f10
+    mods 1 and 0 <> if
+      vk 0x16 >= vk 0x2F <= and if vk 0x16 - 1 + return then
+      vk 0x30 >= vk 0x49 <= and if vk 0x30 - 1 + return then
+      ch 65 >= ch 90 <= and ch 97 >= ch 122 <= and or if ch 31 and return then
+    then
+    ch 0 <> if ch return then
+  repeat
+  0
 end

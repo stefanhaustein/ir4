@@ -171,8 +171,8 @@ void cb_set_spill_file(FILE *fp) {
 }
 
 void cb_reset(size_t base, Bool big_endian) {
-    close_unit_stream();
     BankDesc *b0;
+    close_unit_stream();
     cb_cleanup();
     code_buf.len = 0;
     base_addr = base;

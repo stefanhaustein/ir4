@@ -49,6 +49,7 @@ static int be_is_65816 = 0;
 static int be_is_bc_or_ez80 = 0;
 static char obj_dir_buf[512];
 static int obj_dir_set = 0;
+static int obj_rebuild = 0;
 static size_t obj_base_addr = 0;
 static ByteVec unit_is_cached;
 
@@ -65,8 +66,12 @@ static int unit_was_compiled_fresh(u16 uid) {
 static const char *last_path_sep(const char *p) {
     const char *slash = strrchr(p, '/');
     const char *bslash = strrchr(p, '\\');
-    return (bslash && (!slash || bslash > slash)) ? bslash : slash;
+    const char *colon = strrchr(p, ':');
+    const char *best = (bslash && (!slash || bslash > slash)) ? bslash : slash;
+    return (colon && (!best || colon > best)) ? colon : best;
 }
+
+void ir4_set_rebuild(int rebuild) { obj_rebuild = rebuild ? 1 : 0; }
 
 void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
     obj_base_addr = base_addr;
@@ -77,7 +82,7 @@ void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
     }
     {
         const char *sep = last_path_sep(out_path);
-        size_t len = sep ? (size_t)(sep - out_path) : 0;
+        size_t len = sep ? (size_t)(sep - out_path + (*sep == ':' ? 1 : 0)) : 0;
         if (len >= sizeof(obj_dir_buf))
             len = sizeof(obj_dir_buf) - 1;
         if (len > 0)
@@ -367,13 +372,28 @@ static int find_fn_ref(const char *p, SymRef *out) {
     return 1;
 }
 
+static int find_local_fwd(const char *p) {
+    size_t i;
+    if (!p)
+        return -1;
+    for (i = 0; i < ir_unit.fn_sigs.len; i++) {
+        const FnSig *s = &ir_unit.fn_sigs.data[i];
+        if (!FN_FLAG(s, FN_FL_IMPORT) && !FN_FLAG(s, FN_FL_DEFINED) &&
+            !FN_FLAG(s, FN_FL_EXTERN) && s->name_off &&
+            strcmp((const char *)(ir_unit.str_pool.data + s->name_off), p) == 0)
+            return (int)i;
+    }
+    return -1;
+}
+
 static int find_fn(const char *p) {
     SymRef ref;
-    if (!find_fn_ref(p, &ref))
-        return -1;
-    if (ref.unit_id == active_unit_id)
-        return (int)ref.idx;
-    return import_fn_sig(ref.unit_id, ref.idx);
+    if (find_fn_ref(p, &ref)) {
+        if (ref.unit_id == active_unit_id)
+            return (int)ref.idx;
+        return import_fn_sig(ref.unit_id, ref.idx);
+    }
+    return find_local_fwd(p);
 }
 
 int ir4_find_fn(const char *name) {
@@ -1522,9 +1542,13 @@ static void compile_fn(int is_default, int is_hot) {
             memset(&discard_w, 0, sizeof(FnIR));
             w = &discard_w;
         } else {
+            int was_defined = FN_FLAG(ex, FN_FL_DEFINED);
+            u16 keep_flags = (u16)(ex->flags & FN_FL_ADDR_TAKEN);
             free_sig_vecs(ex);
             *ex = fn_sig;
-            FN_SET_FLAG(ex, FN_FL_DEFINED);
+            FN_SET_FLAG(ex, (u16)(FN_FL_DEFINED | keep_flags));
+            if (!was_defined)
+                register_fn_sym(name, fidx);
             if (is_default) FN_SET_FLAG(ex, FN_FL_DEFAULT);
             if (is_hot) FN_SET_FLAG(ex, FN_FL_HOT);
             ex->req_group = cur_grp;
@@ -3010,9 +3034,8 @@ static void parse_toplevel(void) {
                 free_sig_vecs(&tmp_sig);
                 ir_unit.type_pool.len = tp_mark;
             } else {
-                size_t fidx = alloc_fn(&sig, NULL);
+                (void)alloc_fn(&sig, NULL);
                 sig->name_off = ir_unit_add_str(name);
-                register_fn_sym(name, fidx);
                 tok = next_tok();
                 if (!tok || strcmp(tok, "(") != 0)
                     ir4_die("expected '(' after 'fwd' name");
@@ -3066,6 +3089,7 @@ static void parse_toplevel(void) {
                     free_sig_vecs(ex);
                     ex_sig.name_off = ex->name_off;
                     *ex = ex_sig;
+                    register_fn_sym(name, (size_t)existing);
                 } else if (cur_grp != 0 && ex->req_group == cur_grp && cur_rank != ex->req_rank) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("override extern signature does not match");
@@ -3223,21 +3247,29 @@ static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out
     memcpy(stem, base, slen);
     stem[slen] = '\0';
 
-    if (suffix_uid >= 0) {
-        if (obj_dir_buf[0] != '\0')
-            sprintf(out, "%.500s/%.110s_%u.i4o", obj_dir_buf, stem, (unsigned)suffix_uid);
-        else
-            sprintf(out, "%.110s_%u.i4o", stem, (unsigned)suffix_uid);
-    } else {
-        if (obj_dir_buf[0] != '\0')
-            sprintf(out, "%.500s/%.120s.i4o", obj_dir_buf, stem);
-        else
-            sprintf(out, "%.120s.i4o", stem);
+    {
+        size_t dlen = strlen(obj_dir_buf);
+        const char *join = "";
+        if (dlen > 0 && obj_dir_buf[dlen - 1] != '/' && obj_dir_buf[dlen - 1] != '\\' &&
+            obj_dir_buf[dlen - 1] != ':') {
+            join = "/";
+        }
+        if (suffix_uid >= 0) {
+            if (dlen > 0)
+                sprintf(out, "%.500s%s%.110s_%u.i4o", obj_dir_buf, join, stem,
+                        (unsigned)suffix_uid);
+            else
+                sprintf(out, "%.110s_%u.i4o", stem, (unsigned)suffix_uid);
+        } else {
+            if (dlen > 0)
+                sprintf(out, "%.500s%s%.120s.i4o", obj_dir_buf, join, stem);
+            else
+                sprintf(out, "%.120s.i4o", stem);
+        }
     }
 }
 
 static void init_i4o_header(I4oHeader *hdr, u32 code_len, u16 self_uid) {
-    hdr->version = I4O_VERSION;
     hdr->flags = ir4_get_opt_mask();
     hdr->base_addr = (u32)obj_base_addr;
     hdr->code_len = code_len;
@@ -3406,7 +3438,7 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
     u16 *remap = NULL;
     int need_remap = 0;
 
-    if (!obj_dir_set || !root_path || depth > 64)
+    if (!obj_dir_set || obj_rebuild || !root_path || depth > 64)
         return 0;
 
     build_unit_i4o_path(root_path, -1, i4o_path);

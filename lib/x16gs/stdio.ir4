@@ -67,6 +67,11 @@ fn emit ( c :i )
 end
 
 var __x16gs_keybuf :i
+var __x16_charset :i
+var __x16_charset_init :i
+var __x16_cur_vis :i
+var __x16_cur_tick :i
+var __x16_cur_hook :a
 
 fn __x16gs_getin ( -> :i )
   0 0xFFE4 __x16gs_kernal
@@ -75,7 +80,14 @@ end
 fn keyavail ( -> :i )
   __x16gs_keybuf 0 <> if 1 return then
   __x16gs_getin -> __x16gs_keybuf
-  __x16gs_keybuf 0 <> if 1 else 0 then
+  __x16gs_keybuf 0 <> if 1 return then
+  __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
+    __x16_cur_tick 15 and 0 = if
+      1 __x16_cur_hook ( :i )
+    then
+    1 +-> __x16_cur_tick
+  then
+  0
 end
 
 fn __x16gs_wai ( )
@@ -99,11 +111,6 @@ fn key ( -> :i )
   repeat
   c
 end
-
-var __x16_charset :i
-var __x16_charset_init :i
-var __x16_cur_vis :i
-var __x16_cur_hook :a
 
 \ Detect active VERA text charset (`0` = PETSCII, `1` = ISO) by inspecting tiles $41 ('A') and $61 ('a') in L1_TILEBASE.
 fn __x16_detect_charset ( -> :i )
@@ -133,22 +140,13 @@ end
 \ blinking the text cursor while waiting when enabled by termcursor.
 fn xkey ( -> :i )
   0 -> var c :i
-  0 -> var drawn :i
-  0 -> var tick :i
   begin
     keyavail 0 =
   while
-    __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
-      tick 15 and 0 = if
-        __x16_cur_hook ( )
-        drawn 1 xor -> drawn
-      then
-      1 +-> tick
-    then
     __x16gs_wai
   repeat
-  drawn 0 <> if
-    __x16_cur_hook ( )
+  __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
+    0 __x16_cur_hook ( :i )
   then
   key -> c
   c 20 = if 8 return then

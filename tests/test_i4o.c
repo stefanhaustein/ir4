@@ -254,7 +254,6 @@ int main(void) {
     CHECK(st.file_size == 11);
 
     fill_sample_unit(&ir_w);
-    hdr.version = I4O_VERSION;
     hdr.flags = 0;
     hdr.base_addr = 0x0801;
     hdr.code_len = (u32)ir_w.cb.code_len;
@@ -322,22 +321,24 @@ int main(void) {
     {
         u8 buf[4096];
         size_t n;
+        u8 orig_b4;
         fp = fopen(obj_path, "rb");
         CHECK(fp != NULL);
         n = fread(buf, 1, sizeof(buf), fp);
         fclose(fp);
         CHECK(n > 16);
 
-        /* Bump version byte */
-        buf[4] = 99;
+        /* Corrupt build_tag byte */
+        orig_b4 = buf[4];
+        buf[4] ^= 0xFF;
         fp = fopen(obj_path, "wb");
         CHECK(fp != NULL);
         fwrite(buf, 1, n, fp);
         fclose(fp);
         CHECK(i4o_read(obj_path, &hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_VERSION);
 
-        /* Restore version, truncate file */
-        buf[4] = (u8)I4O_VERSION;
+        /* Restore build_tag, truncate file */
+        buf[4] = orig_b4;
         fp = fopen(obj_path, "wb");
         CHECK(fp != NULL);
         fwrite(buf, 1, n - 10, fp);

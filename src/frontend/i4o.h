@@ -5,7 +5,6 @@
 #include "internal.h"
 
 #define I4O_MAGIC   "I4O\0"
-#define I4O_VERSION 2U
 
 typedef enum {
     I4O_OK = 0,
@@ -17,7 +16,6 @@ typedef enum {
 } I4oStatus;
 
 typedef struct {
-    u32 version;
     u32 flags;
     u32 base_addr;
     u32 code_len;

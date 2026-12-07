@@ -240,7 +240,7 @@ extern const u32 *ir4_ext_pool;
 #define FN_EXT_OUT_REG(s)   ((s)->ext_off ? (ir4_str_pool + ir4_ext_pool[(s)->ext_off]) : "")
 #define FN_EXT_IN_REG(s, i) ((s)->ext_off ? (ir4_str_pool + ir4_ext_pool[(s)->ext_off + 1 + (i)]) : "")
 
-#define FN_FLAG(s, f)      (((s)->flags & (f)) != 0)
+#define FN_FLAG(s, f)      ((((unsigned int)(s)->flags) & (unsigned int)(f)) != 0)
 #define FN_SET_FLAG(s, f)  ((s)->flags |= (u16)(f))
 #define FN_CLR_FLAG(s, f)  ((s)->flags &= (u16)~(f))
 

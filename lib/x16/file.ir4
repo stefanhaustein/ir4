@@ -134,6 +134,8 @@ var __x16_status  :bytes 64
 var __x16_cwd     :bytes 100
 var __x16_cwd_off :i
 var __x16_cwd_len :i
+var __x16_last_mtime_lo :bytes 4
+var __x16_last_mtime_hi :bytes 4
 
 fn __x16_copy_name ( dst :a src :a len :i )
   dst src len memcpy
@@ -235,6 +237,9 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
     0 -> var in_tok :i
     0 -> var tok_prev :i
     0 i>i32 -> var tok_cur :i32
+    0 i>i32 -> var date_tok :i32
+    0 i>i32 -> var time_tok :i32
+    0 -> var sep_cur :i
     0 -> var sz_clamp :i
     begin
       __x16_chrin -> var c :i
@@ -257,14 +262,21 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
           then
         else
           c 32 = if
+            in_tok 0 <> if
+              sep_cur 1 = if tok_cur -> date_tok then
+              sep_cur 2 = if tok_cur -> time_tok then
+            then
             0 -> in_tok
           else
             in_tok 0 = if
               tok_cur i32>i -> tok_prev
               0 i>i32 -> tok_cur
               0 -> sz_clamp
+              0 -> sep_cur
               1 -> in_tok
             then
+            c 45 = if 1 -> sep_cur then
+            c 58 = if 2 -> sep_cur then
             c __x16_hex_val -> var hv :i
             hv 0 >= if
               tok_cur 0x08000000 i>i32 u32< 0 = if 1 -> sz_clamp then
@@ -279,6 +291,12 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
     is_hdr 0 = got_quote 0 <> and nlen 0 > and if
       __x16_clrchn
       overflow 0 <> if -1 0 0 i>i32 return then
+      in_tok 0 <> if
+        sep_cur 1 = if tok_cur -> date_tok then
+        sep_cur 2 = if tok_cur -> time_tok then
+      then
+      time_tok __x16_last_mtime_lo i32!
+      date_tok __x16_last_mtime_hi i32!
       0 -> var flags :i
       0 i>i32 -> var sz :i32
       tok_prev 16 and 0 <> if
@@ -724,4 +742,11 @@ fn fsrmdir ( path :a len :i -> :i )
   58 __x16_name 2 a+ i8!
   __x16_name 3 a+ path len __x16_copy_name
   __x16_name len 3 + __x16_dos_cmd
+end
+
+fn fsstat ( path :a len :i -> :i32 :i32 )
+  path len __x16_lookup_entry -> var sz :i32 -> var found :i
+  found 0 = if -1 i>i32 0 i>i32 return then
+  __x16_last_mtime_hi i32@ 16 i32<< __x16_last_mtime_lo i32@ i32xor -> var mtime :i32
+  sz mtime
 end

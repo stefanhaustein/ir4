@@ -1,6 +1,7 @@
 \ AmigaOS exec.library dynamic heap (AllocMem / FreeMem / AvailMem) for IR4th
 
 require "i32.ir4"
+require "memory.ir4"
 
 extern __ami_allocmem 0xFF3A ( A6 :a D0 :i32 D1 :i32 -> D0 :a )
 extern __ami_freemem  0xFF2E ( A6 :a A1 :a D0 :i32 )
@@ -71,6 +72,26 @@ fn heapfree ( p :a )
   then
   blk i32@ -> sz
   4 i>a a@ blk sz __ami_freemem
+end
+
+fn heaprealloc ( p :a bytes :i32 -> :a )
+  var blk :a
+  var bsz :i32
+  var need :i32
+  var req :i32
+  var np :a
+  p 0 i>a a= if bytes heapalloc return then
+  bytes 0 i>i32 i32<= if p heapfree 0 i>a return then
+  p 16 a- -> blk
+  blk i32@ -> bsz
+  bytes 8 i>i32 i32< if 8 i>i32 -> req else bytes -> req then
+  req 7 i>i32 i32+ -8 i>i32 i32and 16 i>i32 i32+ -> need
+  need bsz i32<= if p return then
+  bytes heapalloc -> np
+  np 0 i>a a= if 0 i>a return then
+  np p bsz 16 i>i32 i32- i32>i memcpy
+  p heapfree
+  np
 end
 
 fn heapinfo ( -> :i32 :i32 )

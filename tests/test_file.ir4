@@ -206,6 +206,11 @@ fn main ( -> :i )
     fd test_subdata 5 fswrite 5 <> if 55 return then
     fd fsclose 0 <> if 56 return then
 
+    test_dfile fsstat0 -> var smtime :i32 -> var ssz :i32
+    ssz 5 i>i32 i32<> if 75 return then
+    smtime 0 i>i32 i32= if 76 return then
+    test_fname fsstat0 drop 0 i>i32 i32< 0 = if 77 return then
+
     \ Non-empty rmdir should fail
     test_dname fsrmdir0 0 = if 57 return then
 

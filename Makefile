@@ -606,6 +606,7 @@ $(BUILD)/amiga/ir4c: $(BUILD)/.asm_sync $(TARGET) $(AMIGA_SRCS) src/ir4.h src/co
 	@echo "Built $(BUILD)/amiga/ir4c"
 
 test-x16gs: $(BUILD)/x16gs/ir4c.prg test-65816 examples/hello.ir4 examples/spheres.ir4
+	rm -f $(BUILD)/*.i4o
 	./$(TARGET) -t x16gs -o $(BUILD)/hello_x16gs.prg   examples/hello.ir4
 	./$(TARGET) -t x16gs -o $(BUILD)/spheres_x16gs.prg examples/spheres.ir4
 	@if [ -x "$(X16_EMU)" ] && [ -f "$(X16_ROM)" ]; then \

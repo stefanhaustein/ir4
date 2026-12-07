@@ -1,6 +1,7 @@
 \ lib/file.ir4 - Sequential file I/O (fallback stubs + convenience wrappers)
 
 require "string.ir4"
+require "i32.ir4"
 
 \ Open-mode constants for fsopen:
 \   fsmode_read      (0): open existing file for reading at offset 0; fail (< 0) if missing
@@ -138,6 +139,18 @@ end
 \ Remove empty directory at NUL-terminated path0; returns 0 on success or < 0 on error
 fn fsrmdir0 ( path0 :a -> :i )
   path0 str0>str fsrmdir
+end
+
+\ Stat file at (path, len); returns (size, mtime) with size < 0 on error;
+\ mtime = 0 when modification times are unavailable on the target
+default fn fsstat ( path :a len :i -> :i32 :i32 )
+  path drop len drop
+  -1 i>i32 0 i>i32
+end
+
+\ Stat NUL-terminated path0; returns (size, mtime) with size < 0 on error
+fn fsstat0 ( path0 :a -> :i32 :i32 )
+  path0 str0>str fsstat
 end
 
 \ Read a single byte from fd; returns 0..255 or -1 on EOF/error
