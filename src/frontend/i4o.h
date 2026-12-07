@@ -36,11 +36,32 @@ typedef struct {
     char *path;
 } I4oDep;
 
+typedef struct {
+    FILE *fp;
+    long fn_sigs_off;
+    long code_off;
+    long data_off;
+    long secs_off;
+    u16 target_len;
+    u16 plat_len;
+    u32 src_count;
+    u32 dep_count;
+} I4oWriter;
+
 /* Query file size and mtime (0/0 when unavailable on the host). Returns 0 on success, -1 on error. */
 int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime_hi_out);
 
-/* Write IrUnit (interface/link metadata + compiled code/relocs, with raw code at end) to path.
- * If code_file_off_out != NULL, stores the file offset where the raw code blob starts. */
+/* Streaming .i4o writer:
+ * 1. i4o_begin_write opens path, writes placeholder header + compile-time interface,
+ *    and leaves w->fp positioned at w->code_off for per-function [code_i, relocs_i] writes.
+ * 2. i4o_end_write appends init_data/data_init_relocs, fwd_calls, secs/ext_names,
+ *    rewrites fn_sigs, patches I4oDiskHdr at offset 0, and closes w->fp. */
+I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, const IrUnit *ir,
+                          const I4oSrcStat *src_stats, size_t src_stats_len, const I4oDep *deps,
+                          size_t deps_len);
+I4oStatus i4o_end_write(I4oWriter *w, const I4oHeader *hdr, const IrUnit *ir);
+
+/* Write IrUnit (interface + interleaved [code_i, relocs_i] + link metadata) to path. */
 I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
                     const I4oSrcStat *src_stats, size_t src_stats_len, const I4oDep *deps,
                     size_t deps_len, long *code_file_off_out);
@@ -49,8 +70,8 @@ I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
  * - If expected != NULL, verifies target_name, platform_name, and base_addr.
  * - If expected_root != NULL, verifies src_stats[0].path matches expected_root.
  * - If check_fresh != 0, verifies every recorded source file's (size, mtime) with stat().
- * - If load_code != 0, loads ir->cb.code into memory; otherwise leaves ir->cb.code == NULL
- *   and sets *code_file_off_out (when non-NULL) to the file offset of the raw code blob.
+ * - If load_code != 0, loads ir->cb.code, relocs, secs, data, and fwd_calls into memory;
+ *   otherwise stops after the compile-time interface and records sub-block file offsets.
  * - If deps_out != NULL, returns the saved dependency (saved_uid, path) list (free with i4o_free_deps). */
 I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expected_root,
                    int check_fresh, int load_code, IrUnit *ir, long *code_file_off_out,
@@ -62,7 +83,6 @@ void i4o_free_deps(I4oDep *deps, size_t deps_len);
 
 /* Load link-payload sub-blocks on demand from cb->code_path (applying unit_remap if set). */
 int i4o_load_unit_data(CbUnitCode *cb);
-int i4o_load_unit_fwd_secs(IrUnit *ir);
-int i4o_load_unit_relocs(CbUnitCode *cb);
+int i4o_load_unit_secs(CbUnitCode *cb);
 
 #endif /* I4O_H */

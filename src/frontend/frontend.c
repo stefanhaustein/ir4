@@ -48,7 +48,6 @@ static size_t fold_fence = 0;
 static int be_is_65816 = 0;
 static int be_is_bc_or_ez80 = 0;
 static char obj_dir_buf[512];
-static int obj_dir_set = 0;
 static int obj_rebuild = 0;
 static size_t obj_base_addr = 0;
 static ByteVec unit_is_cached;
@@ -76,7 +75,6 @@ void ir4_set_rebuild(int rebuild) { obj_rebuild = rebuild ? 1 : 0; }
 void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
     obj_base_addr = base_addr;
     if (!out_path) {
-        obj_dir_set = 0;
         obj_dir_buf[0] = '\0';
         return;
     }
@@ -88,7 +86,6 @@ void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
         if (len > 0)
             memcpy(obj_dir_buf, out_path, len);
         obj_dir_buf[len] = '\0';
-        obj_dir_set = 1;
     }
 }
 
@@ -512,6 +509,8 @@ static u32 spill_loaded_ir_off = 0;
 static u32 spill_loaded_ir_len = 0;
 static u32 spill_loaded_loc_off = 0;
 static u16 spill_loaded_loc_len = 0;
+static u32 ir_spill_end = 0;
+static int ir_spill_at_end = 1;
 
 static void ir_spill_close(void) {
     if (ir_spill_fp) {
@@ -531,11 +530,13 @@ static void ir_spill_close(void) {
     spill_locals.len = 0;
     spill_locals.cap = 0;
     spill_loaded_fn = NULL;
+    ir_spill_end = 0;
+    ir_spill_at_end = 1;
 }
 
 static void ir_spill_open(void) {
     ir_spill_close();
-    if (obj_dir_set && obj_dir_buf[0]) {
+    if (obj_dir_buf[0]) {
         size_t dlen = strlen(obj_dir_buf);
         const char *join = "";
         if (dlen > 0 && obj_dir_buf[dlen - 1] != '/' && obj_dir_buf[dlen - 1] != '\\' &&
@@ -561,6 +562,7 @@ static void load_fn_ir(const FnIR *w) {
     }
     if (w->loc_len > 0) {
         VEC_ENSURE(spill_locals, w->loc_len);
+        ir_spill_at_end = 0;
         if (fseek(ir_spill_fp, (long)w->loc_off, SEEK_SET) != 0 ||
             fread(spill_locals.data, sizeof(LocalVar), w->loc_len, ir_spill_fp) != w->loc_len) {
             ir4_die("failed reading IR locals from spill file");
@@ -568,6 +570,7 @@ static void load_fn_ir(const FnIR *w) {
     }
     if (w->ir_len > 0) {
         VEC_ENSURE(spill_ir, w->ir_len);
+        ir_spill_at_end = 0;
         if (fseek(ir_spill_fp, (long)w->ir_off, SEEK_SET) != 0 ||
             fread(spill_ir.data, sizeof(IrInstr), w->ir_len, ir_spill_fp) != w->ir_len) {
             ir4_die("failed reading IR from spill file");
@@ -591,27 +594,31 @@ const LocalVar *frontend_fn_locals_ptr(const FnIR *w) {
 }
 
 static void fn_ir_commit(FnIR *w, const IrVec *ir, const LocalVec *locs) {
-    long pos = 0;
     if (spill_loaded_fn == w)
         spill_loaded_fn = NULL;
+    if ((locs && locs->len > 0) || (ir && ir->len > 0)) {
+        if (!ir_spill_at_end) {
+            if (fseek(ir_spill_fp, (long)ir_spill_end, SEEK_SET) != 0)
+                ir4_die("failed seeking IR spill file");
+            ir_spill_at_end = 1;
+        }
+    }
     if (locs && locs->len > 0) {
-        if (fseek(ir_spill_fp, 0, SEEK_END) != 0 || (pos = ftell(ir_spill_fp)) < 0)
-            ir4_die("failed seeking IR spill file");
-        w->loc_off = (u32)pos;
+        w->loc_off = ir_spill_end;
         w->loc_len = (u16)locs->len;
         if (fwrite(locs->data, sizeof(LocalVar), locs->len, ir_spill_fp) != locs->len)
             ir4_die("failed writing IR locals to spill file");
+        ir_spill_end += (u32)(locs->len * sizeof(LocalVar));
     } else {
         w->loc_off = 0;
         w->loc_len = 0;
     }
     if (ir && ir->len > 0) {
-        if (fseek(ir_spill_fp, 0, SEEK_END) != 0 || (pos = ftell(ir_spill_fp)) < 0)
-            ir4_die("failed seeking IR spill file");
-        w->ir_off = (u32)pos;
+        w->ir_off = ir_spill_end;
         w->ir_len = (u32)ir->len;
         if (fwrite(ir->data, sizeof(IrInstr), ir->len, ir_spill_fp) != ir->len)
             ir4_die("failed writing IR to spill file");
+        ir_spill_end += (u32)(ir->len * sizeof(IrInstr));
     } else {
         w->ir_off = 0;
         w->ir_len = 0;
@@ -3354,32 +3361,30 @@ static void init_i4o_header(I4oHeader *hdr, u32 code_len, u16 self_uid) {
     hdr->platform_name = platform_name ? platform_name : "";
 }
 
-static void write_unit_i4o(u16 uid) {
-    char i4o_path[640];
+static char cur_i4o_path[640];
+
+static void begin_unit_i4o(u16 uid, I4oWriter *w, I4oHeader *hdr) {
     const char *root_path = "unit";
     size_t i;
     int suffix = (int)uid;
-    I4oHeader hdr;
     I4oSrcStat *stats = NULL;
     I4oDep *deps = NULL;
     size_t nstats = ir_unit.src_paths.len;
     size_t ndeps = ir_unit.deps.len;
-    long code_off = -1;
+    I4oStatus st;
 
-    if (!obj_dir_set)
-        return;
     if (nstats > 0)
         root_path = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[0]);
-    build_unit_i4o_path(root_path, -1, i4o_path);
-    while (i4o_path_in_use(uid, i4o_path)) {
-        build_unit_i4o_path(root_path, suffix, i4o_path);
+    build_unit_i4o_path(root_path, -1, cur_i4o_path);
+    while (i4o_path_in_use(uid, cur_i4o_path)) {
+        build_unit_i4o_path(root_path, suffix, cur_i4o_path);
         suffix++;
     }
 
     if (nstats > 0) {
         stats = (I4oSrcStat *)calloc(nstats, sizeof(I4oSrcStat));
         if (!stats)
-            return;
+            ir4_die("out of memory");
         for (i = 0; i < nstats; i++) {
             const char *sp = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[i]);
             stats[i].path = sp;
@@ -3394,7 +3399,7 @@ static void write_unit_i4o(u16 uid) {
         deps = (I4oDep *)calloc(ndeps, sizeof(I4oDep));
         if (!deps) {
             free(stats);
-            return;
+            ir4_die("out of memory");
         }
         for (i = 0; i < ndeps; i++) {
             u16 duid = ir_unit.deps.data[i];
@@ -3406,35 +3411,42 @@ static void write_unit_i4o(u16 uid) {
         }
     }
 
-    init_i4o_header(&hdr, (u32)ir_unit.cb.code_len, uid);
-
-    if (i4o_write(i4o_path, &hdr, &ir_unit, stats, nstats, deps, ndeps, &code_off) == I4O_OK) {
-        size_t plen = strlen(i4o_path) + 1;
-        ir_unit.cb.code_path = (char *)malloc(plen);
-        if (ir_unit.cb.code_path) {
-            memcpy(ir_unit.cb.code_path, i4o_path, plen);
-            ir_unit.cb.code_file_off = code_off;
-            ir_unit.cb.data_file_off = -1;
-            ir_unit.cb.fwd_file_off = -1;
-            ir_unit.cb.relocs_file_off = -1;
-            free(ir_unit.cb.code);
-            ir_unit.cb.code = NULL;
-            free(ir_unit.cb.relocs);
-            ir_unit.cb.relocs = NULL;
-            free(ir_unit.cb.ext_names);
-            ir_unit.cb.ext_names = NULL;
-            free(ir_unit.cb.init_data);
-            ir_unit.cb.init_data = NULL;
-            free(ir_unit.cb.data_init_relocs);
-            ir_unit.cb.data_init_relocs = NULL;
-            free(ir_unit.cb.secs);
-            ir_unit.cb.secs = NULL;
-            free(ir_unit.fwd_calls);
-            ir_unit.fwd_calls = NULL;
-        }
-    }
+    init_i4o_header(hdr, 0, uid);
+    st = i4o_begin_write(w, cur_i4o_path, hdr, &ir_unit, stats, nstats, deps, ndeps);
     free(deps);
     free(stats);
+    if (st != I4O_OK)
+        ir4_die("cannot open .i4o output file");
+}
+
+static void finish_unit_i4o(I4oWriter *w, I4oHeader *hdr) {
+    size_t plen;
+    hdr->code_len = (u32)ir_unit.cb.code_len;
+    if (i4o_end_write(w, hdr, &ir_unit) != I4O_OK)
+        ir4_die("failed writing .i4o output file");
+
+    plen = strlen(cur_i4o_path) + 1;
+    ir_unit.cb.code_path = (char *)malloc(plen);
+    if (!ir_unit.cb.code_path)
+        ir4_die("out of memory");
+    memcpy(ir_unit.cb.code_path, cur_i4o_path, plen);
+    ir_unit.cb.code_file_off = w->code_off;
+    ir_unit.cb.data_file_off = w->data_off;
+    ir_unit.cb.secs_file_off = w->secs_off;
+    free(ir_unit.cb.code);
+    ir_unit.cb.code = NULL;
+    free(ir_unit.cb.relocs);
+    ir_unit.cb.relocs = NULL;
+    free(ir_unit.cb.ext_names);
+    ir_unit.cb.ext_names = NULL;
+    free(ir_unit.cb.init_data);
+    ir_unit.cb.init_data = NULL;
+    free(ir_unit.cb.data_init_relocs);
+    ir_unit.cb.data_init_relocs = NULL;
+    free(ir_unit.cb.secs);
+    ir_unit.cb.secs = NULL;
+    free(ir_unit.fwd_calls);
+    ir_unit.fwd_calls = NULL;
 }
 
 static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
@@ -3545,7 +3557,7 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
     u16 *remap = NULL;
     int need_remap = 0;
 
-    if (!obj_dir_set || obj_rebuild || !root_path || depth > 64)
+    if (obj_rebuild || !root_path || depth > 64)
         return 0;
 
     build_unit_i4o_path(root_path, -1, i4o_path);
@@ -3641,6 +3653,8 @@ int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
 void frontend_finish_unit(u16 uid) {
     u16 saved_uid = active_unit_id;
     IrUnit *u;
+    I4oWriter i4o_w;
+    I4oHeader i4o_hdr;
     ensure_units_vec();
     if (units.len == 1 && active_unit_id == 0)
         saved_uid = 0;
@@ -3650,8 +3664,9 @@ void frontend_finish_unit(u16 uid) {
     cb_set_cur_unit(uid);
     refresh_ir4_pools();
 
-    emit_unit(uid, units.data, units.len);
-    write_unit_i4o(uid);
+    begin_unit_i4o(uid, &i4o_w, &i4o_hdr);
+    emit_unit(uid, units.data, units.len, i4o_w.fp);
+    finish_unit_i4o(&i4o_w, &i4o_hdr);
 
     u = &ir_unit;
     free(u->fn_irs.data);
@@ -3751,9 +3766,9 @@ void ir4_compile_stream(FILE *in, const char *path, const Backend *target_be,
         *u0 = ir_unit;
         active_unit_id = 0;
     }
+    intern_drop_table();
     frontend_finish_unit(0);
     ir_spill_close();
-    intern_drop_table();
     link_program(units.data, units.len, main_idx);
     memset(&ir_unit.cb, 0, sizeof(ir_unit.cb));
     ir_unit.fwd_calls = NULL;

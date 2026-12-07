@@ -106,11 +106,22 @@ static void fill_sample_unit(IrUnit *ir) {
     memcpy(ir->cb.code, code_bytes, sizeof(code_bytes));
     ir->cb.code_len = sizeof(code_bytes);
 
-    ir->cb.secs = (CbCodeSec *)calloc(1, sizeof(CbCodeSec));
-    ir->cb.secs_len = 1;
+    ir->cb.secs = (CbCodeSec *)calloc(2, sizeof(CbCodeSec));
+    ir->cb.secs_len = 2;
     ir->cb.secs[0].start_pc = 0;
     ir->cb.secs[0].start_addr = 0x1000;
-    ir->cb.secs[0].len = sizeof(code_bytes);
+    ir->cb.secs[0].len = 4;
+    ir->cb.secs[0].relocs_len = 3;
+    ir->cb.secs[0].fwd_len = 1;
+    ir->cb.secs[0].helpers_mask = 0;
+    ir->cb.secs[0].has_abs_data = 1;
+    ir->cb.secs[1].start_pc = 4;
+    ir->cb.secs[1].start_addr = 0x1004;
+    ir->cb.secs[1].len = 3;
+    ir->cb.secs[1].relocs_len = 3;
+    ir->cb.secs[1].fwd_len = 0;
+    ir->cb.secs[1].helpers_mask = (u16)(1U << 9);
+    ir->cb.secs[1].has_abs_data = 0;
 
     ir->cb.relocs = (CbReloc *)calloc(6, sizeof(CbReloc));
     ir->cb.relocs_len = 6;
@@ -124,7 +135,7 @@ static void fill_sample_unit(IrUnit *ir) {
     ir->cb.relocs[0].u.data.data_off = 64;
     ir->cb.relocs[1].kind = CB_REL_DATA;
     ir->cb.relocs[1].sec_id = 0;
-    ir->cb.relocs[1].off = 5;
+    ir->cb.relocs[1].off = 3;
     ir->cb.relocs[1].u.data.sub_kind = CB_DREL_ABS;
     ir->cb.relocs[1].u.data.width = 4;
     ir->cb.relocs[1].u.data.target_region = CB_DATA_BSS;
@@ -132,20 +143,20 @@ static void fill_sample_unit(IrUnit *ir) {
     ir->cb.relocs[1].u.data.data_off = CB_HEAP_START_OFF;
     ir->cb.relocs[2].kind = CB_REL_EXTERN;
     ir->cb.relocs[2].sec_id = 0;
-    ir->cb.relocs[2].off = 4;
+    ir->cb.relocs[2].off = 1;
     ir->cb.relocs[2].u.ext.name_off = 5;
     ir->cb.relocs[3].kind = CB_REL_CODE;
-    ir->cb.relocs[3].sec_id = 0;
+    ir->cb.relocs[3].sec_id = 1;
     ir->cb.relocs[3].off = 1;
     ir->cb.relocs[3].u.code.target_hunk = 2;
     ir->cb.relocs[4].kind = CB_REL_SEC;
-    ir->cb.relocs[4].sec_id = 0;
+    ir->cb.relocs[4].sec_id = 1;
     ir->cb.relocs[4].off = 1;
     ir->cb.relocs[4].u.sec.sub_kind = CB_DREL_HI8;
     ir->cb.relocs[4].u.sec.width = 1;
-    ir->cb.relocs[4].u.sec.target_sec_off = 5;
+    ir->cb.relocs[4].u.sec.target_sec_off = 2;
     ir->cb.relocs[5].kind = CB_REL_HELPER;
-    ir->cb.relocs[5].sec_id = 0;
+    ir->cb.relocs[5].sec_id = 1;
     ir->cb.relocs[5].off = 2;
     ir->cb.relocs[5].u.helper.helper_id = 9;
     ir->cb.relocs[5].u.helper.entry_off = 4;
@@ -286,22 +297,34 @@ int main(void) {
     assert_units_equal(&ir_w, &ir_r, 0);
     {
         size_t plen = strlen(obj_path) + 1;
+        size_t rlen = 0;
+        const CbReloc *rarr;
+        UnitFwdCall disk_fc;
         ir_r.cb.code_path = (char *)malloc(plen);
         memcpy(ir_r.cb.code_path, obj_path, plen);
         ir_r.cb.code_file_off = code_off;
         CHECK(i4o_load_unit_data(&ir_r.cb) == 0);
-        CHECK(i4o_load_unit_fwd_secs(&ir_r) == 0);
-        CHECK(i4o_load_unit_relocs(&ir_r.cb) == 0);
-        CHECK(memcmp(ir_w.cb.relocs, ir_r.cb.relocs, ir_w.cb.relocs_len * sizeof(CbReloc)) == 0);
-        CHECK(memcmp(ir_w.fwd_calls, ir_r.fwd_calls, ir_w.fwd_calls_len * sizeof(UnitFwdCall)) == 0);
+        CHECK(i4o_load_unit_secs(&ir_r.cb) == 0);
+        CHECK(ir_r.cb.secs_len == 2);
+        CHECK(ir_r.cb.secs[0].start_pc == 0);
+        CHECK(ir_r.cb.secs[1].start_pc == 4 + 3 * sizeof(CbReloc) + sizeof(UnitFwdCall));
+        rarr = cb_read_unit_sec_relocs(&ir_r.cb, 0, &rlen);
+        CHECK(rlen == 3 && memcmp(ir_w.cb.relocs, rarr, 3 * sizeof(CbReloc)) == 0);
+        rarr = cb_read_unit_sec_relocs(&ir_r.cb, 1, &rlen);
+        CHECK(rlen == 3 && memcmp(ir_w.cb.relocs + 3, rarr, 3 * sizeof(CbReloc)) == 0);
+        cb_read_unit_sec_tail(&ir_r.cb, 0, 4 + 3 * sizeof(CbReloc), &disk_fc, sizeof(UnitFwdCall));
+        CHECK(memcmp(ir_w.fwd_calls, &disk_fc, sizeof(UnitFwdCall)) == 0);
     }
     fp = fopen(obj_path, "rb");
     CHECK(fp != NULL);
-    CHECK(fseek(fp, code_off, SEEK_SET) == 0);
-    CHECK(fread(disk_code, 1, ir_w.cb.code_len, fp) == ir_w.cb.code_len);
+    CHECK(fseek(fp, code_off + (long)ir_r.cb.secs[0].start_pc, SEEK_SET) == 0);
+    CHECK(fread(disk_code, 1, 4, fp) == 4);
+    CHECK(fseek(fp, code_off + (long)ir_r.cb.secs[1].start_pc, SEEK_SET) == 0);
+    CHECK(fread(disk_code + 4, 1, 3, fp) == 3);
     fclose(fp);
     CHECK(memcmp(disk_code, ir_w.cb.code, ir_w.cb.code_len) == 0);
     i4o_free_unit(&ir_r);
+    cb_cleanup();
 
     /* 3. Target / platform / base_addr mismatch */
     bad_hdr = hdr;

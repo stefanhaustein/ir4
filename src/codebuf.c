@@ -20,12 +20,27 @@ typedef struct {
 
 VEC_OF(UnitDataVec, UnitDataAcc);
 
+typedef struct {
+    const CbUnitCode *uc;
+    u32 old_sec_id;
+    u32 new_sec_id;
+} LinkedAbsSec;
+
+VEC_OF(LinkedAbsSecVec, LinkedAbsSec);
+
 static ByteVec code_buf;
 static size_t flushed_len = 0;
 static size_t flush_watermark = 0;
 static FILE *spill_fp = NULL;
 static FILE *unit_stream_fp = NULL;
 static const CbUnitCode *unit_stream_uc = NULL;
+static FILE *unit_emit_fp = NULL;
+static size_t unit_stream_off = 0;
+static size_t unit_total_code_len = 0;
+static size_t unit_total_relocs_len = 0;
+static Bool unit_has_rt_init_relocs = false;
+static RelocVec sec_relocs;
+static LinkedAbsSecVec linked_abs_secs;
 
 static void close_unit_stream(void) {
     if (unit_stream_fp) {
@@ -33,6 +48,18 @@ static void close_unit_stream(void) {
         unit_stream_fp = NULL;
     }
     unit_stream_uc = NULL;
+}
+
+static void open_unit_stream(const CbUnitCode *uc) {
+    if (!uc || !uc->code_path || uc->code_file_off < 0)
+        ir4_die("unit .i4o stream missing");
+    if (unit_stream_uc != uc) {
+        close_unit_stream();
+        unit_stream_fp = fopen(uc->code_path, "rb");
+        if (!unit_stream_fp)
+            ir4_die("cannot reopen unit .i4o for streaming");
+        unit_stream_uc = uc;
+    }
 }
 static size_t base_addr = 0x0100; /* Default: CP/M .COM load address */
 static Bool target_big_endian = false;
@@ -162,6 +189,19 @@ void cb_cleanup(void) {
     virtual_bank = 0;
     flushed_len = 0;
     flush_watermark = 0;
+    unit_emit_fp = NULL;
+    unit_stream_off = 0;
+    unit_total_code_len = 0;
+    unit_total_relocs_len = 0;
+    unit_has_rt_init_relocs = false;
+    free(sec_relocs.data);
+    sec_relocs.data = NULL;
+    sec_relocs.len = 0;
+    sec_relocs.cap = 0;
+    free(linked_abs_secs.data);
+    linked_abs_secs.data = NULL;
+    linked_abs_secs.len = 0;
+    linked_abs_secs.cap = 0;
     close_unit_stream();
 }
 
@@ -269,8 +309,7 @@ Bool cb_write_code(FILE *fp, size_t len) {
     return true;
 }
 
-void cb_flush(void) {
-    close_unit_stream();
+static void flush_code_buf_internal(void) {
     if (!spill_fp) {
         flush_watermark = code_buf.len;
         return;
@@ -284,6 +323,11 @@ void cb_flush(void) {
     flushed_len += code_buf.len;
     code_buf.len = 0;
     flush_watermark = 0;
+}
+
+void cb_flush(void) {
+    close_unit_stream();
+    flush_code_buf_internal();
 }
 
 #define CB_RESERVE(p, n)                                                                           \
@@ -711,6 +755,10 @@ u32 cb_begin_sec(size_t start_addr) {
     s->start_pc = cb_pc();
     s->start_addr = start_addr;
     s->len = 0;
+    s->relocs_len = 0;
+    s->fwd_len = 0;
+    s->helpers_mask = 0;
+    s->has_abs_data = 0;
     cur_sec_id = (u32)(secs.len - 1);
     cur_sec_start = s->start_pc;
     return cur_sec_id;
@@ -859,46 +907,79 @@ void cb_patch_rel_data_relocs(void) {
     }
 }
 
+static size_t resolve_linked_data_off(u16 target_unit, u8 target_region, size_t off);
+
+static void patch_one_abs_data_reloc(const CbReloc *r, size_t data_base, size_t heap_off) {
+    size_t off, addr, p1;
+    u8 sk;
+    if (r->kind != CB_REL_DATA)
+        return;
+    sk = r->u.data.sub_kind;
+    if (sk != CB_DREL_ABS && sk != CB_DREL_LO8 && sk != CB_DREL_HI8)
+        return;
+    off = r->u.data.data_off;
+    if (off != CB_HEAP_START_OFF) {
+        if (r->u.data.target_region == CB_DATA_RT_BSS)
+            off = cb_rt_bss_off(off);
+        else if (r->u.data.target_region == CB_DATA_RT_INIT)
+            off = linked_rt_init_base + off;
+    }
+    addr = data_base + (off == CB_HEAP_START_OFF ? heap_off : off);
+    p1 = cb_sec_pc(r->sec_id) + r->off;
+    if (sk == CB_DREL_LO8) {
+        cb_patch_globally8(p1, (u8)(addr & 0xFF));
+    } else if (sk == CB_DREL_HI8) {
+        cb_patch_globally8(p1, (u8)((addr >> 8) & 0xFF));
+    } else if (r->u.data.width == 1) {
+        cb_patch_globally8(p1, (u8)(((u32)addr >> 16) & 0xFF));
+    } else if (r->u.data.width == 4) {
+        if (target_big_endian)
+            cb_patch_globally_be32(p1, (u32)addr);
+        else
+            cb_patch_globally32(p1, (u32)addr);
+    } else if (r->u.data.width == 3) {
+        cb_patch_globally24(p1, (u32)addr);
+    } else {
+        if (target_big_endian)
+            cb_patch_globally_be16(p1, (u16)addr);
+        else
+            cb_patch_globally16(p1, (u16)addr);
+    }
+}
+
 void cb_patch_data_relocs(size_t data_base) {
-    size_t i;
+    size_t i, k;
     size_t heap_off = cb_data_size();
-    for (i = 0; i < relocs.len; i++) {
-        size_t off, addr, p1;
-        u8 sk;
-        if (relocs.data[i].kind != CB_REL_DATA)
+    for (i = 0; i < relocs.len; i++)
+        patch_one_abs_data_reloc(&relocs.data[i], data_base, heap_off);
+    for (k = 0; k < linked_abs_secs.len; k++) {
+        const LinkedAbsSec *ls = &linked_abs_secs.data[k];
+        size_t rlen = 0;
+        const CbReloc *rarr;
+        if (!ls->uc)
             continue;
-        sk = relocs.data[i].u.data.sub_kind;
-        if (sk != CB_DREL_ABS && sk != CB_DREL_LO8 && sk != CB_DREL_HI8)
-            continue;
-        off = relocs.data[i].u.data.data_off;
-        if (off != CB_HEAP_START_OFF) {
-            if (relocs.data[i].u.data.target_region == CB_DATA_RT_BSS)
-                off = cb_rt_bss_off(off);
-            else if (relocs.data[i].u.data.target_region == CB_DATA_RT_INIT)
-                off = linked_rt_init_base + off;
-        }
-        addr = data_base + (off == CB_HEAP_START_OFF ? heap_off : off);
-        p1 = cb_sec_pc(relocs.data[i].sec_id) + relocs.data[i].off;
-        if (sk == CB_DREL_LO8) {
-            cb_patch_globally8(p1, (u8)(addr & 0xFF));
-        } else if (sk == CB_DREL_HI8) {
-            cb_patch_globally8(p1, (u8)((addr >> 8) & 0xFF));
-        } else if (relocs.data[i].u.data.width == 1) {
-            cb_patch_globally8(p1, (u8)(((u32)addr >> 16) & 0xFF));
-        } else if (relocs.data[i].u.data.width == 4) {
-            if (target_big_endian)
-                cb_patch_globally_be32(p1, (u32)addr);
-            else
-                cb_patch_globally32(p1, (u32)addr);
-        } else if (relocs.data[i].u.data.width == 3) {
-            cb_patch_globally24(p1, (u32)addr);
-        } else {
-            if (target_big_endian)
-                cb_patch_globally_be16(p1, (u16)addr);
-            else
-                cb_patch_globally16(p1, (u16)addr);
+        rarr = cb_read_unit_sec_relocs(ls->uc, ls->old_sec_id, &rlen);
+        for (i = 0; i < rlen; i++) {
+            CbReloc tmp;
+            if (rarr[i].kind != CB_REL_DATA)
+                continue;
+            tmp = rarr[i];
+            tmp.sec_id = ls->new_sec_id;
+            tmp.u.data.data_off = resolve_linked_data_off(
+                tmp.u.data.target_unit, tmp.u.data.target_region, tmp.u.data.data_off);
+            tmp.u.data.target_region = CB_DATA_INIT;
+            patch_one_abs_data_reloc(&tmp, data_base, heap_off);
         }
     }
+    close_unit_stream();
+    free(sec_relocs.data);
+    sec_relocs.data = NULL;
+    sec_relocs.len = 0;
+    sec_relocs.cap = 0;
+    free(linked_abs_secs.data);
+    linked_abs_secs.data = NULL;
+    linked_abs_secs.len = 0;
+    linked_abs_secs.cap = 0;
     cb_patch_data_init_relocs_base(0, (u32)data_base);
 }
 
@@ -998,33 +1079,35 @@ void cb_add_sec_reloc_split(size_t lo_offset, size_t hi_offset, size_t target_ad
     r->u.sec.target_sec_off = sec_off;
 }
 
-void cb_patch_sec_relocs(u32 sec_id) {
-    size_t i;
+static void patch_one_sec_reloc(u32 sec_id, const CbReloc *r) {
     size_t base_pc = cb_sec_pc(sec_id);
     size_t base_addr = cb_sec_addr(sec_id);
+    size_t target_addr = base_addr + r->u.sec.target_sec_off;
+    if (r->u.sec.sub_kind == CB_DREL_LO8) {
+        cb_patch_locally8(base_pc + r->off, (u8)(target_addr & 0xFFU));
+    } else if (r->u.sec.sub_kind == CB_DREL_HI8) {
+        cb_patch_locally8(base_pc + r->off, (u8)((target_addr >> 8) & 0xFFU));
+    } else if (r->u.sec.width == 2) {
+        if (target_big_endian)
+            cb_patch_locally_be16(base_pc + r->off, (u16)(target_addr & 0xFFFFU));
+        else
+            cb_patch_locally16(base_pc + r->off, (u16)(target_addr & 0xFFFFU));
+    } else if (r->u.sec.width == 3) {
+        cb_patch_locally24(base_pc + r->off, (u32)target_addr);
+    } else if (r->u.sec.width == 4) {
+        if (target_big_endian)
+            cb_patch_locally_be32(base_pc + r->off, (u32)target_addr);
+        else
+            cb_patch_locally32(base_pc + r->off, (u32)target_addr);
+    }
+}
+
+void cb_patch_sec_relocs(u32 sec_id) {
+    size_t i;
     for (i = 0; i < relocs.len; i++) {
         const CbReloc *r = &relocs.data[i];
-        size_t target_addr;
-        if (r->kind != CB_REL_SEC || r->sec_id != sec_id)
-            continue;
-        target_addr = base_addr + r->u.sec.target_sec_off;
-        if (r->u.sec.sub_kind == CB_DREL_LO8) {
-            cb_patch_locally8(base_pc + r->off, (u8)(target_addr & 0xFFU));
-        } else if (r->u.sec.sub_kind == CB_DREL_HI8) {
-            cb_patch_locally8(base_pc + r->off, (u8)((target_addr >> 8) & 0xFFU));
-        } else if (r->u.sec.width == 2) {
-            if (target_big_endian)
-                cb_patch_locally_be16(base_pc + r->off, (u16)(target_addr & 0xFFFFU));
-            else
-                cb_patch_locally16(base_pc + r->off, (u16)(target_addr & 0xFFFFU));
-        } else if (r->u.sec.width == 3) {
-            cb_patch_locally24(base_pc + r->off, (u32)target_addr);
-        } else if (r->u.sec.width == 4) {
-            if (target_big_endian)
-                cb_patch_locally_be32(base_pc + r->off, (u32)target_addr);
-            else
-                cb_patch_locally32(base_pc + r->off, (u32)target_addr);
-        }
+        if (r->kind == CB_REL_SEC && r->sec_id == sec_id)
+            patch_one_sec_reloc(sec_id, r);
     }
 }
 
@@ -1190,33 +1273,77 @@ void cb_save_prefix(void) {
     reset_unit_code_vecs();
 }
 
-void cb_begin_unit_emit(void) {
+void cb_begin_unit_emit(FILE *i4o_fp) {
+    if (!i4o_fp)
+        ir4_die("missing .i4o stream in cb_begin_unit_emit");
     in_unit_emit = true;
     virtual_bank = 0;
     reset_unit_code_vecs();
+    unit_emit_fp = i4o_fp;
+    unit_stream_off = 0;
+    unit_total_code_len = 0;
+    unit_total_relocs_len = 0;
+    unit_has_rt_init_relocs = false;
 }
 
 void cb_set_virtual_bank(u16 bank) { virtual_bank = bank; }
 
-void cb_end_unit_emit(CbUnitCode *out) {
-    memset(out, 0, sizeof(*out));
-    out->code = code_buf.data;
-    out->code_len = code_buf.len;
-    out->secs = secs.data;
-    out->secs_len = secs.len;
-    out->relocs = relocs.data;
-    out->relocs_len = relocs.len;
-    out->has_rt_init_relocs = false;
-    {
-        size_t ri;
-        for (ri = 0; ri < relocs.len; ri++) {
-            if (relocs.data[ri].kind == CB_REL_DATA &&
-                relocs.data[ri].u.data.target_region == CB_DATA_RT_INIT) {
-                out->has_rt_init_relocs = true;
-                break;
-            }
+void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len) {
+    CodeSec *s;
+    u16 hmask = 0;
+    u8 has_abs = 0;
+    size_t i;
+    if (!unit_emit_fp || sec_id >= secs.len)
+        ir4_die("invalid section flush in cb_flush_unit_sec");
+    s = &secs.data[sec_id];
+    for (i = 0; i < relocs.len; i++) {
+        const CbReloc *r = &relocs.data[i];
+        if (r->kind == CB_REL_HELPER && r->u.helper.helper_id < CB_MAX_HELPERS) {
+            hmask |= (u16)(1U << r->u.helper.helper_id);
+        } else if (r->kind == CB_REL_DATA) {
+            u8 sk = r->u.data.sub_kind;
+            if (r->u.data.target_region == CB_DATA_RT_INIT)
+                unit_has_rt_init_relocs = true;
+            if (sk == CB_DREL_ABS || sk == CB_DREL_LO8 || sk == CB_DREL_HI8)
+                has_abs = 1;
         }
     }
+    s->start_pc = unit_stream_off;
+    s->len = code_buf.len;
+    s->relocs_len = (u32)relocs.len;
+    s->fwd_len = fwd_len;
+    s->helpers_mask = hmask;
+    s->has_abs_data = has_abs;
+    if (code_buf.len > 0 &&
+        fwrite(code_buf.data, 1, code_buf.len, unit_emit_fp) != code_buf.len) {
+        ir4_die("failed writing section code to .i4o");
+    }
+    if (relocs.len > 0 &&
+        fwrite(relocs.data, sizeof(CbReloc), relocs.len, unit_emit_fp) != relocs.len) {
+        ir4_die("failed writing section relocs to .i4o");
+    }
+    if (fwd_len > 0 &&
+        fwrite(fwd_data, fwd_elem_sz, fwd_len, unit_emit_fp) != fwd_len) {
+        ir4_die("failed writing section fwd_calls to .i4o");
+    }
+    unit_stream_off += code_buf.len + relocs.len * sizeof(CbReloc) + (size_t)fwd_len * fwd_elem_sz;
+    unit_total_code_len += code_buf.len;
+    unit_total_relocs_len += relocs.len;
+    flushed_len += code_buf.len;
+    code_buf.len = 0;
+    relocs.len = 0;
+    flush_watermark = 0;
+}
+
+void cb_end_unit_emit(CbUnitCode *out) {
+    memset(out, 0, sizeof(*out));
+    out->code = NULL;
+    out->code_len = unit_total_code_len;
+    out->secs = secs.data;
+    out->secs_len = secs.len;
+    out->relocs = NULL;
+    out->relocs_len = unit_total_relocs_len;
+    out->has_rt_init_relocs = unit_has_rt_init_relocs;
     out->ext_names = (char *)ext_names.data;
     out->ext_names_len = ext_names.len;
     if (unit_data_mode) {
@@ -1239,12 +1366,14 @@ void cb_end_unit_emit(CbUnitCode *out) {
         u->bss_align = 1;
     }
 
+    free(code_buf.data);
     code_buf.data = NULL;
     code_buf.len = 0;
     code_buf.cap = 0;
     secs.data = NULL;
     secs.len = 0;
     secs.cap = 0;
+    free(relocs.data);
     relocs.data = NULL;
     relocs.len = 0;
     relocs.cap = 0;
@@ -1254,13 +1383,21 @@ void cb_end_unit_emit(CbUnitCode *out) {
 
     cur_sec_id = CB_NO_SEC;
     cur_sec_start = 0;
+    flushed_len = 0;
+    flush_watermark = 0;
+    unit_emit_fp = NULL;
     in_unit_emit = false;
     virtual_bank = 0;
 }
 
 void cb_free_unit_code(CbUnitCode *uc) {
+    size_t i;
     if (uc == unit_stream_uc)
         close_unit_stream();
+    for (i = 0; i < linked_abs_secs.len; i++) {
+        if (linked_abs_secs.data[i].uc == uc)
+            linked_abs_secs.data[i].uc = NULL;
+    }
     free(uc->code);
     free(uc->code_path);
     free(uc->secs);
@@ -1371,6 +1508,7 @@ void cb_begin_link(void) {
     virtual_bank = 0;
     spill_fp = saved_spill_fp;
     saved_spill_fp = NULL;
+    linked_abs_secs.len = 0;
     reset_unit_code_vecs();
     banks.len = 0;
     cur_bank_id = 0;
@@ -1398,52 +1536,104 @@ void cb_begin_link(void) {
     }
 }
 
+static void read_stream_sec_relocs(const CbUnitCode *uc, u32 rlen) {
+    size_t i;
+    VEC_ENSURE(sec_relocs, rlen);
+    if (rlen > 0 && fread(sec_relocs.data, sizeof(CbReloc), rlen, unit_stream_fp) != rlen)
+        ir4_die("error reading section relocs from .i4o");
+    sec_relocs.len = rlen;
+    if (uc->unit_remap) {
+        for (i = 0; i < rlen; i++) {
+            CbReloc *r = &sec_relocs.data[i];
+            if (r->kind == CB_REL_DATA && r->u.data.target_unit < uc->unit_remap_len)
+                r->u.data.target_unit = uc->unit_remap[r->u.data.target_unit];
+        }
+    }
+}
+
+const CbReloc *cb_read_unit_sec_relocs(const CbUnitCode *uc, u32 old_sec_id, size_t *out_len) {
+    const CbCodeSec *s = &uc->secs[old_sec_id];
+    if (s->relocs_len == 0) {
+        if (out_len)
+            *out_len = 0;
+        return NULL;
+    }
+    open_unit_stream(uc);
+    if (fseek(unit_stream_fp, uc->code_file_off + (long)(s->start_pc + s->len), SEEK_SET) != 0)
+        ir4_die("error seeking section relocs in .i4o");
+    read_stream_sec_relocs(uc, s->relocs_len);
+    if (out_len)
+        *out_len = sec_relocs.len;
+    return sec_relocs.data;
+}
+
+void cb_read_unit_sec_tail(const CbUnitCode *uc, u32 old_sec_id, size_t tail_off, void *dst,
+                           size_t nbytes) {
+    const CbCodeSec *s = &uc->secs[old_sec_id];
+    if (nbytes == 0)
+        return;
+    open_unit_stream(uc);
+    if (fseek(unit_stream_fp, uc->code_file_off + (long)(s->start_pc + tail_off), SEEK_SET) != 0 ||
+        fread(dst, 1, nbytes, unit_stream_fp) != nbytes)
+        ir4_die("error reading section tail from .i4o");
+}
+
 u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_addr) {
     const CbCodeSec *s = &uc->secs[old_sec_id];
     u32 new_sec_id = cb_begin_sec(cb_cur_addr());
+    size_t i, heap_off;
     if (out_addr)
         *out_addr = cb_sec_addr(new_sec_id);
-    if (s->len > 0) {
-        VEC_ENSURE(code_buf, code_buf.len + s->len);
-        if (uc->code) {
-            memcpy(code_buf.data + code_buf.len, uc->code + s->start_pc, s->len);
-        } else {
-            if (!uc->code_path || uc->code_file_off < 0)
-                ir4_die("unit code missing in cb_append_unit_sec_bytes");
-            if (unit_stream_uc != uc) {
-                close_unit_stream();
-                unit_stream_fp = fopen(uc->code_path, "rb");
-                if (!unit_stream_fp)
-                    ir4_die("cannot reopen unit .i4o for streaming");
-                unit_stream_uc = uc;
-            }
-            if (fseek(unit_stream_fp, uc->code_file_off + (long)s->start_pc, SEEK_SET) != 0 ||
-                fread(code_buf.data + code_buf.len, 1, s->len, unit_stream_fp) != s->len)
+    if (s->len > 0 || s->relocs_len > 0) {
+        open_unit_stream(uc);
+        if (fseek(unit_stream_fp, uc->code_file_off + (long)s->start_pc, SEEK_SET) != 0)
+            ir4_die("error seeking section code in .i4o");
+        if (s->len > 0) {
+            VEC_ENSURE(code_buf, code_buf.len + s->len);
+            if (fread(code_buf.data + code_buf.len, 1, s->len, unit_stream_fp) != s->len)
                 ir4_die("error reading unit code from .i4o");
+            code_buf.len += s->len;
         }
-        code_buf.len += s->len;
-    }
-    cb_end_sec();
-    return new_sec_id;
-}
-
-void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map) {
-    size_t i;
-    for (i = 0; i < uc->relocs_len; i++) {
-        const CbReloc *r = &uc->relocs[i];
-        if (r->sec_id == CB_NO_SEC && r->kind == CB_REL_HELPER) {
-            VEC_PUSH(relocs, *r);
-        } else if (r->sec_id < uc->secs_len && sec_map[r->sec_id] != CB_NO_SEC) {
-            CbReloc *nr = VEC_ADD(relocs);
-            *nr = *r;
-            nr->sec_id = sec_map[r->sec_id];
-            if (r->kind == CB_REL_DATA) {
-                nr->u.data.data_off =
-                    resolve_linked_data_off(r->u.data.target_unit, r->u.data.target_region, r->u.data.data_off);
-                nr->u.data.target_region = CB_DATA_INIT;
-            } else if (r->kind == CB_REL_EXTERN) {
-                nr->u.ext.name_off = add_ext_name(uc->ext_names + r->u.ext.name_off);
+        cb_end_sec();
+        if (s->relocs_len > 0) {
+            read_stream_sec_relocs(uc, s->relocs_len);
+            heap_off = cb_data_size();
+            for (i = 0; i < sec_relocs.len; i++) {
+                const CbReloc *r = &sec_relocs.data[i];
+                if (r->kind == CB_REL_SEC) {
+                    patch_one_sec_reloc(new_sec_id, r);
+                } else if (r->kind == CB_REL_DATA &&
+                           (r->u.data.sub_kind == CB_DREL_M68K_OFF32 ||
+                            r->u.data.sub_kind == CB_DREL_ARM64_OFF32 ||
+                            r->u.data.sub_kind == CB_DREL_RV32_OFF32)) {
+                    CbReloc tmp = *r;
+                    tmp.sec_id = new_sec_id;
+                    tmp.u.data.data_off = resolve_linked_data_off(
+                        tmp.u.data.target_unit, tmp.u.data.target_region, tmp.u.data.data_off);
+                    tmp.u.data.target_region = CB_DATA_INIT;
+                    patch_one_rel_data_reloc(&tmp, heap_off);
+                } else if (r->kind == CB_REL_CODE) {
+                    CbReloc *nr = VEC_ADD(relocs);
+                    *nr = *r;
+                    nr->sec_id = new_sec_id;
+                } else if (r->kind == CB_REL_EXTERN) {
+                    CbReloc *nr = VEC_ADD(relocs);
+                    *nr = *r;
+                    nr->sec_id = new_sec_id;
+                    nr->u.ext.name_off = add_ext_name(uc->ext_names + r->u.ext.name_off);
+                }
+            }
+            if (s->has_abs_data) {
+                LinkedAbsSec *ls = VEC_ADD(linked_abs_secs);
+                ls->uc = uc;
+                ls->old_sec_id = old_sec_id;
+                ls->new_sec_id = new_sec_id;
             }
         }
+    } else {
+        cb_end_sec();
     }
+    if (spill_fp && code_buf.len >= 4096)
+        flush_code_buf_internal();
+    return new_sec_id;
 }

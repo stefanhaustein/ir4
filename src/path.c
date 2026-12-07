@@ -11,7 +11,7 @@
 #include "path.h"
 
 static StrBuf path_scratch;
-static const char *exe_dir = NULL;
+static char *exe_dir = NULL;
 
 const char *path_join(const char *a, const char *b) {
     size_t alen = strlen(a);
@@ -54,6 +54,7 @@ static void set_exe_dir_from_path(const char *exe_path) {
     const char *sep = NULL;
     const char *p;
     size_t len;
+    free(exe_dir);
     exe_dir = NULL;
     if (!exe_path)
         return;
@@ -64,7 +65,19 @@ static void set_exe_dir_from_path(const char *exe_path) {
     if (!sep)
         return;
     len = (size_t)(sep - exe_path);
-    exe_dir = (len == 0) ? intern_str("/") : intern_str_n(exe_path, len);
+    if (len == 0) {
+        exe_dir = (char *)malloc(2);
+        if (exe_dir) {
+            exe_dir[0] = '/';
+            exe_dir[1] = '\0';
+        }
+    } else {
+        exe_dir = (char *)malloc(len + 1);
+        if (exe_dir) {
+            memcpy(exe_dir, exe_path, len);
+            exe_dir[len] = '\0';
+        }
+    }
 }
 
 void path_set_exe(const char *argv0) {

@@ -12,17 +12,10 @@
 #define IR4_HAS_STACK_BE (IR4_TARGET_Z80 || IR4_TARGET_EZ80 || IR4_TARGET_6502 || IR4_TARGET_BC)
 #define HOT_CODE_INLINE_MAX 16
 
-typedef struct {
-    u32 sec_id;
-    size_t call_pc;
-    size_t call_addr;
-    size_t fn_idx;
-    Bool is_fn_ptr;
-} FwdCall;
+VEC_OF(UnitFwdCallVec, UnitFwdCall);
 
-VEC_OF(FwdCallVec, FwdCall);
-
-static FwdCallVec fwd_calls;
+static UnitFwdCallVec fwd_calls;
+static u16 cur_emit_uid = 0;
 static u16 cur_bank_alloc = 1;
 static u32 cur_bank_sz = 0;
 
@@ -43,11 +36,31 @@ VEC_OF(PendingBrVec, PendingBr);
 VEC_OF(PendingJtabVec, PendingJtab);
 VEC_OF(U8Vec, u8);
 
+static SizeVec ir_addr;
 static U8Vec br_tgt;
 #endif
 
+static void push_fwd_call(u32 sec, size_t call_pc, size_t call_addr, size_t fn_idx, u8 is_fn_ptr) {
+    const FnSig *tsig = &ir_unit.fn_sigs.data[fn_idx];
+    UnitFwdCall *ufc = VEC_ADD(fwd_calls);
+    ufc->sec_id = sec;
+    ufc->call_pc = call_pc;
+    ufc->call_addr = call_addr;
+    ufc->is_fn_ptr = is_fn_ptr;
+    if (FN_FLAG(tsig, FN_FL_IMPORT)) {
+        ufc->target_unit = tsig->import_unit;
+        ufc->target_fn = tsig->import_idx;
+    } else {
+        ufc->target_unit = cur_emit_uid;
+        ufc->target_fn = (u32)fn_idx;
+    }
+}
+
 void ir_emit_reset(void) {
+    free(fwd_calls.data);
+    fwd_calls.data = NULL;
     fwd_calls.len = 0;
+    fwd_calls.cap = 0;
     cur_bank_alloc = 1;
     cur_bank_sz = 0;
 }
@@ -280,12 +293,7 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
         if (be->tail_call(0, sig, &ir_unit.fn_sigs.data[target], FN_LOCALS_PTR(w),
                           (int)w->loc_len)) {
             u32 sec = cb_cur_sec_id();
-            FwdCall *fc = VEC_ADD(fwd_calls);
-            fc->sec_id = sec;
-            fc->call_pc = call_pc - cb_sec_pc(sec);
-            fc->call_addr = call_addr - cb_sec_addr(sec);
-            fc->fn_idx = target;
-            fc->is_fn_ptr = 0;
+            push_fwd_call(sec, call_pc - cb_sec_pc(sec), call_addr - cb_sec_addr(sec), target, 0);
             *ip = i + 1;
             return;
         }
@@ -306,12 +314,7 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
         be->call(0);
         {
             u32 sec = cb_cur_sec_id();
-            FwdCall *fc = VEC_ADD(fwd_calls);
-            fc->sec_id = sec;
-            fc->call_pc = call_pc - cb_sec_pc(sec);
-            fc->call_addr = call_addr - cb_sec_addr(sec);
-            fc->fn_idx = target;
-            fc->is_fn_ptr = 0;
+            push_fwd_call(sec, call_pc - cb_sec_pc(sec), call_addr - cb_sec_addr(sec), target, 0);
         }
     }
 }
@@ -322,7 +325,6 @@ static u32 emit_fn(size_t fidx) {
     FnIR *w = &ir_unit.fn_irs.data[fidx];
     u32 sec_id;
 #if IR4_HAS_STACK_BE
-    static SizeVec ir_addr;
     PendingBrVec pending;
     PendingJtabVec pending_jtab;
     size_t i, p;
@@ -421,13 +423,9 @@ static u32 emit_fn(size_t fidx) {
             }
             cb_end_sec();
             for (rf = 0; rf < reg_fwd.len; rf++) {
-                FwdCall fc;
-                fc.sec_id = reg_fwd.data[rf].sec_id;
-                fc.call_pc = reg_fwd.data[rf].call_pc;
-                fc.call_addr = reg_fwd.data[rf].call_addr;
-                fc.fn_idx = reg_fwd.data[rf].fn_idx;
-                fc.is_fn_ptr = reg_fwd.data[rf].is_fn_ptr;
-                VEC_PUSH(fwd_calls, fc);
+                push_fwd_call(reg_fwd.data[rf].sec_id, reg_fwd.data[rf].call_pc,
+                              reg_fwd.data[rf].call_addr, reg_fwd.data[rf].fn_idx,
+                              reg_fwd.data[rf].is_fn_ptr);
             }
             free(reg_fwd.data);
             return sec_id;
@@ -551,15 +549,8 @@ static u32 emit_fn(size_t fidx) {
                 size_t target = ins->u.fn_idx;
                 size_t fn_addr = be->cur_addr();
                 size_t fn_pc = be->push_fn(0);
-                {
-                    u32 sec = cb_cur_sec_id();
-                    FwdCall *fc = VEC_ADD(fwd_calls);
-                    fc->sec_id = sec;
-                    fc->call_pc = fn_pc - cb_sec_pc(sec);
-                    fc->call_addr = fn_addr - cb_sec_addr(sec);
-                    fc->fn_idx = target;
-                    fc->is_fn_ptr = 1;
-                }
+                u32 sec = cb_cur_sec_id();
+                push_fwd_call(sec, fn_pc - cb_sec_pc(sec), fn_addr - cb_sec_addr(sec), target, 1);
                 break;
             }
             case IR_ICALL:
@@ -1005,17 +996,18 @@ static void ensure_rt_heap_alloc(const IrUnit *all_units, size_t num_units) {
     }
 }
 
-void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units) {
+void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units, FILE *i4o_fp) {
     IrUnit *out = &ir_unit;
-    size_t f, c, n_fns = ir_unit.fn_sigs.len;
+    size_t f, n_fns = ir_unit.fn_sigs.len;
+    size_t total_fwd_len = 0;
     int pass;
     Bool *fn_compact = NULL;
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
     int saved_compact = get_be_compact();
 #endif
-    (void)uid;
     (void)num_units;
 
+    cur_emit_uid = uid;
     memset(&out->cb, 0, sizeof(out->cb));
     out->fwd_calls = NULL;
     out->fwd_calls_len = 0;
@@ -1040,7 +1032,7 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units) {
     }
 #endif
 
-    cb_begin_unit_emit();
+    cb_begin_unit_emit(i4o_fp);
     {
         u8 def_reg = CB_DATA_BSS;
 #if IR4_TARGET_6502
@@ -1078,7 +1070,12 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units) {
 #endif
             if (w->is_code)
                 FN_SET_FLAG(sig, FN_FL_IS_CODE);
+            fwd_calls.len = 0;
             sig->sec_id = emit_fn(f);
+            cb_flush_unit_sec(sig->sec_id, fwd_calls.data, sizeof(UnitFwdCall),
+                              (u32)fwd_calls.len);
+            total_fwd_len += fwd_calls.len;
+            fwd_calls.len = 0;
         }
     }
 
@@ -1086,32 +1083,43 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units) {
     set_be_compact(saved_compact);
 #endif
     free(fn_compact);
+#if IR4_HAS_STACK_BE
+    free(ir_addr.data);
+    ir_addr.data = NULL;
+    ir_addr.len = 0;
+    ir_addr.cap = 0;
+    free(br_tgt.data);
+    br_tgt.data = NULL;
+    br_tgt.len = 0;
+    br_tgt.cap = 0;
+#endif
 
-    if (fwd_calls.len > 0) {
-        out->fwd_calls = (UnitFwdCall *)malloc(fwd_calls.len * sizeof(UnitFwdCall));
-        if (!out->fwd_calls)
-            ir4_die("out of memory in unit fwd_calls");
-        out->fwd_calls_len = fwd_calls.len;
-        for (c = 0; c < fwd_calls.len; c++) {
-            const FwdCall *fc = &fwd_calls.data[c];
-            const FnSig *tsig = &ir_unit.fn_sigs.data[fc->fn_idx];
-            UnitFwdCall *ufc = &out->fwd_calls[c];
-            ufc->sec_id = fc->sec_id;
-            ufc->call_pc = fc->call_pc;
-            ufc->call_addr = fc->call_addr;
-            ufc->is_fn_ptr = fc->is_fn_ptr;
-            if (FN_FLAG(tsig, FN_FL_IMPORT)) {
-                ufc->target_unit = tsig->import_unit;
-                ufc->target_fn = tsig->import_idx;
-            } else {
-                ufc->target_unit = uid;
-                ufc->target_fn = (u32)fc->fn_idx;
-            }
-        }
-    }
+    free(fwd_calls.data);
+    fwd_calls.data = NULL;
     fwd_calls.len = 0;
+    fwd_calls.cap = 0;
+    out->fwd_calls = NULL;
+    out->fwd_calls_len = total_fwd_len;
     cb_end_unit_emit(&out->cb);
     cb_set_data_default(0, CB_DATA_INIT);
+}
+
+static void read_unit_sec_fwd(const CbUnitCode *uc, u32 sec_id, UnitFwdCallVec *out) {
+    const CbCodeSec *s = &uc->secs[sec_id];
+    size_t i;
+    out->len = 0;
+    if (s->fwd_len == 0)
+        return;
+    VEC_ENSURE(*out, s->fwd_len);
+    cb_read_unit_sec_tail(uc, sec_id, s->len + (size_t)s->relocs_len * sizeof(CbReloc), out->data,
+                          (size_t)s->fwd_len * sizeof(UnitFwdCall));
+    out->len = s->fwd_len;
+    if (uc->unit_remap) {
+        for (i = 0; i < out->len; i++) {
+            if (out->data[i].target_unit < uc->unit_remap_len)
+                out->data[i].target_unit = uc->unit_remap[out->data[i].target_unit];
+        }
+    }
 }
 
 static void resolve_import_ref(const IrUnit *all_units, u16 u, u32 f, u16 *out_u, u32 *out_f) {
@@ -1130,12 +1138,16 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     u32 **sec_map = (u32 **)vec_calloc(num_units, sizeof(u32 *));
     u8 **sec_alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
     UnitFnRefVec q;
+    UnitFwdCallVec sec_fwd;
     size_t qh = 0, u, f, c;
     u16 max_bank = 0, b;
 
     q.data = NULL;
     q.len = 0;
     q.cap = 0;
+    sec_fwd.data = NULL;
+    sec_fwd.len = 0;
+    sec_fwd.cap = 0;
 
     for (u = 0; u < num_units; u++) {
         size_t nf = all_units[u].fn_sigs.len;
@@ -1181,9 +1193,9 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     cb_finalize_data_link();
 
     for (u = 0; u < num_units; u++) {
-        IrUnit *iu = (IrUnit *)&all_units[u];
-        if (iu->cb.code_path && i4o_load_unit_fwd_secs(iu) != 0)
-            ir4_die("cannot load unit fwd_calls/secs from .i4o");
+        CbUnitCode *uc = &all_units[u].cb;
+        if (i4o_load_unit_secs(uc) != 0)
+            ir4_die("cannot load unit secs from .i4o");
     }
 
     for (u = 0; u < num_units; u++) {
@@ -1284,12 +1296,11 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         sec_alive[cur.unit_id][sec] = 1;
         if (cb_is_banked() && csig->bank > max_bank)
             max_bank = csig->bank;
-        for (c = 0; c < cu->fwd_calls_len; c++) {
-            const UnitFwdCall *fc = &cu->fwd_calls[c];
+        read_unit_sec_fwd(&cu->cb, sec, &sec_fwd);
+        for (c = 0; c < sec_fwd.len; c++) {
+            const UnitFwdCall *fc = &sec_fwd.data[c];
             u16 tu;
             u32 tf;
-            if (fc->sec_id != sec)
-                continue;
             resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
             if (!alive[tu][tf]) {
                 UnitFnRef *nr = VEC_ADD(q);
@@ -1339,26 +1350,18 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             }
         }
         if (b == 0 && be->emit_helpers) {
+            u16 hmask = 0;
+            u16 hid;
             for (u = 0; u < num_units; u++) {
-                CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
-                int loaded_here = 0;
-                if (!uc->relocs && uc->relocs_len > 0) {
-                    if (i4o_load_unit_relocs(uc) != 0)
-                        ir4_die("cannot load unit relocs from .i4o");
-                    loaded_here = 1;
+                const CbUnitCode *uc = &all_units[u].cb;
+                for (c = 0; c < uc->secs_len; c++) {
+                    if (sec_alive[u][c])
+                        hmask |= uc->secs[c].helpers_mask;
                 }
-                for (c = 0; c < uc->relocs_len; c++) {
-                    const CbReloc *hr = &uc->relocs[c];
-                    if (hr->kind == CB_REL_HELPER && hr->sec_id < uc->secs_len &&
-                        sec_alive[u][hr->sec_id])
-                        cb_require_helper(hr->u.helper.helper_id);
-                }
-                if (loaded_here && uc->code_path) {
-                    free(uc->relocs);
-                    uc->relocs = NULL;
-                    free(uc->ext_names);
-                    uc->ext_names = NULL;
-                }
+            }
+            for (hid = 0; hid < CB_MAX_HELPERS; hid++) {
+                if (hmask & (u16)(1U << hid))
+                    cb_require_helper(hid);
             }
             be->emit_helpers();
         }
@@ -1367,47 +1370,38 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         cb_end_banks();
 
     for (u = 0; u < num_units; u++) {
-        CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
-        if (!uc->relocs && uc->relocs_len > 0) {
-            if (i4o_load_unit_relocs(uc) != 0)
-                ir4_die("cannot load unit relocs from .i4o");
-        }
-        cb_copy_unit_relocs(uc, sec_map[u]);
-        if (uc->code_path) {
-            free(uc->relocs);
-            uc->relocs = NULL;
-            free(uc->ext_names);
-            uc->ext_names = NULL;
-        }
-        for (c = 0; c < uc->secs_len; c++) {
-            if (sec_map[u][c] != CB_NO_SEC)
-                cb_patch_sec_relocs(sec_map[u][c]);
-        }
+        free(all_units[u].cb.ext_names);
+        all_units[u].cb.ext_names = NULL;
     }
     cb_flush();
     cb_patch_rel_data_relocs();
 
     ir4_status("Patching relocations...");
     for (u = 0; u < num_units; u++) {
-        const IrUnit *cu = &all_units[u];
-        for (c = 0; c < cu->fwd_calls_len; c++) {
-            const UnitFwdCall *fc = &cu->fwd_calls[c];
-            u32 new_sec = sec_map[u][fc->sec_id];
-            size_t abs_pc, abs_addr, target_addr;
-            u16 tu;
-            u32 tf;
-            if (new_sec == CB_NO_SEC)
+        const CbUnitCode *uc = &all_units[u].cb;
+        size_t s;
+        for (s = 0; s < uc->secs_len; s++) {
+            u32 new_sec = sec_map[u][s];
+            if (new_sec == CB_NO_SEC || uc->secs[s].fwd_len == 0)
                 continue;
-            abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
-            abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
-            resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
-            target_addr = all_units[tu].fn_sigs.data[tf].addr;
-            if (fc->is_fn_ptr)
-                be->patch_fn(abs_pc, abs_addr, target_addr);
-            else
-                be->patch_call(abs_pc, abs_addr, target_addr);
+            read_unit_sec_fwd(uc, (u32)s, &sec_fwd);
+            for (c = 0; c < sec_fwd.len; c++) {
+                const UnitFwdCall *fc = &sec_fwd.data[c];
+                size_t abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
+                size_t abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
+                size_t target_addr;
+                u16 tu;
+                u32 tf;
+                resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
+                target_addr = all_units[tu].fn_sigs.data[tf].addr;
+                if (fc->is_fn_ptr)
+                    be->patch_fn(abs_pc, abs_addr, target_addr);
+                else
+                    be->patch_call(abs_pc, abs_addr, target_addr);
+            }
         }
     }
+    free(sec_fwd.data);
     {
         size_t cur = 0;
         const CbReloc *r;
@@ -1420,6 +1414,29 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             be->patch_call(abs_pc, abs_addr, addr + r->u.helper.entry_off);
         }
     }
+    for (u = 0; u < num_units; u++) {
+        const CbUnitCode *uc = &all_units[u].cb;
+        for (c = 0; c < uc->secs_len; c++) {
+            u32 new_sec = sec_map[u][c];
+            size_t rlen = 0, ri;
+            const CbReloc *rarr;
+            if (new_sec == CB_NO_SEC || uc->secs[c].helpers_mask == 0)
+                continue;
+            rarr = cb_read_unit_sec_relocs(uc, (u32)c, &rlen);
+            for (ri = 0; ri < rlen; ri++) {
+                const CbReloc *r = &rarr[ri];
+                size_t addr;
+                if (r->kind != CB_REL_HELPER)
+                    continue;
+                addr = cb_helper_addr(r->u.helper.helper_id);
+                if (addr == 0)
+                    ir4_die("unemitted runtime helper");
+                be->patch_call(cb_sec_pc(new_sec) + r->off, cb_sec_addr(new_sec) + r->off,
+                               addr + r->u.helper.entry_off);
+            }
+        }
+    }
+    cb_flush();
     for (c = 0; c < cb_data_init_reloc_count(); c++) {
         size_t po, tv;
         u8 ab;
@@ -1437,7 +1454,6 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         free(alive[u]);
         free(sec_map[u]);
         free(sec_alive[u]);
-        cb_free_unit_code(&all_units[u].cb);
         free(all_units[u].fwd_calls);
         all_units[u].fwd_calls = NULL;
         all_units[u].fwd_calls_len = 0;

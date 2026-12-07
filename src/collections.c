@@ -40,10 +40,13 @@ static StrArenaChunk *str_arena_head = NULL;
 static char *arena_alloc_str(size_t need) {
     StrArenaChunk *c = str_arena_head;
     if (need > STR_ARENA_CHUNK) {
-        char *big = (char *)malloc(need);
-        if (!big)
+        c = (StrArenaChunk *)malloc(sizeof(StrArenaChunk) - STR_ARENA_CHUNK + need);
+        if (!c)
             ir4_die("out of memory in string intern table");
-        return big;
+        c->used = STR_ARENA_CHUNK;
+        c->next = str_arena_head;
+        str_arena_head = c;
+        return c->data;
     }
     if (!c || c->used + need > STR_ARENA_CHUNK) {
         c = (StrArenaChunk *)malloc(sizeof(StrArenaChunk));
@@ -243,6 +246,13 @@ void sym_ht_free(SymHt *ht) {
 }
 
 void intern_drop_table(void) {
+    StrArenaChunk *c = str_arena_head;
+    while (c) {
+        StrArenaChunk *next = c->next;
+        free(c);
+        c = next;
+    }
+    str_arena_head = NULL;
     free(ht_slots);
     ht_slots = NULL;
     ht_cap = 0;

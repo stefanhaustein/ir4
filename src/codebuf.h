@@ -220,6 +220,10 @@ typedef struct {
     size_t start_pc;
     size_t start_addr;
     size_t len;
+    u32 relocs_len;
+    u32 fwd_len;
+    u16 helpers_mask;
+    u8 has_abs_data;
 } CbCodeSec;
 
 typedef struct {
@@ -228,8 +232,7 @@ typedef struct {
     char *code_path;
     long code_file_off;
     long data_file_off;
-    long fwd_file_off;
-    long relocs_file_off;
+    long secs_file_off;
     CbCodeSec *secs;
     size_t secs_len;
     CbReloc *relocs;
@@ -249,8 +252,9 @@ typedef struct {
 } CbUnitCode;
 
 void cb_save_prefix(void);
-void cb_begin_unit_emit(void);
+void cb_begin_unit_emit(FILE *i4o_fp);
 void cb_set_virtual_bank(u16 bank);
+void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len);
 void cb_end_unit_emit(CbUnitCode *out);
 void cb_free_unit_code(CbUnitCode *uc);
 void cb_begin_link(void);
@@ -261,6 +265,8 @@ void cb_link_unit_bss(u16 uid, const CbUnitCode *uc);
 void cb_link_unit_init_relocs(u16 uid, const CbUnitCode *uc);
 void cb_finalize_data_link(void);
 u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_addr);
-void cb_copy_unit_relocs(const CbUnitCode *uc, const u32 *sec_map);
+const CbReloc *cb_read_unit_sec_relocs(const CbUnitCode *uc, u32 old_sec_id, size_t *out_len);
+void cb_read_unit_sec_tail(const CbUnitCode *uc, u32 old_sec_id, size_t tail_off, void *dst,
+                           size_t nbytes);
 
 #endif /* CODEBUF_H */
