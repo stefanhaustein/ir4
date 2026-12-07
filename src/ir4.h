@@ -338,7 +338,6 @@ void ir4_set_opt_mask(u32 mask);
 u32 ir4_get_opt_mask(void);
 int ir4_has_opt(u32 mask);
 void ir4_set_asm_check(int enable);
-void ir4_set_spill(int enable);
 
 /* Platform / output-format hooks (startup stub, epilogue, file writer, runner). */
 typedef struct {

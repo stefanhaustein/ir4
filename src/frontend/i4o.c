@@ -453,8 +453,6 @@ void i4o_free_unit(IrUnit *ir) {
         free(ir->buffers.data);
         free(ir->consts.data);
         free(ir->type_pool.data);
-        free(ir->ir_pool.data);
-        free(ir->local_pool.data);
         free(ir->str_pool.data);
         free(ir->ext_pool.data);
         free(ir->deps.data);

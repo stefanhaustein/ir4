@@ -82,9 +82,9 @@ typedef struct {
 VEC_OF(IrVec, IrInstr);
 
 typedef struct {
-    u32 ir_start;
+    u32 ir_off;
     u32 ir_len;
-    u32 loc_start;
+    u32 loc_off;
     u16 loc_len;
     size_t raw_start;
     size_t raw_len;
@@ -139,8 +139,6 @@ typedef struct {
     BufVec buffers;
     ConstVec consts;
     ByteVec type_pool;
-    IrVec ir_pool;
-    LocalVec local_pool;
     ByteVec str_pool;
     U32Vec ext_pool;
     U16Vec deps;
@@ -150,11 +148,11 @@ typedef struct {
     size_t fwd_calls_len;
 } IrUnit;
 
-extern IrInstr *ir4_ir_pool;
-extern LocalVar *ir4_local_pool;
+const IrInstr *frontend_fn_ir_ptr(const FnIR *w);
+const LocalVar *frontend_fn_locals_ptr(const FnIR *w);
 
-#define FN_IR_PTR(w)     (ir4_ir_pool + (w)->ir_start)
-#define FN_LOCALS_PTR(w) (ir4_local_pool + (w)->loc_start)
+#define FN_IR_PTR(w)     frontend_fn_ir_ptr(w)
+#define FN_LOCALS_PTR(w) frontend_fn_locals_ptr(w)
 #define BUF_NAME(b)      (ir4_str_pool + (b)->name_off)
 #define CONST_NAME(c)    (ir4_str_pool + (c)->name_off)
 
@@ -184,7 +182,6 @@ u32 ir_unit_add_str(const char *s);
 void free_sig_vecs(FnSig *s);
 void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt);
 void register_fn_sym(const char *interned_name, size_t idx);
-IrInstr *emit_ir(IrKind kind, FnIR *w);
 void frontend_finish_unit(u16 uid);
 void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid);
 void frontend_add_unit_src_path(const char *path);

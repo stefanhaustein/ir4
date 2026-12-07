@@ -24,10 +24,18 @@ static void set_mock_name(FnSig *s, const char *name) {
     ir4_str_pool = mock_str_pool;
 }
 
+const IrInstr *frontend_fn_ir_ptr(const FnIR *w) {
+    return mock_ir_pool.data + w->ir_off;
+}
+
+const LocalVar *frontend_fn_locals_ptr(const FnIR *w) {
+    return mock_local_pool.data + w->loc_off;
+}
+
 static IrInstr *add_mock_ir(FnIR *fn) {
     IrInstr *ins;
     if (fn->ir_len == 0)
-        fn->ir_start = (u32)mock_ir_pool.len;
+        fn->ir_off = (u32)mock_ir_pool.len;
     ins = VEC_ADD(mock_ir_pool);
     memset(ins, 0, sizeof(*ins));
     fn->ir_len++;
@@ -38,7 +46,7 @@ static IrInstr *add_mock_ir(FnIR *fn) {
 static LocalVar *add_mock_local(FnIR *fn) {
     LocalVar *lv;
     if (fn->loc_len == 0)
-        fn->loc_start = (u32)mock_local_pool.len;
+        fn->loc_off = (u32)mock_local_pool.len;
     lv = VEC_ADD(mock_local_pool);
     memset(lv, 0, sizeof(*lv));
     fn->loc_len++;

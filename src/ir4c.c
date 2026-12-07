@@ -314,8 +314,6 @@ int main(int argc, char **argv) {
             if (!platform && plat->req_platform) {
                 platform = plat->req_platform;
             }
-        } else if (strcmp(argv[i], "--no-spill") == 0) {
-            ir4_set_spill(0);
         } else if (strcmp(argv[i], "--rebuild") == 0) {
             ir4_set_rebuild(1);
         } else if (strcmp(argv[i], "--verbose") == 0) {

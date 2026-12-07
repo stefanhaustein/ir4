@@ -251,8 +251,6 @@ static void refresh_ir4_pools(void) {
     ir4_type_pool = ir_unit.type_pool.data;
     ir4_str_pool = (const char *)ir_unit.str_pool.data;
     ir4_ext_pool = ir_unit.ext_pool.data;
-    ir4_ir_pool = ir_unit.ir_pool.data;
-    ir4_local_pool = ir_unit.local_pool.data;
 }
 
 static void init_empty_unit(IrUnit *u) {
@@ -505,29 +503,118 @@ static int const_matches_fn(StackType ty, const FnSig *fn) {
 }
 
 static IrVec cur_ir = {NULL, 0, 0};
+static FILE *ir_spill_fp = NULL;
+static char ir_spill_path[540];
+static IrVec spill_ir = {NULL, 0, 0};
+static LocalVec spill_locals = {NULL, 0, 0};
+static const FnIR *spill_loaded_fn = NULL;
+static u32 spill_loaded_ir_off = 0;
+static u32 spill_loaded_ir_len = 0;
+static u32 spill_loaded_loc_off = 0;
+static u16 spill_loaded_loc_len = 0;
 
-void ir4_set_spill(int enable) {
-    (void)enable;
+static void ir_spill_close(void) {
+    if (ir_spill_fp) {
+        fclose(ir_spill_fp);
+        ir_spill_fp = NULL;
+    }
+    if (ir_spill_path[0]) {
+        remove(ir_spill_path);
+        ir_spill_path[0] = '\0';
+    }
+    free(spill_ir.data);
+    spill_ir.data = NULL;
+    spill_ir.len = 0;
+    spill_ir.cap = 0;
+    free(spill_locals.data);
+    spill_locals.data = NULL;
+    spill_locals.len = 0;
+    spill_locals.cap = 0;
+    spill_loaded_fn = NULL;
+}
+
+static void ir_spill_open(void) {
+    ir_spill_close();
+    if (obj_dir_set && obj_dir_buf[0]) {
+        size_t dlen = strlen(obj_dir_buf);
+        const char *join = "";
+        if (dlen > 0 && obj_dir_buf[dlen - 1] != '/' && obj_dir_buf[dlen - 1] != '\\' &&
+            obj_dir_buf[dlen - 1] != ':') {
+            join = "/";
+        }
+        sprintf(ir_spill_path, "%.500s%s__ir4_spill.tmp", obj_dir_buf, join);
+    } else {
+        strcpy(ir_spill_path, "__ir4_spill.tmp");
+    }
+    ir_spill_fp = fopen(ir_spill_path, "w+b");
+    if (!ir_spill_fp)
+        ir4_die("cannot open IR spill file");
+}
+
+static void load_fn_ir(const FnIR *w) {
+    if (!w)
+        return;
+    if (spill_loaded_fn == w && spill_loaded_ir_off == w->ir_off &&
+        spill_loaded_ir_len == w->ir_len && spill_loaded_loc_off == w->loc_off &&
+        spill_loaded_loc_len == w->loc_len) {
+        return;
+    }
+    if (w->loc_len > 0) {
+        VEC_ENSURE(spill_locals, w->loc_len);
+        if (fseek(ir_spill_fp, (long)w->loc_off, SEEK_SET) != 0 ||
+            fread(spill_locals.data, sizeof(LocalVar), w->loc_len, ir_spill_fp) != w->loc_len) {
+            ir4_die("failed reading IR locals from spill file");
+        }
+    }
+    if (w->ir_len > 0) {
+        VEC_ENSURE(spill_ir, w->ir_len);
+        if (fseek(ir_spill_fp, (long)w->ir_off, SEEK_SET) != 0 ||
+            fread(spill_ir.data, sizeof(IrInstr), w->ir_len, ir_spill_fp) != w->ir_len) {
+            ir4_die("failed reading IR from spill file");
+        }
+    }
+    spill_loaded_fn = w;
+    spill_loaded_ir_off = w->ir_off;
+    spill_loaded_ir_len = w->ir_len;
+    spill_loaded_loc_off = w->loc_off;
+    spill_loaded_loc_len = w->loc_len;
+}
+
+const IrInstr *frontend_fn_ir_ptr(const FnIR *w) {
+    load_fn_ir(w);
+    return spill_ir.data;
+}
+
+const LocalVar *frontend_fn_locals_ptr(const FnIR *w) {
+    load_fn_ir(w);
+    return spill_locals.data;
 }
 
 static void fn_ir_commit(FnIR *w, const IrVec *ir, const LocalVec *locs) {
-    size_t i;
+    long pos = 0;
+    if (spill_loaded_fn == w)
+        spill_loaded_fn = NULL;
     if (locs && locs->len > 0) {
-        w->loc_start = (u32)ir_unit.local_pool.len;
+        if (fseek(ir_spill_fp, 0, SEEK_END) != 0 || (pos = ftell(ir_spill_fp)) < 0)
+            ir4_die("failed seeking IR spill file");
+        w->loc_off = (u32)pos;
         w->loc_len = (u16)locs->len;
-        for (i = 0; i < locs->len; i++)
-            VEC_PUSH(ir_unit.local_pool, locs->data[i]);
-        ir4_local_pool = ir_unit.local_pool.data;
+        if (fwrite(locs->data, sizeof(LocalVar), locs->len, ir_spill_fp) != locs->len)
+            ir4_die("failed writing IR locals to spill file");
     } else {
-        w->loc_start = 0;
+        w->loc_off = 0;
         w->loc_len = 0;
     }
     if (ir && ir->len > 0) {
-        w->ir_start = (u32)ir_unit.ir_pool.len;
+        if (fseek(ir_spill_fp, 0, SEEK_END) != 0 || (pos = ftell(ir_spill_fp)) < 0)
+            ir4_die("failed seeking IR spill file");
+        w->ir_off = (u32)pos;
         w->ir_len = (u32)ir->len;
-        for (i = 0; i < ir->len; i++)
-            VEC_PUSH(ir_unit.ir_pool, ir->data[i]);
-        ir4_ir_pool = ir_unit.ir_pool.data;
+        if (fwrite(ir->data, sizeof(IrInstr), ir->len, ir_spill_fp) != ir->len)
+            ir4_die("failed writing IR to spill file");
+    } else {
+        w->ir_off = 0;
+        w->ir_len = 0;
     }
 }
 
@@ -538,19 +625,23 @@ static void reset_word_ir(FnIR *w) {
 static void emit_const_fn_body(FnIR *w, const ConstSym *cs) {
     IrInstr *ins;
     reset_word_ir(w);
-    ins = emit_ir(
-        (cs->type == TY_A) ? IR_PUSH_A
-        : (cs->type == TY_I32) ? IR_PUSH_I32
-        : (cs->type == TY_F) ? IR_PUSH_F
-                             : IR_PUSH_W,
-        w);
+    cur_ir.len = 0;
+    ins = VEC_ADD(cur_ir);
+    memset(ins, 0, sizeof(IrInstr));
+    ins->kind = (u8)((cs->type == TY_A) ? IR_PUSH_A
+                     : (cs->type == TY_I32) ? IR_PUSH_I32
+                     : (cs->type == TY_F) ? IR_PUSH_F
+                                          : IR_PUSH_W);
     if (cs->type == TY_A)
         ins->u.a = cs->a_val;
     else if (cs->type == TY_F)
         ins->u.f = cs->f_val;
     else
         ins->u.w = cs->w_val;
-    emit_ir(IR_FN_END, w);
+    ins = VEC_ADD(cur_ir);
+    memset(ins, 0, sizeof(IrInstr));
+    ins->kind = IR_FN_END;
+    fn_ir_commit(w, &cur_ir, NULL);
 }
 
 const FnSig *ir4_fn_sig(int idx) {
@@ -692,18 +783,6 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"i>i32", OP_W2I32, TY_W, TY_NONE, TY_I32},
                                       {"i>u32", OP_U2I32, TY_W, TY_NONE, TY_I32},
                                       {"i32>i", OP_I322W, TY_I32, TY_NONE, TY_W}};
-
-IrInstr *emit_ir(IrKind kind, FnIR *w) {
-    IrInstr *ins;
-    if (w->ir_len == 0)
-        w->ir_start = (u32)ir_unit.ir_pool.len;
-    ins = VEC_ADD(ir_unit.ir_pool);
-    memset(ins, 0, sizeof(IrInstr));
-    ins->kind = (u8)kind;
-    w->ir_len++;
-    ir4_ir_pool = ir_unit.ir_pool.data;
-    return ins;
-}
 
 static IrInstr *emit_build_ir(IrKind kind, IrVec *ir) {
     IrInstr *ins = VEC_ADD(*ir);
@@ -2893,12 +2972,9 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     ir_unit.buffers.len = 0;
     ir_unit.consts.len = 0;
     ir_unit.jtab_targets.len = 0;
+    ir_spill_open();
     ir_unit.type_pool.len = 0;
     ir4_type_pool = ir_unit.type_pool.data;
-    ir_unit.ir_pool.len = 0;
-    ir4_ir_pool = ir_unit.ir_pool.data;
-    ir_unit.local_pool.len = 0;
-    ir4_local_pool = ir_unit.local_pool.data;
     ir_unit.str_pool.len = 0;
     ir_unit_add_str("");
     ir_unit.ext_pool.len = 0;
@@ -3582,14 +3658,6 @@ void frontend_finish_unit(u16 uid) {
     u->fn_irs.data = NULL;
     u->fn_irs.len = 0;
     u->fn_irs.cap = 0;
-    free(u->ir_pool.data);
-    u->ir_pool.data = NULL;
-    u->ir_pool.len = 0;
-    u->ir_pool.cap = 0;
-    free(u->local_pool.data);
-    u->local_pool.data = NULL;
-    u->local_pool.len = 0;
-    u->local_pool.cap = 0;
     free(u->jtab_targets.data);
     u->jtab_targets.data = NULL;
     u->jtab_targets.len = 0;
@@ -3615,14 +3683,16 @@ static int finalize_unit0_entry(void) {
     size_t k;
 
     /* Synthesize `__cleanup` dispatcher body in unit 0 */
+    cur_ir.len = 0;
     for (k = all_cleanup_fns.len; k > 0; k--) {
         UnitFnRef ref = all_cleanup_fns.data[k - 1];
         size_t fn_idx = (ref.unit_id == 0) ? (size_t)ref.fn_idx
                                            : (size_t)import_fn_sig(ref.unit_id, ref.fn_idx);
-        IrInstr *cins = emit_ir(IR_CALL, &ir_unit.fn_irs.data[ir_unit.cleanup_dispatch_idx]);
+        IrInstr *cins = emit_build_ir(IR_CALL, &cur_ir);
         cins->u.fn_idx = fn_idx;
     }
-    emit_ir(IR_FN_END, &ir_unit.fn_irs.data[ir_unit.cleanup_dispatch_idx]);
+    emit_build_ir(IR_FN_END, &cur_ir);
+    fn_ir_commit(&ir_unit.fn_irs.data[ir_unit.cleanup_dispatch_idx], &cur_ir, NULL);
 
     if (main_idx >= 0 && ir_unit.fn_sigs.data[main_idx].in_cnt == 0 &&
         (all_init_fns.len > 0 || all_cleanup_fns.len > 0)) {
@@ -3642,20 +3712,22 @@ static int finalize_unit0_entry(void) {
                              msig->out_cnt ? (FN_TYPES_PTR(msig) + msig->in_cnt) : NULL,
                              msig->out_cnt);
         }
+        cur_ir.len = 0;
         for (k = 0; k < all_init_fns.len; k++) {
             UnitFnRef ref = all_init_fns.data[k];
             size_t fn_idx = (ref.unit_id == 0) ? (size_t)ref.fn_idx
                                                : (size_t)import_fn_sig(ref.unit_id, ref.fn_idx);
-            ins = emit_ir(IR_CALL, &ir_unit.fn_irs.data[wrap_idx]);
+            ins = emit_build_ir(IR_CALL, &cur_ir);
             ins->u.fn_idx = fn_idx;
         }
-        ins = emit_ir(IR_CALL, &ir_unit.fn_irs.data[wrap_idx]);
+        ins = emit_build_ir(IR_CALL, &cur_ir);
         ins->u.fn_idx = (size_t)main_idx;
         if (all_cleanup_fns.len > 0) {
-            ins = emit_ir(IR_CALL, &ir_unit.fn_irs.data[wrap_idx]);
+            ins = emit_build_ir(IR_CALL, &cur_ir);
             ins->u.fn_idx = ir_unit.cleanup_dispatch_idx;
         }
-        emit_ir(IR_FN_END, &ir_unit.fn_irs.data[wrap_idx]);
+        emit_build_ir(IR_FN_END, &cur_ir);
+        fn_ir_commit(&ir_unit.fn_irs.data[wrap_idx], &cur_ir, NULL);
         main_idx = (int)wrap_idx;
     }
     return main_idx;
@@ -3680,6 +3752,7 @@ void ir4_compile_stream(FILE *in, const char *path, const Backend *target_be,
         active_unit_id = 0;
     }
     frontend_finish_unit(0);
+    ir_spill_close();
     intern_drop_table();
     link_program(units.data, units.len, main_idx);
     memset(&ir_unit.cb, 0, sizeof(ir_unit.cb));
