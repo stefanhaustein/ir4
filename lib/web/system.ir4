@@ -11,4 +11,4 @@ fn sysmillis ( -> :i32 ) web_sysmillis end
 fn syssleep ( ms :i ) ms web_syssleep end
 fn sysexit ( code :i ) __cleanup code web_sysexit end
 
-fn __heap_end ( -> :a ) 0xFF00 i>a end
+fn __heap_end ( -> :a ) 0xC0000 i>a end

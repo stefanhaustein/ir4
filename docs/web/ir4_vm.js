@@ -109,6 +109,10 @@
   var OP_U16FETCH = 110;
   var OP_I16FETCH = 111;
   var OP_STORE16 = 112;
+  var OP_DIVMOD = 113;
+  var OP_UDIVMOD = 114;
+  var OP_DIVMOD32 = 115;
+  var OP_UDIVMOD32 = 116;
 
   function parseIr4Bin(bytes) {
     var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -397,6 +401,20 @@
               b = dv.getUint32(sp, true); sp += 4;
               dv.setUint32(sp, (dv.getUint32(sp, true) % b) >>> 0, true);
               break;
+            case OP_DIVMOD:
+            case OP_DIVMOD32:
+              b = dv.getInt32(sp, true);
+              a = dv.getInt32(sp + 4, true);
+              dv.setInt32(sp + 4, (a % b) | 0, true);
+              dv.setInt32(sp, (a / b) | 0, true);
+              break;
+            case OP_UDIVMOD:
+            case OP_UDIVMOD32:
+              b = dv.getUint32(sp, true);
+              a = dv.getUint32(sp + 4, true);
+              dv.setUint32(sp + 4, (a % b) >>> 0, true);
+              dv.setUint32(sp, (a / b) >>> 0, true);
+              break;
             case OP_AND:
             case OP_AND32:
               b = dv.getInt32(sp, true); sp += 4;
@@ -630,6 +648,335 @@
     return out;
   }
 
+  function encodeBase64(u8) {
+    var bin = "";
+    for (var i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+    return btoa(bin);
+  }
+
+  function createVfs(opts) {
+    opts = opts || {};
+    var storagePrefix = opts.storagePrefix || null;
+    var entries = Object.create(null);
+    entries[""] = { dir: true, data: null, mtime: Date.now(), ro: false };
+    var fds = new Array(16);
+    var dirs = new Array(8);
+
+    function normPath(p) {
+      if (!p || p === ".") return "";
+      var parts = p.replace(/\\/g, "/").split("/");
+      var out = [];
+      for (var i = 0; i < parts.length; i++) {
+        var seg = parts[i];
+        if (!seg || seg === ".") continue;
+        if (seg === "..") {
+          if (out.length > 0) out.pop();
+        } else {
+          out.push(seg);
+        }
+      }
+      return out.join("/");
+    }
+
+    function parentOf(p) {
+      var idx = p.lastIndexOf("/");
+      return idx < 0 ? "" : p.slice(0, idx);
+    }
+
+    function saveStorage(p) {
+      if (!storagePrefix || typeof localStorage === "undefined") return;
+      try {
+        var e = entries[p];
+        if (!e) {
+          localStorage.removeItem(storagePrefix + p);
+        } else {
+          localStorage.setItem(storagePrefix + p, JSON.stringify({
+            d: e.dir ? 1 : 0,
+            m: e.mtime,
+            b: e.data ? encodeBase64(e.data) : ""
+          }));
+        }
+      } catch (err) {}
+    }
+
+    if (storagePrefix && typeof localStorage !== "undefined") {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf(storagePrefix) === 0) {
+            var p = normPath(k.slice(storagePrefix.length));
+            var obj = JSON.parse(localStorage.getItem(k));
+            if (obj && p !== "") {
+              entries[p] = {
+                dir: !!obj.d,
+                data: obj.d ? null : decodeBase64(obj.b || ""),
+                mtime: obj.m || Date.now(),
+                ro: false
+              };
+            }
+          }
+        }
+      } catch (err) {}
+    }
+
+    function readBytes(vm, addr, len) {
+      var s = "";
+      for (var i = 0; i < len; i++) s += String.fromCharCode(vm.mem[(addr + i) >>> 0]);
+      return s;
+    }
+
+    function hasChildren(dirPath) {
+      var prefix = dirPath ? dirPath + "/" : "";
+      for (var k in entries) {
+        if (k === "" || k === dirPath) continue;
+        if (prefix === "" || k.indexOf(prefix) === 0) return true;
+      }
+      return false;
+    }
+
+    function flushFd(slot) {
+      if (slot && slot.dirty) {
+        slot.dirty = false;
+        saveStorage(slot.path);
+      }
+    }
+
+    var externs = {
+      web_fsopen: function (vm) {
+        var mode = vm.popI32();
+        var len = vm.popI32();
+        var addr = vm.popU32();
+        if (mode < 0 || mode > 3 || len <= 0) { vm.pushI32(-1); return; }
+        var p = normPath(readBytes(vm, addr, len));
+        if (p === "") { vm.pushI32(-1); return; }
+        var slotIdx = -1;
+        for (var i = 0; i < fds.length; i++) {
+          if (!fds[i]) { slotIdx = i; break; }
+        }
+        if (slotIdx < 0) { vm.pushI32(-1); return; }
+        var e = entries[p];
+        if (mode === 0 || mode === 3) {
+          if (!e || e.dir) { vm.pushI32(-1); return; }
+          fds[slotIdx] = { path: p, entry: e, pos: 0, mode: mode, dirty: false };
+          vm.pushI32(slotIdx);
+          return;
+        }
+        var par = parentOf(p);
+        if (!entries[par] || !entries[par].dir) { vm.pushI32(-1); return; }
+        if (mode === 1) {
+          if (e && e.dir) { vm.pushI32(-1); return; }
+          e = { dir: false, data: new Uint8Array(0), mtime: Date.now(), ro: false };
+          entries[p] = e;
+          fds[slotIdx] = { path: p, entry: e, pos: 0, mode: 1, dirty: true };
+          vm.pushI32(slotIdx);
+          return;
+        }
+        if (e && e.dir) { vm.pushI32(-1); return; }
+        if (!e) {
+          e = { dir: false, data: new Uint8Array(0), mtime: Date.now(), ro: false };
+          entries[p] = e;
+        }
+        fds[slotIdx] = { path: p, entry: e, pos: e.data.length, mode: 2, dirty: true };
+        vm.pushI32(slotIdx);
+      },
+      web_fsclose: function (vm) {
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        if (!slot) { vm.pushI32(-1); return; }
+        flushFd(slot);
+        fds[fd] = null;
+        vm.pushI32(0);
+      },
+      web_fsread: function (vm) {
+        var len = vm.popI32();
+        var buf = vm.popU32();
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        if (!slot || len < 0 || slot.mode === 2) { vm.pushI32(-1); return; }
+        if (len === 0) { vm.pushI32(0); return; }
+        var d = slot.entry.data;
+        var avail = d.length - slot.pos;
+        if (avail <= 0) { vm.pushI32(0); return; }
+        var n = Math.min(len, avail);
+        vm.mem.set(d.subarray(slot.pos, slot.pos + n), buf);
+        slot.pos += n;
+        vm.pushI32(n);
+      },
+      web_fswrite: function (vm) {
+        var len = vm.popI32();
+        var buf = vm.popU32();
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        if (!slot || len < 0 || slot.mode === 0) { vm.pushI32(-1); return; }
+        if (len === 0) { vm.pushI32(0); return; }
+        var e = slot.entry;
+        var pos = (slot.mode === 2) ? e.data.length : slot.pos;
+        var need = pos + len;
+        if (need > e.data.length) {
+          var next = new Uint8Array(need);
+          next.set(e.data, 0);
+          e.data = next;
+        }
+        e.data.set(vm.mem.subarray(buf, buf + len), pos);
+        e.mtime = Date.now();
+        slot.pos = need;
+        slot.dirty = true;
+        vm.pushI32(len);
+      },
+      web_fsseek: function (vm) {
+        var pos = vm.popI32();
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        if (!slot || pos < 0) { vm.pushI32(-1); return; }
+        slot.pos = pos;
+        vm.pushI32(0);
+      },
+      web_fspos: function (vm) {
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        vm.pushI32(slot ? slot.pos : -1);
+      },
+      web_fssize: function (vm) {
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        vm.pushI32(slot ? slot.entry.data.length : -1);
+      },
+      web_fsflush: function (vm) {
+        var fd = vm.popI32();
+        var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
+        if (!slot) { vm.pushI32(-1); return; }
+        flushFd(slot);
+        vm.pushI32(0);
+      },
+      web_fsdelete: function (vm) {
+        var len = vm.popI32();
+        var addr = vm.popU32();
+        if (len <= 0) { vm.pushI32(-1); return; }
+        var p = normPath(readBytes(vm, addr, len));
+        var e = entries[p];
+        if (!e || e.dir) { vm.pushI32(-1); return; }
+        delete entries[p];
+        saveStorage(p);
+        vm.pushI32(0);
+      },
+      web_fsrename: function (vm) {
+        var newLen = vm.popI32();
+        var newAddr = vm.popU32();
+        var oldLen = vm.popI32();
+        var oldAddr = vm.popU32();
+        if (oldLen <= 0 || newLen <= 0) { vm.pushI32(-1); return; }
+        var oldP = normPath(readBytes(vm, oldAddr, oldLen));
+        var newP = normPath(readBytes(vm, newAddr, newLen));
+        var e = entries[oldP];
+        if (!e || e.dir || entries[newP]) { vm.pushI32(-1); return; }
+        var par = parentOf(newP);
+        if (!entries[par] || !entries[par].dir) { vm.pushI32(-1); return; }
+        entries[newP] = e;
+        delete entries[oldP];
+        saveStorage(oldP);
+        saveStorage(newP);
+        vm.pushI32(0);
+      },
+      web_fsdiropen: function (vm) {
+        var len = vm.popI32();
+        var addr = vm.popU32();
+        if (len < 0) { vm.pushI32(-1); return; }
+        var p = normPath(len === 0 ? "" : readBytes(vm, addr, len));
+        var e = entries[p];
+        if (!e || !e.dir) { vm.pushI32(-1); return; }
+        var dd = -1;
+        for (var i = 0; i < dirs.length; i++) {
+          if (!dirs[i]) { dd = i; break; }
+        }
+        if (dd < 0) { vm.pushI32(-1); return; }
+        var prefix = p ? p + "/" : "";
+        var list = [];
+        for (var k in entries) {
+          if (k === "" || k === p) continue;
+          if (prefix === "" || k.indexOf(prefix) === 0) {
+            var rest = k.slice(prefix.length);
+            if (rest.indexOf("/") < 0) list.push({ name: rest, entry: entries[k] });
+          }
+        }
+        dirs[dd] = { list: list, idx: 0 };
+        vm.pushI32(dd);
+      },
+      web_fsdirread: function (vm) {
+        var sizeOut = vm.popU32();
+        var flagsOut = vm.popU32();
+        var max = vm.popI32();
+        var buf = vm.popU32();
+        var dd = vm.popI32();
+        var d = (dd >= 0 && dd < dirs.length) ? dirs[dd] : null;
+        if (!d || max < 0) { vm.pushI32(-1); return; }
+        if (d.idx >= d.list.length) {
+          vm.dv.setInt32(flagsOut, 0, true);
+          vm.dv.setInt32(sizeOut, 0, true);
+          vm.pushI32(0);
+          return;
+        }
+        var item = d.list[d.idx];
+        if (item.name.length > max) { vm.pushI32(-1); return; }
+        d.idx++;
+        for (var i = 0; i < item.name.length; i++) {
+          vm.mem[buf + i] = item.name.charCodeAt(i) & 0xFF;
+        }
+        if (item.name.length < max) vm.mem[buf + item.name.length] = 0;
+        var fl = (item.entry.dir ? 1 : 0) | (item.entry.ro ? 2 : 0);
+        var sz = item.entry.dir ? 0 : item.entry.data.length;
+        vm.dv.setInt32(flagsOut, fl, true);
+        vm.dv.setInt32(sizeOut, sz, true);
+        vm.pushI32(item.name.length);
+      },
+      web_fsdirclose: function (vm) {
+        var dd = vm.popI32();
+        if (dd < 0 || dd >= dirs.length || !dirs[dd]) { vm.pushI32(-1); return; }
+        dirs[dd] = null;
+        vm.pushI32(0);
+      },
+      web_fsmkdir: function (vm) {
+        var len = vm.popI32();
+        var addr = vm.popU32();
+        if (len <= 0) { vm.pushI32(-1); return; }
+        var p = normPath(readBytes(vm, addr, len));
+        if (p === "" || entries[p]) { vm.pushI32(-1); return; }
+        var par = parentOf(p);
+        if (!entries[par] || !entries[par].dir) { vm.pushI32(-1); return; }
+        entries[p] = { dir: true, data: null, mtime: Date.now(), ro: false };
+        saveStorage(p);
+        vm.pushI32(0);
+      },
+      web_fsrmdir: function (vm) {
+        var len = vm.popI32();
+        var addr = vm.popU32();
+        if (len <= 0) { vm.pushI32(-1); return; }
+        var p = normPath(readBytes(vm, addr, len));
+        var e = entries[p];
+        if (p === "" || !e || !e.dir || hasChildren(p)) { vm.pushI32(-1); return; }
+        delete entries[p];
+        saveStorage(p);
+        vm.pushI32(0);
+      },
+      web_fsstat: function (vm) {
+        var mtimeOut = vm.popU32();
+        var len = vm.popI32();
+        var addr = vm.popU32();
+        if (len < 0) { vm.dv.setInt32(mtimeOut, 0, true); vm.pushI32(-1); return; }
+        var p = normPath(len === 0 ? "" : readBytes(vm, addr, len));
+        var e = entries[p];
+        if (!e) { vm.dv.setInt32(mtimeOut, 0, true); vm.pushI32(-1); return; }
+        var mt = (e.mtime & 0x7FFFFFFF) | 1;
+        vm.dv.setInt32(mtimeOut, mt, true);
+        vm.pushI32(e.dir ? 0 : e.data.length);
+      }
+    };
+
+    return {
+      entries: entries,
+      externs: externs
+    };
+  }
+
   function createBrowserHost(el, opts) {
     var FONT_FAMILY = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
     var TERM_CELL_W = 8;
@@ -846,20 +1193,11 @@
 
     var audioCtx = null;
     var voices = [null, null, null, null];
+    var vfs = opts.vfs || createVfs({ storagePrefix: opts.storagePrefix || null });
 
-    return {
-      setResume: function (fn) { resumeFn = fn; },
-      onYield: function (vm, kind, arg) {
-        if (kind === "vsync") {
-          ticks++;
-          requestAnimationFrame(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } });
-        } else if (kind === "sleep") {
-          setTimeout(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } }, arg);
-        }
-      },
-      externs: {
+    var externs = {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; termPutChar(c); vm.pushI32(c); },
-        web_inkey: function (vm) { vm.pushI32(keyQueue.length > 0 ? keyQueue.shift() : 0); },
+        web_keyavail: function (vm) { vm.pushI32(keyQueue.length); },
         web_key: function (vm) {
           if (keyQueue.length > 0) vm.pushI32(keyQueue.shift());
           else vm.retryExtern();
@@ -1134,7 +1472,20 @@
           setTimeout(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } }, Math.max(0, ms));
         },
         web_sysexit: function (vm) { vm.halt(vm.popI32()); }
-      }
+      };
+    for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
+
+    return {
+      setResume: function (fn) { resumeFn = fn; },
+      onYield: function (vm, kind, arg) {
+        if (kind === "vsync") {
+          ticks++;
+          requestAnimationFrame(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } });
+        } else if (kind === "sleep") {
+          setTimeout(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } }, arg);
+        }
+      },
+      externs: externs
     };
   }
 
@@ -1184,10 +1535,10 @@
         out += String.fromCharCode(c);
       }
     }
-    var host = {
-      externs: {
+    var vfs = createVfs();
+    var externs = {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; emitChar(c); vm.pushI32(c); },
-        web_inkey: function (vm) { vm.pushI32(0); },
+        web_keyavail: function (vm) { vm.pushI32(0); },
         web_key: function (vm) { vm.pushI32(0); },
         web_termwidth: function (vm) { vm.pushI32(80); },
         web_termheight: function (vm) { vm.pushI32(30); },
@@ -1285,8 +1636,9 @@
         web_sysmillis: function (vm) { vm.pushI32(Date.now() & 0x7FFFFFFF); },
         web_syssleep: function (vm) { vm.popI32(); },
         web_sysexit: function (vm) { vm.halt(vm.popI32()); }
-      }
-    };
+      };
+    for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
+    var host = { externs: externs };
     var vm = createIr4VM(bytes, host);
     while (vm.step(1000000) !== "halted") {}
     if (out.length > 0 && typeof print === "function") print(out);
@@ -1299,7 +1651,7 @@
     }
   }
 
-  root.IR4VM = { parseIr4Bin: parseIr4Bin, createIr4VM: createIr4VM };
+  root.IR4VM = { parseIr4Bin: parseIr4Bin, createIr4VM: createIr4VM, createVfs: createVfs };
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = root.IR4VM;

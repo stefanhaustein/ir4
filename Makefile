@@ -474,7 +474,7 @@ test-web: $(TARGET) tests/test_*.ir4
 	elif [ -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc ]; then \
 		js="/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tools/web/ir4_vm.js --"; \
 	fi; \
-	for name in fib core muldiv mem float req data ext math i32 fnptr peephole system rtl stdio terminal graphics joystick sound sprite; do \
+	for name in fib core muldiv mem float req data ext math i32 fnptr peephole file system rtl stdio terminal graphics joystick sound sprite; do \
 		./$(TARGET) -t bc32 --platform web -o $(BUILD)/$${name}_web.bin tests/test_$${name}.ir4 >/dev/null || exit 1; \
 		if [ -n "$$js" ]; then \
 			out=$$($$js $(BUILD)/$${name}_web.bin | tr -d '\r' | grep . | tail -n 1); \

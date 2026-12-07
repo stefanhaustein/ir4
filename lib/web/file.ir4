@@ -1,0 +1,99 @@
+\ lib/web/file.ir4 - Web VM virtual filesystem I/O
+
+require "i32.ir4"
+
+extern web_fsopen     ( path :a len :i mode :i -> :i )
+extern web_fsclose    ( fd :i -> :i )
+extern web_fsread     ( fd :i buf :a len :i -> :i )
+extern web_fswrite    ( fd :i buf :a len :i -> :i )
+extern web_fsseek     ( fd :i pos :i32 -> :i )
+extern web_fspos      ( fd :i -> :i32 )
+extern web_fssize     ( fd :i -> :i32 )
+extern web_fsflush    ( fd :i -> :i )
+extern web_fsdelete   ( path :a len :i -> :i )
+extern web_fsrename   ( oldp :a oldlen :i newp :a newlen :i -> :i )
+extern web_fsdiropen  ( path :a len :i -> :i )
+extern web_fsdirread  ( dd :i buf :a max :i flags_out :a size_out :a -> :i )
+extern web_fsdirclose ( dd :i -> :i )
+extern web_fsmkdir    ( path :a len :i -> :i )
+extern web_fsrmdir    ( path :a len :i -> :i )
+extern web_fsstat     ( path :a len :i mtime_out :a -> :i32 )
+
+fn fsopen ( path :a len :i mode :i -> :i )
+  path len mode web_fsopen
+end
+
+fn fsclose ( fd :i -> :i )
+  fd web_fsclose
+end
+
+fn fsread ( fd :i buf :a len :i -> :i )
+  fd buf len web_fsread
+end
+
+fn fswrite ( fd :i buf :a len :i -> :i )
+  fd buf len web_fswrite
+end
+
+fn fsseek ( fd :i pos :i32 -> :i )
+  fd pos web_fsseek
+end
+
+fn fspos ( fd :i -> :i32 )
+  fd web_fspos
+end
+
+fn fssize ( fd :i -> :i32 )
+  fd web_fssize
+end
+
+fn fsflush ( fd :i -> :i )
+  fd web_fsflush
+end
+
+fn fsdelete ( path :a len :i -> :i )
+  path len web_fsdelete
+end
+
+fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
+  oldp oldlen newp newlen web_fsrename
+end
+
+fn fsdiropen ( path :a len :i -> :i )
+  path len web_fsdiropen
+end
+
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+  var fl :i
+  var sz :i32
+  dd buf max & fl & sz web_fsdirread -> var n :i
+  n 0 <= if n 0 0 i>i32 return then
+  n fl sz
+end
+
+fn fsdirclose ( dd :i -> :i )
+  dd web_fsdirclose
+end
+
+fn fsmkdir ( path :a len :i -> :i )
+  path len web_fsmkdir
+end
+
+fn fsrmdir ( path :a len :i -> :i )
+  path len web_fsrmdir
+end
+
+fn fsstat ( path :a len :i -> :i32 :i32 )
+  var mtime :i32
+  path len & mtime web_fsstat -> var sz :i32
+  sz 0 i>i32 i32< if -1 i>i32 0 i>i32 return then
+  sz mtime
+end
+
+cleanup
+  0 -> var fd :i
+  begin fd 16 < while
+    fd web_fsclose drop
+    1 +-> fd
+  repeat
+end
