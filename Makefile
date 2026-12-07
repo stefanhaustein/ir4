@@ -180,6 +180,14 @@ test-err: $(TARGET)
 			echo "OK (rejected): $$f"; \
 		fi; \
 	done
+	@printf "var big :bytes 42000\nfn main ( )\n  big drop\nend\n" > $(BUILD)/agon_stack_err.ir4; \
+	msg=$$(./$(TARGET) -t agon -b 0x0B0000 -o $(BUILD)/err.bin $(BUILD)/agon_stack_err.ir4 2>&1 || true); \
+	echo "$$msg" | grep -q "leaves only .* bytes for stack" || { echo "FAIL: expected Agon stack margin error, got: $$msg"; rm -f $(BUILD)/agon_stack_err.ir4; exit 1; }; \
+	printf "var huge :bytes 46000\nfn main ( )\n  huge drop\nend\n" > $(BUILD)/agon_stack_err.ir4; \
+	msg=$$(./$(TARGET) -t agon -b 0x0B0000 -o $(BUILD)/err.bin $(BUILD)/agon_stack_err.ir4 2>&1 || true); \
+	echo "$$msg" | grep -q "exceeds SP limit" || { echo "FAIL: expected Agon SP limit error, got: $$msg"; rm -f $(BUILD)/agon_stack_err.ir4; exit 1; }; \
+	rm -f $(BUILD)/agon_stack_err.ir4 $(BUILD)/agon_stack_err.i4o; \
+	echo "OK (rejected): Agon binary size / stack margin checks"
 
 test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/fib.com      tests/test_fib.ir4
