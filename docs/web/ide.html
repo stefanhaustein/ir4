@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>IR4(th) — PASTA/80 Web IDE</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <h2>PASTA/80 Web IDE (mcp / pano)</h2>
+  <p>Shortcuts: <code>Ctrl+B</code> Build, <code>Ctrl+R</code> Run, <code>Esc</code> Menu, <code>Ctrl+X</code> Exit.
+  Click the screen to focus keyboard input.</p>
+
+  <div style="display:flex;justify-content:center;">
+    <div id="ide-screen" tabindex="0" style="outline:none;"></div>
+  </div>
+
+  <p>
+    <a href="../index.html">Back to Demo Index</a>
+  </p>
+
+  <script src="ir4_vm.js"></script>
+  <script src="ide_vfs.js"></script>
+  <script>
+  (function () {
+    function decodeB64(b64) {
+      var bin = atob(b64);
+      var out = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    var vfs = IR4VM.createVfs({ storagePrefix: "ir4_ide_v1:" });
+    var files = window.IR4_IDE_VFS || {};
+    var now = Date.now();
+    Object.keys(files).forEach(function (p) {
+      var parts = p.split("/");
+      var cur = "";
+      for (var i = 1; i < parts.length - 1; i++) {
+        cur += "/" + parts[i];
+        var np = vfs.normPath(cur);
+        if (!vfs.entries[np]) vfs.entries[np] = { dir: true, data: null, mtime: now, ro: false };
+      }
+      var np = vfs.normPath(p);
+      if (!vfs.entries[np] || p.indexOf("/bin/") === 0 || p.indexOf("/lib/") === 0 || p.indexOf("/pasta84/") === 0) {
+        vfs.entries[np] = { dir: false, data: decodeB64(files[p]), mtime: now, ro: false };
+      }
+    });
+
+    var el = document.getElementById("ide-screen");
+    var host = IR4VM.createBrowserHost(el, {
+      width: 320,
+      height: 240,
+      scale: 2,
+      vfs: vfs,
+      args: ["/bin/mcp.bc", "/fibo.pas"]
+    });
+    var mcpBytes = vfs.entries[vfs.normPath("/bin/mcp.bc")].data;
+    var vm = IR4VM.createIr4VM(mcpBytes, host, 1048576);
+    function pump() {
+      var st = vm.step(50000);
+      if (st === "running") {
+        setTimeout(pump, 0);
+      } else {
+        host.flushTerm();
+        if (st === "yield") host.setResume(pump);
+      }
+    }
+    pump();
+    el.focus();
+  })();
+  </script>
+</body>
+</html>

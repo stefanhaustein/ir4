@@ -145,6 +145,9 @@
       codeSize: codeSize,
       initSize: initSize,
       bssSize: bssSize,
+      flushTerm: function () {
+        if (termDirty) flushTerm();
+      },
       externs: externs,
       code: code,
       initData: initData
@@ -363,6 +366,7 @@
                 throw new Error("Unsupported extern: " + name);
               }
               fn(vm);
+              if (halted) return "halted";
               if (yieldRequested) return "yield";
               break;
             }
@@ -1082,6 +1086,7 @@
     var keyQueue = [];
     var keysDown = {};
     var resumeFn = null;
+    var resumeToken = 0;
     var dispW = Math.max(160, Math.round(initW * scale));
     var dispH = Math.max(160, Math.round(initH * scale));
     var termCols = Math.max(20, Math.floor(dispW / TERM_CELL_W));
@@ -1177,8 +1182,13 @@
     updateLayout();
     rootEl.appendChild(wrap);
 
+    var TERM_PAL = [
+      0x000000, 0xAA0000, 0x00AA00, 0xCCAA00, 0x0000AA, 0xAA00AA, 0x00AAAA, 0xAAAAAA,
+      0x555555, 0xFF5555, 0x55FF55, 0xFFFF55, 0x5555FF, 0xFF55FF, 0x55FFFF, 0xFFFFFF
+    ];
+
     function termCss(idx) {
-      var rgb = VGA_PAL[idx & 15];
+      var rgb = TERM_PAL[idx & 15];
       return "#" + ("000000" + rgb.toString(16)).slice(-6);
     }
 
@@ -1233,10 +1243,24 @@
       ty = termRows - 1;
     }
 
+    function termClear() {
+      termBuf = []; termFg = []; termBg = [];
+      for (var y = 0; y < termRows; y++) {
+        var row = makeRow(" ", tfg, tbg);
+        termBuf.push(row.ch); termFg.push(row.fg); termBg.push(row.bg);
+      }
+      tscreenBg = tbg;
+      tx = 0; ty = 0;
+      renderTerm();
+    }
+
     function termPutChar(c) {
       if (c === 10) {
         tx = 0;
         ty++;
+      } else if (c === 12) {
+        termClear();
+        return;
       } else if (c === 13) {
         tx = 0;
       } else if (c === 8) {
@@ -1262,18 +1286,31 @@
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
       keysDown[e.code] = true;
       var k = 0;
-      if (e.key.length === 1) k = e.key.charCodeAt(0);
+      if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1) {
+        var uc = e.key.toUpperCase().charCodeAt(0);
+        if (uc >= 65 && uc <= 90) k = uc - 64;
+      } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        k = e.key.charCodeAt(0);
+      }
       else if (e.key === "Enter") k = 13;
       else if (e.key === "Backspace") k = 8;
+      else if (e.key === "Tab") k = 9;
       else if (e.key === "Escape") k = 27;
       else if (e.key === "ArrowUp") k = 128;
       else if (e.key === "ArrowDown") k = 129;
       else if (e.key === "ArrowLeft") k = 130;
       else if (e.key === "ArrowRight") k = 131;
+      else if (e.key === "Home") k = 132;
+      else if (e.key === "End") k = 133;
+      else if (e.key === "PageUp") k = 134;
+      else if (e.key === "PageDown") k = 135;
+      else if (e.key === "Delete") k = 136;
+      else if (e.key === "F3") k = 137;
+      else if (e.key === "F10") k = 138;
       if (k !== 0) {
         keyQueue.push(k);
         e.preventDefault();
-        if (resumeFn) { var fn = resumeFn; resumeFn = null; fn(); }
+        if (resumeFn) { resumeToken++; var fn = resumeFn; resumeFn = null; fn(); }
       }
     });
     window.addEventListener("keyup", function (e) { keysDown[e.code] = false; });
@@ -1558,31 +1595,43 @@
         web_syssleep: function (vm) {
           var ms = vm.popI32();
           vm.yieldNow();
-          setTimeout(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } }, Math.max(0, ms));
+          var token = ++resumeToken;
+          setTimeout(function () {
+            if (resumeFn && token === resumeToken) {
+              var f = resumeFn; resumeFn = null; f();
+            }
+          }, Math.max(0, ms));
         },
         web_sysexit: function (vm) { vm.halt(vm.popI32()); }
       };
     for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
+    var execStack = [];
     var sysEx = makeSysExterns(
       function () { return argsStack[argsStack.length - 1]; },
       vfs,
       function (parentVm, binBytes, childArgv) {
         parentVm.yieldNow();
-        var parentResume = resumeFn;
-        resumeFn = null;
         argsStack.push(childArgv);
         var childVm = createIr4VM(binBytes, hostObj, memSize);
+        var frame = { parentVm: parentVm, parentResume: null };
+        execStack.push(frame);
         function pumpChild() {
           var st = childVm.step(50000);
           if (st === "running") {
             setTimeout(pumpChild, 0);
           } else if (st === "yield") {
-            resumeFn = pumpChild;
+            if (termDirty) flushTerm();
+            hostObj.setResume(pumpChild);
           } else {
+            if (termDirty) flushTerm();
+            execStack.pop();
             argsStack.pop();
-            parentVm.pushI32(childVm.exitCode);
-            resumeFn = parentResume;
-            if (parentResume) parentResume();
+            frame.parentVm.pushI32(childVm.exitCode);
+            if (frame.parentResume) {
+              var pr = frame.parentResume;
+              frame.parentResume = null;
+              pr();
+            }
           }
         }
         setTimeout(pumpChild, 0);
@@ -1591,7 +1640,13 @@
     for (var sk in sysEx) externs[sk] = sysEx[sk];
 
     var hostObj = {
-      setResume: function (fn) { resumeFn = fn; },
+      setResume: function (fn) {
+        if (execStack.length > 0 && !execStack[execStack.length - 1].parentResume) {
+          execStack[execStack.length - 1].parentResume = fn;
+        } else {
+          resumeFn = fn;
+        }
+      },
       onYield: function (vm, kind, arg) {
         if (kind === "vsync") {
           ticks++;
@@ -1599,6 +1654,9 @@
         } else if (kind === "sleep") {
           setTimeout(function () { if (resumeFn) { var f = resumeFn; resumeFn = null; f(); } }, arg);
         }
+      },
+      flushTerm: function () {
+        if (termDirty) flushTerm();
       },
       externs: externs
     };
@@ -1622,11 +1680,11 @@
         var st = vm.step(50000);
         if (st === "running") {
           setTimeout(pump, 0);
-        } else if (st === "yield") {
-          host.setResume(pump);
+        } else {
+          host.flushTerm();
+          if (st === "yield") host.setResume(pump);
         }
       }
-      host.setResume(pump);
       pump();
     };
     customElements.define("ir4-screen", Ir4Screen);
@@ -1781,7 +1839,7 @@
     }
   }
 
-  root.IR4VM = { parseIr4Bin: parseIr4Bin, createIr4VM: createIr4VM, createVfs: createVfs };
+  root.IR4VM = { parseIr4Bin: parseIr4Bin, createIr4VM: createIr4VM, createVfs: createVfs, createBrowserHost: createBrowserHost };
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = root.IR4VM;
