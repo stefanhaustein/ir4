@@ -291,7 +291,7 @@ static IrUnit *unit_ptr(u16 uid) {
 void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid) {
     IrUnit *pu;
     size_t i;
-    if (parent_uid == dep_uid)
+    if (parent_uid == dep_uid || dep_uid == 0)
         return;
     ensure_units_vec();
     pu = unit_ptr(parent_uid);
@@ -3462,7 +3462,14 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
     }
 
     for (i = 0; i < ndeps; i++) {
-        u16 cur_dep = lex_find_seen_group(deps[i].path);
+        u16 cur_dep;
+        if (deps[i].saved_uid == 0) {
+            free(remap);
+            i4o_free_deps(deps, ndeps);
+            i4o_free_unit(&loaded);
+            return 0;
+        }
+        cur_dep = lex_find_seen_group(deps[i].path);
         if (cur_dep != 0) {
             if (unit_was_compiled_fresh(cur_dep)) {
                 free(remap);
