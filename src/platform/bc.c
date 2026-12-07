@@ -941,7 +941,6 @@ static int web_js_write(FILE *fp, size_t base) {
     write_base64(fp, bin.data, bin.len);
     fprintf(fp, "\");\n})();\n");
     free(bin.data);
-    free(bin.data);
     return ferror(fp) == 0;
 }
 #endif
