@@ -1157,14 +1157,34 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     ensure_rt_heap_alloc(all_units, num_units);
     ensure_rt_bss_allocs();
     cb_begin_data_link(num_units);
-    for (u = 0; u < num_units; u++)
-        cb_link_unit_init((u16)u, &all_units[u].cb);
+    for (u = 0; u < num_units; u++) {
+        CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
+        if (uc->code_path && i4o_load_unit_data(uc) != 0)
+            ir4_die("cannot load unit data from .i4o");
+        cb_link_unit_init((u16)u, uc);
+        if (uc->code_path) {
+            free(uc->init_data);
+            uc->init_data = NULL;
+        }
+    }
     cb_link_rt_data();
     for (u = 0; u < num_units; u++)
         cb_link_unit_bss((u16)u, &all_units[u].cb);
-    for (u = 0; u < num_units; u++)
-        cb_link_unit_init_relocs((u16)u, &all_units[u].cb);
+    for (u = 0; u < num_units; u++) {
+        CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
+        cb_link_unit_init_relocs((u16)u, uc);
+        if (uc->code_path) {
+            free(uc->data_init_relocs);
+            uc->data_init_relocs = NULL;
+        }
+    }
     cb_finalize_data_link();
+
+    for (u = 0; u < num_units; u++) {
+        IrUnit *iu = (IrUnit *)&all_units[u];
+        if (iu->cb.code_path && i4o_load_unit_fwd_secs(iu) != 0)
+            ir4_die("cannot load unit fwd_calls/secs from .i4o");
+    }
 
     for (u = 0; u < num_units; u++) {
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
@@ -1336,6 +1356,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
                 if (loaded_here && uc->code_path) {
                     free(uc->relocs);
                     uc->relocs = NULL;
+                    free(uc->ext_names);
+                    uc->ext_names = NULL;
                 }
             }
             be->emit_helpers();
@@ -1354,6 +1376,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         if (uc->code_path) {
             free(uc->relocs);
             uc->relocs = NULL;
+            free(uc->ext_names);
+            uc->ext_names = NULL;
         }
         for (c = 0; c < uc->secs_len; c++) {
             if (sec_map[u][c] != CB_NO_SEC)

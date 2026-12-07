@@ -60,7 +60,9 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expe
 void i4o_free_unit(IrUnit *ir);
 void i4o_free_deps(I4oDep *deps, size_t deps_len);
 
-/* Load cb->relocs from cb->code_path at cb->relocs_file_off (applying unit_remap if set). */
+/* Load link-payload sub-blocks on demand from cb->code_path (applying unit_remap if set). */
+int i4o_load_unit_data(CbUnitCode *cb);
+int i4o_load_unit_fwd_secs(IrUnit *ir);
 int i4o_load_unit_relocs(CbUnitCode *cb);
 
 #endif /* I4O_H */

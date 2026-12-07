@@ -197,27 +197,27 @@ static void assert_units_equal(const IrUnit *a_ir, const IrUnit *b_ir, int check
     CHECK(memcmp(a_ir->src_paths.data, b_ir->src_paths.data, a_ir->src_paths.len * sizeof(u32)) == 0);
 
     CHECK(a_ir->fwd_calls_len == b_ir->fwd_calls_len);
-    if (a_ir->fwd_calls_len > 0)
+    if (check_code && a_ir->fwd_calls_len > 0)
         CHECK(memcmp(a_ir->fwd_calls, b_ir->fwd_calls, a_ir->fwd_calls_len * sizeof(UnitFwdCall)) == 0);
 
     CHECK(a_ir->cb.code_len == b_ir->cb.code_len);
     if (check_code && a_ir->cb.code_len > 0)
         CHECK(memcmp(a_ir->cb.code, b_ir->cb.code, a_ir->cb.code_len) == 0);
     CHECK(a_ir->cb.secs_len == b_ir->cb.secs_len);
-    if (a_ir->cb.secs_len > 0)
+    if (check_code && a_ir->cb.secs_len > 0)
         CHECK(memcmp(a_ir->cb.secs, b_ir->cb.secs, a_ir->cb.secs_len * sizeof(CbCodeSec)) == 0);
     CHECK(a_ir->cb.relocs_len == b_ir->cb.relocs_len);
     if (check_code && a_ir->cb.relocs_len > 0)
         CHECK(memcmp(a_ir->cb.relocs, b_ir->cb.relocs, a_ir->cb.relocs_len * sizeof(CbReloc)) == 0);
     CHECK(a_ir->cb.data_init_relocs_len == b_ir->cb.data_init_relocs_len);
-    if (a_ir->cb.data_init_relocs_len > 0)
+    if (check_code && a_ir->cb.data_init_relocs_len > 0)
         CHECK(memcmp(a_ir->cb.data_init_relocs, b_ir->cb.data_init_relocs,
                      a_ir->cb.data_init_relocs_len * sizeof(CbDataInitReloc)) == 0);
     CHECK(a_ir->cb.ext_names_len == b_ir->cb.ext_names_len);
-    if (a_ir->cb.ext_names_len > 0)
+    if (check_code && a_ir->cb.ext_names_len > 0)
         CHECK(memcmp(a_ir->cb.ext_names, b_ir->cb.ext_names, a_ir->cb.ext_names_len) == 0);
     CHECK(a_ir->cb.init_data_len == b_ir->cb.init_data_len);
-    if (a_ir->cb.init_data_len > 0)
+    if (check_code && a_ir->cb.init_data_len > 0)
         CHECK(memcmp(a_ir->cb.init_data, b_ir->cb.init_data, a_ir->cb.init_data_len) == 0);
     CHECK(a_ir->cb.bss_len == b_ir->cb.bss_len);
     CHECK(a_ir->cb.init_align == b_ir->cb.init_align);
@@ -289,8 +289,11 @@ int main(void) {
         ir_r.cb.code_path = (char *)malloc(plen);
         memcpy(ir_r.cb.code_path, obj_path, plen);
         ir_r.cb.code_file_off = code_off;
+        CHECK(i4o_load_unit_data(&ir_r.cb) == 0);
+        CHECK(i4o_load_unit_fwd_secs(&ir_r) == 0);
         CHECK(i4o_load_unit_relocs(&ir_r.cb) == 0);
         CHECK(memcmp(ir_w.cb.relocs, ir_r.cb.relocs, ir_w.cb.relocs_len * sizeof(CbReloc)) == 0);
+        CHECK(memcmp(ir_w.fwd_calls, ir_r.fwd_calls, ir_w.fwd_calls_len * sizeof(UnitFwdCall)) == 0);
     }
     fp = fopen(obj_path, "rb");
     CHECK(fp != NULL);
