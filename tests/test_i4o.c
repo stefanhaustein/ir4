@@ -207,7 +207,7 @@ static void assert_units_equal(const IrUnit *a_ir, const IrUnit *b_ir, int check
     if (a_ir->cb.secs_len > 0)
         CHECK(memcmp(a_ir->cb.secs, b_ir->cb.secs, a_ir->cb.secs_len * sizeof(CbCodeSec)) == 0);
     CHECK(a_ir->cb.relocs_len == b_ir->cb.relocs_len);
-    if (a_ir->cb.relocs_len > 0)
+    if (check_code && a_ir->cb.relocs_len > 0)
         CHECK(memcmp(a_ir->cb.relocs, b_ir->cb.relocs, a_ir->cb.relocs_len * sizeof(CbReloc)) == 0);
     CHECK(a_ir->cb.data_init_relocs_len == b_ir->cb.data_init_relocs_len);
     if (a_ir->cb.data_init_relocs_len > 0)
@@ -281,8 +281,17 @@ int main(void) {
     code_off = -1;
     CHECK(i4o_read(obj_path, &hdr, src_path, 1, 0, &ir_r, &code_off, NULL, NULL, NULL) == I4O_OK);
     CHECK(ir_r.cb.code == NULL);
+    CHECK(ir_r.cb.relocs == NULL);
     CHECK(code_off > 0);
     assert_units_equal(&ir_w, &ir_r, 0);
+    {
+        size_t plen = strlen(obj_path) + 1;
+        ir_r.cb.code_path = (char *)malloc(plen);
+        memcpy(ir_r.cb.code_path, obj_path, plen);
+        ir_r.cb.code_file_off = code_off;
+        CHECK(i4o_load_unit_relocs(&ir_r.cb) == 0);
+        CHECK(memcmp(ir_w.cb.relocs, ir_r.cb.relocs, ir_w.cb.relocs_len * sizeof(CbReloc)) == 0);
+    }
     fp = fopen(obj_path, "rb");
     CHECK(fp != NULL);
     CHECK(fseek(fp, code_off, SEEK_SET) == 0);

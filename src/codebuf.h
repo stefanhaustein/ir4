@@ -227,10 +227,14 @@ typedef struct {
     size_t code_len;
     char *code_path;
     long code_file_off;
+    long relocs_file_off;
     CbCodeSec *secs;
     size_t secs_len;
     CbReloc *relocs;
     size_t relocs_len;
+    u16 *unit_remap;
+    size_t unit_remap_len;
+    Bool has_rt_init_relocs;
     char *ext_names;
     size_t ext_names_len;
     u8 *init_data;

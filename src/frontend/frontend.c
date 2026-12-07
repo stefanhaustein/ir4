@@ -3338,8 +3338,11 @@ static void write_unit_i4o(u16 uid) {
         if (ir_unit.cb.code_path) {
             memcpy(ir_unit.cb.code_path, i4o_path, plen);
             ir_unit.cb.code_file_off = code_off;
+            ir_unit.cb.relocs_file_off = code_off + (long)ir_unit.cb.code_len;
             free(ir_unit.cb.code);
             ir_unit.cb.code = NULL;
+            free(ir_unit.cb.relocs);
+            ir_unit.cb.relocs = NULL;
         }
     }
     free(deps);
@@ -3361,10 +3364,18 @@ static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
         if (u->fwd_calls[i].target_unit < remap_len)
             u->fwd_calls[i].target_unit = remap[u->fwd_calls[i].target_unit];
     }
-    for (i = 0; i < u->cb.relocs_len; i++) {
-        CbReloc *r = &u->cb.relocs[i];
-        if (r->kind == CB_REL_DATA && r->u.data.target_unit < remap_len)
-            r->u.data.target_unit = remap[r->u.data.target_unit];
+    if (!u->cb.relocs && u->cb.relocs_len > 0) {
+        u->cb.unit_remap = (u16 *)malloc(remap_len * sizeof(u16));
+        if (!u->cb.unit_remap)
+            ir4_die("out of memory");
+        memcpy(u->cb.unit_remap, remap, remap_len * sizeof(u16));
+        u->cb.unit_remap_len = remap_len;
+    } else {
+        for (i = 0; i < u->cb.relocs_len; i++) {
+            CbReloc *r = &u->cb.relocs[i];
+            if (r->kind == CB_REL_DATA && r->u.data.target_unit < remap_len)
+                r->u.data.target_unit = remap[r->u.data.target_unit];
+        }
     }
     for (i = 0; i < u->cb.data_init_relocs_len; i++) {
         if (u->cb.data_init_relocs[i].target_unit < remap_len)
@@ -3506,6 +3517,7 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
         }
         memcpy(loaded.cb.code_path, i4o_path, plen);
         loaded.cb.code_file_off = code_off;
+        loaded.cb.relocs_file_off = code_off + (long)loaded.cb.code_len;
     }
 
     ensure_units_vec();

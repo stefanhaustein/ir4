@@ -1206,6 +1206,17 @@ void cb_end_unit_emit(CbUnitCode *out) {
     out->secs_len = secs.len;
     out->relocs = relocs.data;
     out->relocs_len = relocs.len;
+    out->has_rt_init_relocs = false;
+    {
+        size_t ri;
+        for (ri = 0; ri < relocs.len; ri++) {
+            if (relocs.data[ri].kind == CB_REL_DATA &&
+                relocs.data[ri].u.data.target_region == CB_DATA_RT_INIT) {
+                out->has_rt_init_relocs = true;
+                break;
+            }
+        }
+    }
     out->ext_names = (char *)ext_names.data;
     out->ext_names_len = ext_names.len;
     if (unit_data_mode) {
@@ -1254,6 +1265,7 @@ void cb_free_unit_code(CbUnitCode *uc) {
     free(uc->code_path);
     free(uc->secs);
     free(uc->relocs);
+    free(uc->unit_remap);
     free(uc->ext_names);
     free(uc->init_data);
     free(uc->data_init_relocs);

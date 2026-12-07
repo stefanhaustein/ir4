@@ -7,6 +7,7 @@
 #include "backend/reg_lower.h"
 #endif
 #include "codebuf.h"
+#include "i4o.h"
 
 #define IR4_HAS_STACK_BE (IR4_TARGET_Z80 || IR4_TARGET_EZ80 || IR4_TARGET_6502 || IR4_TARGET_BC)
 #define HOT_CODE_INLINE_MAX 16
@@ -995,15 +996,11 @@ static void ensure_rt_bss_allocs(void) {
 }
 
 static void ensure_rt_heap_alloc(const IrUnit *all_units, size_t num_units) {
-    size_t u, c;
+    size_t u;
     for (u = 0; u < num_units; u++) {
-        const CbUnitCode *uc = &all_units[u].cb;
-        for (c = 0; c < uc->relocs_len; c++) {
-            if (uc->relocs[c].kind == CB_REL_DATA &&
-                uc->relocs[c].u.data.target_region == CB_DATA_RT_INIT) {
-                (void)cb_heap_ptr_off(be->word_bytes);
-                return;
-            }
+        if (all_units[u].cb.has_rt_init_relocs) {
+            (void)cb_heap_ptr_off(be->word_bytes);
+            return;
         }
     }
 }
@@ -1323,12 +1320,22 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         }
         if (b == 0 && be->emit_helpers) {
             for (u = 0; u < num_units; u++) {
-                const CbUnitCode *uc = &all_units[u].cb;
+                CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
+                int loaded_here = 0;
+                if (!uc->relocs && uc->relocs_len > 0) {
+                    if (i4o_load_unit_relocs(uc) != 0)
+                        ir4_die("cannot load unit relocs from .i4o");
+                    loaded_here = 1;
+                }
                 for (c = 0; c < uc->relocs_len; c++) {
                     const CbReloc *hr = &uc->relocs[c];
                     if (hr->kind == CB_REL_HELPER && hr->sec_id < uc->secs_len &&
                         sec_alive[u][hr->sec_id])
                         cb_require_helper(hr->u.helper.helper_id);
+                }
+                if (loaded_here && uc->code_path) {
+                    free(uc->relocs);
+                    uc->relocs = NULL;
                 }
             }
             be->emit_helpers();
@@ -1338,8 +1345,17 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         cb_end_banks();
 
     for (u = 0; u < num_units; u++) {
-        cb_copy_unit_relocs(&all_units[u].cb, sec_map[u]);
-        for (c = 0; c < all_units[u].cb.secs_len; c++) {
+        CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
+        if (!uc->relocs && uc->relocs_len > 0) {
+            if (i4o_load_unit_relocs(uc) != 0)
+                ir4_die("cannot load unit relocs from .i4o");
+        }
+        cb_copy_unit_relocs(uc, sec_map[u]);
+        if (uc->code_path) {
+            free(uc->relocs);
+            uc->relocs = NULL;
+        }
+        for (c = 0; c < uc->secs_len; c++) {
             if (sec_map[u][c] != CB_NO_SEC)
                 cb_patch_sec_relocs(sec_map[u][c]);
         }
