@@ -213,12 +213,12 @@ static void test_code_relocs(void) {
         exit(1);
     }
     r = cb_next_reloc(CB_REL_CODE, &cur);
-    if (!r || cb_sec_pc(r->sec_id) + r->off1 != 0x10 || r->sub_kind != 0) {
+    if (!r || cb_sec_pc(r->sec_id) + r->off != 0x10 || r->u.code.target_hunk != 0) {
         fprintf(stderr, "FAIL code_reloc[0]\n");
         exit(1);
     }
     r = cb_next_reloc(CB_REL_CODE, &cur);
-    if (!r || cb_sec_pc(r->sec_id) + r->off1 != 0x24 || r->sub_kind != 1) {
+    if (!r || cb_sec_pc(r->sec_id) + r->off != 0x24 || r->u.code.target_hunk != 1) {
         fprintf(stderr, "FAIL code_reloc[1]\n");
         exit(1);
     }

@@ -146,7 +146,7 @@ void bc_resolve_externs(void) {
     while ((r = cb_next_reloc(CB_REL_EXTERN, &cur)) != NULL) {
         const char *name = cb_reloc_ext_name(r);
         u16 id = intern_extern_name(name);
-        cb_patch_globally16(cb_sec_pc(r->sec_id) + r->off1, id);
+        cb_patch_globally16(cb_sec_pc(r->sec_id) + r->off, id);
     }
 }
 

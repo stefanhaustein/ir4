@@ -89,8 +89,8 @@ static void get_code_reloc_adapter(size_t idx, size_t *off, u8 *hunk) {
     if (idx == 0)
         code_reloc_cursor = 0;
     r = cb_next_reloc(CB_REL_CODE, &code_reloc_cursor);
-    *off = cb_sec_pc(r->sec_id) + r->off1;
-    *hunk = r->sub_kind;
+    *off = cb_sec_pc(r->sec_id) + r->off;
+    *hunk = r->u.code.target_hunk;
 }
 
 static void get_data_reloc_adapter(size_t idx, size_t *off, u8 *hunk) {

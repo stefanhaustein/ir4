@@ -1000,7 +1000,7 @@ static void ensure_rt_heap_alloc(const IrUnit *all_units, size_t num_units) {
         const CbUnitCode *uc = &all_units[u].cb;
         for (c = 0; c < uc->relocs_len; c++) {
             if (uc->relocs[c].kind == CB_REL_DATA &&
-                uc->relocs[c].target_region == CB_DATA_RT_INIT) {
+                uc->relocs[c].u.data.target_region == CB_DATA_RT_INIT) {
                 (void)cb_heap_ptr_off(be->word_bytes);
                 return;
             }
@@ -1328,7 +1328,7 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
                     const CbReloc *hr = &uc->relocs[c];
                     if (hr->kind == CB_REL_HELPER && hr->sec_id < uc->secs_len &&
                         sec_alive[u][hr->sec_id])
-                        cb_require_helper(hr->target_unit);
+                        cb_require_helper(hr->u.helper.helper_id);
                 }
             }
             be->emit_helpers();
@@ -1372,12 +1372,12 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         size_t cur = 0;
         const CbReloc *r;
         while ((r = cb_next_reloc(CB_REL_HELPER, &cur)) != NULL) {
-            size_t abs_pc = (r->sec_id == CB_NO_SEC) ? r->off1 : (cb_sec_pc(r->sec_id) + r->off1);
-            size_t abs_addr = (r->sec_id == CB_NO_SEC) ? r->off2 : (cb_sec_addr(r->sec_id) + r->off2);
-            size_t addr = cb_helper_addr(r->target_unit);
+            size_t abs_pc = (r->sec_id == CB_NO_SEC) ? r->off : (cb_sec_pc(r->sec_id) + r->off);
+            size_t abs_addr = (r->sec_id == CB_NO_SEC) ? r->off : (cb_sec_addr(r->sec_id) + r->off);
+            size_t addr = cb_helper_addr(r->u.helper.helper_id);
             if (addr == 0)
                 ir4_die("unemitted runtime helper");
-            be->patch_call(abs_pc, abs_addr, addr + r->arg);
+            be->patch_call(abs_pc, abs_addr, addr + r->u.helper.entry_off);
         }
     }
     for (c = 0; c < cb_data_init_reloc_count(); c++) {

@@ -75,7 +75,9 @@ enum {
     CB_DREL_ABS = 0,
     CB_DREL_M68K_OFF32 = 1,
     CB_DREL_ARM64_OFF32 = 2,
-    CB_DREL_RV32_OFF32 = 3
+    CB_DREL_RV32_OFF32 = 3,
+    CB_DREL_LO8 = 4,
+    CB_DREL_HI8 = 5
 };
 
 size_t cb_alloc_data(size_t size, u8 align);
@@ -159,17 +161,34 @@ enum {
 };
 
 typedef struct {
-    u8 kind;          /* CB_REL_* */
-    u8 sub_kind;      /* CB_DREL_* for DATA; target_hunk for CODE */
-    u8 width;         /* byte width for DATA / SEC */
-    Bool split;       /* split lo/hi for DATA / SEC */
-    u8 target_region; /* CB_DATA_* for DATA */
-    u16 target_unit;  /* unit id for DATA; helper_id for HELPER */
-    u16 arg;          /* entry_off for HELPER */
+    u8 kind;              /* CB_REL_* */
     u32 sec_id;
-    size_t off1;      /* primary patch offset / call_pc */
-    size_t off2;      /* secondary patch offset / call_addr */
-    size_t target_val;/* data_offset (DATA), name_off (EXTERN), target_sec_off (SEC) */
+    size_t off;           /* primary patch offset / call_pc */
+    union {
+        struct {
+            u8 sub_kind;  /* CB_DREL_* */
+            u8 width;
+            u8 target_region; /* CB_DATA_* */
+            u8 reg;       /* 5-bit RV32 register for CB_DREL_RV32_OFF32 */
+            u16 target_unit;
+            size_t data_off;
+        } data;
+        struct {
+            u8 sub_kind;  /* CB_DREL_ABS / CB_DREL_LO8 / CB_DREL_HI8 */
+            u8 width;
+            size_t target_sec_off;
+        } sec;
+        struct {
+            u16 helper_id;
+            u16 entry_off;
+        } helper;
+        struct {
+            size_t name_off;
+        } ext;
+        struct {
+            u8 target_hunk;
+        } code;
+    } u;
 } CbReloc;
 
 size_t cb_reloc_count(u8 kind);

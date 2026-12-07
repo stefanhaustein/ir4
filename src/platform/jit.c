@@ -134,7 +134,7 @@ static void arm64_run_jit(int main_idx) {
             size_t cur = 0;
             const CbReloc *r;
             while ((r = cb_next_reloc(CB_REL_EXTERN, &cur)) != NULL) {
-                size_t off = cb_sec_pc(r->sec_id) + r->off1;
+                size_t off = cb_sec_pc(r->sec_id) + r->off;
                 const char *name = cb_reloc_ext_name(r);
                 void *sym;
                 unsigned long addr;

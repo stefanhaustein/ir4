@@ -3363,8 +3363,8 @@ static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
     }
     for (i = 0; i < u->cb.relocs_len; i++) {
         CbReloc *r = &u->cb.relocs[i];
-        if (r->kind == CB_REL_DATA && r->target_unit < remap_len)
-            r->target_unit = remap[r->target_unit];
+        if (r->kind == CB_REL_DATA && r->u.data.target_unit < remap_len)
+            r->u.data.target_unit = remap[r->u.data.target_unit];
     }
     for (i = 0; i < u->cb.data_init_relocs_len; i++) {
         if (u->cb.data_init_relocs[i].target_unit < remap_len)

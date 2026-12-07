@@ -273,7 +273,7 @@ static int obj_write(FILE *fp, size_t base) {
     }
 
     while ((r = cb_next_reloc(CB_REL_EXTERN, &cur)) != NULL) {
-        size_t patch_off = cb_sec_pc(r->sec_id) + r->off1;
+        size_t patch_off = cb_sec_pc(r->sec_id) + r->off;
         const char *name = cb_reloc_ext_name(r);
         u32 sym_idx = 0;
         u32 j;
