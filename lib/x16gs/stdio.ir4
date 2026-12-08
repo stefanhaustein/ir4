@@ -62,7 +62,7 @@ code x16gs __x16gs_kernal ( a_in :i addr :i -> :i )
   0x85 :i8 0x84 :i8                    \\   STA RET
 end \\ 895b
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   c 0xFFD2 __x16gs_kernal drop
 end
 
@@ -96,7 +96,7 @@ fn __x16gs_wai ( )
   0 0x045E __x16gs_kernal drop
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   0 -> var c :i
   __x16gs_keybuf 0 <> if
     __x16gs_keybuf -> c
@@ -138,7 +138,7 @@ end
 
 \ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*,
 \ blinking the text cursor while waiting when enabled by termcursor.
-fn xkey ( -> :i )
+fn key ( -> :i )
   0 -> var c :i
   begin
     keyavail 0 =
@@ -148,7 +148,7 @@ fn xkey ( -> :i )
   __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
     0 __x16_cur_hook ( :i )
   then
-  key -> c
+  rawkey -> c
   c 20 = if 8 return then
   c 145 = if 0x4800 return then  \ xkey_up
   c 17 = if 0x5000 return then   \ xkey_down
@@ -166,10 +166,10 @@ fn setcharset ( mode :i )
   1 -> __x16_charset_init
   mode 1 = if
     1 -> __x16_charset
-    15 emit
+    15 rawemit
   else
     0 -> __x16_charset
-    143 emit 142 emit
+    143 rawemit 142 rawemit
   then
 end
 
@@ -183,19 +183,19 @@ fn __x16_xlat ( c :i -> :i )
 end
 
 \ Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-fn xemit ( c :i )
-  c 10 = if 13 emit return then
-  c 13 = if 13 emit 145 emit return then
-  c 8 = if 20 emit return then
-  c 34 = if 128 emit 34 emit return then
+fn emit ( c :i )
+  c 10 = if 13 rawemit return then
+  c 13 = if 13 rawemit 145 rawemit return then
+  c 8 = if 20 rawemit return then
+  c 34 = if 128 rawemit 34 rawemit return then
   c 32 < c 126 > or if return then
   getcharset 1 = if
-    c emit
+    c rawemit
     return
   then
   c 65 >= c 90 <= and if
-    c emit
+    c rawemit
   else
-    c __x16_xlat emit
+    c __x16_xlat rawemit
   then
 end

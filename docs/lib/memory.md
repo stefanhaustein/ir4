@@ -26,7 +26,7 @@ Preserves X (IR4th data stack pointer). Uses ZP $02..$08.
 
 Native W65C816 16-bit word memory operations
 Uses 24-bit [dp],Y addressing (hardware bank-carry safe across 64 KB banks).
-Preserves X (data stack), D, DBR, M=0, X=0; uses scratch DP $00..$0D.
+Preserves D, DBR, M=0, X=0; uses scratch DP $04/$08.
 
 ### z80
 

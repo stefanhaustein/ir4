@@ -1,6 +1,6 @@
 \ lib/x16/stdio.ir4 - Commander X16 KERNAL console I/O (`$FFD2` / `$FFE4` / `$FFF0`)
 
-extern emit 0xFFD2 ( A :i )
+extern rawemit 0xFFD2 ( A :i )
 extern __x16_getin 0xFFE4 ( -> A :i )
 
 var __x16_keybuf :i
@@ -11,7 +11,7 @@ fn keyavail ( -> :i )
   __x16_keybuf 0 <> if 1 else 0 then
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   0 -> var c :i
   __x16_keybuf 0 <> if
     __x16_keybuf -> c
@@ -28,8 +28,8 @@ end
 var __x16_charset :i
 
 \ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*.
-fn xkey ( -> :i )
-  key -> var c :i
+fn key ( -> :i )
+  rawkey -> var c :i
   c 20 = if 8 return then
   c 145 = if 0x4800 return then  \ xkey_up
   c 17 = if 0x5000 return then   \ xkey_down
@@ -46,10 +46,10 @@ end
 fn setcharset ( mode :i )
   mode 1 = if
     1 -> __x16_charset
-    15 emit
+    15 rawemit
   else
     0 -> __x16_charset
-    143 emit 142 emit
+    143 rawemit 142 rawemit
   then
 end
 
@@ -67,18 +67,18 @@ fn __x16_xlat ( c :i -> :i )
 end
 
 \ Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-fn xemit ( c :i )
-  c 10 = c 13 = or if 13 emit return then
-  c 8 = if 20 emit return then
-  c 34 = if 128 emit 34 emit return then
+fn emit ( c :i )
+  c 10 = c 13 = or if 13 rawemit return then
+  c 8 = if 20 rawemit return then
+  c 34 = if 128 rawemit 34 rawemit return then
   c 32 < c 126 > or if return then
   __x16_charset 1 = if
-    c emit
+    c rawemit
     return
   then
   c 65 >= c 90 <= and if
-    c emit
+    c rawemit
   else
-    c __x16_xlat emit
+    c __x16_xlat rawemit
   then
 end

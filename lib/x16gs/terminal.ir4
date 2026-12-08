@@ -125,7 +125,7 @@ end
 
 fn termclear ( )
   0 -> __x16gs_cur_drawn
-  147 emit
+  147 rawemit
 end
 
 fn termgoto ( x :i y :i )
@@ -153,7 +153,7 @@ fn __x16gs_clr_span ( x :i y :i to_end :i )
     w cx - -> var cnt :i
     r h 1 - = if cnt 1 - -> cnt then
     begin cnt 0 > while
-      32 emit
+      32 rawemit
       -1 +-> cnt
     repeat
     1 +-> r
@@ -199,13 +199,13 @@ data __x16gs_fg_codes
 end
 
 fn termfg ( c :i )
-  __x16gs_fg_codes c 7 and a+ u8@ emit
+  __x16gs_fg_codes c 7 and a+ u8@ rawemit
 end
 
 fn termbg ( c :i )
-  1 emit
+  1 rawemit
   c termfg
-  1 emit
+  1 rawemit
 end
 
 fn termreset ( )

@@ -12,15 +12,15 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   ch 0 < ch 31 > or if return then
   vol 0 < if 0 -> vol then
   vol 15 > if 15 -> vol then
-  23 emit 0 emit 0x85 emit ch emit 4 emit __agon_sfx_waves wave 3 and a+ u8@ emit
-  23 emit 0 emit 0x85 emit ch emit 0 emit vol 3 << emit
-  freq 255 and emit freq 8 >> 255 and emit
-  dur_ms 255 and emit dur_ms 8 >> 255 and emit
+  23 rawemit 0 rawemit 0x85 rawemit ch rawemit 4 rawemit __agon_sfx_waves wave 3 and a+ u8@ rawemit
+  23 rawemit 0 rawemit 0x85 rawemit ch rawemit 0 rawemit vol 3 << rawemit
+  freq 255 and rawemit freq 8 >> 255 and rawemit
+  dur_ms 255 and rawemit dur_ms 8 >> 255 and rawemit
 end
 
 fn sfxstop ( ch :i )
   ch 0 < ch 31 > or if return then
-  23 emit 0 emit 0x85 emit ch emit 2 emit 0 emit
+  23 rawemit 0 rawemit 0x85 rawemit ch rawemit 2 rawemit 0 rawemit
 end
 
 fn sfxtick ( ) end

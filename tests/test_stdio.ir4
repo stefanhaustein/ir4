@@ -1,4 +1,4 @@
-\ Test lib/stdio.ir4 (stream output, formatting, charset, non-blocking input; skips blocking key/xkey)
+\ Test lib/stdio.ir4 (stream output, formatting, charset, non-blocking input; skips blocking key/key)
 
 require "stdio.ir4"
 
@@ -34,9 +34,9 @@ fn main ( -> :i )
   0x0F 4 typehw
   5 typeb
   5 8 typebw
-  65 emit
-  66 xemit
-  34 xemit
+  65 rawemit
+  66 emit
+  34 emit
   cr
 
   \ Repeated formatting loop (50x catches stack leaks on 6502 ZP stack)
@@ -46,7 +46,7 @@ fn main ( -> :i )
     i 2 typehw
     i 8 typebw
     i typei
-    41 emit
+    41 rawemit
     1 +-> i
   repeat
 

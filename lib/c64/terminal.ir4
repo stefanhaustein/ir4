@@ -76,7 +76,7 @@ end
 \ Applies saved termbg color (`$D021`) and clears the text screen.
 fn termclear ( )
   __c64_txt_bg 0xD021 i>a i8!
-  147 emit
+  147 rawemit
 end
 
 fn __c64_clr_span ( x :i y :i to_end :i )
@@ -92,7 +92,7 @@ fn __c64_clr_span ( x :i y :i to_end :i )
     w cx - -> var cnt :i
     r h 1 - = if cnt 1 - -> cnt then
     begin cnt 0 > while
-      32 emit
+      32 rawemit
       -1 +-> cnt
     repeat
     1 +-> r

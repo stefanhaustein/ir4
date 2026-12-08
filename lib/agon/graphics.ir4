@@ -21,12 +21,12 @@ var __gd :i
 var __agon_spr_active :i
 
 fn __vdu16 ( v :i )
-  v 255 and emit
-  v 8 >> 255 and emit
+  v 255 and rawemit
+  v 8 >> 255 and rawemit
 end
 
 fn __vdu_plot ( m :i x :i y :i )
-  25 emit m emit x __vdu16 y __vdu16
+  25 rawemit m rawemit x __vdu16 y __vdu16
 end
 
 fn gfxmodes ( -> :a :i )
@@ -54,15 +54,15 @@ fn gfxmode ( mode :i )
       -1 +-> n
     then
   repeat
-  22 emit mode emit
-  23 emit 0 emit 192 emit 0 emit
-  23 emit 1 emit 0 emit
+  22 rawemit mode rawemit
+  23 rawemit 0 rawemit 192 rawemit 0 rawemit
+  23 rawemit 1 rawemit 0 rawemit
   0 -> __agon_spr_active
 end
 
 fn gfxdone ( )
-  22 emit 0 emit
-  23 emit 1 emit 1 emit
+  22 rawemit 0 rawemit
+  23 rawemit 1 rawemit 1 rawemit
   0 -> __agon_spr_active
 end
 
@@ -80,14 +80,14 @@ code agon gfxticks ( -> :i )
 end \\ 4f25
 
 fn gfxvsync ( )
-  23 emit 0 emit 195 emit
-  __agon_spr_active 0 <> if 23 emit 27 emit 15 emit then
+  23 rawemit 0 rawemit 195 rawemit
+  __agon_spr_active 0 <> if 23 rawemit 27 rawemit 15 rawemit then
   gfxticks -> var t :i
   begin gfxticks t = while repeat
 end
 
 fn gfxcolor ( c :i )
-  18 emit 0 emit c emit
+  18 rawemit 0 rawemit c rawemit
 end
 
 \ Map 8-bit RGB (0..255) to Agon default palette (1-bpp, 2-bpp, or 16-color VGA 0..15)
@@ -136,7 +136,7 @@ fn gfxgetpx ( x :i y :i -> :i )
   __agon_gfx_sysvars -> var sv :a
   sv 4 a+ -> var pf :a
   pf u8@ 251 and pf i8!
-  23 emit 0 emit 0x84 emit
+  23 rawemit 0 rawemit 0x84 rawemit
   x __vdu16
   y __vdu16
   20000 -> var spin :i
@@ -186,7 +186,7 @@ fn gfxcharh ( -> :i ) 8 end
 \ Pixel-positioned 8x8 text via VDP `VDU 5` at the graphics cursor.
 fn gfxtext ( x :i y :i s :a len :i )
   4 x y __vdu_plot
-  5 emit
+  5 rawemit
   s len type
-  4 emit
+  4 rawemit
 end

@@ -25,7 +25,7 @@ Text screen & cursor control (ANSI defaults)
   - *amiga:* AROS console.device does not support DEC/Amiga cursor-visibility CSI; keep as no-op
   - *c64:* Set cursor flash flag via BLNSW ($00CC: 0 = enabled, 1 = disabled).
   - *x16:* No-op on X16 (no single KERNAL cursor visibility toggle)
-  - *x16gs:* Enable (*visible* <> 0) or disable (*visible* = 0) cursor blinking during xkey.
+  - *x16gs:* Enable (*visible* <> 0) or disable (*visible* = 0) text cursor display & blinking.
 
 - **termfg** ( c :i )
 
@@ -54,6 +54,10 @@ Agon Light VDP text screen & cursor control
 ### amiga
 
 AmigaOS console.device terminal overrides for IR4th (ACTION_DISK_INFO / CSI 6 n)
+
+### arm64
+
+macOS ARM64 terminal size via ioctl(TIOCGWINSZ)
 
 ### c64
 

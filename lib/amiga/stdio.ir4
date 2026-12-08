@@ -100,7 +100,7 @@ cleanup
   then
 end
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   var dos :a
   var fh :a
   __ami_flush_out
@@ -112,7 +112,7 @@ fn emit ( c :i )
   dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
 end
 
-fn xemit ( c :i )
+fn emit ( c :i )
   \ Keep ESC sequences intact inside a single dos.library/Write packet
   c 27 = __ami_out_len 112 >= and if
     __ami_flush_out
@@ -133,7 +133,7 @@ fn keyavail ( -> :i )
   __ami_dos_base fh a>i 100 __ami_waitchar 0 <> if 1 else 0 then
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   var dos :a
   var c :i
   var fh :a
@@ -154,7 +154,7 @@ end
 
 fn __ami_csi_next ( blocking :i -> :i )
   blocking if
-    key
+    rawkey
   else
     20000 __ami_read_raw_timeout -> var c :i
     c 0 < if 0 else c then
@@ -217,6 +217,6 @@ fn __ami_xkey_from ( c :i blocking :i -> :i )
   c
 end
 
-fn xkey ( -> :i )
-  key 1 __ami_xkey_from
+fn key ( -> :i )
+  rawkey 1 __ami_xkey_from
 end

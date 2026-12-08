@@ -36,6 +36,10 @@ Hardware sprites
 
 Agon VDP hardware sprites
 
+### amiga
+
+Amiga custom-chip hardware sprites via Copper list
+
 ### c64
 
 Commodore 64 VIC-II hardware sprites (hires 24x21 or multicolor 12x21, 1x scale)

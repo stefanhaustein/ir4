@@ -110,6 +110,14 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
   Return total 32-bit size of open fd in bytes (rounded up to fsgranularity bytes on block-based targets) or < 0 on error
 
+- **fsstat** ( path :a len :i -> :i32 :i32 )
+
+  Stat file at (path, len); returns (size, mtime) with size < 0 on error; mtime = 0 when modification times are unavailable on the target
+
+- **fsstat0** ( path0 :a -> :i32 :i32 )
+
+  Stat NUL-terminated path0; returns (size, mtime) with size < 0 on error
+
 - **fswrite** ( fd :i buf :a len :i -> :i )
 
   Write len bytes from buf to fd; returns bytes written or < 0 on error
@@ -135,6 +143,10 @@ Commodore 64 KERNAL / 1541 sequential file & directory I/O
 ### cpm
 
 CP/M BDOS random/sequential file I/O (4 static FCB + 128-byte slots)
+
+### web
+
+Web VM virtual filesystem I/O
 
 ### x16
 

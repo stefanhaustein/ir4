@@ -3,8 +3,8 @@
 require "stdio.ir4"
 
 fn main ( -> :i )
-  79 emit
-  75 emit
-  10 emit
+  79 rawemit
+  75 rawemit
+  10 rawemit
   0
 end

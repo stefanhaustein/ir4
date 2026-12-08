@@ -34,15 +34,15 @@ const sprmaxh     256 :i
 
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   img 0 < img 255 > or w 0 <= or h 0 <= or w 256 > or h 256 > or ncolors 0 <= or if 0 return then
-  23 emit 27 emit 0 emit img emit
-  23 emit 27 emit 1 emit w __vdu16 h __vdu16
+  23 rawemit 27 rawemit 0 rawemit img rawemit
+  23 rawemit 27 rawemit 1 rawemit w __vdu16 h __vdu16
   w h * -> var n :i
   n __agon_img_sz img size_i * a+ !
   0 -> var i :i
   begin i n < while
     data i a+ u8@ -> var c :i
     c 0 = c ncolors > or if
-      0 emit 0 emit 0 emit 0 emit
+      0 rawemit 0 rawemit 0 rawemit 0 rawemit
     else
       pal c 1 - a+ u8@ -> var col :i
       __gd 1 = if
@@ -55,10 +55,10 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
         then
       then
       __agon_spr_pal col 2 << a+ -> var p :a
-      p u8@ emit
-      p 1 a+ u8@ emit
-      p 2 a+ u8@ emit
-      255 emit
+      p u8@ rawemit
+      p 1 a+ u8@ rawemit
+      p 2 a+ u8@ rawemit
+      255 rawemit
     then
     1 +-> i
   repeat
@@ -78,30 +78,30 @@ fn sprset ( id :i img :i )
     1 -> __agon_spr_active
   then
   63 id - -> var vid :i
-  23 emit 27 emit 4 emit vid emit
-  23 emit 27 emit 5 emit
-  23 emit 27 emit 6 emit img emit
-  23 emit 27 emit 10 emit 0 emit
-  __agon_spr_vis id a+ u8@ 0 <> if 23 emit 27 emit 11 emit then
+  23 rawemit 27 rawemit 4 rawemit vid rawemit
+  23 rawemit 27 rawemit 5 rawemit
+  23 rawemit 27 rawemit 6 rawemit img rawemit
+  23 rawemit 27 rawemit 10 rawemit 0 rawemit
+  __agon_spr_vis id a+ u8@ 0 <> if 23 rawemit 27 rawemit 11 rawemit then
   __agon_spr_cap id size_i * a+ -> var cp :a
   need cp @ > if
     need cp !
-    23 emit 27 emit 7 emit 0 emit
-    23 emit 27 emit 7 emit 64 emit
+    23 rawemit 27 rawemit 7 rawemit 0 rawemit
+    23 rawemit 27 rawemit 7 rawemit 64 rawemit
   then
 end
 
 fn sprpos ( id :i x :i y :i )
   id 0 < id 63 > or if return then
-  23 emit 27 emit 4 emit 63 id - emit
-  23 emit 27 emit 13 emit x __vdu16 y __vdu16
+  23 rawemit 27 rawemit 4 rawemit 63 id - rawemit
+  23 rawemit 27 rawemit 13 rawemit x __vdu16 y __vdu16
 end
 
 fn sprshow ( id :i on :i -> :i )
   id 0 < id 63 > or if 0 return then
   on 0 <> if 1 else 0 then __agon_spr_vis id a+ i8!
   on 0 <> __agon_spr_cap id size_i * a+ @ 0 <= and if 0 return then
-  23 emit 27 emit 4 emit 63 id - emit
-  23 emit 27 emit on 0 <> if 11 else 12 then emit
+  23 rawemit 27 rawemit 4 rawemit 63 id - rawemit
+  23 rawemit 27 rawemit on 0 <> if 11 else 12 then rawemit
   -1
 end

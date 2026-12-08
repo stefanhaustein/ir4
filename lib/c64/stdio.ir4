@@ -1,6 +1,6 @@
 \ lib/c64/stdio.ir4 - Commodore 64 KERNAL console I/O (`$FFD2` / `$FFE4`)
 
-extern emit 0xFFD2 ( A :i )
+extern rawemit 0xFFD2 ( A :i )
 extern __c64_getin 0xFFE4 ( -> A :i )
 
 var __c64_keybuf :i
@@ -11,7 +11,7 @@ fn keyavail ( -> :i )
   __c64_keybuf 0 <> if 1 else 0 then
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   0 -> var c :i
   __c64_keybuf 0 <> if
     __c64_keybuf -> c
@@ -26,8 +26,8 @@ fn key ( -> :i )
 end
 
 \ Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or xkey_*.
-fn xkey ( -> :i )
-  key -> var c :i
+fn key ( -> :i )
+  rawkey -> var c :i
   c 145 = if 0x4800 return then  \ xkey_up
   c 17 = if 0x5000 return then   \ xkey_down
   c 157 = if 0x4B00 return then  \ xkey_left
@@ -45,10 +45,10 @@ var __c64_charset :i
 fn setcharset ( mode :i )
   mode 1 = if
     1 -> __c64_charset
-    14 emit
+    14 rawemit
   else
     0 -> __c64_charset
-    142 emit
+    142 rawemit
   then
 end
 
@@ -66,14 +66,14 @@ fn __c64_xlat ( c :i -> :i )
 end
 
 \ Maps ASCII to PETSCII (`charset_text`: mixed case; `charset_native`: folds `a..z` to uppercase) and clears quote mode (`$D4`) after `"`.
-fn xemit ( c :i )
-  c 10 = c 13 = or if 13 emit return then
-  c 8 = if 20 emit return then
+fn emit ( c :i )
+  c 10 = c 13 = or if 13 rawemit return then
+  c 8 = if 20 rawemit return then
   c 32 < c 126 > or if return then
   __c64_charset 0 = c 65 >= and c 90 <= and if
-    c emit
+    c rawemit
   else
-    c __c64_xlat emit
+    c __c64_xlat rawemit
   then
   c 34 = if 0 212 i>a i8! then
 end

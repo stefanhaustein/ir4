@@ -2,7 +2,7 @@ var ch :bytes 1
 var cstack :bytes 4
 extern sim_write 0xFFF7 ( A :i X :i -> A :i )
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   c ch i8!
   ch cstack a!
   1 cstack 2 a+ !

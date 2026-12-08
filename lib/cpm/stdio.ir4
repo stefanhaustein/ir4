@@ -2,11 +2,11 @@
 
 extern bdos 0x0005 ( C :i DE :i -> A :i )
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   2 c bdos drop
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   1 0 bdos
 end
 

@@ -82,7 +82,7 @@ Platform overrides implement the `default fn` entries below.
 
   Draw *len* normalized-ASCII bytes starting at *s* with top-left at pixel (*x*, *y*) in the current drawing color. Text-cell targets snap (*x*, *y*) to the nearest character cell (default: ANSI `x, y/2`).
   - *agon:* Pixel-positioned 8x8 text via VDP `VDU 5` at the graphics cursor.
-  - *c64:* Pixel-positioned 8x8 text from C64 Char ROM ($D800) using `xemit` ASCII mapping.
+  - *c64:* Pixel-positioned 8x8 text from C64 Char ROM ($D800) using `emit` ASCII mapping.
   - *cpm:* Snaps (*x*, *y*) to VT52 character cell (`x, y`) via `type`.
   - *x16:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *x16gs:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
@@ -101,6 +101,10 @@ Platform overrides implement the `default fn` entries below.
 ### agon
 
 Agon VDP stateful graphics
+
+### amiga
+
+Amiga custom-chip Copper display + graphics.library drawing
 
 ### c64
 

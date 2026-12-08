@@ -17,7 +17,7 @@ fn __agon_term_query ( flag :i vdu :i -> :a )
   __agon_term_sysvars -> var sv :a
   sv 4 a+ -> var pf :a
   pf u8@ 255 flag - and pf i8!
-  23 emit 0 emit vdu emit
+  23 rawemit 0 rawemit vdu rawemit
   20000 -> var spin :i
   begin spin 0 > pf u8@ flag and 0 = and while
     -1 +-> spin
@@ -57,13 +57,13 @@ fn termy ( -> :i )
 end
 
 fn termclear ( )
-  12 emit
+  12 rawemit
 end
 
 fn termgoto ( x :i y :i )
   x 0 < if 0 -> x then
   y 0 < if 0 -> y then
-  31 emit x emit y emit
+  31 rawemit x rawemit y rawemit
 end
 
 fn __agon_clr_span ( to_end :i )
@@ -81,7 +81,7 @@ fn __agon_clr_span ( to_end :i )
     w cx - -> var cnt :i
     r h 1 - = if cnt 1 - -> cnt then
     begin cnt 0 > while
-      32 emit
+      32 rawemit
       -1 +-> cnt
     repeat
     1 +-> r
@@ -98,15 +98,15 @@ fn termcleareos ( )
 end
 
 fn termcursor ( visible :i )
-  23 emit 1 emit visible 0 <> if 1 else 0 then emit
+  23 rawemit 1 rawemit visible 0 <> if 1 else 0 then rawemit
 end
 
 fn termfg ( c :i )
-  17 emit c emit
+  17 rawemit c rawemit
 end
 
 fn termbg ( c :i )
-  17 emit c 128 + emit
+  17 rawemit c 128 + rawemit
 end
 
 fn termreset ( )

@@ -3,11 +3,11 @@ extern putchar ( c :i -> :i )
 extern web_keyavail ( -> :i )
 extern web_key ( -> :i )
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   c putchar drop
 end
 
-fn xemit ( c :i )
+fn emit ( c :i )
   c putchar drop
 end
 
@@ -15,11 +15,11 @@ fn keyavail ( -> :i )
   web_keyavail
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   web_key
 end
 
-fn xkey ( -> :i )
+fn key ( -> :i )
   web_key -> var k :i
   k 128 = if 0x4800 return then  \ xkey_up
   k 129 = if 0x5000 return then  \ xkey_down

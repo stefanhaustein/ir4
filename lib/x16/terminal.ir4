@@ -61,7 +61,7 @@ fn termheight ( -> :i ) __x16_screen 8 u>> 255 and end
 fn termx ( -> :i ) __x16_plot_get 8 u>> 255 and end
 fn termy ( -> :i ) __x16_plot_get 255 and end
 
-fn termclear ( ) 147 emit end
+fn termclear ( ) 147 rawemit end
 
 fn termgoto ( x :i y :i )
   x 0 < if 0 -> x then
@@ -82,7 +82,7 @@ fn __x16_clr_span ( x :i y :i to_end :i )
     w cx - -> var cnt :i
     r h 1 - = if cnt 1 - -> cnt then
     begin cnt 0 > while
-      32 emit
+      32 rawemit
       -1 +-> cnt
     repeat
     1 +-> r
@@ -107,13 +107,13 @@ data __x16_fg_codes
 end
 
 fn termfg ( c :i )
-  __x16_fg_codes c 7 and a+ u8@ emit
+  __x16_fg_codes c 7 and a+ u8@ rawemit
 end
 
 fn termbg ( c :i )
-  1 emit
+  1 rawemit
   c termfg
-  1 emit
+  1 rawemit
 end
 
 fn termreset ( )

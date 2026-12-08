@@ -121,7 +121,7 @@ fn main ( -> :i )
   160 120 8 gfxinit
   init_pal
   render_julia
-  key drop
+  rawkey drop
   gfxdone
   0
 end

@@ -70,7 +70,7 @@ default fn gfxdone ( )
     __gfx_fb heapfree
     0 i>a -> __gfx_fb
   then
-  27 emit 91 emit 48 emit 109 emit
+  27 rawemit 91 rawemit 48 rawemit 109 rawemit
   0 termheight 1 - termgoto
   cr
 end
@@ -146,7 +146,7 @@ default fn gfxborder ( c :i ) end
 
 fn __gfx_sgr_fg ( c :i )
   __gfx_depth 8 = if
-    27 emit 91 emit 51 emit 56 emit 59 emit 53 emit 59 emit c typeu 109 emit
+    27 rawemit 91 rawemit 51 rawemit 56 rawemit 59 rawemit 53 rawemit 59 rawemit c typeu 109 rawemit
   else
     c termfg
   then
@@ -154,7 +154,7 @@ end
 
 fn __gfx_sgr_bg ( c :i )
   __gfx_depth 8 = if
-    27 emit 91 emit 52 emit 56 emit 59 emit 53 emit 59 emit c typeu 109 emit
+    27 rawemit 91 rawemit 52 rawemit 56 rawemit 59 rawemit 53 rawemit 59 rawemit c typeu 109 rawemit
   else
     c termbg
   then
@@ -164,7 +164,7 @@ fn __gfx_emit_cell ( cx :i cy :i top :i bot :i )
   cx cy termgoto
   top __gfx_sgr_fg
   bot __gfx_sgr_bg
-  226 emit 150 emit 128 emit
+  226 rawemit 150 rawemit 128 rawemit
 end
 
 \ Plot a pixel at (*x*, *y*) in the current drawing color
@@ -427,7 +427,7 @@ default fn gfxtext ( x :i y :i s :a len :i )
         bg -> last_bg
       then
       cx row termgoto
-      s i a+ u8@ emit
+      s i a+ u8@ rawemit
     then
     1 +-> i
   repeat

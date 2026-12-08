@@ -3,7 +3,7 @@
 [← Library Index](README.md) · Source: [lib/stdio.ir4](../../lib/stdio.ir4)
 
 Console I/O, formatting, and screen control
-Platform overrides implement raw `emit` (and optionally the `default fn` entries below).
+Platform overrides implement raw `rawemit` (and optionally the `default fn` entries below).
 
 ## Functions
 
@@ -16,6 +16,14 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
   Text-oriented character set with lowercase support (`setcharset`/`getcharset`)
 
 - **cr** ( ) — Emit a newline
+- **emit** ( c :i )
+
+  Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
+  - *c64:* Maps ASCII to PETSCII (`charset_text`: mixed case; `charset_native`: folds `a..z` to uppercase) and clears quote mode (`$D4`) after `"`.
+  - *x16:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
+  - *x16gs:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
+  - *zx81:* Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
+
 - **getcharset** ( -> :i )
 
   Return active effective character set (`charset_text` when lowercase is supported, `charset_native` otherwise)
@@ -23,14 +31,23 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
 
 - **key** ( -> :i )
 
-  Wait for and return the next character from the input buffer (blocking except when unsupported; defaults to 0 in that case)
-  - *agon:* Blocking read of next native key event: (vkeycode << 8) | keyascii.
-  - *zx81:* Blocking read of raw 2-byte LAST_K (`$4025`) scan code.
+  Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
+  - *agon:* Blocking read of next key mapped to normalized ASCII or xkey_*.
+  - *c64:* Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or xkey_*.
+  - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*.
+  - *x16gs:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*, blinking the text cursor while waiting when enabled by termcursor.
+  - *zx81:* Blocking read decoded via ROM `$07BD` to normalized ASCII.
 
 - **keyavail** ( -> :i )
 
   Number of queued/available input characters (0 if none, >0 if ready); default: 0
   - *zx81:* Returns 1 if a key is currently pressed in LAST_K (`$4025`), 0 otherwise.
+
+- **rawkey** ( -> :i )
+
+  Wait for and return the next character from the input buffer (blocking except when unsupported; defaults to 0 in that case)
+  - *agon:* Blocking read of next native key event: (vkeycode << 8) | keyascii.
+  - *zx81:* Blocking read of raw 2-byte LAST_K (`$4025`) scan code.
 
 - **setcharset** ( mode :i )
 
@@ -51,32 +68,19 @@ Platform overrides implement raw `emit` (and optionally the `default fn` entries
   Print *n* as signed decimal, right-aligned with spaces to width *w*
 
 - **typeu** ( n :i ) — Print *n* as minimal unsigned decimal
-- **xemit** ( c :i )
-
-  Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
-  - *c64:* Maps ASCII to PETSCII (`charset_text`: mixed case; `charset_native`: folds `a..z` to uppercase) and clears quote mode (`$D4`) after `"`.
-  - *x16:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-  - *x16gs:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-  - *zx81:* Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
-
-- **xkey** ( -> :i )
-
-  Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
-  - *agon:* Blocking read of next key mapped to normalized ASCII or xkey_*.
-  - *c64:* Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or xkey_*.
-  - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*.
-  - *x16gs:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*, blinking the text cursor while waiting when enabled by termcursor.
-  - *zx81:* Blocking read decoded via ROM `$07BD` to normalized ASCII.
-
 - **xkey_del** ( -> :i )
 
 - **xkey_down** ( -> :i )
 
 - **xkey_end** ( -> :i )
 
+- **xkey_f10** ( -> :i )
+
+- **xkey_f3** ( -> :i )
+
 - **xkey_home** ( -> :i )
 
-  Extended navigation key codes returned by xkey (high byte = PC BIOS scan code, low byte = 0)
+  Extended navigation key codes returned by key (high byte = PC BIOS scan code, low byte = 0)
 
 - **xkey_left** ( -> :i )
 
@@ -98,6 +102,10 @@ ADL mode: POP DE (ret), POP HL (c), PUSH DE, LD A, L, RST $10, RET
 ### amiga
 
 AmigaOS dos.library stdio for IR4th
+
+### arm64
+
+macOS ARM64 console I/O, raw termios, keyavail, and key
 
 ### bc
 

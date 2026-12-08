@@ -1,4 +1,4 @@
-\ lib/arm64/stdio.ir4 - macOS ARM64 console I/O, raw termios, keyavail, and xkey
+\ lib/arm64/stdio.ir4 - macOS ARM64 console I/O, raw termios, keyavail, and key
 
 require "memory.ir4"
 
@@ -49,7 +49,7 @@ cleanup
   __arm64_tty_restore
 end
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   c __arm64_wbuf i8!
   1 __arm64_wbuf 1 write drop
 end
@@ -76,7 +76,7 @@ fn keyavail ( -> :i )
   0 __arm64_poll_in
 end
 
-fn key ( -> :i )
+fn rawkey ( -> :i )
   __arm64_q_has 0 <> if
     0 -> __arm64_q_has
     __arm64_q_ch return
@@ -118,8 +118,8 @@ fn __arm64_decode_csi ( -> :i )
   0
 end
 
-fn xkey ( -> :i )
-  key -> var c :i
+fn key ( -> :i )
+  rawkey -> var c :i
   c 27 = if
     20 __arm64_poll_in 0 = if 27 return then
     __arm64_read_byte -> var c2 :i

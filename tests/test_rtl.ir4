@@ -78,13 +78,13 @@ fn main ( -> :i )
   \ stdio formatting smoke test
   c_msg type0
   -42 typei
-  32 emit
+  32 rawemit
   65535 typeu
-  32 emit
+  32 rawemit
   7 4 typeiw
-  32 emit
+  32 rawemit
   0xBEEF 4 typehw
-  32 emit
+  32 rawemit
 
   \ memory.ir4: memfill, memcpy, memcmp
   buf1 8 65 memfill

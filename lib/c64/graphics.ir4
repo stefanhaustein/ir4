@@ -474,7 +474,7 @@ fn __c64_ascii_to_sc ( c :i -> :i )
   p 31 and
 end
 
-\ Pixel-positioned 8x8 text from C64 Char ROM ($D800) using `xemit` ASCII mapping.
+\ Pixel-positioned 8x8 text from C64 Char ROM ($D800) using `emit` ASCII mapping.
 fn gfxtext ( x :i y :i s :a len :i )
   var buf :bytes 8
   begin

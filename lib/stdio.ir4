@@ -1,5 +1,5 @@
 \ stdio.ir4 - Console I/O, formatting, and screen control
-\ Platform overrides implement raw `emit` (and optionally the `default fn` entries below).
+\ Platform overrides implement raw `rawemit` (and optionally the `default fn` entries below).
 
 require "string.ir4"
 
@@ -9,13 +9,13 @@ const charset_native 0 :i
 const charset_text   1 :i
 
 \ Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
-default fn xemit ( c :i )
-  c emit
+default fn emit ( c :i )
+  c rawemit
 end
 
 \ Emit a newline
 fn cr ( )
-  10 xemit
+  10 emit
 end
 
 \ Print *len* bytes starting at *s*
@@ -23,7 +23,7 @@ fn type ( s :a len :i )
   begin
     len 0 >
   while
-    s u8@ xemit
+    s u8@ emit
     1 +-> s
     -1 +-> len
   repeat
@@ -38,7 +38,7 @@ end
 fn typeu ( n :i )
   var buf :bytes 20
   0 -> var len :i
-  n 0 = if 48 xemit return then
+  n 0 = if 48 emit return then
   begin
     n 0 <>
   while
@@ -50,14 +50,14 @@ fn typeu ( n :i )
     len 0 >
   while
     -1 +-> len
-    buf len a+ u8@ xemit
+    buf len a+ u8@ emit
   repeat
 end
 
 \ Print *n* as signed decimal
 fn typei ( n :i )
   n 0 < if
-    45 xemit
+    45 emit
     0 n - typeu
     return
   then
@@ -85,7 +85,7 @@ fn typeiw ( n :i w :i )
   begin
     w d >
   while
-    32 xemit
+    32 emit
     -1 +-> w
   repeat
   n typei
@@ -99,9 +99,9 @@ fn typehw ( n :i w :i )
     -1 +-> w
     n w 2 << u>> 15 and -> var d :i
     d 10 < if
-      d 48 + xemit
+      d 48 + emit
     else
-      d 55 + xemit
+      d 55 + emit
     then
   repeat
 end
@@ -125,7 +125,7 @@ fn typebw ( n :i w :i )
     w 0 >
   while
     -1 +-> w
-    n w u>> 1 and 48 + xemit
+    n w u>> 1 and 48 + emit
   repeat
 end
 
@@ -148,11 +148,11 @@ default fn keyavail ( -> :i )
 end
 
 \ Wait for and return the next character from the input buffer (blocking except when unsupported; defaults to 0 in that case)
-default fn key ( -> :i )
+default fn rawkey ( -> :i )
   0
 end
 
-\ Extended navigation key codes returned by xkey (high byte = PC BIOS scan code, low byte = 0)
+\ Extended navigation key codes returned by key (high byte = PC BIOS scan code, low byte = 0)
 const xkey_home  0x4700 :i
 const xkey_up    0x4800 :i
 const xkey_pgup  0x4900 :i
@@ -166,8 +166,8 @@ const xkey_f3    0x3D00 :i
 const xkey_f10   0x4400 :i
 
 \ Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
-default fn xkey ( -> :i )
-  key
+default fn key ( -> :i )
+  rawkey
 end
 
 \ Select text character set (`charset_native` or `charset_text`; no-op where fixed)

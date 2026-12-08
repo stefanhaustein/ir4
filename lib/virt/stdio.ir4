@@ -1,3 +1,3 @@
-fn emit ( c :i )
+fn rawemit ( c :i )
   c 0x10000000 i>a i8!
 end

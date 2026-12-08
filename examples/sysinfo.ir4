@@ -40,20 +40,20 @@ data s_txt    ":txt" 0 :i8 end
 data s_colk   ":" 0 :i8 end
 
 fn print_key ( ch :i )
-  3 termfg ch xemit 7 termfg
+  3 termfg ch emit 7 termfg
 end
 
 fn draw_charset ( r0 :i use_x :i fg :i cb :i sb :i bd :i )
   termwidth 36 < -> var narrow :i
   7 termfg sb termbg
   0 2 termgoto
-  70 print_key s_colk type0 6 termfg fg 2 typehw 7 termfg 32 emit
-  66 print_key s_colk type0 6 termfg cb 2 typehw 7 termfg 32 emit
-  83 print_key s_colk type0 6 termfg sb 2 typehw 7 termfg 32 emit
-  79 print_key s_colk type0 6 termfg bd 2 typehw 7 termfg 32 emit
+  70 print_key s_colk type0 6 termfg fg 2 typehw 7 termfg 32 rawemit
+  66 print_key s_colk type0 6 termfg cb 2 typehw 7 termfg 32 rawemit
+  83 print_key s_colk type0 6 termfg sb 2 typehw 7 termfg 32 rawemit
+  79 print_key s_colk type0 6 termfg bd 2 typehw 7 termfg 32 rawemit
   67 print_key 6 termfg
   getcharset charset_text = if s_txt else s_nat then type0
-  7 termfg 32 emit
+  7 termfg 32 rawemit
   88 print_key
   6 termfg
   use_x if s_xplat else s_raw then type0
@@ -65,21 +65,21 @@ fn draw_charset ( r0 :i use_x :i fg :i cb :i sb :i bd :i )
   begin row_i 6 < while
     0 r0 1 + row_i + termgoto
     7 termfg sb termbg
-    narrow 0 = if base 2 typehw 58 emit then
+    narrow 0 = if base 2 typehw 58 rawemit then
     fg termfg cb termbg
     0 -> var col :i
     begin col 32 < while
-      narrow 0 = col 16 = and if 32 emit then
+      narrow 0 = col 16 = and if 32 rawemit then
       base col + -> var ch :i
       ch 127 <> if
-        use_x if ch xemit else ch emit then
+        use_x if ch emit else ch rawemit then
       then
       1 +-> col
     repeat
     32 +-> base
     base 0x80 = if 0xA0 -> base then
     1 +-> row_i
-    13 emit
+    13 rawemit
     7 termfg sb termbg
   repeat
   7 termfg sb termbg
@@ -90,7 +90,7 @@ fn draw_static ( use_x :i fg :i cb :i sb :i bd :i -> :i )
   7 termfg sb termbg
   termclear
   0 0 termgoto
-  s_title type0 termwidth typei 120 xemit termheight typei s_qopen type0 81 print_key s_quit type0
+  s_title type0 termwidth typei 120 emit termheight typei s_qopen type0 81 print_key s_quit type0
 
   4 use_x fg cb sb bd draw_charset
 
@@ -100,7 +100,7 @@ fn draw_static ( use_x :i fg :i cb :i sb :i bd :i -> :i )
 
   0 14 termgoto
   s_spr type0 sprcount typei s_slots type0
-  sprmaxw typei 120 xemit sprmaxh typei 32 emit
+  sprmaxw typei 120 emit sprmaxh typei 32 rawemit
   sprdepth typei s_bpp type0
 
   gfxmodes -> var nmodes :i -> var mptr :a
@@ -112,10 +112,10 @@ fn draw_static ( use_x :i fg :i cb :i sb :i bd :i -> :i )
     0 row termgoto
     s_hash type0 i typei s_colon type0
     mptr i 3 << a+ -> var ent :a
-    ent 2 a+ i16@ typei 120 xemit
-    ent 4 a+ i16@ typei 32 emit
+    ent 2 a+ i16@ typei 120 emit
+    ent 4 a+ i16@ typei 32 rawemit
     ent 6 a+ i16@ typei s_mid type0
-    ent i16@ typei 41 emit
+    ent i16@ typei 41 rawemit
     1 +-> row
     1 +-> i
   repeat
@@ -128,14 +128,14 @@ fn draw_static ( use_x :i fg :i cb :i sb :i bd :i -> :i )
 end
 
 fn print_joy_bits ( mask :i )
-  mask 1   and if 85  else 46 then emit   \ 'U'
-  mask 2   and if 68  else 46 then emit   \ 'D'
-  mask 4   and if 76  else 46 then emit   \ 'L'
-  mask 8   and if 82  else 46 then emit   \ 'R'
-  mask 16  and if 49  else 46 then emit   \ '1'
-  mask 32  and if 50  else 46 then emit   \ '2'
-  mask 64  and if 83  else 46 then emit   \ 'S'
-  mask 128 and if 84  else 46 then emit   \ 'T'
+  mask 1   and if 85  else 46 then rawemit   \ 'U'
+  mask 2   and if 68  else 46 then rawemit   \ 'D'
+  mask 4   and if 76  else 46 then rawemit   \ 'L'
+  mask 8   and if 82  else 46 then rawemit   \ 'R'
+  mask 16  and if 49  else 46 then rawemit   \ '1'
+  mask 32  and if 50  else 46 then rawemit   \ '2'
+  mask 64  and if 83  else 46 then rawemit   \ 'S'
+  mask 128 and if 84  else 46 then rawemit   \ 'T'
 end
 
 fn main ( )
@@ -157,7 +157,7 @@ fn main ( )
     16 13 termgoto
     7 termfg s_tick type0 6 termfg t typei 7 termfg
 
-    keyavail if use_x if xkey else key then else 0 then -> var k :i
+    keyavail if use_x if key else rawkey then else 0 then -> var k :i
     k 0 <> k prev_k <> and if
       k 255 and -> var kc :i
       kc 113 = kc 81 = or if
@@ -195,10 +195,10 @@ fn main ( )
     k -> prev_k
     0 12 termgoto
     use_x if s_xkey else s_key then type0
-    6 termfg last_k last_k 255 > if 4 else 2 then typehw 32 emit 40 emit
-    last_k 32 >= last_k 126 <= and if last_k xemit else 46 emit then
-    41 emit s_cnt type0 key_cnt typei
-    13 emit
+    6 termfg last_k last_k 255 > if 4 else 2 then typehw 32 rawemit 40 rawemit
+    last_k 32 >= last_k 126 <= and if last_k emit else 46 rawemit then
+    41 rawemit s_cnt type0 key_cnt typei
+    13 rawemit
     7 termfg
 
     -1 -> var p :i
@@ -211,7 +211,7 @@ fn main ( )
       then
       p joystate -> var j :i
       6 termfg
-      j 8 typebw s_hexp type0 j 2 typehw 41 emit
+      j 8 typebw s_hexp type0 j 2 typehw 41 rawemit
       7 termfg
       1 +-> p
     repeat

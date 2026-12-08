@@ -301,7 +301,7 @@ fn main ( -> :i )
   init_colors
   draw_background
   draw_testcard
-  key drop
+  rawkey drop
   gfxdone
   0
 end

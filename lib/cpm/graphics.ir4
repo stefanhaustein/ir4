@@ -58,7 +58,7 @@ fn gfxpx ( x :i y :i )
   y __cpm_w * x + -> var idx :i
   idx 2048 < if __cpm_col __cpm_fb idx a+ i8! then
   x y termgoto
-  __cpm_ramp __cpm_col a+ u8@ emit
+  __cpm_ramp __cpm_col a+ u8@ rawemit
 end
 
 fn gfxgetpx ( x :i y :i -> :i )
@@ -78,7 +78,7 @@ fn gfxhline ( x :i y :i w :i )
   __cpm_ramp __cpm_col a+ u8@ -> var ch :i
   x y termgoto
   begin w 0 > while
-    ch emit
+    ch rawemit
     -1 +-> w
   repeat
 end

@@ -18,6 +18,10 @@ First-fit dynamic memory allocator starting at __heap_start
 
   Return ( total_free max_block ) in bytes by walking __heap_free once
 
+- **heaprealloc** ( p :a bytes :i32 -> :a )
+
+  Resize heap block *p* to *bytes*, growing/shrinking in place when possible
+
 - **heapreset** ( ) — Reset the heap to empty (invalidates all prior allocations)
   - *amiga:* Unlink and free all blocks still tracked in __ami_heap_head
 

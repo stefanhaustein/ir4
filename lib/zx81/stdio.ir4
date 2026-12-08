@@ -30,7 +30,7 @@ fn __ascii_to_zx81 ( c :i -> :i )
   0x0F
 end
 
-fn emit ( c :i )
+fn rawemit ( c :i )
   c __ascii_to_zx81 __zx81_rst10
 end
 
@@ -53,7 +53,7 @@ fn __zx81_scroll ( )
 end
 
 \ Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
-fn xemit ( c :i )
+fn emit ( c :i )
   0x403A i>a u8@ -> var row :i
   0x4039 i>a u8@ -> var col :i
   c 10 = c 13 = or if
@@ -71,7 +71,7 @@ fn xemit ( c :i )
       3 0x403A i>a i8!
     then
   then
-  c emit
+  c rawemit
 end
 
 \ Convert ZX81 character code to ASCII
@@ -105,7 +105,7 @@ fn keyavail ( -> :i )
 end
 
 \ Blocking read of raw 2-byte LAST_K (`$4025`) scan code.
-fn key ( -> :i )
+fn rawkey ( -> :i )
   0 -> var k :i
   begin
     0x4025 i>a u16@ -> k
@@ -120,10 +120,10 @@ fn key ( -> :i )
 end
 
 \ Blocking read decoded via ROM `$07BD` to normalized ASCII.
-fn xkey ( -> :i )
+fn key ( -> :i )
   0 -> var k :i
   begin
-    key __zx81_find_char u8@ __zx81_to_ascii -> k
+    rawkey __zx81_find_char u8@ __zx81_to_ascii -> k
     k 0 =
   while
   repeat
