@@ -2,6 +2,13 @@
 
 require "stdio.ir4"
 
+const __agon_vdu_cls    12 :i
+const __agon_vdu_color  17 :i
+const __agon_vdu_sys    23 :i
+const __agon_vdu_rst_vp 26 :i
+const __agon_vdu_txt_vp 28 :i
+const __agon_vdu_tab    31 :i
+
 \ __agon_term_sysvars ( -> :a )  MOS $08: returns IX -> HLU
 code agon __agon_term_sysvars ( -> :a )
   0x3E :i8 0x08 :i8             \\   LD A, 0x08
@@ -17,7 +24,7 @@ fn __agon_term_query ( flag :i vdu :i -> :a )
   __agon_term_sysvars -> var sv :a
   sv 4 a+ -> var pf :a
   pf u8@ 255 flag - and pf i8!
-  23 rawemit 0 rawemit vdu rawemit
+  __agon_vdu_sys rawemit 0 rawemit vdu rawemit
   20000 -> var spin :i
   begin spin 0 > pf u8@ flag and 0 = and while
     -1 +-> spin
@@ -26,22 +33,24 @@ fn __agon_term_query ( flag :i vdu :i -> :a )
   sv
 end
 
-fn termwidth ( -> :i )
+fn __agon_query_size ( )
   16 0x86 __agon_term_query -> var sv :a
   sv 0 i>a a<> if
-    sv 0x13 a+ u8@ -> var w :i
-    w 0 > if w return then
+    sv 0x13 a+ u8@ -> __agon_term_w
+    sv 0x14 a+ u8@ -> __agon_term_h
   then
-  80
+  __agon_term_w 0 <= if 80 -> __agon_term_w then
+  __agon_term_h 0 <= if 24 -> __agon_term_h then
+end
+
+fn termwidth ( -> :i )
+  __agon_term_w 0 <= if __agon_query_size then
+  __agon_term_w
 end
 
 fn termheight ( -> :i )
-  16 0x86 __agon_term_query -> var sv :a
-  sv 0 i>a a<> if
-    sv 0x14 a+ u8@ -> var h :i
-    h 0 > if h return then
-  then
-  24
+  __agon_term_h 0 <= if __agon_query_size then
+  __agon_term_h
 end
 
 fn termx ( -> :i )
@@ -57,35 +66,34 @@ fn termy ( -> :i )
 end
 
 fn termclear ( )
-  12 rawemit
+  __agon_vdu_cls rawemit
 end
 
 fn termgoto ( x :i y :i )
   x 0 < if 0 -> x then
   y 0 < if 0 -> y then
-  31 rawemit x rawemit y rawemit
+  __agon_vdu_tab rawemit x rawemit y rawemit
+end
+
+fn __agon_clr_box ( l :i t :i r :i b :i )
+  __agon_vdu_txt_vp rawemit l rawemit b rawemit r rawemit t rawemit
+  __agon_vdu_cls rawemit
 end
 
 fn __agon_clr_span ( to_end :i )
-  termx -> var x :i
-  x 0 < if return then
-  termy -> var y :i
-  y 0 < if return then
+  1 0x82 __agon_term_query -> var sv :a
+  sv 0 i>a a= if return then
+  sv 7 a+ u8@ -> var x :i
+  sv 8 a+ u8@ -> var y :i
   termwidth -> var w :i
   termheight -> var h :i
-  to_end if h else y 1 + then -> var endy :i
-  y -> var r :i
-  begin r endy < while
-    r y = if x else 0 then -> var cx :i
-    cx r termgoto
-    w cx - -> var cnt :i
-    r h 1 - = if cnt 1 - -> cnt then
-    begin cnt 0 > while
-      32 rawemit
-      -1 +-> cnt
-    repeat
-    1 +-> r
-  repeat
+  x w < y h < and if
+    x y w 1 - y __agon_clr_box
+    to_end 0 <> y 1 + h < and if
+      0 y 1 + w 1 - h 1 - __agon_clr_box
+    then
+    __agon_vdu_rst_vp rawemit
+  then
   x y termgoto
 end
 
@@ -98,15 +106,15 @@ fn termcleareos ( )
 end
 
 fn termcursor ( visible :i )
-  23 rawemit 1 rawemit visible 0 <> if 1 else 0 then rawemit
+  __agon_vdu_sys rawemit 1 rawemit visible 0 <> if 1 else 0 then rawemit
 end
 
 fn termfg ( c :i )
-  17 rawemit c rawemit
+  __agon_vdu_color rawemit c rawemit
 end
 
 fn termbg ( c :i )
-  17 rawemit c 128 + rawemit
+  __agon_vdu_color rawemit c 128 + rawemit
 end
 
 fn termreset ( )

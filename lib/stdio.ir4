@@ -19,7 +19,7 @@ fn cr ( )
 end
 
 \ Print *len* bytes starting at *s*
-fn type ( s :a len :i )
+default fn type ( s :a len :i )
   begin
     len 0 >
   while

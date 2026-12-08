@@ -1,5 +1,8 @@
-\ agon/stdio.ir4 - Agon MOS console I/O (RST $10 = print char in A)
+\ agon/stdio.ir4 - Agon MOS console I/O (RST $10 = print char in A, RST $18 = mos_puts)
 \ ADL mode: POP DE (ret), POP HL (c), PUSH DE, LD A, L, RST $10, RET
+
+var __agon_term_w :i
+var __agon_term_h :i
 
 code agon rawemit ( c :i )
   0xD1 :i8                      \\   POP DE
@@ -9,9 +12,37 @@ code agon rawemit ( c :i )
   0x5B :i8 0xD7 :i8             \\   RST.LIL 0x10
 end \\ 670d
 
+\ __agon_puts ( s :a len :i )  MOS RST.LIL $18 (mos_puts): HL = buf, BC = len (> 0)
+code agon __agon_puts ( s :a len :i )
+  0xD1 :i8                      \\   POP DE
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD5 :i8                      \\   PUSH DE
+  0x5B :i8 0xDF :i8             \\   RST.LIL 0x18
+end \\ 4138
+
 fn emit ( c :i )
   c 10 = if 13 rawemit then
   c rawemit
+end
+
+fn type ( s :a len :i )
+  begin len 0 > while
+    s -> var p :a
+    0 -> var n :i
+    begin n len < p u8@ 10 <> and while
+      1 +-> p
+      1 +-> n
+    repeat
+    n 0 > if s n __agon_puts then
+    n len < if
+      13 rawemit 10 rawemit
+      p 1 a+ -> s
+      len n - 1 - -> len
+    else
+      0 -> len
+    then
+  repeat
 end
 
 \ Returns 1 if a key event is pending in sysvar_vkeydown, 0 otherwise.

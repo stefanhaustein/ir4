@@ -58,12 +58,16 @@ fn gfxmode ( mode :i )
   23 rawemit 0 rawemit 192 rawemit 0 rawemit
   23 rawemit 1 rawemit 0 rawemit
   0 -> __agon_spr_active
+  0 -> __agon_term_w
+  0 -> __agon_term_h
 end
 
 fn gfxdone ( )
   22 rawemit 0 rawemit
   23 rawemit 1 rawemit 1 rawemit
   0 -> __agon_spr_active
+  0 -> __agon_term_w
+  0 -> __agon_term_h
 end
 
 code agon gfxticks ( -> :i )
