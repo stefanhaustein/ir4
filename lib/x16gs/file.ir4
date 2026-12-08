@@ -562,8 +562,10 @@ fn fsopen ( path :a len :i mode :i -> :i )
   fd
 end
 
-fn __x16_reopen_if_eoi ( fd :i -> :i )
-  __x16_fclosed fd a+ u8@ 0 = if 0 return then
+\ Reopen the channel if EOI closed it or when forced (workaround for x16-emulator#408:
+\ https://github.com/X16Community/x16-emulator/issues/408 — HostFS 'P' seek on ,M (rb+)
+\ channels leaves stdio read/write buffering and EOI/error state stale unless reopened).
+fn __x16_reopen ( fd :i -> :i )
   __x16_clrchn
   fd 2 + -> var lfn :i
   lfn __x16_close
@@ -571,6 +573,11 @@ fn __x16_reopen_if_eoi ( fd :i -> :i )
   lfn __x16_fpath fd 80 * a+ __x16_fplen fd a+ u8@ suf __x16_open_lfn 0 <> if -1 return then
   0 __x16_fclosed fd a+ i8!
   0
+end
+
+fn __x16_reopen_if_eoi ( fd :i -> :i )
+  __x16_fclosed fd a+ u8@ 0 = if 0 return then
+  fd __x16_reopen
 end
 
 fn fsclose ( fd :i -> :i )
@@ -674,8 +681,13 @@ end
 
 fn fsseek ( fd :i pos :i32 -> :i )
   fd 0 < fd 7 > or pos 0 i>i32 i32< or if -1 return then
-  __x16_fmode fd a+ u8@ 0 = if -1 return then
-  fd __x16_reopen_if_eoi 0 <> if -1 return then
+  __x16_fmode fd a+ u8@ -> var fm :i
+  fm 0 = if -1 return then
+  \ Workaround for https://github.com/X16Community/x16-emulator/issues/408:
+  \ always reopen ,M (rb+) channels before 'P' seek so HostFS flushes/resets stdio state.
+  fm 3 = __x16_fclosed fd a+ u8@ 0 <> or if
+    fd __x16_reopen 0 <> if -1 return then
+  then
   fd 2 + pos __x16_seek_sa 0 <> if -1 return then
   pos __x16_fpos fd 2 << a+ i32!
   0 __x16_feof fd a+ i8!
