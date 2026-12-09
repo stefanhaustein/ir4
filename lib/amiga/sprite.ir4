@@ -6,16 +6,16 @@ extern __ami_s_allocmem 0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
 extern __ami_s_freemem  0xFF2E ( A6 :a A1 :a D0 :i )
 
 const sprcount    8 :i
-const sprimgcount 16 :i
+const sprimgcount 64 :i
 const sprdepth    2 :i
 const sprmaxw     16 :i
 const sprmaxh     64 :i
 const __ami_spr_buf_sz 264 :i
 
-var __ami_img_ptr  :bytes 64   \ 16 * 4 bytes (:a)
-var __ami_img_h    :bytes 64   \ 16 * 4 bytes (:i)
-var __ami_img_ncol :bytes 64   \ 16 * 4 bytes (:i)
-var __ami_img_pal  :bytes 48   \ 16 * 3 bytes (:i8)
+var __ami_img_ptr  :bytes 256  \ 64 * 4 bytes (:a)
+var __ami_img_h    :bytes 256  \ 64 * 4 bytes (:i)
+var __ami_img_ncol :bytes 256  \ 64 * 4 bytes (:i)
+var __ami_img_pal  :bytes 192  \ 64 * 3 bytes (:i8)
 
 var __ami_spr_buf :bytes 32   \ 8 * 4 bytes (:a) Chip RAM sprite buffer
 var __ami_spr_img :bytes 32   \ 8 * 4 bytes (:i)
@@ -124,7 +124,7 @@ fn __ami_spr_cleanup ( )
     1 +-> i
   repeat
   0 -> i
-  begin i 16 < while
+  begin i sprimgcount < while
     i __ami_free_img
     1 +-> i
   repeat
@@ -135,7 +135,7 @@ cleanup
 end
 
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
-  img 0 < img 16 >= or if 0 return then
+  img 0 < img sprimgcount >= or if 0 return then
   w 1 < w 16 > or h 1 < or h 64 > or if 0 return then
   ncolors 1 < ncolors 3 > or if 0 return then
 
@@ -177,7 +177,7 @@ end
 
 fn sprset ( id :i img :i )
   id 0 < id 8 >= or if return then
-  img 0 < img 16 >= or if return then
+  img 0 < img sprimgcount >= or if return then
   __ami_img_ptr img 2 << a+ a@ 0 i>a a= if return then
   img __ami_spr_img id 2 << a+ !
   id __ami_ensure_spr_buf -> var buf :a

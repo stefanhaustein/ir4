@@ -1,6 +1,7 @@
 \ lib/amiga/graphics.ir4 - Amiga custom-chip Copper display + graphics.library drawing
 
 require "system.ir4"
+require "memory.ir4"
 
 extern __ami_g_openlib      0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
 extern __ami_g_closelib     0xFE62 ( A6 :a A1 :a )
@@ -11,7 +12,6 @@ extern __ami_initrastport   0xFF3A ( A6 :a A1 :a )
 extern __ami_loadview       0xFF22 ( A6 :a A1 :a )
 extern __ami_rethinkdisplay 0xFE7A ( A6 :a )
 extern __ami_setapen        0xFEAA ( A6 :a A1 :a D0 :i )
-extern __ami_setrast        0xFF16 ( A6 :a A1 :a D0 :i )
 extern __ami_readpixel      0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
 extern __ami_rectfill       0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
 extern __ami_waittof        0xFEF2 ( A6 :a )
@@ -135,12 +135,21 @@ end
 
 fn gfxdone ( )
   __ami_has_view 0 <> if
+    0x0020 0xDFF096 i>a i16!
     __ami_gfx_base 0 i>a a<> if
       __ami_gfx_base __ami_saved_view __ami_loadview
       __ami_gfx_base __ami_waittof
     then
     __ami_intui_gbase 0 i>a a<> if
       __ami_intui_gbase __ami_rethinkdisplay
+    then
+    __ami_gfx_base 0 i>a a<> if
+      __ami_gfx_base 38 a+ a@ -> var sys_cop :a
+      sys_cop 0 i>a a<> if
+        sys_cop 0xDFF080 i>a a!
+        0 0xDFF088 i>a i16!
+      then
+      __ami_gfx_base __ami_waittof
     then
     0 -> __ami_has_view
     0 i>a -> __ami_saved_view
@@ -299,8 +308,6 @@ fn gfxmode ( mode :i )
   0 0xDFF088 i>a i16!
   0x83E0 0xDFF096 i>a i16!
 
-  0 -> __ami_gcol
-  __ami_gfx_base __ami_rp 0 __ami_setrast
   15 -> __ami_gcol
   __ami_gfx_base __ami_rp __ami_gcol __ami_setapen
 end
@@ -337,9 +344,23 @@ fn gfxcolor ( c :i )
 end
 
 fn gfxpx ( x :i y :i )
-  __ami_rp 0 i>a a= if return then
+  __ami_planes 0 i>a a= if return then
   x 0 < x __ami_gw >= or y 0 < or y __ami_gh >= or if return then
-  __ami_gfx_base __ami_rp x y x y __ami_rectfill
+  __ami_gw 3 >> -> var bpr :i
+  bpr __ami_gh * -> var plane_sz :i
+  128 x 7 and u>> -> var mask :i
+  mask invert -> var nmask :i
+  __ami_planes y bpr * x 3 >> + a+ -> var ptr :a
+  0 -> var p :i
+  begin p __ami_gd < while
+    __ami_gcol p >> 1 and 0 <> if
+      ptr u8@ mask or ptr i8!
+    else
+      ptr u8@ nmask and ptr i8!
+    then
+    plane_sz +-> ptr
+    1 +-> p
+  repeat
 end
 
 fn gfxgetpx ( x :i y :i -> :i )
@@ -349,13 +370,45 @@ fn gfxgetpx ( x :i y :i -> :i )
 end
 
 fn gfxhline ( x :i y :i w :i )
-  __ami_rp 0 i>a a= if return then
-  w 0 <= y 0 < or y __ami_gh >= or if return then
-  x w + 1 - -> var x2 :i
-  x 0 < if 0 -> x then
-  x2 __ami_gw >= if __ami_gw 1 - -> x2 then
-  x x2 > if return then
-  __ami_gfx_base __ami_rp x y x2 y __ami_rectfill
+  __ami_planes 0 i>a a= if return then
+  y 0 < y __ami_gh >= or if return then
+  x 0 < if x +-> w 0 -> x then
+  x w + __ami_gw > if __ami_gw x - -> w then
+  w 0 <= if return then
+
+  __ami_gw 3 >> -> var bpr :i
+  bpr __ami_gh * -> var plane_sz :i
+  x 3 >> -> var b0 :i
+  x w + 1 - -> var x1 :i
+  x1 3 >> -> var b1 :i
+  y bpr * b0 + -> var row_off :i
+  255 x 7 and u>> -> var lmask :i
+  255 7 x1 7 and - << 255 and -> var rmask :i
+  b1 b0 - 1 - -> var mid :i
+  b1 b0 - -> var span :i
+
+  0 -> var p :i
+  begin p __ami_gd < while
+    __ami_planes p plane_sz * row_off + a+ -> var ptr :a
+    __ami_gcol p >> 1 and 0 <> if
+      b0 b1 = if
+        ptr u8@ lmask rmask and or ptr i8!
+      else
+        ptr u8@ lmask or ptr i8!
+        mid 0 > if ptr 1 a+ mid 255 memfill then
+        ptr span a+ dup u8@ rmask or swap i8!
+      then
+    else
+      b0 b1 = if
+        ptr u8@ lmask rmask and invert and ptr i8!
+      else
+        ptr u8@ lmask invert and ptr i8!
+        mid 0 > if ptr 1 a+ mid 0 memfill then
+        ptr span a+ dup u8@ rmask invert and swap i8!
+      then
+    then
+    1 +-> p
+  repeat
 end
 
 fn gfxvline ( x :i y :i h :i )
@@ -368,22 +421,13 @@ fn gfxvline ( x :i y :i h :i )
   __ami_gfx_base __ami_rp x y x y2 __ami_rectfill
 end
 
-fn gfxfillrect ( x :i y :i w :i h :i )
-  __ami_rp 0 i>a a= if return then
-  w 0 <= h 0 <= or if return then
-  x w + 1 - -> var x2 :i
-  y h + 1 - -> var y2 :i
-  x 0 < if 0 -> x then
-  y 0 < if 0 -> y then
-  x2 __ami_gw >= if __ami_gw 1 - -> x2 then
-  y2 __ami_gh >= if __ami_gh 1 - -> y2 then
-  x x2 > y y2 > or if return then
-  __ami_gfx_base __ami_rp x y x2 y2 __ami_rectfill
-end
-
 fn gfxclear ( )
-  __ami_rp 0 i>a a= if return then
-  __ami_gfx_base __ami_rp __ami_gcol __ami_setrast
+  __ami_planes 0 i>a a= if return then
+  0 -> var y :i
+  begin y __ami_gh < while
+    0 y __ami_gw gfxhline
+    1 +-> y
+  repeat
 end
 
 fn gfxcharw ( -> :i ) 8 end
