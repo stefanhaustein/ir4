@@ -554,6 +554,8 @@ void lex_mark_seen_file(const char *path, u16 req_group) {
 }
 
 u16 lex_alloc_unit_id(void) { return next_req_group++; }
+u16 lex_get_next_unit_id(void) { return next_req_group; }
+void lex_set_next_unit_id(u16 next_uid) { next_req_group = next_uid; }
 
 static void push_src_file(FILE *fp, const char *path, u16 req_group, u8 req_rank) {
     const char *ipath = intern_str(path);

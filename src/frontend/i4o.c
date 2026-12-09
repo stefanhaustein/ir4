@@ -14,6 +14,7 @@ typedef struct {
     u32 build_tag;
     u32 endian_tag;
     u32 flags;
+    u32 iface_hash;
     u32 base_addr;
     u32 code_len;
     u16 self_uid;
@@ -52,6 +53,109 @@ static u32 compute_build_tag(void) {
     while (*s)
         h = (((h << 5) + h) ^ (u32)(unsigned char)*s++) & 0xFFFFFFFFUL;
     return h;
+}
+
+#define FN_IFACE_FLAGS \
+    (FN_FL_EXTERN | FN_FL_DEFINED | FN_FL_DEFAULT | FN_FL_HOT | FN_FL_IS_CODE | \
+     FN_FL_DOES_ICALL | FN_FL_INIT | FN_FL_CLEANUP)
+
+static u32 hash_u8(u32 h, u8 b) {
+    return (((h << 5) + h) ^ (u32)b) & 0xFFFFFFFFUL;
+}
+
+static u32 hash_bytes(u32 h, const void *buf, size_t n) {
+    const u8 *p = (const u8 *)buf;
+    const u8 *end = p + n;
+    while (p < end)
+        h = (((h << 5) + h) ^ (u32)*p++) & 0xFFFFFFFFUL;
+    return h;
+}
+
+static u32 hash_u32(u32 h, u32 v) {
+    h = hash_u8(h, (u8)(v & 0xFFU));
+    h = hash_u8(h, (u8)((v >> 8) & 0xFFU));
+    h = hash_u8(h, (u8)((v >> 16) & 0xFFU));
+    return hash_u8(h, (u8)((v >> 24) & 0xFFU));
+}
+
+static u32 hash_pool_str(u32 h, const IrUnit *ir, u32 off) {
+    const char *s;
+    if (!ir->str_pool.data || (size_t)off >= ir->str_pool.len)
+        return hash_u8(h, 0);
+    s = (const char *)(ir->str_pool.data + off);
+    while (*s)
+        h = hash_u8(h, (u8)*s++);
+    return hash_u8(h, 0);
+}
+
+u32 i4o_compute_iface_hash(const IrUnit *ir) {
+    u32 h = 5381UL;
+    size_t i;
+    if (!ir)
+        return 1UL;
+
+    h = hash_u8(h, 1);
+    for (i = 0; i < ir->fn_sigs.len; i++) {
+        const FnSig *s = &ir->fn_sigs.data[i];
+        size_t ntypes;
+        if (FN_FLAG(s, FN_FL_IMPORT))
+            continue;
+        h = hash_u32(h, (u32)i);
+        h = hash_pool_str(h, ir, s->name_off);
+        h = hash_u32(h, (u32)(s->flags & FN_IFACE_FLAGS));
+        h = hash_u8(h, s->req_rank);
+        h = hash_u32(h, (u32)s->bank);
+        h = hash_u8(h, s->in_cnt);
+        h = hash_u8(h, s->out_cnt);
+        ntypes = (size_t)s->in_cnt + (size_t)s->out_cnt;
+        if (ntypes > 0 && ir->type_pool.data && (size_t)s->type_off + ntypes <= ir->type_pool.len)
+            h = hash_bytes(h, ir->type_pool.data + s->type_off, ntypes);
+        if (s->ext_off != 0 && ir->ext_pool.data) {
+            size_t k, ext_len = ir->ext_pool.len;
+            u32 out_r = ((size_t)s->ext_off < ext_len) ? ir->ext_pool.data[s->ext_off] : 0;
+            h = hash_u8(h, 1);
+            h = hash_pool_str(h, ir, out_r);
+            for (k = 0; k < (size_t)s->in_cnt; k++) {
+                size_t idx = (size_t)s->ext_off + 1 + k;
+                u32 in_r = (idx < ext_len) ? ir->ext_pool.data[idx] : 0;
+                h = hash_pool_str(h, ir, in_r);
+            }
+        } else {
+            h = hash_u8(h, 0);
+        }
+    }
+
+    h = hash_u8(h, 2);
+    for (i = 0; i < ir->buffers.len; i++) {
+        const BufferSym *b = &ir->buffers.data[i];
+        if (!b->name_off)
+            continue;
+        h = hash_u32(h, (u32)i);
+        h = hash_pool_str(h, ir, b->name_off);
+        h = hash_u32(h, (u32)b->offset);
+        h = hash_u8(h, (u8)b->type);
+        h = hash_u8(h, b->is_bss);
+    }
+
+    h = hash_u8(h, 3);
+    for (i = 0; i < ir->consts.len; i++) {
+        const ConstSym *c = &ir->consts.data[i];
+        if (!c->name_off)
+            continue;
+        h = hash_pool_str(h, ir, c->name_off);
+        h = hash_u8(h, (u8)c->type);
+        h = hash_u8(h, c->req_rank);
+        h = hash_u8(h, c->is_default);
+        if (c->type == TY_F) {
+            h = hash_bytes(h, &c->f_val, sizeof(c->f_val));
+        } else if (c->type == TY_A) {
+            h = hash_u32(h, c->a_val);
+        } else {
+            h = hash_u32(h, (u32)c->w_val);
+        }
+    }
+
+    return h ? h : 1UL;
 }
 
 static int wr_raw(FILE *fp, const void *buf, size_t n) {
@@ -210,6 +314,7 @@ I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, 
         const char *dp = deps[i].path ? deps[i].path : "";
         u16 dlen = (u16)strlen(dp);
         if (wr_raw(fp, &deps[i].saved_uid, sizeof(u16)) != 0 ||
+            wr_raw(fp, &deps[i].iface_hash, sizeof(u32)) != 0 ||
             wr_raw(fp, &dlen, sizeof(dlen)) != 0 || wr_raw(fp, dp, dlen) != 0)
             goto io_err;
     }
@@ -272,6 +377,7 @@ static I4oStatus i4o_end_write_secs(I4oWriter *w, const I4oHeader *hdr, const Ir
     dh.build_tag = compute_build_tag();
     dh.endian_tag = I4O_ENDIAN_TAG;
     dh.flags = hdr->flags;
+    dh.iface_hash = ir->iface_hash ? ir->iface_hash : i4o_compute_iface_hash(ir);
     dh.base_addr = hdr->base_addr;
     dh.code_len = (u32)cb->code_len;
     dh.self_uid = hdr->self_uid;
@@ -499,6 +605,7 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expe
         for (i = 0; i < dh.dep_count; i++) {
             u16 dlen;
             if (rd_raw(fp, &deps[i].saved_uid, sizeof(u16)) != 0 ||
+                rd_raw(fp, &deps[i].iface_hash, sizeof(u32)) != 0 ||
                 rd_raw(fp, &dlen, sizeof(dlen)) != 0)
                 goto fail;
             deps[i].path = rd_str16(fp, dlen);
@@ -507,6 +614,7 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expe
         }
     }
 
+    ir->iface_hash = dh.iface_hash;
     ir->cleanup_dispatch_idx = dh.cleanup_dispatch_idx;
     cb = &ir->cb;
     cb->bss_len = dh.bss_len;

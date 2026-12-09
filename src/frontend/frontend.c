@@ -50,17 +50,6 @@ static int be_is_bc_or_ez80 = 0;
 static char obj_dir_buf[512];
 static int obj_rebuild = 0;
 static size_t obj_base_addr = 0;
-static ByteVec unit_is_cached;
-
-static void mark_unit_cached(u16 uid, u8 val) {
-    while (unit_is_cached.len <= (size_t)uid)
-        VEC_PUSH(unit_is_cached, 0);
-    unit_is_cached.data[uid] = val;
-}
-
-static int unit_was_compiled_fresh(u16 uid) {
-    return (size_t)uid >= unit_is_cached.len || !unit_is_cached.data[uid];
-}
 
 static const char *last_path_sep(const char *p) {
     const char *slash = strrchr(p, '/');
@@ -2967,7 +2956,6 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     size_t i;
     all_init_fns.len = 0;
     all_cleanup_fns.len = 0;
-    unit_is_cached.len = 0;
     lex_init(in, path);
 
     be = target_be;
@@ -3405,6 +3393,7 @@ static void begin_unit_i4o(u16 uid, I4oWriter *w, I4oHeader *hdr) {
             u16 duid = ir_unit.deps.data[i];
             const IrUnit *du = unit_ptr(duid);
             deps[i].saved_uid = duid;
+            deps[i].iface_hash = du->iface_hash;
             deps[i].path = (du->src_paths.len > 0)
                                ? (char *)(du->str_pool.data + du->src_paths.data[0])
                                : (char *)"";
@@ -3422,6 +3411,7 @@ static void begin_unit_i4o(u16 uid, I4oWriter *w, I4oHeader *hdr) {
 static void finish_unit_i4o(I4oWriter *w, I4oHeader *hdr) {
     size_t plen;
     hdr->code_len = (u32)ir_unit.cb.code_len;
+    ir_unit.iface_hash = i4o_compute_iface_hash(&ir_unit);
     if (i4o_end_write(w, hdr, &ir_unit) != I4O_OK)
         ir4_die("failed writing .i4o output file");
 
@@ -3546,14 +3536,41 @@ static void register_loaded_unit_syms(u16 uid, const IrUnit *u) {
     active_unit_id = saved_active;
 }
 
-static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int depth) {
+typedef struct {
+    u16 uid;
+    IrUnit ir;
+} StagedUnit;
+
+VEC_OF(StagedVec, StagedUnit);
+
+static int find_staged_unit(const StagedVec *staged, const char *path, u16 *uid_out,
+                            u32 *hash_out) {
+    size_t i, j;
+    if (!path)
+        return 0;
+    for (i = 0; i < staged->len; i++) {
+        const IrUnit *u = &staged->data[i].ir;
+        for (j = 0; j < u->src_paths.len; j++) {
+            const char *sp = (const char *)(u->str_pool.data + u->src_paths.data[j]);
+            if (strcmp(sp, path) == 0) {
+                *uid_out = staged->data[i].uid;
+                *hash_out = u->iface_hash;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *hash_out,
+                                   StagedVec *staged, U16Vec *post_order, int depth) {
     char i4o_path[640];
     I4oHeader expected;
     IrUnit loaded;
     long code_off = -1;
     u16 saved_uid = 0, new_uid, max_uid;
     I4oDep *deps = NULL;
-    size_t ndeps = 0, i;
+    size_t ndeps = 0, i, st_idx, plen;
     u16 *remap = NULL;
     int need_remap = 0;
 
@@ -3564,7 +3581,10 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
     init_i4o_header(&expected, 0, 0);
 
     if (i4o_read(i4o_path, &expected, root_path, 1, 0, &loaded, &code_off, &saved_uid, &deps,
-                 &ndeps) != I4O_OK) {
+                 &ndeps) != I4O_OK ||
+        loaded.iface_hash == 0) {
+        i4o_free_deps(deps, ndeps);
+        i4o_free_unit(&loaded);
         return 0;
     }
 
@@ -3580,26 +3600,49 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
         return 0;
     }
 
+    plen = strlen(i4o_path) + 1;
+    loaded.cb.code_path = (char *)malloc(plen);
+    if (!loaded.cb.code_path) {
+        free(remap);
+        i4o_free_deps(deps, ndeps);
+        i4o_free_unit(&loaded);
+        return 0;
+    }
+    memcpy(loaded.cb.code_path, i4o_path, plen);
+    loaded.cb.code_file_off = code_off;
+
+    /* Reserve pre-order UID before recursing into dependencies so cached loads
+     * assign the exact same unit IDs as a fresh parse from source. */
+    new_uid = lex_alloc_unit_id();
+    st_idx = staged->len;
+    {
+        StagedUnit *su = VEC_ADD(*staged);
+        su->uid = new_uid;
+        su->ir = loaded;
+    }
+
     for (i = 0; i < ndeps; i++) {
-        u16 cur_dep;
-        if (deps[i].saved_uid == 0) {
+        u16 cur_dep = 0;
+        u32 cur_hash = 0;
+        if (deps[i].saved_uid == 0 || deps[i].iface_hash == 0) {
             free(remap);
             i4o_free_deps(deps, ndeps);
-            i4o_free_unit(&loaded);
             return 0;
         }
         cur_dep = lex_find_seen_group(deps[i].path);
         if (cur_dep != 0) {
-            if (unit_was_compiled_fresh(cur_dep)) {
+            cur_hash = unit_ptr(cur_dep)->iface_hash;
+        } else if (!find_staged_unit(staged, deps[i].path, &cur_dep, &cur_hash)) {
+            if (!stage_cached_unit_depth(deps[i].path, &cur_dep, &cur_hash, staged, post_order,
+                                         depth + 1)) {
                 free(remap);
                 i4o_free_deps(deps, ndeps);
-                i4o_free_unit(&loaded);
                 return 0;
             }
-        } else if (!try_load_cached_unit_depth(deps[i].path, &cur_dep, depth + 1)) {
+        }
+        if (cur_hash != deps[i].iface_hash) {
             free(remap);
             i4o_free_deps(deps, ndeps);
-            i4o_free_unit(&loaded);
             return 0;
         }
         remap[deps[i].saved_uid] = cur_dep;
@@ -3607,47 +3650,70 @@ static int try_load_cached_unit_depth(const char *root_path, u16 *uid_out, int d
             need_remap = 1;
     }
 
-    new_uid = lex_alloc_unit_id();
     if (new_uid != saved_uid)
         need_remap = 1;
     remap[saved_uid] = new_uid;
     if (need_remap)
-        remap_loaded_unit(&loaded, remap, (size_t)max_uid + 1);
+        remap_loaded_unit(&staged->data[st_idx].ir, remap, (size_t)max_uid + 1);
     free(remap);
     i4o_free_deps(deps, ndeps);
 
-    {
-        size_t plen = strlen(i4o_path) + 1;
-        loaded.cb.code_path = (char *)malloc(plen);
-        if (!loaded.cb.code_path) {
-            i4o_free_unit(&loaded);
-            return 0;
-        }
-        memcpy(loaded.cb.code_path, i4o_path, plen);
-        loaded.cb.code_file_off = code_off;
-    }
-
-    ensure_units_vec();
-    while (units.len <= (size_t)new_uid) {
-        IrUnit *nu = VEC_ADD(units);
-        memset(nu, 0, sizeof(*nu));
-    }
-    units.data[new_uid] = loaded;
-    mark_unit_cached(new_uid, 1);
-
-    for (i = 0; i < units.data[new_uid].src_paths.len; i++) {
-        const char *sp = (const char *)(units.data[new_uid].str_pool.data +
-                                        units.data[new_uid].src_paths.data[i]);
-        lex_mark_seen_file(sp, new_uid);
-    }
-    register_loaded_unit_syms(new_uid, &units.data[new_uid]);
+    VEC_PUSH(*post_order, (u16)st_idx);
     if (uid_out)
         *uid_out = new_uid;
+    if (hash_out)
+        *hash_out = staged->data[st_idx].ir.iface_hash;
     return 1;
 }
 
 int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
-    return try_load_cached_unit_depth(root_path, uid_out, 0);
+    StagedVec staged;
+    U16Vec post_order;
+    u16 saved_next_uid = lex_get_next_unit_id();
+    u16 out_uid = 0;
+    u32 out_hash = 0;
+    size_t i, j;
+
+    staged.data = NULL;
+    staged.len = 0;
+    staged.cap = 0;
+    post_order.data = NULL;
+    post_order.len = 0;
+    post_order.cap = 0;
+
+    if (!stage_cached_unit_depth(root_path, &out_uid, &out_hash, &staged, &post_order, 0)) {
+        for (i = 0; i < staged.len; i++)
+            i4o_free_unit(&staged.data[i].ir);
+        free(staged.data);
+        free(post_order.data);
+        lex_set_next_unit_id(saved_next_uid);
+        return 0;
+    }
+
+    ensure_units_vec();
+    for (i = 0; i < staged.len; i++) {
+        u16 uid = staged.data[i].uid;
+        while (units.len <= (size_t)uid) {
+            IrUnit *nu = VEC_ADD(units);
+            memset(nu, 0, sizeof(*nu));
+        }
+        units.data[uid] = staged.data[i].ir;
+        for (j = 0; j < units.data[uid].src_paths.len; j++) {
+            const char *sp =
+                (const char *)(units.data[uid].str_pool.data + units.data[uid].src_paths.data[j]);
+            lex_mark_seen_file(sp, uid);
+        }
+    }
+    for (i = 0; i < post_order.len; i++) {
+        u16 uid = staged.data[post_order.data[i]].uid;
+        register_loaded_unit_syms(uid, &units.data[uid]);
+    }
+
+    free(staged.data);
+    free(post_order.data);
+    if (uid_out)
+        *uid_out = out_uid;
+    return 1;
 }
 
 void frontend_finish_unit(u16 uid) {

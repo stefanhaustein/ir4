@@ -185,6 +185,52 @@ fn main ( -> :i )
   test_fname2 fsdelete0 0 <> if 47 return then
   test_fname2 fsdelete0 0 = if 48 return then
 
+  \ Test >1 KB buffered write/read across 1024 B boundary + read->write & write->read transitions
+  test_fname2 fsmode_write fsopen0 -> fd
+  fd 0 < if 80 return then
+  0 -> i
+  begin i 50 < while
+    fd test_payload 24 fswrite 24 <> if 81 return then
+    1 +-> i
+  repeat
+  fd fspos 1200 i>i32 i32<> if 82 return then
+  fd fssize 1200 i>i32 i32<> if 83 return then
+  \ Seek straddling 1024 B boundary (write->read transition via fsseek)
+  fd 1012 i>i32 fsseek 0 <> if 84 return then
+  fd rbuf 8 fsread 8 <> if 85 return then
+  fd fspos 1020 i>i32 i32<> if 86 return then
+  0 -> i
+  begin i 8 < while
+    rbuf i a+ u8@ test_payload 4 i + a+ u8@ <> if 87 return then
+    1 +-> i
+  repeat
+  \ Direct read->write transition at logical offset 1020 (seek on x16emu HostFS #408; unseeked elsewhere)
+  target_x16 target_x16gs or if
+    fd 1020 i>i32 fsseek 0 <> if 88 return then
+  then
+  fd test_pat 4 fswrite 4 <> if 88 return then
+  fd fspos 1024 i>i32 i32<> if 89 return then
+  \ Direct write->read transition at logical offset 1024
+  target_x16 target_x16gs or if
+    fd 1024 i>i32 fsseek 0 <> if 90 return then
+  then
+  fd rbuf 4 fsread 4 <> if 90 return then
+  fd fspos 1028 i>i32 i32<> if 91 return then
+  0 -> i
+  begin i 4 < while
+    rbuf i a+ u8@ test_payload 16 i + a+ u8@ <> if 92 return then
+    1 +-> i
+  repeat
+  \ Seek back to 1012 (in-buffer / cross-boundary) and verify patched bytes via 1-byte fsgetc
+  fd 1020 i>i32 fsseek 0 <> if 93 return then
+  0 -> i
+  begin i 4 < while
+    fd fsgetc test_pat i a+ u8@ <> if 94 return then
+    1 +-> i
+  repeat
+  fd fsclose 0 <> if 95 return then
+  test_fname2 fsdelete0 0 <> if 96 return then
+
   \ Check fsgranularity constant
   target_cpm if
     fsgranularity 128 <> if 49 return then

@@ -146,6 +146,7 @@ typedef struct {
     CbUnitCode cb;
     UnitFwdCall *fwd_calls;
     size_t fwd_calls_len;
+    u32 iface_hash;
 } IrUnit;
 
 const IrInstr *frontend_fn_ir_ptr(const FnIR *w);
@@ -196,6 +197,8 @@ void lex_cleanup(void);
 u16 lex_find_seen_group(const char *path);
 void lex_mark_seen_file(const char *path, u16 req_group);
 u16 lex_alloc_unit_id(void);
+u16 lex_get_next_unit_id(void);
+void lex_set_next_unit_id(u16 next_uid);
 int cur_src_getc(void);
 void src_ungetc(int c);
 int skip_ws_and_comments(void);

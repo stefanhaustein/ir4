@@ -159,6 +159,18 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/cold.bin tests/test_req.ir4 >/dev/null && \
 	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/warm.bin tests/test_req.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/cold.bin $(BUILD)/i4o_e2e/warm.bin && \
+	./$(TARGET) -t amiga -o $(BUILD)/i4o_e2e/hello_cold examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t amiga -o $(BUILD)/i4o_e2e/hello_warm examples/hello.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/hello_cold $(BUILD)/i4o_e2e/hello_warm && \
+	printf 'fn target_fn ( -> :i ) 42 end\n' > $(BUILD)/i4o_e2e/base.ir4 && \
+	printf 'require "base.ir4"\nfn mid_call ( -> :i ) target_fn end\n' > $(BUILD)/i4o_e2e/mid.ir4 && \
+	printf 'require "mid.ir4"\nfn main ( -> :i ) mid_call 42 - end\n' > $(BUILD)/i4o_e2e/top1.ir4 && \
+	printf 'require "base.ir4"\nfn main ( -> :i ) target_fn drop 0 end\n' > $(BUILD)/i4o_e2e/top2.ir4 && \
+	./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top1.bin $(BUILD)/i4o_e2e/top1.ir4 >/dev/null && \
+	printf 'fn decoy_fn ( -> :i ) 99 end\nfn target_fn ( -> :i ) 42 end\n' > $(BUILD)/i4o_e2e/base.ir4 && \
+	./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top2.bin $(BUILD)/i4o_e2e/top2.ir4 >/dev/null && \
+	out=$$(./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top1b.bin --run $(BUILD)/i4o_e2e/top1.ir4 | grep "JIT main()" | awk '{print $$NF}') && \
+	test "$$out" = "0" && \
 	echo "OK: test_i4o_e2e" && \
 	rm -rf $(BUILD)/i4o_e2e
 

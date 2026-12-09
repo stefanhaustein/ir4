@@ -33,6 +33,7 @@ typedef struct {
 
 typedef struct {
     u16 saved_uid;
+    u32 iface_hash;
     char *path;
 } I4oDep;
 
@@ -47,6 +48,10 @@ typedef struct {
     u32 src_count;
     u32 dep_count;
 } I4oWriter;
+
+/* Compute a non-zero 32-bit shift/xor fingerprint over a unit's exported ABI
+ * (non-import function indices/signatures/flags, named buffers/offsets, and named constants). */
+u32 i4o_compute_iface_hash(const IrUnit *ir);
 
 /* Query file size and mtime (0/0 when unavailable on the host). Returns 0 on success, -1 on error. */
 int i4o_stat_file(const char *path, u32 *size_out, u32 *mtime_lo_out, u32 *mtime_hi_out);

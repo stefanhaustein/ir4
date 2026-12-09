@@ -260,6 +260,8 @@ int main(void) {
     CHECK(st.file_size == 11);
 
     fill_sample_unit(&ir_w);
+    ir_w.iface_hash = i4o_compute_iface_hash(&ir_w);
+    CHECK(ir_w.iface_hash != 0);
     hdr.flags = 0;
     hdr.base_addr = 0x0801;
     hdr.code_len = (u32)ir_w.cb.code_len;
@@ -267,6 +269,7 @@ int main(void) {
     hdr.target_name = "6502";
     hdr.platform_name = "c64";
     dep_in.saved_uid = 1;
+    dep_in.iface_hash = 0xCAFEBABEUL;
     dep_in.path = (char *)"lib/stdio.ir4";
 
     /* 1. Write and read back with load_code = 1 */
@@ -277,9 +280,44 @@ int main(void) {
                        &deps_out_len) == I4O_OK);
         CHECK(code_off > 0 && code_off == write_code_off);
         CHECK(self_uid == 3);
+        CHECK(ir_r.iface_hash == ir_w.iface_hash);
         CHECK(deps_out_len == 1 && deps_out[0].saved_uid == 1 &&
+              deps_out[0].iface_hash == 0xCAFEBABEUL &&
               strcmp(deps_out[0].path, "lib/stdio.ir4") == 0);
         i4o_free_deps(deps_out, deps_out_len);
+    }
+
+    /* Verify iface_hash sensitivity to ABI vs link-only fields */
+    {
+        u32 h0 = i4o_compute_iface_hash(&ir_w);
+        u16 orig_flags = ir_w.fn_sigs.data[0].flags;
+        size_t orig_addr = ir_w.fn_sigs.data[0].addr;
+        size_t orig_off = ir_w.buffers.data[0].offset;
+        i32 orig_cval = ir_w.consts.data[0].w_val;
+        double orig_fval = ir_w.consts.data[0].f_val;
+
+        /* Non-ABI link/caller mutations (and unused union-like ConstSym fields)
+         * must NOT alter iface_hash */
+        ir_w.fn_sigs.data[0].addr ^= 0x1234U;
+        ir_w.fn_sigs.data[0].flags |= FN_FL_ADDR_TAKEN | FN_FL_HAS_ADDR;
+        ir_w.consts.data[0].w_val += 1;
+        CHECK(i4o_compute_iface_hash(&ir_w) == h0);
+        ir_w.fn_sigs.data[0].addr = orig_addr;
+        ir_w.fn_sigs.data[0].flags = orig_flags;
+        ir_w.consts.data[0].w_val = orig_cval;
+
+        /* ABI changes MUST alter iface_hash */
+        ir_w.fn_sigs.data[0].flags ^= FN_FL_DOES_ICALL;
+        CHECK(i4o_compute_iface_hash(&ir_w) != h0);
+        ir_w.fn_sigs.data[0].flags = orig_flags;
+
+        ir_w.buffers.data[0].offset += 4;
+        CHECK(i4o_compute_iface_hash(&ir_w) != h0);
+        ir_w.buffers.data[0].offset = orig_off;
+
+        ir_w.consts.data[0].f_val += 1.0;
+        CHECK(i4o_compute_iface_hash(&ir_w) != h0);
+        ir_w.consts.data[0].f_val = orig_fval;
     }
     assert_units_equal(&ir_w, &ir_r, 1);
     i4o_free_unit(&ir_r);

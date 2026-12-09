@@ -26,6 +26,7 @@ data __arm64_fmode_a  "ab" 0 :i8 end
 data __arm64_fmode_rw "r+b" 0 :i8 end
 
 var __arm64_fps :bytes 128   \ 16 FILE* slots (8 bytes each)
+var __arm64_fdir :bytes 16   \ 0 = idle, 1 = last op fread, 2 = last op fwrite
 var __arm64_dirs :bytes 64   \ 8 DIR* slots (8 bytes each)
 var __arm64_dirpaths :bytes 2048
 var __arm64_statbuf :bytes 144
@@ -66,6 +67,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   fp 0 i>a a= if -1 return then
   mode 2 = if fp 0 2 fseek drop then
   fp fd __arm64_fp_addr a!
+  0 __arm64_fdir fd a+ i8!
   fd
 end
 
@@ -74,6 +76,7 @@ fn fsclose ( fd :i -> :i )
   fp 0 i>a a= if -1 return then
   fp fclose -> var rc :i
   0 i>a fd __arm64_fp_addr a!
+  0 __arm64_fdir fd a+ i8!
   rc 0 <> if -1 else 0 then
 end
 
@@ -82,6 +85,8 @@ fn fsread ( fd :i buf :a len :i -> :i )
   fd __arm64_get_fp -> var fp :a
   fp 0 i>a a= if -1 return then
   len 0 = if 0 return then
+  __arm64_fdir fd a+ u8@ 2 = if fp 0 1 fseek drop then
+  1 __arm64_fdir fd a+ i8!
   buf 1 len fp fread
 end
 
@@ -90,6 +95,8 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   fd __arm64_get_fp -> var fp :a
   fp 0 i>a a= if -1 return then
   len 0 = if 0 return then
+  __arm64_fdir fd a+ u8@ 1 = if fp 0 1 fseek drop then
+  2 __arm64_fdir fd a+ i8!
   buf 1 len fp fwrite
 end
 
@@ -97,6 +104,7 @@ fn fsseek ( fd :i pos :i32 -> :i )
   pos 0 i>i32 i32< if -1 return then
   fd __arm64_get_fp -> var fp :a
   fp 0 i>a a= if -1 return then
+  0 __arm64_fdir fd a+ i8!
   fp pos i32>i 0 fseek 0 <> if -1 else 0 then
 end
 

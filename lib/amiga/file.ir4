@@ -1,6 +1,7 @@
 \ AmigaOS dos.library file and directory I/O for IR4th
 
 require "i32.ir4"
+require "memory.ir4"
 
 extern __ami_f_openlib    0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
 extern __ami_f_closelib   0xFE62 ( A6 :a A1 :a )
@@ -23,8 +24,25 @@ data __ami_f_dos_name
   "dos.library" 0 :i8
 end
 
+\ Shared 2 x 512 B read/write buffers (1 KB total across all 16 open fd slots):
+\   __ami_r_fd:  fd owning __ami_rbuf (-1 if empty)
+\   __ami_r_pos: next unread offset in __ami_rbuf (0..__ami_r_len)
+\   __ami_r_len: valid bytes in __ami_rbuf
+\   __ami_w_fd:  fd owning dirty __ami_wbuf (-1 if empty)
+\   __ami_w_len: dirty bytes in __ami_wbuf
+\   __ami_opos:  tracked OS FileHandle offset per fd (>= 0, or -1 if unknown)
+const __ami_fbuf_sz 512 :i
+
 var __ami_f_dos   :a
 var __ami_fds     :bytes 64
+var __ami_opos    :bytes 64
+var __ami_r_fd    :i
+var __ami_r_pos   :i
+var __ami_r_len   :i
+var __ami_w_fd    :i
+var __ami_w_len   :i
+var __ami_rbuf    :bytes 512
+var __ami_wbuf    :bytes 512
 var __ami_dlocks  :bytes 32
 var __ami_pbuf1   :bytes 256
 var __ami_pbuf2   :bytes 256
@@ -33,6 +51,8 @@ var __ami_fib_raw :bytes 264
 fn __ami_ensure_f_dos ( -> :a )
   __ami_f_dos 0 i>a a= if
     4 i>a a@ __ami_f_dos_name 0 __ami_f_openlib -> __ami_f_dos
+    -1 -> __ami_r_fd
+    -1 -> __ami_w_fd
   then
   __ami_f_dos
 end
@@ -41,25 +61,93 @@ fn __ami_fib_ptr ( -> :a )
   __ami_fib_raw a>i 3 + -4 and i>a
 end
 
+fn __ami_get_fh ( fd :i -> :i )
+  fd 0 < fd 15 > or if 0 return then
+  __ami_fds fd 2 << a+ @
+end
+
+\ Flush dirty shared write buffer (__ami_w_fd) to DOS and reset write buffer state.
+fn __ami_flush_w ( dos :a -> :i )
+  __ami_w_fd -> var wfd :i
+  wfd 0 < if 0 return then
+  __ami_w_len -> var n :i
+  -1 -> __ami_w_fd
+  0 -> __ami_w_len
+  n 0 <= if 0 return then
+  wfd __ami_get_fh -> var fh :i
+  fh 0 = if -1 return then
+  dos fh __ami_wbuf a>i n __ami_f_write -> var put :i
+  put n <> if
+    -1 __ami_opos wfd 2 << a+ !
+    -1 return
+  then
+  __ami_opos wfd 2 << a+ @ -> var op :i
+  op 0 >= if op n + __ami_opos wfd 2 << a+ ! then
+  0
+end
+
+\ Rewind OS handle to logical read offset when leaving/evicting shared read buffer.
+fn __ami_sync_r ( dos :a -> :i )
+  __ami_r_fd -> var rfd :i
+  rfd 0 < if 0 return then
+  __ami_r_len __ami_r_pos - -> var rem :i
+  -1 -> __ami_r_fd
+  0 -> __ami_r_pos
+  0 -> __ami_r_len
+  rem 0 <= if 0 return then
+  rfd __ami_get_fh -> var fh :i
+  fh 0 = if 0 return then
+  __ami_opos rfd 2 << a+ @ -> var op :i
+  op 0 >= if
+    op rem - -> var target :i
+    dos fh target -1 __ami_f_seek 0 < if
+      -1 __ami_opos rfd 2 << a+ !
+      -1 return
+    then
+    target __ami_opos rfd 2 << a+ !
+    0 return
+  then
+  dos fh 0 rem - 0 __ami_f_seek 0 < if
+    -1 __ami_opos rfd 2 << a+ !
+    -1 return
+  then
+  dos fh 0 0 __ami_f_seek __ami_opos rfd 2 << a+ !
+  0
+end
+
+fn __ami_get_opos ( dos :a fd :i fh :i -> :i )
+  __ami_opos fd 2 << a+ @ -> var op :i
+  op 0 < if
+    dos fh 0 0 __ami_f_seek -> op
+    op 0 >= if op __ami_opos fd 2 << a+ ! then
+  then
+  op
+end
+
 cleanup
   var i :i
   var h :i
   __ami_f_dos 0 i>a a<> if
+    __ami_f_dos __ami_flush_w drop
+    -1 -> __ami_r_fd
+    0 -> __ami_r_pos
+    0 -> __ami_r_len
     0 -> i
     begin i 16 < while
-      __ami_fds i 4 * a+ @ -> h
+      __ami_fds i 2 << a+ @ -> h
       h 0 <> if
+        -1 __ami_opos i 2 << a+ !
         __ami_f_dos h __ami_f_close drop
-        0 __ami_fds i 4 * a+ !
+        0 __ami_fds i 2 << a+ !
       then
       1 +-> i
     repeat
     0 -> i
     begin i 8 < while
-      __ami_dlocks i 4 * a+ @ -> h
+      __ami_dlocks i 2 << a+ @ -> h
       h 0 <> if
         __ami_f_dos h __ami_f_unlock
-        0 __ami_dlocks i 4 * a+ !
+        0 __ami_dlocks i 2 << a+ !
       then
       1 +-> i
     repeat
@@ -80,15 +168,11 @@ fn __ami_copy_path ( path :a len :i dst :a -> :i )
   0
 end
 
-fn __ami_get_fh ( fd :i -> :i )
-  fd 0 < fd 15 > or if 0 return then
-  __ami_fds fd 4 * a+ @
-end
-
 fn fsopen ( path :a len :i mode :i -> :i )
   var dos :a
   var amode :i
   var fh :i
+  var opos :i
   var i :i
   mode 0 < mode 3 > or if -1 return then
   __ami_ensure_f_dos -> dos
@@ -99,16 +183,19 @@ fn fsopen ( path :a len :i mode :i -> :i )
   mode 2 = if 1004 -> amode then
   dos __ami_pbuf1 a>i amode __ami_f_open -> fh
   fh 0 = if -1 return then
+  0 -> opos
   mode 2 = if
     dos fh 0 1 __ami_f_seek 0 < if
       dos fh __ami_f_close drop
       -1 return
     then
+    dos fh 0 0 __ami_f_seek -> opos
   then
   0 -> i
   begin i 16 < while
-    __ami_fds i 4 * a+ @ 0 = if
-      fh __ami_fds i 4 * a+ !
+    __ami_fds i 2 << a+ @ 0 = if
+      fh __ami_fds i 2 << a+ !
+      opos __ami_opos i 2 << a+ !
       i return
     then
     1 +-> i
@@ -120,13 +207,24 @@ end
 fn fsclose ( fd :i -> :i )
   var dos :a
   var fh :i
+  var rc :i
   __ami_ensure_f_dos -> dos
   dos 0 i>a a= if -1 return then
   fd __ami_get_fh -> fh
   fh 0 = if -1 return then
-  0 __ami_fds fd 4 * a+ !
+  0 -> rc
+  __ami_w_fd fd = if
+    dos __ami_flush_w -> rc
+  then
+  __ami_r_fd fd = if
+    -1 -> __ami_r_fd
+    0 -> __ami_r_pos
+    0 -> __ami_r_len
+  then
+  -1 __ami_opos fd 2 << a+ !
+  0 __ami_fds fd 2 << a+ !
   dos fh __ami_f_close drop
-  0
+  rc
 end
 
 fn fsread ( fd :i buf :a len :i -> :i )
@@ -137,7 +235,68 @@ fn fsread ( fd :i buf :a len :i -> :i )
   fd __ami_get_fh -> fh
   fh 0 = len 0 < or if -1 return then
   len 0 = if 0 return then
-  dos fh buf a>i len __ami_f_read
+  __ami_w_fd fd = if
+    dos __ami_flush_w 0 <> if -1 return then
+  then
+  __ami_r_fd 0 >= __ami_r_fd fd <> and if
+    dos __ami_sync_r 0 <> if -1 return then
+  then
+  fd 2 << -> var slot :i
+  0 -> var total :i
+  begin total len < while
+    __ami_r_fd fd = if
+      __ami_r_pos -> var bp :i
+      __ami_r_len -> var bl :i
+      bl bp - -> var avail :i
+      avail 0 > if
+        len total - -> var need :i
+        avail need < if avail else need then -> var take :i
+        buf total a+ __ami_rbuf bp a+ take memcpy
+        bp take + -> bp
+        bp -> __ami_r_pos
+        total take + -> total
+        bp bl >= if
+          -1 -> __ami_r_fd
+          0 -> __ami_r_pos
+          0 -> __ami_r_len
+        then
+      else
+        -1 -> __ami_r_fd
+        0 -> __ami_r_pos
+        0 -> __ami_r_len
+      then
+    else
+      len total - -> var rem :i
+      rem __ami_fbuf_sz >= if
+        dos fh buf total a+ a>i rem __ami_f_read -> var dgot :i
+        dgot 0 < if
+          -1 __ami_opos slot a+ !
+          total 0 > if total else -1 then return
+        then
+        __ami_opos slot a+ @ -> var op1 :i
+        op1 0 >= if op1 dgot + __ami_opos slot a+ ! then
+        total dgot + return
+      then
+      dos fh __ami_rbuf a>i __ami_fbuf_sz __ami_f_read -> var got :i
+      got 0 < if
+        -1 __ami_opos slot a+ !
+        total 0 > if total else -1 then return
+      then
+      got 0 = if total return then
+      __ami_opos slot a+ @ -> var op2 :i
+      op2 0 >= if op2 got + __ami_opos slot a+ ! then
+      got rem < if got else rem then -> var copy_n :i
+      buf total a+ __ami_rbuf copy_n memcpy
+      total copy_n + -> total
+      copy_n got < if
+        fd -> __ami_r_fd
+        copy_n -> __ami_r_pos
+        got -> __ami_r_len
+      then
+      got __ami_fbuf_sz < if total return then
+    then
+  repeat
+  total
 end
 
 fn fswrite ( fd :i buf :a len :i -> :i )
@@ -148,7 +307,47 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   fd __ami_get_fh -> fh
   fh 0 = len 0 < or if -1 return then
   len 0 = if 0 return then
-  dos fh buf a>i len __ami_f_write
+  __ami_r_fd fd = if
+    dos __ami_sync_r 0 <> if -1 return then
+  then
+  __ami_w_fd 0 >= __ami_w_fd fd <> and if
+    dos __ami_flush_w 0 <> if -1 return then
+  then
+  fd 2 << -> var slot :i
+  0 -> var total :i
+  begin total len < while
+    len total - -> var rem :i
+    __ami_w_fd fd = if
+      __ami_w_len -> var bl :i
+      __ami_fbuf_sz bl - -> var space :i
+      rem space < if rem else space then -> var take :i
+      __ami_wbuf bl a+ buf total a+ take memcpy
+      bl take + -> bl
+      bl -> __ami_w_len
+      total take + -> total
+      bl __ami_fbuf_sz >= if
+        dos __ami_flush_w 0 <> if -1 return then
+      then
+    else
+      rem __ami_fbuf_sz >= if
+        dos fh buf total a+ a>i rem __ami_f_write -> var put :i
+        put 0 < if
+          -1 __ami_opos slot a+ !
+          -1 return
+        then
+        __ami_opos slot a+ @ -> var op :i
+        op 0 >= if op put + __ami_opos slot a+ ! then
+        total put + -> total
+        put rem < if total return then
+      else
+        __ami_wbuf buf total a+ rem memcpy
+        fd -> __ami_w_fd
+        rem -> __ami_w_len
+        total rem + -> total
+      then
+    then
+  repeat
+  total
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )
@@ -158,7 +357,38 @@ fn fsseek ( fd :i pos :i32 -> :i )
   dos 0 i>a a= if -1 return then
   fd __ami_get_fh -> fh
   fh 0 = pos 0 i>i32 i32< or if -1 return then
-  dos fh pos i32>i -1 __ami_f_seek 0 < if -1 else 0 then
+  pos i32>i -> var target :i
+  fd 2 << -> var slot :i
+  __ami_w_fd fd = if
+    dos __ami_flush_w 0 <> if -1 return then
+  then
+  __ami_opos slot a+ @ -> var op :i
+  __ami_r_fd fd = if
+    op 0 >= if
+      op __ami_r_len - -> var bstart :i
+      target bstart >= target op < and if
+        target bstart - -> __ami_r_pos
+        0 return
+      then
+      target op = if
+        -1 -> __ami_r_fd
+        0 -> __ami_r_pos
+        0 -> __ami_r_len
+        0 return
+      then
+    then
+    -1 -> __ami_r_fd
+    0 -> __ami_r_pos
+    0 -> __ami_r_len
+  else
+    op 0 >= target op = and if 0 return then
+  then
+  dos fh target -1 __ami_f_seek 0 < if
+    -1 __ami_opos slot a+ !
+    -1 return
+  then
+  target __ami_opos slot a+ !
+  0
 end
 
 fn fspos ( fd :i -> :i32 )
@@ -168,7 +398,15 @@ fn fspos ( fd :i -> :i32 )
   dos 0 i>a a= if -1 i>i32 return then
   fd __ami_get_fh -> fh
   fh 0 = if -1 i>i32 return then
-  dos fh 0 0 __ami_f_seek i>i32
+  dos fd fh __ami_get_opos -> var op :i
+  op 0 < if -1 i>i32 return then
+  __ami_r_fd fd = if
+    op __ami_r_len __ami_r_pos - - i>i32 return
+  then
+  __ami_w_fd fd = if
+    op __ami_w_len + i>i32 return
+  then
+  op i>i32
 end
 
 fn fssize ( fd :i -> :i32 )
@@ -179,10 +417,22 @@ fn fssize ( fd :i -> :i32 )
   dos 0 i>a a= if -1 i>i32 return then
   fd __ami_get_fh -> fh
   fh 0 = if -1 i>i32 return then
-  dos fh 0 0 __ami_f_seek -> cur
+  __ami_w_fd fd = if
+    dos __ami_flush_w 0 <> if -1 i>i32 return then
+  then
+  dos fd fh __ami_get_opos -> cur
   cur 0 < if -1 i>i32 return then
-  dos fh 0 1 __ami_f_seek 0 < if -1 i>i32 return then
-  dos fh cur -1 __ami_f_seek i>i32
+  dos fh 0 1 __ami_f_seek 0 < if
+    -1 __ami_opos fd 2 << a+ !
+    -1 i>i32 return
+  then
+  dos fh cur -1 __ami_f_seek -> var sz :i
+  sz 0 < if
+    -1 __ami_opos fd 2 << a+ !
+    -1 i>i32 return
+  then
+  cur __ami_opos fd 2 << a+ !
+  sz i>i32
 end
 
 fn fsflush ( fd :i -> :i )
@@ -192,6 +442,9 @@ fn fsflush ( fd :i -> :i )
   dos 0 i>a a= if -1 return then
   fd __ami_get_fh -> fh
   fh 0 = if -1 return then
+  __ami_w_fd fd = if
+    dos __ami_flush_w 0 <> if -1 return then
+  then
   dos 20 a+ u16@ 36 >= if
     dos fh __ami_f_flush drop
   then
