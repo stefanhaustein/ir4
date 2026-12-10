@@ -27,6 +27,10 @@ Agon VDP sound effects (VDU 23, 0, &85)
 
 Commodore 64 SID sound effects (3 voices at $D400)
 
+### spectrum
+
+ZX Spectrum 48K 1-bit beeper sound (port $FE bit 4)
+
 ### web
 
 WebAudio sound driver

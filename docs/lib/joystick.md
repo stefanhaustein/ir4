@@ -26,6 +26,10 @@ Agon Light keyboard-mapped joystick (via MOS $1E mos_getkbmap)
 
 Commodore 64 joystick ports (port 0 = CIA1 Port 2 `$DC00`, port 1 = Port 1 `$DC01`, port -1 = keyboard)
 
+### spectrum
+
+ZX Spectrum Kempston joystick ($1F) and keyboard-as-joystick
+
 ### web
 
 Web keyboard/gamepad joystick driver

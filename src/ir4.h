@@ -44,6 +44,7 @@ typedef signed long i32;
 #define IR4_TARGET_BC       1
 #define IR4_TARGET_CPM      1
 #define IR4_TARGET_ZX81     1
+#define IR4_TARGET_SPECTRUM 1
 #define IR4_TARGET_AGON     1
 #define IR4_TARGET_SIM65    1
 #define IR4_TARGET_SIM65816 1
@@ -56,7 +57,7 @@ typedef signed long i32;
 #define IR4_TARGET_AMIGA     1
 #endif
 
-#if (IR4_TARGET_CPM || IR4_TARGET_ZX81) && !IR4_TARGET_Z80
+#if (IR4_TARGET_CPM || IR4_TARGET_ZX81 || IR4_TARGET_SPECTRUM) && !IR4_TARGET_Z80
 #define IR4_TARGET_Z80 1
 #endif
 #if IR4_TARGET_AGON && !IR4_TARGET_EZ80
@@ -367,6 +368,7 @@ extern const Platform plat_z80_cpm_ovl;
 void cpm_ovl_set_out_path(const char *path);
 #endif
 extern const Platform plat_z80_zx81;
+extern const Platform plat_z80_spectrum;
 extern const Platform plat_ez80_agon;
 extern const Platform plat_6502_sim;
 extern const Platform plat_65816_sim;

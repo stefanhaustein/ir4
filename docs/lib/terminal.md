@@ -67,6 +67,10 @@ Commodore 64 KERNAL text screen & cursor control
 
 CP/M VT52 terminal screen & cursor control
 
+### spectrum
+
+ZX Spectrum 48K 32x24 text screen & attribute control
+
 ### web
 
 Web runtime terminal

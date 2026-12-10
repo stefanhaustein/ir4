@@ -1,0 +1,195 @@
+\ lib/spectrum/graphics.ir4 - ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics
+
+require "memory.ir4"
+require "stdio.ir4"
+
+data __spec_modes
+  0 :i16 256 :i16 192 :i16 1 :i16
+end
+
+\ Map RGB to Spectrum 15-color palette: 0..7 normal, 8..15 bright
+\ Spectrum color bits: bit0=Blue, bit1=Red, bit2=Green, bit6=Bright (when col >= 8)
+var __spec_gcol :i
+var __spec_gbg  :i
+var __spec_border :i
+
+init
+  7 -> __spec_gcol
+  0 -> __spec_gbg
+  0 -> __spec_border
+end
+
+code spectrum __spec_out_fe ( val :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL
+  0x7D :i8                      \\   LD A, L
+  0xD3 :i8 0xFE :i8             \\   OUT (0xFE), A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 4ec2
+
+code spectrum __spec_vsync_halt ( )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0x76 :i8                      \\   HALT
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a214
+
+code spectrum __spec_px ( x :i y :i ink_attr :i set_bit :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xD1 :i8                      \\   POP DE              ; E = set_bit
+  0xC1 :i8                      \\   POP BC              ; C = ink_attr
+  0xE1 :i8                      \\   POP HL              ; L = y
+  0x7D :i8                      \\   LD A, L
+  0xE1 :i8                      \\   POP HL              ; L = x
+  0x65 :i8                      \\   LD H, L             ; H = x
+  0x57 :i8                      \\   LD D, A             ; D = y
+  0x7C :i8                      \\   LD A, H
+  0xE6 :i8 0x07 :i8             \\   AND 7
+  0x47 :i8                      \\   LD B, A
+  0x04 :i8                      \\   INC B
+  0x3E :i8 0x01 :i8             \\   LD A, 1
+                                \\ px_mask:
+  0x0F :i8                      \\   RRCA
+  0x10 :i8 0xFD :i8             \\   DJNZ px_mask
+  0x47 :i8                      \\   LD B, A             ; B = pixel bitmask
+  0x7A :i8                      \\   LD A, D             ; A = y
+  0xE6 :i8 0x38 :i8             \\   AND 0x38
+  0x87 :i8                      \\   ADD A, A
+  0x87 :i8                      \\   ADD A, A
+  0x6F :i8                      \\   LD L, A
+  0x7C :i8                      \\   LD A, H             ; x
+  0xCB :i8 0x3F :i8             \\   SRL A
+  0xCB :i8 0x3F :i8             \\   SRL A
+  0xCB :i8 0x3F :i8             \\   SRL A
+  0xB5 :i8                      \\   OR L
+  0x6F :i8                      \\   LD L, A             ; L = ((y & 0x38) << 2) | (x >> 3)
+  0x7A :i8                      \\   LD A, D             ; y
+  0xE6 :i8 0xC0 :i8             \\   AND 0xC0
+  0x0F :i8                      \\   RRCA
+  0x0F :i8                      \\   RRCA
+  0x0F :i8                      \\   RRCA
+  0xF6 :i8 0x40 :i8             \\   OR 0x40
+  0x67 :i8                      \\   LD H, A
+  0x7A :i8                      \\   LD A, D
+  0xE6 :i8 0x07 :i8             \\   AND 7
+  0xB4 :i8                      \\   OR H
+  0x67 :i8                      \\   LD H, A             ; HL = $4000 pixel addr
+  0xCB :i8 0x43 :i8             \\   BIT 0, E
+  0x28 :i8 0x13 :i8             \\   JR Z, px_clr
+  0x7E :i8                      \\   LD A, (HL)
+  0xB0 :i8                      \\   OR B
+  0x77 :i8                      \\   LD (HL), A
+  0x7C :i8                      \\   LD A, H
+  0x0F :i8                      \\   RRCA
+  0x0F :i8                      \\   RRCA
+  0x0F :i8                      \\   RRCA
+  0xE6 :i8 0x03 :i8             \\   AND 3
+  0xF6 :i8 0x58 :i8             \\   OR 0x58
+  0x67 :i8                      \\   LD H, A             ; HL = $5800 attr addr
+  0x7E :i8                      \\   LD A, (HL)
+  0xE6 :i8 0xB8 :i8             \\   AND 0xB8            ; preserve paper + flash
+  0xB1 :i8                      \\   OR C                ; apply ink + bright
+  0x77 :i8                      \\   LD (HL), A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+                                \\ px_clr:
+  0x78 :i8                      \\   LD A, B
+  0x2F :i8                      \\   CPL
+  0xA6 :i8                      \\   AND (HL)
+  0x77 :i8                      \\   LD (HL), A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 6146
+
+fn gfxmodes ( -> :a :i )
+  __spec_modes 1
+end
+
+fn gfxwidth ( -> :i ) 256 end
+fn gfxheight ( -> :i ) 192 end
+fn gfxdepth ( -> :i ) 1 end
+
+fn gfxclear ( )
+  __spec_gcol -> __spec_gbg
+  __spec_gbg 7 and -> __spec_border
+  __spec_border __spec_out_fe
+  0x4000 i>a 6144 0 memfill
+  __spec_gbg 7 and 3 << -> var paper :i
+  __spec_gbg 8 >= if paper 0x40 or -> paper then
+  __spec_gbg 7 and 0 = if paper 7 or -> paper then
+  0x5800 i>a 768 paper memfill
+end
+
+fn gfxmode ( mode :i )
+  mode drop
+  0 -> __spec_gcol
+  gfxclear
+  7 -> __spec_gcol
+end
+
+fn gfxdone ( )
+  7 -> __spec_border
+  7 __spec_out_fe
+  0x4000 i>a 6144 0 memfill
+  0x5800 i>a 768 0x38 memfill
+  0 -> __spec_tx
+  0 -> __spec_ty
+end
+
+fn gfxvsync ( )
+  __spec_vsync_halt
+end
+
+fn gfxticks ( -> :i )
+  0xFF04 i>a @
+end
+
+fn gfxrgb ( r :i g :i b :i -> :i )
+  0 -> var c :i
+  b 96 >= if 1 -> c then
+  r 96 >= if c 2 or -> c then
+  g 96 >= if c 4 or -> c then
+  r 192 >= g 192 >= or b 192 >= or if c 8 or -> c then
+  c
+end
+
+fn gfxcolor ( c :i )
+  c 15 and -> __spec_gcol
+end
+
+fn gfxpx ( x :i y :i )
+  x 0 < x 255 > or y 0 < y 191 > or or if return then
+  __spec_gcol __spec_gbg = if
+    x y 0 0 __spec_px
+  else
+    __spec_gcol 7 and -> var ink :i
+    __spec_gcol 8 >= if ink 0x40 or -> ink then
+    x y ink 1 __spec_px
+  then
+end
+
+fn gfxcharw ( -> :i ) 8 end
+fn gfxcharh ( -> :i ) 8 end
+
+\ Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) in the current drawing color.
+fn gfxtext ( x :i y :i s :a len :i )
+  begin len 0 > while
+    s u8@ -> var ch :i
+    ch 32 < ch 127 > or if 63 -> ch then
+    0x3D00 ch 32 - 3 << + i>a -> var rom :a
+    0 -> var r :i
+    begin r 8 < while
+      rom r a+ u8@ -> var bits :i
+      bits 0 <> if
+        0 -> var c :i
+        begin c 8 < while
+          bits 0x80 c u>> and 0 <> if
+            x c + y r + gfxpx
+          then
+          1 +-> c
+        repeat
+      then
+      1 +-> r
+    repeat
+    8 +-> x
+    1 +-> s
+    -1 +-> len
+  repeat
+end

@@ -35,8 +35,10 @@ System, CLI arguments, environment, CWD, and clock API
 - **sysmillis** ( -> :i32 )
 
   Return monotonic millisecond counter as 32-bit signed integer (:i32)
+  - *spectrum:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $FF04 * 20)
 
 - **syssleep** ( ms :i ) — Sleep for approximately ms milliseconds
+  - *spectrum:* Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
 
 ## Platform Specifics
 
@@ -75,6 +77,10 @@ sim65 simulator system hooks
 ### sim65816
 
 sim65816 simulator system hooks
+
+### spectrum
+
+ZX Spectrum 48K system hooks, IM2 50 Hz clock, and sleep
 
 ### virt
 

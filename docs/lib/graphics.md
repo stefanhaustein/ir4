@@ -84,6 +84,7 @@ Platform overrides implement the `default fn` entries below.
   - *agon:* Pixel-positioned 8x8 text via VDP `VDU 5` at the graphics cursor.
   - *c64:* Pixel-positioned 8x8 text from C64 Char ROM ($D800) using `emit` ASCII mapping.
   - *cpm:* Snaps (*x*, *y*) to VT52 character cell (`x, y`) via `type`.
+  - *spectrum:* Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) in the current drawing color.
   - *x16:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *x16gs:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *zx81:* Snaps (*x*, *y*) to the nearest 2x2 cell (`x/2, y/2`) in `D_FILE` via `type`.
@@ -128,6 +129,10 @@ gfxcolor <> bg sets bitmap bits and updates the 8x8 cell's foreground (high) nib
 ### cpm
 
 CP/M VT52 ASCII brightness graphics (80x24, 8 shades)
+
+### spectrum
+
+ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics
 
 ### web
 

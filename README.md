@@ -165,6 +165,8 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 | <img src="docs/img/sysinfo_c64.png" alt="C64 sysinfo" width="260"> | <img src="docs/img/julia_c64.png" alt="C64 Julia" width="260"> | <img src="docs/img/testcard_c64.png" alt="C64 testcard" width="260"> |
 | **CP/M** | | |
 | <img src="docs/img/sysinfo_cpm.png" alt="CP/M sysinfo" width="260"> | <img src="docs/img/julia_cpm.png" alt="CP/M Julia" width="260"> | — |
+| **Sinclair ZX Spectrum** | | |
+| <img src="docs/img/sysinfo_spectrum.png" alt="ZX Spectrum sysinfo" width="260"> | <img src="docs/img/julia_spectrum.png" alt="ZX Spectrum Julia" width="260"> | <img src="docs/img/testcard_spectrum.png" alt="ZX Spectrum testcard" width="260"> |
 | **Sinclair ZX81** | | |
 | <img src="docs/img/sysinfo_zx81.png" alt="ZX81 sysinfo" width="260"> | <img src="docs/img/julia_zx81.png" alt="ZX81 Julia" width="260"> | — |
 | **Terminal (ANSI half-blocks)** | | |

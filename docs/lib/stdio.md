@@ -96,7 +96,7 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
 
 ### agon
 
-Agon MOS console I/O (RST $10 = print char in A)
+Agon MOS console I/O (RST $10 = print char in A, RST $18 = mos_puts)
 ADL mode: POP DE (ret), POP HL (c), PUSH DE, LD A, L, RST $10, RET
 
 ### amiga
@@ -122,6 +122,10 @@ CP/M BDOS console I/O (BDOS 2 / 6 / 11)
 ### sim65816
 
 sim65816 paravirtual console output ($00FFF0)
+
+### spectrum
+
+ZX Spectrum 48K direct 32x24 ROM-font text & matrix keyboard I/O
 
 ### web
 

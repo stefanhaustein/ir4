@@ -1,0 +1,31 @@
+\ lib/spectrum/system.ir4 - ZX Spectrum 48K system hooks, IM2 50 Hz clock, and sleep
+
+require "i32.ir4"
+
+\ Halt CPU until next 50 Hz IM2 frame interrupt
+code spectrum __spec_halt ( )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0x76 :i8                      \\   HALT
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a214
+
+\ Return monotonic milliseconds since startup (50 Hz IM2 counter at $FF04 * 20)
+fn sysmillis ( -> :i32 )
+  0xFF04 i>a i32@ 20 i>i32 i32*
+end
+
+\ Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
+fn syssleep ( ms :i )
+  ms 0 <= if return then
+  sysmillis -> var t0 :i32
+  ms i>i32 -> var dur :i32
+  begin
+    __spec_halt
+    sysmillis t0 i32- dur i32<
+  while repeat
+end
+
+\ Heap limit below stack top ($FCFE) and IM2 vector table ($FD00..$FFFF)
+fn __heap_end ( -> :a )
+  0xFA00 i>a
+end

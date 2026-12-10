@@ -1,0 +1,56 @@
+\ lib/spectrum/sound.ir4 - ZX Spectrum 48K 1-bit beeper sound (port $FE bit 4)
+
+\ Generate a square-wave beep on port $FE bit 4 (preserving border bits 0..2).
+code spectrum __spec_beep ( half_loops :i count :i border :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xD1 :i8                      \\   POP DE              ; E = border (0..7)
+  0xC1 :i8                      \\   POP BC              ; BC = count
+  0xE1 :i8                      \\   POP HL              ; HL = half_loops
+  0x78 :i8                      \\   LD A, B
+  0xB1 :i8                      \\   OR C
+  0x28 :i8 0x1B :i8             \\   JR Z, beep_done
+  0x7B :i8                      \\   LD A, E
+  0xE6 :i8 0x07 :i8             \\   AND 7
+  0x5F :i8                      \\   LD E, A             ; E = border
+  0xF3 :i8                      \\   DI
+                                \\ beep_loop:
+  0x7B :i8                      \\   LD A, E
+  0xEE :i8 0x10 :i8             \\   XOR 0x10
+  0x5F :i8                      \\   LD E, A
+  0xD3 :i8 0xFE :i8             \\   OUT (0xFE), A
+  0x54 :i8                      \\   LD D, H
+  0x7D :i8                      \\   LD A, L
+  0xD5 :i8                      \\   PUSH DE
+  0x5F :i8                      \\   LD E, A             ; DE = half_loops
+                                \\ beep_dly:
+  0x1B :i8                      \\   DEC DE
+  0x7A :i8                      \\   LD A, D
+  0xB3 :i8                      \\   OR E
+  0x20 :i8 0xFB :i8             \\   JR NZ, beep_dly
+  0xD1 :i8                      \\   POP DE
+  0x0B :i8                      \\   DEC BC
+  0x78 :i8                      \\   LD A, B
+  0xB1 :i8                      \\   OR C
+  0x20 :i8 0xEB :i8             \\   JR NZ, beep_loop
+  0xFB :i8                      \\   EI
+                                \\ beep_done:
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ af7b
+
+fn sfxcount ( -> :i ) 1 end
+
+fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
+  ch drop wave drop
+  vol 0 <= freq 20 < or dur_ms 0 <= or if return then
+  freq 8000 > if 8000 -> freq then
+  \ Half-period delay loop is ~26 T-states @ 3.5 MHz -> ~67300 / freq
+  67300 freq / -> var hl :i
+  hl 1 < if 1 -> hl then
+  \ Total half-cycles = freq * dur_ms / 500
+  freq dur_ms 500 / * -> var cnt :i
+  cnt 1 < if 1 -> cnt then
+  hl cnt 7 __spec_beep
+end
+
+fn sfxstop ( ch :i ) ch drop end
+fn sfxtick ( ) end
