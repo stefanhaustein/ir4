@@ -63,33 +63,41 @@ end
 
 fn draw_h_step ( idx :i )
   0 200 0 gfxrgb gfxcolor
+  gfxwidth -> var w :i
+  w 3 u>> -> var xl :i
   gfxheight 24 - -> var ybot :i
   ybot 16 - 10 / -> var dy :i
   idx 11 < if
     16 idx dy * + -> var y :i
-    40 y 280 y gfxline
+    xl y w xl - y gfxline
     return
   then
   idx 11 = if
-    30 ybot 3 + 290 ybot 3 + gfxline
-    18 ybot 7 + 302 ybot 7 + gfxline
-    4 ybot 12 + 316 ybot 12 + gfxline
+    xl 3 * 2 u>> -> var m1 :i
+    m1 ybot 3 + w m1 - ybot 3 + gfxline
+    xl 9 * 20 / -> var m2 :i
+    m2 ybot 7 + w m2 - ybot 7 + gfxline
+    xl 10 / -> var m3 :i
+    m3 ybot 12 + w m3 - ybot 12 + gfxline
   then
+end
+
+fn draw_v_col ( idx :i xl :i gw :i cx :i ybot :i )
+  idx 12 > if return then
+  xl idx gw * 12 / + -> var x :i
+  x 16 x ybot gfxline
+  x ybot cx x cx - 13 * 10 / + ybot 12 + gfxline
 end
 
 fn draw_grid_step ( step :i )
   0 200 0 gfxrgb gfxcolor
+  gfxwidth -> var w :i
+  w 3 u>> -> var xl :i
+  w xl 1 << - -> var gw :i
+  w 1 u>> -> var cx :i
   gfxheight 24 - -> var ybot :i
-  40 step 40 * + -> var x :i
-  x 280 <= if
-    x 16 x ybot gfxline
-    x ybot 160 x 160 - 13 * 10 / + ybot 12 + gfxline
-    20 +-> x
-    x 280 <= if
-      x 16 x ybot gfxline
-      x ybot 160 x 160 - 13 * 10 / + ybot 12 + gfxline
-    then
-  then
+  step 1 << xl gw cx ybot draw_v_col
+  step 1 << 1 + xl gw cx ybot draw_v_col
 end
 
 fn setup_sprites ( )
@@ -133,7 +141,10 @@ fn add_ball ( )
   active max_balls >= if return then
   active -> var i :i
   i 1 << -> var off :i
-  480 rng_next 3520 mod + -> var x8 :i
+  gfxwidth 3 u>> -> var xl :i
+  xl 16 - 4 << -> var min_x8 :i
+  gfxwidth xl - 8 - 4 << -> var max_x8 :i
+  min_x8 rng_next max_x8 min_x8 - mod + -> var x8 :i
   x8 bx off a+ i16!
   -672 by8 off a+ i16!
   rng_next 5 mod 7 + rng_next 1 and 0 = if 0 swap - then bvx off a+ i16!
@@ -147,17 +158,17 @@ fn add_ball ( )
   1 +-> active
 end
 
-hot fn step_balls ( floor8 :i )
+hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
   0 -> var i :i
   begin i active < while
     i 1 << -> var off :i
     bx off a+ -> var px :a
     bvx off a+ -> var pv :a
     px i16@ pv i16@ + -> var x8 :i
-    x8 384 < if
-      384 -> x8 0 pv i16@ - pv i16!
+    x8 min_x8 < if
+      min_x8 -> x8 0 pv i16@ - pv i16!
     else
-      x8 4352 > if 4352 -> x8 0 pv i16@ - pv i16! then
+      x8 max_x8 > if max_x8 -> x8 0 pv i16@ - pv i16! then
     then
     x8 px i16!
 
@@ -187,6 +198,9 @@ fn drop_ball ( )
 end
 
 hot fn run_loop ( floor8 :i )
+  gfxwidth 3 u>> -> var xl :i
+  xl 16 - 4 << -> var min_x8 :i
+  gfxwidth xl - 8 - 4 << -> var max_x8 :i
   0 -> var elapsed :i
   gfxticks -> var prev_t :i
   0 -> var sum_dt :i
@@ -194,7 +208,7 @@ hot fn run_loop ( floor8 :i )
   0 -> var base_dt :i
 
   begin keyavail 0 = while
-    floor8 step_balls
+    floor8 min_x8 max_x8 step_balls
     gfxvsync
     sfxtick
     gfxticks -> var now_t :i

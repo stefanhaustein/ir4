@@ -9,9 +9,9 @@ code zxnext __zxn_halt ( )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ a214
 
-\ Return monotonic milliseconds since startup (50 Hz IM2 counter at $DF04 * 20)
+\ Return monotonic milliseconds since startup (50 Hz IM2 counter at $BF04 * 20)
 fn sysmillis ( -> :i32 )
-  0xDF04 i>a i32@ 20 i>i32 i32*
+  0xBF04 i>a i32@ 20 i>i32 i32*
 end
 
 \ Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
@@ -25,7 +25,7 @@ fn syssleep ( ms :i )
   while repeat
 end
 
-\ Heap limit below stack top ($DCFE) and IM2 vector table ($DD00..$DFFF); $E000..$FFFF is MMU slot 7
+\ Heap limit below stack top ($BCFE) and IM2 vector table ($BD00..$BFFF); $C000..$DFFF is code bank window
 fn __heap_end ( -> :a )
-  0xD900 i>a
+  0xB900 i>a
 end

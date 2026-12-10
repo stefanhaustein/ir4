@@ -1,5 +1,7 @@
 \ lib/spectrum/sound.ir4 - ZX Spectrum 48K 1-bit beeper sound (port $FE bit 4)
 
+require "i32.ir4"
+
 \ Generate a square-wave beep on port $FE bit 4 (preserving border bits 0..2).
 code spectrum __spec_beep ( half_loops :i count :i border :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
@@ -44,7 +46,7 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   vol 0 <= freq 20 < or dur_ms 0 <= or if return then
   freq 8000 > if 8000 -> freq then
   \ Half-period delay loop is ~26 T-states @ 3.5 MHz -> ~67300 / freq
-  67300 freq / -> var hl :i
+  67300 i>i32 freq i>i32 i32/ i32>i -> var hl :i
   hl 1 < if 1 -> hl then
   \ Total half-cycles = freq * dur_ms / 500
   freq dur_ms 500 / * -> var cnt :i

@@ -1,40 +1,57 @@
-\ lib/zxnext/sprite.ir4 - ZX Spectrum Next 128 hardware 16x16 8-bpp sprites
+\ lib/zxnext/sprite.ir4 - ZX Spectrum Next 128 hardware 16x16 4-bpp paletted sprites
 
 require "graphics.ir4"
 
 const sprcount    128 :i
-const sprimgcount 64  :i
-const sprdepth    8   :i
+const sprimgcount 128 :i
+const sprdepth    4   :i
 const sprmaxw     16  :i
 const sprmaxh     16  :i
 
 var __zxn_spr_init :i
-var __zxn_spr_attr :bytes 512
-var __zxn_spr_pat  :bytes 256
+var __zxn_spr_attr :bytes 640
+var __zxn_spr_pat  :bytes 128
+var __zxn_img_pal  :bytes 128
+var __zxn_pal_len  :bytes 16
+var __zxn_pal_data :bytes 240
+var __zxn_pal_cnt  :i
 
-\ Enable sprites over border & Layer 2, with color 0 transparent
+\ Enable sprites over border & Layer 2, with 4-bpp palette index 0 transparent
 code zxnext __zxn_spr_hw_init ( )
   0xFD :i8 0xE1 :i8                    \\   POP IY
-  0xED :i8 0x91 :i8 0x15 :i8 0x03 :i8  \\   DEFB 0xED, 0x91, 0x15, 0x03 ; NEXTREG 0x15, 3
+  0xED :i8 0x91 :i8 0x15 :i8 0x43 :i8  \\   DEFB 0xED, 0x91, 0x15, 0x43 ; NEXTREG 0x15, 0x43 (spr 0 on top)
   0xED :i8 0x91 :i8 0x4B :i8 0x00 :i8  \\   DEFB 0xED, 0x91, 0x4B, 0x00 ; NEXTREG 0x4B, 0
   0xFD :i8 0xE9 :i8                    \\   JP (IY)
-end \\ c30d
+end \\ c08d
 
-\ Upload 256-byte 16x16 8-bpp pattern from *buf* to sprite pattern slot *img*
-code zxnext __zxn_spr_upload ( img :i buf :a )
+\ Set sprite palette entry *idx* (0..255) to RGB332 *col*
+code zxnext __zxn_spr_set_pal ( idx :i col :i )
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xC1 :i8                             \\   POP BC                      ; C = col
+  0xE1 :i8                             \\   POP HL                      ; L = idx
+  0xED :i8 0x91 :i8 0x43 :i8 0x20 :i8  \\   DEFB 0xED, 0x91, 0x43, 0x20 ; NEXTREG 0x43, 0x20 (sprites pal)
+  0x7D :i8                             \\   LD A, L
+  0xED :i8 0x92 :i8 0x40 :i8           \\   DEFB 0xED, 0x92, 0x40       ; NEXTREG 0x40, A
+  0x79 :i8                             \\   LD A, C
+  0xED :i8 0x92 :i8 0x41 :i8           \\   DEFB 0xED, 0x92, 0x41       ; NEXTREG 0x41, A
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+end \\ 66cb
+
+\ Upload 128-byte 16x16 4-bpp pattern from *buf* to slot byte ((img >> 1) | ((img & 1) << 7))
+code zxnext __zxn_spr_upload ( slot :i buf :a )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL                      ; HL = buf
-  0xC1 :i8                      \\   POP BC                      ; C = img
+  0xC1 :i8                      \\   POP BC                      ; C = slot
   0x79 :i8                      \\   LD A, C
   0x01 :i8 0x3B :i8 0x30 :i8    \\   LD BC, 0x303B
-  0xED :i8 0x79 :i8             \\   OUT (C), A                  ; select pattern slot
-  0x06 :i8 0x00 :i8             \\   LD B, 0                     ; 256 bytes
+  0xED :i8 0x79 :i8             \\   OUT (C), A                  ; select 4-bpp pattern slot
+  0x06 :i8 0x80 :i8             \\   LD B, 128                   ; 128 bytes
   0x0E :i8 0x5B :i8             \\   LD C, 0x5B
   0xED :i8 0xB3 :i8             \\   OTIR
   0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 8f0e
+end \\ 3c0a
 
-\ Write 4 sprite attribute bytes for sprite *id* from *attr_ptr*
+\ Write 5 sprite attribute bytes for sprite *id* from *attr_ptr*
 code zxnext __zxn_spr_write_attr ( id :i attr_ptr :a )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL                      ; HL = attr_ptr
@@ -42,10 +59,10 @@ code zxnext __zxn_spr_write_attr ( id :i attr_ptr :a )
   0x79 :i8                      \\   LD A, C
   0x01 :i8 0x3B :i8 0x30 :i8    \\   LD BC, 0x303B
   0xED :i8 0x79 :i8             \\   OUT (C), A                  ; select sprite id
-  0x01 :i8 0x57 :i8 0x04 :i8    \\   LD BC, 0x0457               ; B = 4, C = 0x57
+  0x01 :i8 0x57 :i8 0x05 :i8    \\   LD BC, 0x0557               ; B = 5, C = 0x57
   0xED :i8 0xB3 :i8             \\   OTIR
   0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ d151
+end \\ 6189
 
 fn __zxn_ensure_spr ( )
   __zxn_spr_init 0 = if
@@ -54,32 +71,68 @@ fn __zxn_ensure_spr ( )
   then
 end
 
+fn __zxn_alloc_spr_pal ( pal :a ncolors :i -> :i )
+  ncolors 15 > if 15 -> ncolors then
+  0 -> var p :i
+  begin p __zxn_pal_cnt < while
+    __zxn_pal_len p a+ u8@ ncolors = if
+      __zxn_pal_data p 15 * a+ -> var base :a
+      1 -> var match :i
+      0 -> var i :i
+      begin i ncolors < match and while
+        base i a+ u8@ pal i a+ u8@ <> if 0 -> match then
+        1 +-> i
+      repeat
+      match if p return then
+    then
+    1 +-> p
+  repeat
+  __zxn_pal_cnt 16 >= if 0 return then
+  __zxn_pal_cnt -> p
+  1 +-> __zxn_pal_cnt
+  ncolors __zxn_pal_len p a+ i8!
+  __zxn_pal_data p 15 * a+ -> base
+  0 -> i
+  begin i ncolors < while
+    pal i a+ u8@ -> var col :i
+    col base i a+ i8!
+    p 4 << i + 1 + col __zxn_spr_set_pal
+    1 +-> i
+  repeat
+  p
+end
+
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   __zxn_ensure_spr
-  img 0 < img 64 >= or w 1 < or h 1 < or w 16 > or h 16 > or if 0 return then
-  __zxn_spr_pat 256 0 memfill
+  img 0 < img 128 >= or w 1 < or h 1 < or w 16 > or h 16 > or ncolors 1 < or if 0 return then
+  pal ncolors __zxn_alloc_spr_pal __zxn_img_pal img a+ i8!
+  __zxn_spr_pat 128 0 memfill
   0 -> var y :i
   begin y h < while
     0 -> var x :i
     begin x w < while
       data y w * x + a+ u8@ -> var idx :i
       idx 0 > idx ncolors <= and if
-        pal idx 1 - a+ u8@ -> var col :i
-        col __zxn_spr_pat y 4 << x + a+ i8!
+        idx 15 > if 15 -> idx then
+        __zxn_spr_pat y 3 << x 1 u>> + a+ -> var p :a
+        x 1 and 0 = if idx 4 << else idx then p u8@ or p i8!
       then
       1 +-> x
     repeat
     1 +-> y
   repeat
-  img __zxn_spr_pat __zxn_spr_upload
+  img 1 u>> img 1 and 7 << or __zxn_spr_pat __zxn_spr_upload
   -1
 end
 
 fn sprset ( id :i img :i )
   __zxn_ensure_spr
-  id 0 < id 128 >= or img 0 < or img 64 >= or if return then
-  __zxn_spr_attr id 2 << a+ -> var p :a
-  p 3 a+ u8@ 0x80 and img or p 3 a+ i8!
+  id 0 < id 128 >= or img 0 < or img 128 >= or if return then
+  __zxn_spr_attr id 5 * a+ -> var p :a
+  __zxn_img_pal img a+ u8@ -> var pal :i
+  p 2 a+ u8@ 0x0F and pal 4 << or p 2 a+ i8!
+  p 3 a+ u8@ 0x80 and 0x40 or img 1 u>> or p 3 a+ i8!
+  p 4 a+ u8@ 0x3F and 0x80 or img 1 and 6 << or p 4 a+ i8!
   id p __zxn_spr_write_attr
 end
 
@@ -88,20 +141,22 @@ fn sprpos ( id :i x :i y :i )
   id 0 < id 128 >= or if return then
   x 32 + -> var sx :i
   y 32 + -> var sy :i
-  __zxn_spr_attr id 2 << a+ -> var p :a
+  __zxn_spr_attr id 5 * a+ -> var p :a
   sx 255 and p i8!
   sy 255 and p 1 a+ i8!
-  sx 8 u>> 1 and p 2 a+ i8!
+  p 2 a+ u8@ 0xFE and sx 8 u>> 1 and or p 2 a+ i8!
+  p 4 a+ u8@ 0xFE and 0x80 or sy 8 u>> 1 and or p 4 a+ i8!
   id p __zxn_spr_write_attr
 end
 
 fn sprshow ( id :i on :i -> :i )
   __zxn_ensure_spr
   id 0 < id 128 >= or if 0 return then
-  __zxn_spr_attr id 2 << a+ -> var p :a
-  p 3 a+ u8@ 0x3F and -> var cur :i
+  __zxn_spr_attr id 5 * a+ -> var p :a
+  p 3 a+ u8@ 0x7F and 0x40 or -> var cur :i
   on 0 <> if cur 0x80 or -> cur then
   cur p 3 a+ i8!
+  p 4 a+ u8@ 0x80 or p 4 a+ i8!
   id p __zxn_spr_write_attr
   -1
 end

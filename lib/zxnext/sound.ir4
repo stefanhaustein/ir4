@@ -1,5 +1,7 @@
 \ lib/zxnext/sound.ir4 - ZX Spectrum Next TurboSound (3x AY-3-8910 = 9 channels)
 
+require "i32.ir4"
+
 var __zxn_sfx_tmr :bytes 18
 var __zxn_sfx_mix :bytes 3
 
@@ -42,7 +44,7 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   vol 0 < if 0 -> vol then
   vol 15 > if 15 -> vol then
   freq 27 < if 27 -> freq then
-  109375 freq / -> var per :i
+  109375 i>i32 freq i>i32 i32/ i32>i -> var per :i
   per 4095 > if 4095 -> per then
   per 1 < if 1 -> per then
   lc 1 << per 255 and __zxn_ay_wr
