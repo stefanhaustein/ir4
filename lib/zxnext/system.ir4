@@ -1,0 +1,31 @@
+\ lib/zxnext/system.ir4 - ZX Spectrum Next system hooks, IM2 50 Hz clock, and sleep
+
+require "i32.ir4"
+
+\ Halt CPU until next 50 Hz IM2 frame interrupt
+code zxnext __zxn_halt ( )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0x76 :i8                      \\   HALT
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a214
+
+\ Return monotonic milliseconds since startup (50 Hz IM2 counter at $DF04 * 20)
+fn sysmillis ( -> :i32 )
+  0xDF04 i>a i32@ 20 i>i32 i32*
+end
+
+\ Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
+fn syssleep ( ms :i )
+  ms 0 <= if return then
+  sysmillis -> var t0 :i32
+  ms i>i32 -> var dur :i32
+  begin
+    __zxn_halt
+    sysmillis t0 i32- dur i32<
+  while repeat
+end
+
+\ Heap limit below stack top ($DCFE) and IM2 vector table ($DD00..$DFFF); $E000..$FFFF is MMU slot 7
+fn __heap_end ( -> :a )
+  0xD900 i>a
+end

@@ -1,0 +1,158 @@
+\ lib/zxnext/graphics.ir4 - ZX Spectrum Next Layer 2 256x192 8-bpp RGB332 graphics
+
+require "memory.ir4"
+require "stdio.ir4"
+
+data __zxn_modes
+  0 :i16 256 :i16 192 :i16 8 :i16
+end
+
+var __zxn_gcol :i
+
+init
+  0xFF -> __zxn_gcol
+end
+
+\ Enable Layer 2 (256x192x8 RGB332 at banks 9..11 = 8K pages 18..23)
+code zxnext __zxn_l2_on ( )
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xED :i8 0x91 :i8 0x12 :i8 0x09 :i8  \\   DEFB 0xED, 0x91, 0x12, 0x09 ; NEXTREG 0x12, 9
+  0xED :i8 0x91 :i8 0x14 :i8 0xE3 :i8  \\   DEFB 0xED, 0x91, 0x14, 0xE3 ; NEXTREG 0x14, 0xE3
+  0xED :i8 0x91 :i8 0x4A :i8 0x00 :i8  \\   DEFB 0xED, 0x91, 0x4A, 0x00 ; NEXTREG 0x4A, 0
+  0x01 :i8 0x3B :i8 0x12 :i8           \\   LD BC, 0x123B
+  0x3E :i8 0x02 :i8                    \\   LD A, 2
+  0xED :i8 0x79 :i8                    \\   OUT (C), A
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+end \\ 94a2
+
+\ Disable Layer 2 and return to ULA display
+code zxnext __zxn_l2_off ( )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0x01 :i8 0x3B :i8 0x12 :i8    \\   LD BC, 0x123B
+  0xAF :i8                      \\   XOR A
+  0xED :i8 0x79 :i8             \\   OUT (C), A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 285b
+
+\ Map 8 KB page (18..23 for Layer 2, 1 to restore default Bank 0 upper half) into MMU7 ($E000..$FFFF)
+code zxnext __zxn_mmu7 ( page :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL
+  0x7D :i8                      \\   LD A, L
+  0xED :i8 0x92 :i8 0x57 :i8    \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ efac
+
+\ Plot RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
+code zxnext __zxn_l2_px ( x :i y :i col :i )
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xC1 :i8                             \\   POP BC                      ; C = col
+  0xD1 :i8                             \\   POP DE                      ; E = y
+  0xE1 :i8                             \\   POP HL                      ; L = x
+  0x7B :i8                             \\   LD A, E
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0xE6 :i8 0x07 :i8                    \\   AND 7
+  0xC6 :i8 0x12 :i8                    \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0x7B :i8                             \\   LD A, E
+  0xE6 :i8 0x1F :i8                    \\   AND 0x1F
+  0xF6 :i8 0xE0 :i8                    \\   OR 0xE0
+  0x67 :i8                             \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
+  0x71 :i8                             \\   LD (HL), C
+  0xED :i8 0x91 :i8 0x57 :i8 0x01 :i8  \\   DEFB 0xED, 0x91, 0x57, 0x01 ; NEXTREG 0x57, 1
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+end \\ b1ac
+
+code zxnext __zxn_l2_vsync ( )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0x76 :i8                      \\   HALT
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a214
+
+fn gfxmodes ( -> :a :i )
+  __zxn_modes 1
+end
+
+fn gfxwidth ( -> :i ) 256 end
+fn gfxheight ( -> :i ) 192 end
+fn gfxdepth ( -> :i ) 8 end
+
+fn gfxclear ( )
+  18 -> var pg :i
+  begin pg 24 < while
+    pg __zxn_mmu7
+    0xE000 i>a 8192 __zxn_gcol memfill
+    1 +-> pg
+  repeat
+  1 __zxn_mmu7
+end
+
+fn gfxmode ( mode :i )
+  mode drop
+  0 -> __zxn_gcol
+  gfxclear
+  __zxn_l2_on
+  0xFF -> __zxn_gcol
+end
+
+fn gfxdone ( )
+  __zxn_l2_off
+  0x4000 i>a 6144 0 memfill
+  0x5800 i>a 768 0x38 memfill
+  0 -> __zxn_tx
+  0 -> __zxn_ty
+end
+
+fn gfxvsync ( )
+  __zxn_l2_vsync
+end
+
+fn gfxticks ( -> :i )
+  0xDF04 i>a @
+end
+
+fn gfxrgb ( r :i g :i b :i -> :i )
+  r 0xE0 and  g 0xE0 and 3 u>> or  b 6 u>> or
+end
+
+fn gfxcolor ( c :i )
+  c 255 and -> __zxn_gcol
+end
+
+fn gfxpx ( x :i y :i )
+  x 0 < x 255 > or y 0 < y 191 > or or if return then
+  x y __zxn_gcol __zxn_l2_px
+end
+
+fn gfxcharw ( -> :i ) 8 end
+fn gfxcharh ( -> :i ) 8 end
+
+\ Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) on Layer 2
+fn gfxtext ( x :i y :i s :a len :i )
+  begin len 0 > while
+    s u8@ -> var ch :i
+    ch 32 < ch 127 > or if 63 -> ch then
+    0x3D00 ch 32 - 3 << + i>a -> var rom :a
+    0 -> var r :i
+    begin r 8 < while
+      rom r a+ u8@ -> var bits :i
+      bits 0 <> if
+        0 -> var c :i
+        begin c 8 < while
+          bits 0x80 c u>> and 0 <> if
+            x c + y r + gfxpx
+          then
+          1 +-> c
+        repeat
+      then
+      1 +-> r
+    repeat
+    8 +-> x
+    1 +-> s
+    -1 +-> len
+  repeat
+end

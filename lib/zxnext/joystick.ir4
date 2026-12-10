@@ -1,0 +1,46 @@
+\ lib/zxnext/joystick.ir4 - ZX Spectrum Next Kempston ports ($1F, $37) and keyboard-as-joystick
+
+require "stdio.ir4"
+
+code zxnext __zxn_joy_in ( port_lo :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xC1 :i8                      \\   POP BC              ; C = port
+  0xED :i8 0x78 :i8             \\   IN A, (C)
+  0xE6 :i8 0x1F :i8             \\   AND 0x1F
+  0x6F :i8                      \\   LD L, A
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 035a
+
+fn joycount ( -> :i ) 2 end
+
+fn joystate ( port :i -> :i )
+  port 0 = port 1 = or if
+    port 0 = if 0x1F else 0x37 then __zxn_joy_in -> var k :i
+    0 -> var m :i
+    k 8 and 0 <> if m 1 or -> m then
+    k 4 and 0 <> if m 2 or -> m then
+    k 2 and 0 <> if m 4 or -> m then
+    k 1 and 0 <> if m 8 or -> m then
+    k 16 and 0 <> if m 16 or -> m then
+    m return
+  then
+  port -1 = if
+    0 -> var km :i
+    0xFB __zxn_kb_row 1 and 0 <> if km 1 or -> km then   \ Q = Up
+    0xFD __zxn_kb_row 1 and 0 <> if km 2 or -> km then   \ A = Down
+    0xDF __zxn_kb_row -> var r5 :i
+    r5 2 and 0 <> if km 4 or -> km then                   \ O = Left
+    r5 1 and 0 <> if km 8 or -> km then                   \ P = Right
+    0x7F __zxn_kb_row 1 and 0 <> if km 16 or -> km then  \ Space = Fire
+    0xEF __zxn_kb_row -> var r4 :i
+    r4 8 and 0 <> if km 1 or -> km then                   \ 7 = Up
+    r4 16 and 0 <> if km 2 or -> km then                  \ 6 = Down
+    0xF7 __zxn_kb_row 16 and 0 <> if km 4 or -> km then  \ 5 = Left
+    r4 4 and 0 <> if km 8 or -> km then                   \ 8 = Right
+    r4 1 and 0 <> if km 16 or -> km then                  \ 0 = Fire
+    km return
+  then
+  0
+end

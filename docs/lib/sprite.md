@@ -55,3 +55,7 @@ Commander X16 VERA 8-bpp hardware sprites
 ### x16gs
 
 Commander X16GS VERA 8-bpp hardware sprites
+
+### zxnext
+
+ZX Spectrum Next 128 hardware 16x16 8-bpp sprites

@@ -5,7 +5,7 @@ BUILD   = build
 TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
-          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
+          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
           src/platform/jit.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
@@ -53,6 +53,7 @@ $(BUILD)/platform/bc.o: src/backend/bc.h src/codebuf.h src/frontend.h src/plat_w
 $(BUILD)/platform/cpm.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/zx81.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/spectrum.o: src/codebuf.h src/frontend.h src/backend/z80.h
+$(BUILD)/platform/zxnext.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/agon.o: src/codebuf.h src/frontend.h src/backend/ez80.h
 $(BUILD)/platform/sim65.o: src/codebuf.h src/frontend.h src/backend/6502.h
 $(BUILD)/platform/c64.o: src/codebuf.h src/frontend.h src/backend/6502.h
@@ -183,6 +184,7 @@ test-examples: $(TARGET)
 		./$(TARGET) -t x16gs -o $(BUILD)/ex_x16gs.prg $$f >/dev/null; \
 		./$(TARGET) -t cpm   -o $(BUILD)/ex_cpm.com   $$f >/dev/null; \
 		./$(TARGET) -t spectrum -o $(BUILD)/ex_spec.tap $$f >/dev/null; \
+		./$(TARGET) -t zxnext -o $(BUILD)/ex_zxnext.nex $$f >/dev/null; \
 		echo "OK (examples): $$f"; \
 	done
 

@@ -1,0 +1,88 @@
+\ lib/zxnext/sound.ir4 - ZX Spectrum Next TurboSound (3x AY-3-8910 = 9 channels)
+
+var __zxn_sfx_tmr :bytes 18
+var __zxn_sfx_mix :bytes 3
+
+init
+  0x3F __zxn_sfx_mix i8!
+  0x3F __zxn_sfx_mix 1 a+ i8!
+  0x3F __zxn_sfx_mix 2 a+ i8!
+end
+
+code zxnext __zxn_ay_wr ( reg :i val :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xD1 :i8                      \\   POP DE              ; E = val
+  0xE1 :i8                      \\   POP HL              ; L = reg
+  0x01 :i8 0xFD :i8 0xFF :i8    \\   LD BC, 0xFFFD
+  0x7D :i8                      \\   LD A, L
+  0xED :i8 0x79 :i8             \\   OUT (C), A
+  0x01 :i8 0xFD :i8 0xBF :i8    \\   LD BC, 0xBFFD
+  0x7B :i8                      \\   LD A, E
+  0xED :i8 0x79 :i8             \\   OUT (C), A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 79cf
+
+code zxnext __zxn_ay_sel ( chip :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; L = chip (0..2)
+  0x3E :i8 0xFF :i8             \\   LD A, 0xFF
+  0x95 :i8                      \\   SUB L               ; 0xFF, 0xFE, 0xFD
+  0x01 :i8 0xFD :i8 0xFF :i8    \\   LD BC, 0xFFFD
+  0xED :i8 0x79 :i8             \\   OUT (C), A
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 7f44
+
+fn sfxcount ( -> :i ) 9 end
+
+fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
+  ch 0 < ch 8 > or if return then
+  ch 3 / -> var chip :i
+  ch 3 mod -> var lc :i
+  chip __zxn_ay_sel
+  vol 0 < if 0 -> vol then
+  vol 15 > if 15 -> vol then
+  freq 27 < if 27 -> freq then
+  109375 freq / -> var per :i
+  per 4095 > if 4095 -> per then
+  per 1 < if 1 -> per then
+  lc 1 << per 255 and __zxn_ay_wr
+  lc 1 << 1 + per 8 u>> 15 and __zxn_ay_wr
+  __zxn_sfx_mix chip a+ u8@ -> var mx :i
+  wave 3 = if
+    \ Noise channel
+    0x07 15 __zxn_ay_wr
+    mx 1 lc << or  1 lc 3 + << invert and -> mx
+  else
+    mx 1 lc << invert and  1 lc 3 + << or -> mx
+  then
+  mx __zxn_sfx_mix chip a+ i8!
+  7 mx __zxn_ay_wr
+  8 lc + vol __zxn_ay_wr
+  0 -> var ticks :i
+  dur_ms 0 > if
+    dur_ms 20 / -> ticks
+    ticks 1 < if 1 -> ticks then
+  then
+  ticks __zxn_sfx_tmr ch 1 << a+ i16!
+end
+
+fn sfxstop ( ch :i )
+  ch 0 < ch 8 > or if return then
+  ch 3 / __zxn_ay_sel
+  8 ch 3 mod + 0 __zxn_ay_wr
+  0 __zxn_sfx_tmr ch 1 << a+ i16!
+end
+
+fn sfxtick ( )
+  0 -> var ch :i
+  begin ch 9 < while
+    __zxn_sfx_tmr ch 1 << a+ -> var p :a
+    p i16@ -> var t :i
+    t 0 > if
+      -1 +-> t
+      t p i16!
+      t 0 = if ch sfxstop then
+    then
+    1 +-> ch
+  repeat
+end

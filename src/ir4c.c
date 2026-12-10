@@ -19,6 +19,9 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_SPECTRUM
     &plat_z80_spectrum,
 #endif
+#if IR4_TARGET_ZXNEXT
+    &plat_z80_zxnext,
+#endif
 #if IR4_TARGET_AGON
     &plat_ez80_agon,
 #endif
@@ -59,7 +62,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|rv32|bc|cpm|cpm-ovl|zx81|spectrum|agon|sim65|c64|x16|x16-cart|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|c64|x16|x16-cart|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--run] <input.ir4> [-- <args...>]\n");
 }

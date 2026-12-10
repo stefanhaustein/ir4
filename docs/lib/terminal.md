@@ -86,3 +86,7 @@ Commander X16GS KERNAL text screen & cursor control
 ### zx81
 
 Sinclair ZX81 D_FILE text screen & cursor control
+
+### zxnext
+
+ZX Spectrum Next 32x24 ULA text screen & attribute control

@@ -41,3 +41,7 @@ Commander X16 KERNAL joystick (ports 0..4) + KEYHDL keyboard-as-joystick (port -
 ### x16gs
 
 Commander X16GS KERNAL joystick (ports 0..4) + Bank-0 KEYHDL keyboard-as-joystick (port -1)
+
+### zxnext
+
+ZX Spectrum Next Kempston ports ($1F, $37) and keyboard-as-joystick

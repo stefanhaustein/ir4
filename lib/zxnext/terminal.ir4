@@ -1,0 +1,67 @@
+\ lib/zxnext/terminal.ir4 - ZX Spectrum Next 32x24 ULA text screen & attribute control
+
+require "stdio.ir4"
+
+\ Map ANSI color 0..15 to ZX Spectrum ink/paper 0..7 + bright bit ($40)
+data __zxn_ansi_col
+  0 :i8 2 :i8 4 :i8 6 :i8 1 :i8 3 :i8 5 :i8 7 :i8
+  64 :i8 66 :i8 68 :i8 70 :i8 65 :i8 67 :i8 69 :i8 71 :i8
+end
+
+fn termwidth ( -> :i ) 32 end
+fn termheight ( -> :i ) 24 end
+fn termx ( -> :i ) __zxn_tx end
+fn termy ( -> :i ) __zxn_ty end
+
+fn termclear ( )
+  0x4000 i>a 6144 0 memfill
+  0x5800 i>a 768 __zxn_attr memfill
+  0 -> __zxn_tx
+  0 -> __zxn_ty
+end
+
+fn termgoto ( x :i y :i )
+  x 0 < if 0 -> x then
+  x 31 > if 31 -> x then
+  y 0 < if 0 -> y then
+  y 23 > if 23 -> y then
+  x -> __zxn_tx
+  y -> __zxn_ty
+end
+
+fn termcleareol ( )
+  __zxn_tx -> var x :i
+  begin x 32 < while
+    x __zxn_ty 32 __zxn_attr __zxn_draw_glyph
+    1 +-> x
+  repeat
+end
+
+fn termcleareos ( )
+  termcleareol
+  __zxn_ty 1 + -> var y :i
+  begin y 24 < while
+    0 -> var x :i
+    begin x 32 < while
+      x y 32 __zxn_attr __zxn_draw_glyph
+      1 +-> x
+    repeat
+    1 +-> y
+  repeat
+end
+
+fn termcursor ( visible :i ) visible drop end
+
+fn termfg ( c :i )
+  __zxn_ansi_col c 15 and a+ u8@ -> var sc :i
+  __zxn_attr 0x38 and sc or -> __zxn_attr
+end
+
+fn termbg ( c :i )
+  __zxn_ansi_col c 15 and a+ u8@ -> var sc :i
+  __zxn_attr 0x47 and sc 7 and 3 << or -> __zxn_attr
+end
+
+fn termreset ( )
+  0x38 -> __zxn_attr
+end

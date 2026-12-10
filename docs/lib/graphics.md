@@ -88,6 +88,7 @@ Platform overrides implement the `default fn` entries below.
   - *x16:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *x16gs:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *zx81:* Snaps (*x*, *y*) to the nearest 2x2 cell (`x/2, y/2`) in `D_FILE` via `type`.
+  - *zxnext:* Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) on Layer 2
 
 - **gfxticks** ( -> :i ) — Return platform tick counter (wraps monotonically; default: 0)
 - **gfxvline** ( x :i y :i h :i )
@@ -149,3 +150,7 @@ Commander X16GS VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
 ### zx81
 
 Sinclair ZX81 64x48 block-mosaic pixel graphics in D_FILE
+
+### zxnext
+
+ZX Spectrum Next Layer 2 256x192 8-bpp RGB332 graphics

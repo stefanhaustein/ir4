@@ -42,3 +42,7 @@ Commander X16 VERA PSG sound effects (16 channels at VRAM $1F9C0)
 ### x16gs
 
 Commander X16GS VERA PSG sound effects (16 channels at VRAM $1F9C0)
+
+### zxnext
+
+ZX Spectrum Next TurboSound (3x AY-3-8910 = 9 channels)
