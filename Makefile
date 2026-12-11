@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga web clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg web clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -628,6 +628,9 @@ $(BUILD)/amiga/ir4c: $(BUILD)/.asm_sync $(TARGET) $(AMIGA_SRCS) src/ir4.h src/co
 	./$(TARGET) -t amiga -I lcc/lib -I $(BUILD)/amiga-build -o $(BUILD)/amiga/ir4c $(BUILD)/amiga-build/ir4c_all.ir4
 	@python3 tools/m68k/check_hunk.py $(BUILD)/amiga/ir4c
 	@echo "Built $(BUILD)/amiga/ir4c"
+
+amiga-pkg: amiga
+	@python3 tools/m68k/make_amiga_pkg.py --skip-make-amiga
 
 WEB_SRCS = src/collections.c src/path.c src/codebuf.c \
            src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
