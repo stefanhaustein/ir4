@@ -790,11 +790,22 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
         u8 s0 = scratch_for(rbe, rty, 0);
         u8 s1 = scratch_for(rbe, rty, 1);
         u8 s2 = scratch_for(rbe, rty, 2);
-        rbe->alu_reg(div_op, s2, lhs, rhs);
-        rbe->alu_reg(mul_op, s1, s2, rhs);
-        rbe->alu_reg(sub_op, s0, lhs, s1);
-        store_to_slot(st, st->depth - 1, s2, rty);
-        store_to_slot(st, st->depth - 2, s0, rty);
+        u8 orig_lhs = lhs;
+        if (s2 != s0 && s2 != s1) {
+            rbe->alu_reg(div_op, s2, lhs, rhs);
+            rbe->alu_reg(mul_op, s1, s2, rhs);
+            rbe->alu_reg(sub_op, s0, lhs, s1);
+            store_to_slot(st, st->depth - 1, s2, rty);
+            store_to_slot(st, st->depth - 2, s0, rty);
+        } else {
+            rbe->alu_reg(div_op, s0, lhs, rhs);
+            rbe->alu_reg(mul_op, s1, s0, rhs);
+            store_to_slot(st, st->depth - 1, s0, rty);
+            if (orig_lhs == s0)
+                orig_lhs = read_slot_typed(st, st->depth - 2, 0);
+            rbe->alu_reg(sub_op, s0, orig_lhs, s1);
+            store_to_slot(st, st->depth - 2, s0, rty);
+        }
         st->stk[st->depth - 2].type = rty;
         st->stk[st->depth - 2].kind = VK_REG;
         st->stk[st->depth - 1].type = rty;
@@ -1142,10 +1153,14 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                         tmp = (bank_for(rbe, ta) == &rbe->banks[RB_GP])
                                   ? scratch_for(rbe, ta, 2)
                                   : scratch_for(rbe, ta, 0);
-                        if (tmp != ra)
+                        if (tmp == ra) {
+                            store_to_slot(&st, st.depth - 1, ra, ta);
+                            store_to_slot(&st, st.depth - 2, rb, tb);
+                        } else {
                             rbe->mov_reg(tmp, ra, ta);
-                        store_to_slot(&st, st.depth - 2, rb, tb);
-                        store_to_slot(&st, st.depth - 1, tmp, ta);
+                            store_to_slot(&st, st.depth - 2, rb, tb);
+                            store_to_slot(&st, st.depth - 1, tmp, ta);
+                        }
                         a->type = tb;
                         b->type = ta;
                         a->kind = VK_REG;

@@ -239,9 +239,12 @@ fn __ami_track_out ( c :i )
     __ami_esc_p0 2 = if
       __ami_row_end 0 __ami_fill64
       __ami_row_bg __ami_bg 255 and __ami_fill64
+    else __ami_esc_p0 0 = if
+      __ami_row_end 255 __ami_fill64
+      __ami_row_bg 255 __ami_fill64
     else
       __ami_nuke_term_cache
-    then
+    then then
     return
   then
   c 75 = c 112 = or c 123 = or c 125 = or if return then

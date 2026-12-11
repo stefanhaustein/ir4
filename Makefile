@@ -38,7 +38,7 @@ $(BUILD)/ir4c.o: src/codebuf.h src/frontend.h src/path.h src/backend/bc.h
 $(BUILD)/frontend/frontend.o: src/codebuf.h src/frontend.h src/frontend/internal.h src/frontend/i4o.h
 $(BUILD)/frontend/lexer.o: src/frontend.h src/frontend/internal.h src/path.h
 $(BUILD)/frontend/ir_emit.o: src/codebuf.h src/frontend.h src/frontend/internal.h
-$(BUILD)/frontend/i4o.o: src/codebuf.h src/frontend.h src/frontend/internal.h src/frontend/i4o.h
+$(BUILD)/frontend/i4o.o: src/codebuf.h src/frontend.h src/frontend/internal.h src/frontend/i4o.h $(filter-out $(BUILD)/frontend/i4o.o,$(OBJS))
 $(BUILD)/codebuf.o: src/codebuf.h
 $(BUILD)/path.o: src/path.h
 $(BUILD)/backend/bc.o: src/backend/bc.h src/codebuf.h

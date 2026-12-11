@@ -4,8 +4,8 @@
  *
  * Register & Frame Convention:
  *   - D0..D3 (0..3):  GP expression stack & call args/returns (caller-saved)
- *   - D4..D6 (4..6):  GP scratch
- *   - D7 (7):         GP callee-saved local
+ *   - D4..D5 (4..5):  GP scratch
+ *   - D7, D6 (7, 6):  GP callee-saved locals
  *   - A0..A1 (8..9):  Address expression stack & call args/returns (caller-saved)
  *   - A2 (10):        Address callee-saved local
  *   - A3..A4 (11..12): Address scratch
@@ -326,7 +326,7 @@ const Backend be_m68k = {"m68k",
 /* --- Register-Stack Backend (reg_be_m68k) --- */
 
 static const u8 m68r_gp_stk[4] = {M68K_D0, M68K_D1, M68K_D2, M68K_D3};
-static const u8 m68r_gp_loc[1] = {M68K_D7};
+static const u8 m68r_gp_loc[2] = {M68K_D7, M68K_D6};
 static const u8 m68r_addr_stk[2] = {M68K_A0, M68K_A1};
 static const u8 m68r_addr_loc[1] = {M68K_A2};
 
@@ -532,16 +532,16 @@ static void m68_emit_cmp(u8 lhs, u8 rhs) {
 
 static void m68_emit_shift_reg(u16 dir_left, u16 arith, u8 dst, u8 lhs, u8 rhs) {
     if (dst == rhs) {
-        m68_move_l_rr(M68K_D6, rhs);
+        m68_move_l_rr(M68K_D5, rhs);
         m68r_mov_reg(dst, lhs, TY_W);
     } else {
         m68r_mov_reg(dst, lhs, TY_W);
-        m68_move_l_rr(M68K_D6, rhs);
+        m68_move_l_rr(M68K_D5, rhs);
     }
-    cb_emit_be16(0x0286U); /* ANDI.L #31, D6 */
+    cb_emit_be16(0x0285U); /* ANDI.L #31, D5 */
     cb_emit_be32(31);
     /* Register shift: 1110 rrr d 10 i/r(1) tt RRR */
-    cb_emit_be16((u16)(0xE0A0U | (REG3(M68K_D6) << 9) | (dir_left << 8) | (arith << 3) | REG3(dst)));
+    cb_emit_be16((u16)(0xE0A0U | (REG3(M68K_D5) << 9) | (dir_left << 8) | (arith << 3) | REG3(dst)));
 }
 
 static void m68_emit_shift_imm(u16 dir_left, u16 arith, u8 dst, u8 lhs, u8 count) {
@@ -916,13 +916,13 @@ static void m68r_bcopy(u8 dst, u8 src, u8 len) {
         m68_move_l_rr(M68K_A4, src);
     if (dst != M68K_A3)
         m68_move_l_rr(M68K_A3, dst);
-    if (len != M68K_D6)
-        m68_move_l_rr(M68K_D6, len);
-    cb_emit_be16(0x4A86U); /* TST.L D6 */
+    if (len != M68K_D5)
+        m68_move_l_rr(M68K_D5, len);
+    cb_emit_be16(0x4A85U); /* TST.L D5 */
     br_zero = cb_pc();
     cb_emit_be16(0x6F00U); cb_emit_be16(0); /* BLE.W done */
     cb_emit_be16(0x16DCU);                   /* loop: MOVE.B (A4)+, (A3)+ */
-    cb_emit_be16(0x5386U);                   /* SUBQ.L #1, D6 */
+    cb_emit_be16(0x5385U);                   /* SUBQ.L #1, D5 */
     cb_emit_be16(0x66FAU);                   /* BNE.S loop (-6) */
     cb_patch_locally_be16(br_zero + 2, (u16)(i16)((i32)cb_pc() - (i32)(br_zero + 2)));
 }
@@ -1068,6 +1068,7 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
     size_t k;
     int save_a2 = 0;
     int save_d7 = 0;
+    int save_d6 = 0;
     u32 saved_bytes = 4;
     u32 ovf_idx = 0;
     if (!FN_FLAG(sig, FN_FL_HAS_ADDR) || !FN_HAS_EXT(sig))
@@ -1079,6 +1080,8 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
             save_a2 = 1;
         else if (dst == M68K_D7)
             save_d7 = 1;
+        else if (dst == M68K_D6)
+            save_d6 = 1;
     }
 
     if (save_a2) {
@@ -1087,6 +1090,10 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
     }
     if (save_d7) {
         m68_push_reg(M68K_D7);
+        saved_bytes += 4;
+    }
+    if (save_d6) {
+        m68_push_reg(M68K_D6);
         saved_bytes += 4;
     }
     m68_push_reg(M68K_FP); /* preserve A6 frame pointer */
@@ -1107,6 +1114,8 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
     cb_emit_be16(0x4EAEU); /* JSR d16(A6) */
     cb_emit_be16((u16)sig->addr);
     m68_pop_reg(M68K_FP); /* restore A6 frame pointer */
+    if (save_d6)
+        m68_pop_reg(M68K_D6);
     if (save_d7)
         m68_pop_reg(M68K_D7);
     if (save_a2)
@@ -1122,7 +1131,7 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
 
 const RegBackend reg_be_m68k = {
     4,
-    {{1, 4, m68r_gp_stk, 1, m68r_gp_loc, {M68K_D4, M68K_D5, M68K_D6}},
+    {{1, 4, m68r_gp_stk, 2, m68r_gp_loc, {M68K_D4, M68K_D5, M68K_D4}},
      {0, 0, NULL, 0, NULL, {0, 0, 0}},
      {1, 2, m68r_addr_stk, 1, m68r_addr_loc, {M68K_A3, M68K_A4, M68K_A3}}},
     m68_cur_addr,

@@ -169,7 +169,14 @@ fn termheight ( -> :i )
   22
 end
 
+fn __ami_out_interactive ( -> :i )
+  __ami_ensure_dos -> var dos :a
+  dos 0 i>a a= if 0 return then
+  dos dup __ami_output a>i __ami_isinteractive
+end
+
 fn termx ( -> :i )
+  __ami_out_interactive 0 = if -1 return then
   __ami_cx 0 >= if __ami_cx return then
   54 110 82 __ami_csi_query if
     __ami_csi_cnt 2 >= if 1 __ami_csi_param return then
@@ -178,6 +185,7 @@ fn termx ( -> :i )
 end
 
 fn termy ( -> :i )
+  __ami_out_interactive 0 = if -1 return then
   __ami_cy 0 >= if __ami_cy return then
   54 110 82 __ami_csi_query if
     __ami_csi_cnt 2 >= if 0 __ami_csi_param return then
@@ -220,6 +228,10 @@ fn termcleareol ( )
   var maxc :i
   var endc :i
   var is_bot :i
+  __ami_out_interactive 0 = if
+    27 emit 91 emit 75 emit
+    return
+  then
   __ami_cx 0 >= __ami_cy 0 >= and __ami_cy 64 < and if
     __ami_cx -> cx
     __ami_cy -> cy
