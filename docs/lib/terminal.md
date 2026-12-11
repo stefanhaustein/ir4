@@ -17,8 +17,6 @@ Text screen & cursor control (ANSI defaults)
   - *c64:* Applies saved termbg color (`$D021`) and clears the text screen.
 
 - **termcleareol** ( ) — Clear from cursor to end of current line (ANSI default)
-  - *amiga:* Clear to end of line with spaces instead of plain CSI K: AROS CON: clears visible pixels on CSI K without clearing its internal text/selection buffer, so clicking later redraws stale characters. Uses stdio's tracked (cx, cy, bg, row_end, row_bg) and cached termwidth to skip already-cleared tails.
-
 - **termcleareos** ( ) — Clear from cursor to end of screen (ANSI default)
 - **termcursor** ( visible :i )
 

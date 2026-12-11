@@ -9,6 +9,7 @@ var __ami_csi_cnt :i
 var __ami_id_raw :bytes 48
 var __ami_csi_raw :bytes 16
 var __ami_tw :i
+var __ami_th :i
 
 \ Query console.device with ESC [ <arg> <cmd>, parse CSI p0;p1;... <end_ch> into __ami_csi_p
 fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
@@ -146,18 +147,25 @@ end
 
 fn termwidth ( -> :i )
   __ami_win_size if
-    drop
+    -> __ami_th
     dup -> __ami_tw
     return
   then
   drop drop
   76 -> __ami_tw
+  22 -> __ami_th
   76
 end
 
 fn termheight ( -> :i )
-  __ami_win_size if swap drop return then
+  __ami_win_size if
+    dup -> __ami_th
+    swap -> __ami_tw
+    return
+  then
   drop drop
+  76 -> __ami_tw
+  22 -> __ami_th
   22
 end
 
@@ -186,13 +194,32 @@ end
 
 \ Clear to end of line with spaces instead of plain CSI K: AROS CON: clears visible pixels on CSI K
 \ without clearing its internal text/selection buffer, so clicking later redraws stale characters.
-\ Uses stdio's tracked (cx, cy, bg, row_end, row_bg) and cached termwidth to skip already-cleared tails.
+\ Writes all termwidth - cx spaces on rows above the bottom; only the bottom row stops at
+\ termwidth - 1 + CSI K to avoid scrolling. Uses tracked (cx, cy, bg, row_end, row_bg).
+fn __ami_cleareol_at ( cx :i cy :i endc :i do_k :i )
+  endc cx - -> var i :i
+  begin i 0 > while
+    32 emit
+    -1 +-> i
+  repeat
+  do_k 0 <> if 27 emit 91 emit 75 emit then
+  cy 0 >= cy 64 < and if
+    cx 250 < if cx else 250 then __ami_row_end cy a+ i8!
+    __ami_bg 255 and __ami_row_bg cy a+ i8!
+  then
+  27 emit 91 emit
+  cy 1 + typeu
+  59 emit
+  cx 1 + typeu
+  72 emit
+end
+
 fn termcleareol ( )
   var cx :i
   var cy :i
-  var i :i
-  var endc :i
   var maxc :i
+  var endc :i
+  var is_bot :i
   __ami_cx 0 >= __ami_cy 0 >= and __ami_cy 64 < and if
     __ami_cx -> cx
     __ami_cy -> cy
@@ -201,26 +228,15 @@ fn termcleareol ( )
     rend 255 < cx rend >= and rbg __ami_bg 255 and = and if
       return
     then
-    __ami_tw 0 <= if termwidth drop then
-    __ami_tw 1 - -> maxc
+    __ami_tw 0 <= __ami_th 0 <= or if termwidth drop then
+    cy __ami_th 1 - >= -> is_bot
+    is_bot if __ami_tw 1 - else __ami_tw then -> maxc
     rend 255 = rbg __ami_bg 255 and <> or if
       maxc -> endc
     else
       rend maxc > if maxc else rend then -> endc
     then
-    endc cx - -> i
-    begin i 0 > while
-      32 emit
-      -1 +-> i
-    repeat
-    endc maxc >= if 27 emit 91 emit 75 emit then
-    cx 250 < if cx else 250 then __ami_row_end cy a+ i8!
-    __ami_bg 255 and __ami_row_bg cy a+ i8!
-    27 emit 91 emit
-    cy 1 + typeu
-    59 emit
-    cx 1 + typeu
-    72 emit
+    cx cy endc is_bot endc maxc >= and __ami_cleareol_at
     return
   then
   54 110 82 __ami_csi_query 0 = if
@@ -233,22 +249,10 @@ fn termcleareol ( )
   then
   0 __ami_csi_param -> cy
   1 __ami_csi_param -> cx
-  __ami_tw 0 <= if termwidth drop then
-  __ami_tw 1 - cx - -> i
-  begin i 0 > while
-    32 emit
-    -1 +-> i
-  repeat
-  27 emit 91 emit 75 emit
-  cy 0 >= cy 64 < and if
-    cx 250 < if cx else 250 then __ami_row_end cy a+ i8!
-    __ami_bg 255 and __ami_row_bg cy a+ i8!
-  then
-  27 emit 91 emit
-  cy 1 + typeu
-  59 emit
-  cx 1 + typeu
-  72 emit
+  __ami_tw 0 <= __ami_th 0 <= or if termwidth drop then
+  cy __ami_th 1 - >= -> is_bot
+  is_bot if __ami_tw 1 - else __ami_tw then -> maxc
+  cx cy maxc is_bot __ami_cleareol_at
 end
 
 \ Map ANSI 0..15 color index to Amiga Workbench pen 0..3 (0=grey, 1=black, 2=white, 3=blue)
