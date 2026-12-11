@@ -46,5 +46,8 @@ end
 
 data __c64_bin_ext ".prg" end
 fn sysbinext ( buf :a max :i -> :i )
-  __c64_bin_ext 4 buf max __sys_copy_ext
+  max 0 <= if 0 return then
+  4 max > if max else 4 then -> var n :i
+  buf __c64_bin_ext n memcpy
+  n
 end

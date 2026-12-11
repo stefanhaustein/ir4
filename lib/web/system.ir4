@@ -18,5 +18,8 @@ fn __heap_end ( -> :a ) 0xC0000 i>a end
 
 data __web_bin_ext ".bc" end
 fn sysbinext ( buf :a max :i -> :i )
-  __web_bin_ext 3 buf max __sys_copy_ext
+  max 0 <= if 0 return then
+  3 max > if max else 3 then -> var n :i
+  buf __web_bin_ext n memcpy
+  n
 end

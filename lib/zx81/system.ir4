@@ -6,5 +6,8 @@ end
 
 data __zx81_bin_ext ".p" end
 fn sysbinext ( buf :a max :i -> :i )
-  __zx81_bin_ext 2 buf max __sys_copy_ext
+  max 0 <= if 0 return then
+  2 max > if max else 2 then -> var n :i
+  buf __zx81_bin_ext n memcpy
+  n
 end

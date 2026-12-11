@@ -21,8 +21,8 @@ HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.ir4
 
 # 3. On-Amiga IDE launcher & editor -> build/amiga/mcp + build/amiga/pano
-HOME=/tmp ./pasta84/pasta80 pasta84/ide/mcp_amiga.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/mcp pasta84/ide/mcp_amiga.ir4
+HOME=/tmp ./pasta84/pasta80 pasta84/ide/mcp.pas
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/mcp pasta84/ide/mcp.ir4
 HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano_amiga.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano_amiga.ir4
 ```

@@ -26,8 +26,8 @@ From the IR4th repository root:
 # 1. On-Agon IR4(th) compiler -> build/ir4c_agon.bin
 make agon
 
-# 2. Resident $B0000 MOSlet launcher -> pasta84/ide/mcp_agon.bin
-./pasta84/pasta84.sh --release -t agon -b 0xB0000 pasta84/ide/mcp_agon.pas
+# 2. Resident $B0000 MOSlet launcher -> pasta84/ide/mcp.bin
+./pasta84/pasta84.sh --release -t agon -b 0xB0000 pasta84/ide/mcp.pas
 
 # 3. Full-screen text editor -> pasta84/ide/pano.bin
 ./pasta84/pasta84.sh --release -t agon pasta84/ide/pano.pas
