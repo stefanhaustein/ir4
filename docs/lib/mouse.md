@@ -2,7 +2,16 @@
 
 [← Library Index](README.md) · Source: [lib/mouse.ir4](../../lib/mouse.ir4)
 
-Mouse input (pixel coordinates, text cell coordinates, buttons, and key_mouse events)
+Mouse input (pixel coordinates, text cell coordinates, buttons, and key_mousedown/key_mouseup events)
+
+Event contract:
+- Disabled by default; call `1 mouseenable` to receive `key_mousedown` (`0x6000`) / `key_mouseup` (`0x6100`)
+  from `key` / `keyavail`, and `0 mouseenable` before exit to restore terminal state (e.g. XTerm SGR mode on `arm64`).
+- `key_mousedown` (`0x6000`) is emitted on button-down and `key_mouseup` (`0x6100`) on button-up;
+  check `mousebtn` for the currently held button mask (`0` when all buttons are released).
+- `mousecol` / `mouserow` return 0-based text cell coordinates (`-1` if unavailable).
+- `mousex` / `mousey` return 0-based pixel coordinates (`-1` on text-only targets such as `arm64`).
+- `mousebtn` returns a bitmask (`1` = left, `2` = right, `4` = middle).
 
 ## Functions
 
@@ -20,7 +29,7 @@ Mouse input (pixel coordinates, text cell coordinates, buttons, and key_mouse ev
 
 - **mouseenable** ( on :i )
 
-  Enable (1) or disable (0) `key_mouse` events in `key` (disabled by default)
+  Enable (1) or disable (0) `key_mousedown` (`0x6000`) / `key_mouseup` (`0x6100`) events in `key` (disabled by default; call `0 mouseenable` on exit)
 
 - **mouserow** ( -> :i ) — Current or last-event 0-based text cell row (`-1` if unavailable)
 - **mousex** ( -> :i )

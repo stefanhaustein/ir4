@@ -121,7 +121,7 @@ fn __arm64_decode_sgr_mouse ( -> :i )
   row 1 - -> __arm64_mrow
   c 109 = if
     0 -> __arm64_mbtn
-    __arm64_mouse_on 0 <> if 0x6000 return then
+    __arm64_mouse_on 0 <> if 0x6100 return then
     -1 return
   then
   c 77 <> if -1 return then

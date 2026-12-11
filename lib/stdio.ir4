@@ -164,7 +164,9 @@ const key_pgdn  0x5100 :i
 const key_del   0x5300 :i
 const key_f3    0x3D00 :i
 const key_f10   0x4400 :i
-const key_mouse 0x6000 :i
+\ Mouse button-down (`0x6000`, high byte `0x60` = `#96`) and button-up (`0x6100`, high byte `0x61` = `#97`) events when `1 mouseenable` is active
+const key_mousedown 0x6000 :i
+const key_mouseup   0x6100 :i
 
 \ Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
 default fn key ( -> :i )

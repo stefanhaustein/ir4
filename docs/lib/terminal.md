@@ -14,15 +14,16 @@ Text screen & cursor control (ANSI defaults)
 - **termclear** ( )
 
   Clear screen (applying active background color where supported) and home cursor (ANSI default)
-  - *amiga:* AmigaOS console.device clears screen and homes cursor on FF (12), and only supports SGR 30..37 / 40..47
   - *c64:* Applies saved termbg color (`$D021`) and clears the text screen.
 
 - **termcleareol** ( ) — Clear from cursor to end of current line (ANSI default)
+  - *amiga:* Clear to end of line with spaces instead of plain CSI K: AROS CON: clears visible pixels on CSI K without clearing its internal text/selection buffer, so clicking later redraws stale characters. Uses stdio's tracked (cx, cy, bg, row_end, row_bg) and cached termwidth to skip already-cleared tails.
+
 - **termcleareos** ( ) — Clear from cursor to end of screen (ANSI default)
 - **termcursor** ( visible :i )
 
   Show (*visible* <> 0) or hide (*visible* = 0) the text cursor (ANSI default)
-  - *amiga:* AROS console.device does not support DEC/Amiga cursor-visibility CSI; keep as no-op
+  - *amiga:* AmigaOS console.device cursor visibility (CSI 0 p = hide, CSI p = show; AROS ignores harmlessly)
   - *c64:* Set cursor flash flag via BLNSW ($00CC: 0 = enabled, 1 = disabled).
   - *x16:* No-op on X16 (no single KERNAL cursor visibility toggle)
   - *x16gs:* Enable (*visible* <> 0) or disable (*visible* = 0) text cursor display & blinking.

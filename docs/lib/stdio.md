@@ -54,7 +54,11 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
 
 - **key_left** ( -> :i )
 
-- **key_mouse** ( -> :i )
+- **key_mousedown** ( -> :i )
+
+  Mouse button-down (`0x6000`, high byte `0x60` = `#96`) and button-up (`0x6100`, high byte `0x61` = `#97`) events when `1 mouseenable` is active
+
+- **key_mouseup** ( -> :i )
 
 - **key_pgdn** ( -> :i )
 

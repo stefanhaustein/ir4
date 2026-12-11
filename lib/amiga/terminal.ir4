@@ -7,6 +7,8 @@ extern __ami_dopkt 0xFF10 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
 var __ami_csi_p :bytes 16
 var __ami_csi_cnt :i
 var __ami_id_raw :bytes 48
+var __ami_csi_raw :bytes 16
+var __ami_tw :i
 
 \ Query console.device with ESC [ <arg> <cmd>, parse CSI p0;p1;... <end_ch> into __ami_csi_p
 fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
@@ -23,51 +25,75 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
   __ami_flush_out
 
   var found :i
+  var raw_len :i
   0 -> found
-  \ Wait for CSI introducer (0x9B or ESC '[') buffering any prior user keys
+  \ Wait for CSI introducer (0x9B or ESC '['), buffering prior user keys and non-matching CSIs
   begin
-    found 0 =
+    1
   while
-    200000 __ami_read_raw_timeout -> ch
-    ch 0 < if 0 return then
-    ch 0x9B = if
-      1 -> found
-    else
-      ch 27 = if
-        200000 __ami_read_raw_timeout -> ch
-        ch 0 < if 27 __ami_q_push 0 return then
-        ch 91 = if 1 -> found else 27 __ami_q_push ch __ami_q_push then
+    0 -> found
+    begin
+      found 0 =
+    while
+      200000 __ami_read_raw_timeout -> ch
+      ch 0 < if 0 return then
+      ch 0x9B = if
+        1 -> found
       else
-        ch __ami_q_push
-      then
-    then
-  repeat
-
-  \ Parse semicolon-separated decimal parameters until end_ch
-  0 -> val
-  0 -> have_dig
-  begin
-    200000 __ami_read_raw_timeout -> ch
-    ch 0 >=
-  while
-    ch 48 >= ch 57 <= and if
-      val 10 * ch 48 - + -> val
-      1 -> have_dig
-    else
-      ch 59 = ch 32 = or ch end_ch = or if
-        have_dig if
-          __ami_csi_cnt 4 < if
-            val __ami_csi_p __ami_csi_cnt 4 * a+ !
-            1 +-> __ami_csi_cnt
-          then
-          0 -> val
-          0 -> have_dig
+        ch 27 = if
+          200000 __ami_read_raw_timeout -> ch
+          ch 0 < if 27 __ami_q_push 0 return then
+          ch 91 = if 1 -> found else 27 __ami_q_push ch __ami_q_push then
+        else
+          ch __ami_q_push
         then
-        ch end_ch = if 1 return then
-      else
-        0 return
       then
-    then
+    repeat
+
+    \ Parse semicolon-separated decimal parameters until end_ch
+    0 -> __ami_csi_cnt
+    0 -> val
+    0 -> have_dig
+    0 -> raw_len
+    begin
+      found 0 >= if
+        200000 __ami_read_raw_timeout -> ch
+        ch 0 >=
+      else
+        0
+      then
+    while
+      ch 48 >= ch 57 <= and if
+        raw_len 15 < if ch __ami_csi_raw raw_len a+ i8! 1 +-> raw_len then
+        val 10 * ch 48 - + -> val
+        1 -> have_dig
+      else
+        ch 59 = ch 32 = or ch end_ch = or if
+          have_dig if
+            __ami_csi_cnt 4 < if
+              val __ami_csi_p __ami_csi_cnt 4 * a+ !
+              1 +-> __ami_csi_cnt
+            then
+            0 -> val
+            0 -> have_dig
+          then
+          ch end_ch = if 1 return then
+          raw_len 15 < if ch __ami_csi_raw raw_len a+ i8! 1 +-> raw_len then
+        else
+          \ Not our response (e.g. held cursor key 0x9B A): requeue it intact and keep waiting
+          0x9B __ami_q_push
+          0 -> val
+          begin val raw_len < while
+            __ami_csi_raw val a+ u8@ __ami_q_push
+            1 +-> val
+          repeat
+          ch __ami_q_push
+          0 -> raw_len
+          -1 -> found
+        then
+      then
+    repeat
+    found -1 <> if 0 return then
   repeat
   0
 end
@@ -119,8 +145,13 @@ fn __ami_win_size ( -> :i :i :i )
 end
 
 fn termwidth ( -> :i )
-  __ami_win_size if drop return then
+  __ami_win_size if
+    drop
+    dup -> __ami_tw
+    return
+  then
   drop drop
+  76 -> __ami_tw
   76
 end
 
@@ -131,6 +162,7 @@ fn termheight ( -> :i )
 end
 
 fn termx ( -> :i )
+  __ami_cx 0 >= if __ami_cx return then
   54 110 82 __ami_csi_query if
     __ami_csi_cnt 2 >= if 1 __ami_csi_param return then
   then
@@ -138,6 +170,7 @@ fn termx ( -> :i )
 end
 
 fn termy ( -> :i )
+  __ami_cy 0 >= if __ami_cy return then
   54 110 82 __ami_csi_query if
     __ami_csi_cnt 2 >= if 0 __ami_csi_param return then
   then
@@ -151,9 +184,71 @@ fn termcursor ( visible :i )
   32 emit 112 emit
 end
 
-\ AmigaOS console.device clears screen and homes cursor on FF (12), and only supports SGR 30..37 / 40..47
-fn termclear ( )
-  12 emit
+\ Clear to end of line with spaces instead of plain CSI K: AROS CON: clears visible pixels on CSI K
+\ without clearing its internal text/selection buffer, so clicking later redraws stale characters.
+\ Uses stdio's tracked (cx, cy, bg, row_end, row_bg) and cached termwidth to skip already-cleared tails.
+fn termcleareol ( )
+  var cx :i
+  var cy :i
+  var i :i
+  var endc :i
+  var maxc :i
+  __ami_cx 0 >= __ami_cy 0 >= and __ami_cy 64 < and if
+    __ami_cx -> cx
+    __ami_cy -> cy
+    __ami_row_end cy a+ u8@ -> var rend :i
+    __ami_row_bg cy a+ u8@ -> var rbg :i
+    rend 255 < cx rend >= and rbg __ami_bg 255 and = and if
+      return
+    then
+    __ami_tw 0 <= if termwidth drop then
+    __ami_tw 1 - -> maxc
+    rend 255 = rbg __ami_bg 255 and <> or if
+      maxc -> endc
+    else
+      rend maxc > if maxc else rend then -> endc
+    then
+    endc cx - -> i
+    begin i 0 > while
+      32 emit
+      -1 +-> i
+    repeat
+    endc maxc >= if 27 emit 91 emit 75 emit then
+    cx 250 < if cx else 250 then __ami_row_end cy a+ i8!
+    __ami_bg 255 and __ami_row_bg cy a+ i8!
+    27 emit 91 emit
+    cy 1 + typeu
+    59 emit
+    cx 1 + typeu
+    72 emit
+    return
+  then
+  54 110 82 __ami_csi_query 0 = if
+    27 emit 91 emit 75 emit
+    return
+  then
+  __ami_csi_cnt 2 < if
+    27 emit 91 emit 75 emit
+    return
+  then
+  0 __ami_csi_param -> cy
+  1 __ami_csi_param -> cx
+  __ami_tw 0 <= if termwidth drop then
+  __ami_tw 1 - cx - -> i
+  begin i 0 > while
+    32 emit
+    -1 +-> i
+  repeat
+  27 emit 91 emit 75 emit
+  cy 0 >= cy 64 < and if
+    cx 250 < if cx else 250 then __ami_row_end cy a+ i8!
+    __ami_bg 255 and __ami_row_bg cy a+ i8!
+  then
+  27 emit 91 emit
+  cy 1 + typeu
+  59 emit
+  cx 1 + typeu
+  72 emit
 end
 
 \ Map ANSI 0..15 color index to Amiga Workbench pen 0..3 (0=grey, 1=black, 2=white, 3=blue)

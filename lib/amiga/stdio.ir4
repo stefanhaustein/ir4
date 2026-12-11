@@ -28,6 +28,31 @@ var __ami_m_x :i
 var __ami_m_y :i
 var __ami_m_btn :i
 var __ami_csi_pbuf :bytes 24
+var __ami_cx :i
+var __ami_cy :i
+var __ami_bg :i
+var __ami_esc_st :i
+var __ami_esc_p0 :i
+var __ami_esc_p1 :i
+var __ami_esc_pc :i
+var __ami_row_end :bytes 64
+var __ami_row_bg :bytes 64
+
+fn __ami_fill64 ( buf :a val :i )
+  0 -> var i :i
+  begin i 64 < while
+    val buf i a+ i8!
+    1 +-> i
+  repeat
+end
+
+fn __ami_nuke_term_cache ( )
+  -1 -> __ami_cx
+  -1 -> __ami_cy
+  0 -> __ami_esc_st
+  __ami_row_end 255 __ami_fill64
+  __ami_row_bg 255 __ami_fill64
+end
 
 init
   -1 -> __ami_m_x
@@ -35,6 +60,8 @@ init
   0 -> __ami_m_btn
   0 -> __ami_m_prev_btn
   0 -> __ami_m_on
+  -1 -> __ami_bg
+  __ami_nuke_term_cache
 end
 
 fn __ami_ensure_dos ( -> :a )
@@ -117,6 +144,7 @@ end
 fn rawemit ( c :i )
   var dos :a
   var fh :a
+  __ami_nuke_term_cache
   __ami_flush_out
   __ami_ensure_dos -> dos
   dos 0 i>a a= if return then
@@ -124,6 +152,100 @@ fn rawemit ( c :i )
   fh 0 i>a a= if return then
   c & __ami_ch_buf i8!
   dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
+end
+
+fn __ami_track_out ( c :i )
+  __ami_esc_st 0 = if
+    c 27 = if 1 -> __ami_esc_st return then
+    c 12 = if
+      0 -> __ami_cx
+      0 -> __ami_cy
+      __ami_row_end 0 __ami_fill64
+      __ami_row_bg __ami_bg 255 and __ami_fill64
+      return
+    then
+    c 13 = if
+      __ami_cx 0 >= if 0 -> __ami_cx then
+      return
+    then
+    c 10 = if
+      __ami_cy 0 >= if
+        1 +-> __ami_cy
+      then
+      return
+    then
+    c 8 = if
+      __ami_cx 0 > if -1 +-> __ami_cx then
+      return
+    then
+    c 32 >= c 127 < and if
+      __ami_cx 0 >= if
+        1 +-> __ami_cx
+        __ami_cy 0 >= __ami_cy 64 < and if
+          __ami_cx 250 >= if
+            __ami_nuke_term_cache
+          else
+            __ami_row_end __ami_cy a+ u8@ -> var cur_end :i
+            cur_end 255 <> __ami_cx cur_end > and if
+              __ami_cx __ami_row_end __ami_cy a+ i8!
+            then
+          then
+        then
+      then
+      return
+    then
+    __ami_nuke_term_cache
+    return
+  then
+  __ami_esc_st 1 = if
+    c 91 = if
+      2 -> __ami_esc_st
+      0 -> __ami_esc_p0
+      0 -> __ami_esc_p1
+      0 -> __ami_esc_pc
+    else
+      __ami_nuke_term_cache
+    then
+    return
+  then
+  c 48 >= c 57 <= and if
+    c 48 - -> var d :i
+    __ami_esc_pc 0 = if
+      __ami_esc_p0 10 * d + -> __ami_esc_p0
+    else __ami_esc_pc 1 = if
+      __ami_esc_p1 10 * d + -> __ami_esc_p1
+    then then
+    return
+  then
+  c 59 = if
+    1 +-> __ami_esc_pc
+    return
+  then
+  0 -> __ami_esc_st
+  c 72 = if
+    __ami_esc_p0 0 > if __ami_esc_p0 1 - else 0 then -> __ami_cy
+    __ami_esc_p1 0 > if __ami_esc_p1 1 - else 0 then -> __ami_cx
+    return
+  then
+  c 109 = if
+    __ami_esc_p0 40 >= __ami_esc_p0 47 <= and if
+      __ami_esc_p0 40 - -> __ami_bg
+    else __ami_esc_p0 0 = if
+      -1 -> __ami_bg
+    then then
+    return
+  then
+  c 74 = if
+    __ami_esc_p0 2 = if
+      __ami_row_end 0 __ami_fill64
+      __ami_row_bg __ami_bg 255 and __ami_fill64
+    else
+      __ami_nuke_term_cache
+    then
+    return
+  then
+  c 75 = c 112 = or c 123 = or c 125 = or if return then
+  __ami_nuke_term_cache
 end
 
 fn emit ( c :i )
@@ -136,6 +258,7 @@ fn emit ( c :i )
   __ami_out_len 128 >= c 10 = c 13 = or or if
     __ami_flush_out
   then
+  c __ami_track_out
 end
 
 fn __ami_hw_mouse_btn ( -> :i )
@@ -150,12 +273,12 @@ end
 fn __ami_poll_mouse_key ( -> :i )
   __ami_m_on 0 = if 0 return then
   __ami_hw_mouse_btn -> var mb :i
-  mb __ami_m_prev_btn -1 xor and 0 <> if
+  mb __ami_m_prev_btn <> if
+    mb __ami_m_prev_btn -1 xor and 0 <> -> var is_down :i
     mb -> __ami_m_prev_btn
     mb -> __ami_m_btn
-    1 return
+    is_down if 1 else 2 then return
   then
-  mb -> __ami_m_prev_btn
   0
 end
 
@@ -164,9 +287,7 @@ fn keyavail ( -> :i )
   __ami_flush_out
   __ami_q_head __ami_q_tail <> if 1 return then
   __ami_m_on 0 <> if
-    __ami_hw_mouse_btn -> var mb :i
-    mb __ami_m_prev_btn -1 xor and 0 <> if 1 return then
-    mb -> __ami_m_prev_btn
+    __ami_hw_mouse_btn __ami_m_prev_btn <> if 1 return then
   then
   __ami_ensure_raw -> fh
   fh 0 i>a a= if 0 return then
@@ -248,11 +369,10 @@ fn __ami_decode_csi ( blocking :i -> :i )
       code 233 = if btn -3 and -> btn then
       code 234 = if btn -5 and -> btn then
       btn -> __ami_m_btn
+      btn -> __ami_m_prev_btn
       __ami_m_on 0 <> if
-        code 104 = code 105 = or code 106 = or
-        code 232 = code 233 = or code 234 = or or if
-          0x6000 return
-        then
+        code 104 = code 105 = or code 106 = or if 0x6000 return then
+        code 232 = code 233 = or code 234 = or if 0x6100 return then
       then
       -1 return
     then
@@ -300,7 +420,9 @@ end
 fn key ( -> :i )
   begin
     __ami_m_on 0 <> if
-      __ami_poll_mouse_key 0 <> if 0x6000 return then
+      __ami_poll_mouse_key -> var me :i
+      me 1 = if 0x6000 return then
+      me 2 = if 0x6100 return then
       __ami_q_pop -> var qc :i
       qc 0 <> if
         qc 1 __ami_key_from -> var qk :i
