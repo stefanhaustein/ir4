@@ -23,6 +23,7 @@ var __ami_q_tail :i
 var __ami_out_buf :bytes 128
 var __ami_out_len :i
 var __ami_m_on :i
+var __ami_m_prev_btn :i
 var __ami_m_x :i
 var __ami_m_y :i
 var __ami_m_btn :i
@@ -32,6 +33,7 @@ init
   -1 -> __ami_m_x
   -1 -> __ami_m_y
   0 -> __ami_m_btn
+  0 -> __ami_m_prev_btn
   0 -> __ami_m_on
 end
 
@@ -136,10 +138,36 @@ fn emit ( c :i )
   then
 end
 
+fn __ami_hw_mouse_btn ( -> :i )
+  0 -> var btn :i
+  0xBFE001 i>a u8@ 64 and 0 = if btn 1 or -> btn then
+  0xDFF016 i>a u16@ -> var pot :i
+  pot 0x0400 and 0 = if btn 2 or -> btn then
+  pot 0x0100 and 0 = if btn 4 or -> btn then
+  btn
+end
+
+fn __ami_poll_mouse_key ( -> :i )
+  __ami_m_on 0 = if 0 return then
+  __ami_hw_mouse_btn -> var mb :i
+  mb __ami_m_prev_btn -1 xor and 0 <> if
+    mb -> __ami_m_prev_btn
+    mb -> __ami_m_btn
+    1 return
+  then
+  mb -> __ami_m_prev_btn
+  0
+end
+
 fn keyavail ( -> :i )
   var fh :a
   __ami_flush_out
   __ami_q_head __ami_q_tail <> if 1 return then
+  __ami_m_on 0 <> if
+    __ami_hw_mouse_btn -> var mb :i
+    mb __ami_m_prev_btn -1 xor and 0 <> if 1 return then
+    mb -> __ami_m_prev_btn
+  then
   __ami_ensure_raw -> fh
   fh 0 i>a a= if 0 return then
   __ami_dos_base fh a>i 100 __ami_waitchar 0 <> if 1 else 0 then
@@ -213,9 +241,18 @@ fn __ami_decode_csi ( blocking :i -> :i )
       qual 0x4000 and 0 <> if btn 1 or -> btn then
       qual 0x2000 and 0 <> if btn 2 or -> btn then
       qual 0x1000 and 0 <> if btn 4 or -> btn then
+      code 104 = if btn 1 or -> btn then
+      code 105 = if btn 2 or -> btn then
+      code 106 = if btn 4 or -> btn then
+      code 232 = if btn -2 and -> btn then
+      code 233 = if btn -3 and -> btn then
+      code 234 = if btn -5 and -> btn then
       btn -> __ami_m_btn
       __ami_m_on 0 <> if
-        code 104 = code 105 = or code 106 = or if 0x6000 return then
+        code 104 = code 105 = or code 106 = or
+        code 232 = code 233 = or code 234 = or or if
+          0x6000 return
+        then
       then
       -1 return
     then
@@ -262,8 +299,23 @@ end
 
 fn key ( -> :i )
   begin
-    rawkey 1 __ami_key_from -> var k :i
-    k -1 <> if k return then
+    __ami_m_on 0 <> if
+      __ami_poll_mouse_key 0 <> if 0x6000 return then
+      __ami_q_pop -> var qc :i
+      qc 0 <> if
+        qc 1 __ami_key_from -> var qk :i
+        qk -1 <> if qk return then
+      else
+        20000 __ami_read_raw_timeout -> var rc :i
+        rc 0 >= if
+          rc 1 __ami_key_from -> var rk :i
+          rk -1 <> if rk return then
+        then
+      then
+    else
+      rawkey 1 __ami_key_from -> var k :i
+      k -1 <> if k return then
+    then
     1
   while repeat
   0

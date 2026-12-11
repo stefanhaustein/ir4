@@ -144,9 +144,11 @@ fn termy ( -> :i )
   -1
 end
 
-\ AROS console.device does not support DEC/Amiga cursor-visibility CSI; keep as no-op
+\ AmigaOS console.device cursor visibility (CSI 0 p = hide, CSI p = show; AROS ignores harmlessly)
 fn termcursor ( visible :i )
-  visible drop
+  27 emit 91 emit
+  visible 0 = if 48 emit then
+  32 emit 112 emit
 end
 
 \ AmigaOS console.device clears screen and homes cursor on FF (12), and only supports SGR 30..37 / 40..47

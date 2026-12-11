@@ -6,6 +6,7 @@ require "graphics.ir4"
 require "sprite.ir4"
 require "sound.ir4"
 require "joystick.ir4"
+require "mouse.ir4"
 
 data s_title  "IR4th SysInfo " 0 :i8 end
 data s_qopen  " (" 0 :i8 end
@@ -38,6 +39,11 @@ data s_std    ":std" 0 :i8 end
 data s_nat    ":nat" 0 :i8 end
 data s_txt    ":txt" 0 :i8 end
 data s_colk   ":" 0 :i8 end
+data s_mouse  "Mouse: " 0 :i8 end
+data s_none   "-" 0 :i8 end
+data s_comma  "," 0 :i8 end
+data s_lparen " (" 0 :i8 end
+data s_rparb  ") b=" 0 :i8 end
 
 fn print_key ( ch :i )
   3 termfg ch emit 7 termfg
@@ -85,7 +91,7 @@ fn draw_charset ( r0 :i use_raw :i fg :i cb :i sb :i bd :i )
   7 termfg sb termbg
 end
 
-fn draw_static ( use_raw :i fg :i cb :i sb :i bd :i -> :i )
+fn draw_static ( use_raw :i fg :i cb :i sb :i bd :i jc :i -> :i :i )
   bd gfxborder
   7 termfg sb termbg
   termclear
@@ -94,19 +100,23 @@ fn draw_static ( use_raw :i fg :i cb :i sb :i bd :i -> :i )
 
   4 use_raw fg cb sb bd draw_charset
 
-  0 13 termgoto
-  s_sfx type0 sfxcount typei
-  s_joy type0 joycount typei
-
   0 14 termgoto
+  7 termfg
+  s_jhdr type0
+
+  16 jc + -> var r_sys :i
+  0 r_sys termgoto
+  s_sfx type0 sfxcount typei
+
+  0 r_sys 1 + termgoto
   s_spr type0 sprcount typei s_slots type0
   sprmaxw typei 120 emit sprmaxh typei 32 rawemit
   sprdepth typei s_bpp type0
 
   gfxmodes -> var nmodes :i -> var mptr :a
-  0 16 termgoto
+  0 r_sys 2 + termgoto
   s_modes type0 nmodes typei s_rpar type0
-  17 -> var row :i
+  r_sys 3 + -> var row :i
   0 -> var i :i
   begin i nmodes < while
     0 row termgoto
@@ -120,11 +130,7 @@ fn draw_static ( use_raw :i fg :i cb :i sb :i bd :i -> :i )
     1 +-> i
   repeat
 
-  row 1 + -> var r_joy :i
-  0 r_joy termgoto
-  7 termfg
-  s_jhdr type0
-  r_joy
+  r_sys row
 end
 
 fn print_joy_bits ( mask :i )
@@ -144,78 +150,131 @@ fn main ( )
   0 -> var cb :i
   0 -> var sb :i
   0 -> var bd :i
-  use_raw fg cb sb bd draw_static -> var r_joy :i
+  joycount -> var jc :i
+  jc 5 > if 5 -> jc then
+  use_raw fg cb sb bd jc draw_static -> var r_end :i -> var r_sys :i
+  0 termcursor
+  1 mouseenable
 
   0 -> var last_k :i
   0 -> var prev_k :i
   0 -> var key_cnt :i
-  joycount -> var jc :i
-  jc 5 > if 5 -> jc then
+  -999 -> var prev_mc :i
+  -999 -> var prev_mr :i
+  -999 -> var prev_mx :i
+  -999 -> var prev_my :i
+  -1 -> var prev_mb :i
+  var prev_joy :bytes 48
+  1 -> var dirty :i
 
   begin 1 while
     gfxticks -> var t :i
-    16 13 termgoto
+    10 r_sys termgoto
     7 termfg s_tick type0 6 termfg t typei 7 termfg
 
+    0 -> var k_dirty :i
     keyavail if use_raw if rawkey else key then else 0 then -> var k :i
     k 0 <> k prev_k <> and if
       k 255 and -> var kc :i
       kc 113 = kc 81 = or if
-        0 r_joy jc 2 + + termgoto
+        0 mouseenable
+        1 termcursor
+        0 r_end termgoto
         return
       then
       kc 114 = kc 82 = or if
         1 use_raw xor -> use_raw
         4 use_raw fg cb sb bd draw_charset
+        1 -> k_dirty
       then
       kc 99 = kc 67 = or if
         getcharset charset_text = if charset_native else charset_text then setcharset
-        use_raw fg cb sb bd draw_static -> r_joy
+        use_raw fg cb sb bd jc draw_static -> r_end -> r_sys
+        1 -> dirty
       then
       kc 102 = kc 70 = or if
         fg 1 + 15 and -> fg
         4 use_raw fg cb sb bd draw_charset
+        1 -> k_dirty
       then
       kc 98 = kc 66 = or if
         cb 1 + 15 and -> cb
         4 use_raw fg cb sb bd draw_charset
+        1 -> k_dirty
       then
       kc 115 = kc 83 = or if
         sb 1 + 15 and -> sb
-        use_raw fg cb sb bd draw_static -> r_joy
+        use_raw fg cb sb bd jc draw_static -> r_end -> r_sys
+        1 -> dirty
       then
       kc 111 = kc 79 = or if
         bd 1 + 15 and -> bd
         bd gfxborder
         4 use_raw fg cb sb bd draw_charset
+        1 -> k_dirty
       then
       k -> last_k
       1 +-> key_cnt
+      1 -> k_dirty
     then
     k -> prev_k
-    0 12 termgoto
-    use_raw if s_rawkey else s_key then type0
-    6 termfg last_k last_k 255 > if 4 else 2 then typehw 32 rawemit 40 rawemit
-    last_k 32 >= last_k 126 <= and if last_k emit else 46 rawemit then
-    41 rawemit s_cnt type0 key_cnt typei
-    13 rawemit
-    7 termfg
+
+    dirty 0 <> k_dirty 0 <> or if
+      0 12 termgoto
+      use_raw if s_rawkey else s_key then type0
+      6 termfg last_k last_k 255 > if 4 else 2 then typehw 32 rawemit 40 rawemit
+      last_k 32 >= last_k 126 <= and if last_k emit else 46 rawemit then
+      41 rawemit s_cnt type0 key_cnt typei s_sp4 type0
+      7 termfg
+    then
+
+    mousecount 0 = if
+      dirty 0 <> if
+        0 13 termgoto
+        s_mouse type0 s_none type0
+      then
+    else
+      mousecol -> var mc :i
+      mouserow -> var mr :i
+      mousex -> var mx :i
+      mousey -> var my :i
+      mousebtn -> var mb :i
+      dirty 0 <> mc prev_mc <> or mr prev_mr <> or mx prev_mx <> or my prev_my <> or mb prev_mb <> or if
+        mc -> prev_mc
+        mr -> prev_mr
+        mx -> prev_mx
+        my -> prev_my
+        mb -> prev_mb
+        0 13 termgoto
+        s_mouse type0
+        6 termfg
+        mc typei s_comma type0 mr typei
+        s_lparen type0 mx typei s_comma type0 my typei
+        s_rparb type0 mb typei s_sp4 type0
+        7 termfg
+      then
+    then
 
     -1 -> var p :i
     begin p jc < while
-      0 r_joy p 2 + + termgoto
-      p -1 = if
-        s_jkbd type0
-      else
-        s_jhw type0 p typei s_jcol type0
-      then
       p joystate -> var j :i
-      6 termfg
-      j 8 typebw s_hexp type0 j 2 typehw 41 rawemit
-      7 termfg
+      prev_joy p 1 + 3 << a+ -> var jp :a
+      dirty 0 <> j jp @ <> or if
+        j jp !
+        0 16 p + termgoto
+        p -1 = if
+          s_jkbd type0
+        else
+          s_jhw type0 p typei s_jcol type0
+        then
+        6 termfg
+        j 8 typebw s_hexp type0 j 2 typehw 41 rawemit
+        7 termfg
+      then
       1 +-> p
     repeat
 
+    0 -> dirty
     gfxvsync
   repeat
 end
