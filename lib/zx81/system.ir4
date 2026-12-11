@@ -3,3 +3,8 @@
 fn __heap_end ( -> :a )
   0x4004 i>a @ i>a
 end
+
+data __zx81_bin_ext ".p" end
+fn sysbinext ( buf :a max :i -> :i )
+  __zx81_bin_ext 2 buf max __sys_copy_ext
+end

@@ -46,4 +46,23 @@ fn sysenv0 ( name0 :a buf :a max :i -> :i )
   name0 str0>str buf max sysenv
 end
 
+data __sys_bin_ext_def ".bin" end
+
+\ Copy up to max bytes of (src, slen) into buf; return bytes copied
+fn __sys_copy_ext ( src :a slen :i buf :a max :i -> :i )
+  max 0 <= if 0 return then
+  slen max > if max -> slen then
+  0 -> var i :i
+  begin i slen < while
+    src i a+ u8@ buf i a+ i8!
+    1 +-> i
+  repeat
+  slen
+end
+
+\ Copy target executable filename extension into buf (up to max bytes); return length
+default fn sysbinext ( buf :a max :i -> :i )
+  __sys_bin_ext_def 4 buf max __sys_copy_ext
+end
+
 

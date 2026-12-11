@@ -43,3 +43,8 @@ end
 fn __heap_end ( -> :a )
   0xCC00 i>a
 end
+
+data __c64_bin_ext ".prg" end
+fn sysbinext ( buf :a max :i -> :i )
+  __c64_bin_ext 4 buf max __sys_copy_ext
+end

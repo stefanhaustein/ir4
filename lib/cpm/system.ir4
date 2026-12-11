@@ -80,3 +80,8 @@ fn __heap_end ( -> :a )
   then
   top
 end
+
+data __cpm_bin_ext ".com" end
+fn sysbinext ( buf :a max :i -> :i )
+  __cpm_bin_ext 4 buf max __sys_copy_ext
+end

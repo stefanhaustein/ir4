@@ -210,3 +210,8 @@ end
 fn __heap_end ( -> :a )
   0x9F00 i>a
 end
+
+data __x16_bin_ext ".prg" end
+fn sysbinext ( buf :a max :i -> :i )
+  __x16_bin_ext 4 buf max __sys_copy_ext
+end

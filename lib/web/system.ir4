@@ -15,3 +15,8 @@ fn syssleep ( ms :i ) ms web_syssleep end
 fn sysexit ( code :i ) __cleanup code web_sysexit end
 
 fn __heap_end ( -> :a ) 0xC0000 i>a end
+
+data __web_bin_ext ".bc" end
+fn sysbinext ( buf :a max :i -> :i )
+  __web_bin_ext 3 buf max __sys_copy_ext
+end

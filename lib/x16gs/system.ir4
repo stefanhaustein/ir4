@@ -314,3 +314,8 @@ end
 fn __heap_end ( -> :a )
   0 i>a 0xF0 i>i32 16 i32<< a32+
 end
+
+data __x16gs_bin_ext ".PRG" end
+fn sysbinext ( buf :a max :i -> :i )
+  __x16gs_bin_ext 4 buf max __sys_copy_ext
+end

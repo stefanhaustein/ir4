@@ -29,3 +29,8 @@ end
 fn __heap_end ( -> :a )
   0xB900 i>a
 end
+
+data __zxn_bin_ext ".nex" end
+fn sysbinext ( buf :a max :i -> :i )
+  __zxn_bin_ext 4 buf max __sys_copy_ext
+end
