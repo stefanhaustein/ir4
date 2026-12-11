@@ -27,15 +27,15 @@ end
 
 var __x16_charset :i
 
-\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*.
+\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*.
 fn key ( -> :i )
   rawkey -> var c :i
   c 20 = if 8 return then
-  c 145 = if 0x4800 return then  \ xkey_up
-  c 17 = if 0x5000 return then   \ xkey_down
-  c 157 = if 0x4B00 return then  \ xkey_left
-  c 29 = if 0x4D00 return then   \ xkey_right
-  c 19 = if 0x4700 return then   \ xkey_home
+  c 145 = if 0x4800 return then  \ key_up
+  c 17 = if 0x5000 return then   \ key_down
+  c 157 = if 0x4B00 return then  \ key_left
+  c 29 = if 0x4D00 return then   \ key_right
+  c 19 = if 0x4700 return then   \ key_home
   __x16_charset 1 = if c return then
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then

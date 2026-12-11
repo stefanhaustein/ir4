@@ -25,14 +25,14 @@ fn rawkey ( -> :i )
   c
 end
 
-\ Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or xkey_*.
+\ Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or key_*.
 fn key ( -> :i )
   rawkey -> var c :i
-  c 145 = if 0x4800 return then  \ xkey_up
-  c 17 = if 0x5000 return then   \ xkey_down
-  c 157 = if 0x4B00 return then  \ xkey_left
-  c 29 = if 0x4D00 return then   \ xkey_right
-  c 19 = if 0x4700 return then   \ xkey_home
+  c 145 = if 0x4800 return then  \ key_up
+  c 17 = if 0x5000 return then   \ key_down
+  c 157 = if 0x4B00 return then  \ key_left
+  c 29 = if 0x4D00 return then   \ key_right
+  c 19 = if 0x4700 return then   \ key_home
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
   c 20 = if 8 return then

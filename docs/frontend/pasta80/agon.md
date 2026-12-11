@@ -26,8 +26,8 @@ From the IR4th repository root:
 # 1. On-Agon IR4(th) compiler -> build/ir4c_agon.bin
 make agon
 
-# 2. Resident $B0000 MOSlet launcher -> pasta84/ide/mcp.bin
-./pasta84/pasta84.sh --release -t agon -b 0xB0000 pasta84/ide/mcp.pas
+# 2. Resident $B0000 MOSlet launcher -> pasta84/ide/dolce.bin
+./pasta84/pasta84.sh --release -t agon -b 0xB0000 pasta84/ide/dolce.pas
 
 # 3. Full-screen text editor -> pasta84/ide/pano.bin
 ./pasta84/pasta84.sh --release -t agon pasta84/ide/pano.pas
@@ -41,7 +41,7 @@ make agon
 Copy the binaries and runtime libraries onto your Agon SD card (or an emulator SD directory such as build/agon-sd):
 
 ```text
-/mos/mcp.bin          <- pasta84/ide/mcp.bin
+/mos/dolce.bin        <- pasta84/ide/dolce.bin
 /bin/pano.bin         <- pasta84/ide/pano.bin
 /bin/pasta80.bin      <- pasta84/pasta80.bin
 /bin/ir4c.bin         <- build/ir4c_agon.bin
@@ -56,17 +56,17 @@ For quick testing, copy pasta84/examples/ onto the SD card as well.
 From the MOS prompt:
 
 ```text
-mcp hello.pas
+dolce hello.pas
 ```
 
-`mcp` stays resident in `$B0000` MOSlet space and launches `pano` and compiled binaries at `$40000`. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+`dolce` stays resident in `$B0000` MOSlet space and launches `pano` and compiled binaries at `$40000`. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 
 Note that this is still pretty slow at the moment -- we might be able to squeeze a few seconds,
 but please don't expect too much.
 
 ## Test Results
 
-Via `mcp --selftest` (or `mcp --selftest <suite>`) in `fab-agon-emulator` at 18.432 MHz:
+Via `dolce --selftest` (or `dolce --selftest <suite>`) in `fab-agon-emulator` at 18.432 MHz:
 
 ```text
 ======================================

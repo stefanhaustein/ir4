@@ -20,9 +20,9 @@ make amiga
 HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.ir4
 
-# 3. On-Amiga IDE launcher & editor -> build/amiga/mcp + build/amiga/pano
-HOME=/tmp ./pasta84/pasta80 pasta84/ide/mcp.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/mcp pasta84/ide/mcp.ir4
+# 3. On-Amiga IDE launcher & editor -> build/amiga/dolce + build/amiga/pano
+HOME=/tmp ./pasta84/pasta80 pasta84/ide/dolce.pas
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/dolce pasta84/ide/dolce.ir4
 HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano_amiga.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano_amiga.ir4
 ```
@@ -35,11 +35,11 @@ make test-amiga-selfhost
 
 ## Running the IDE
 
-With `C:ir4c`, `C:pasta80`, `C:mcp`, and `C:pano` installed along with `DH0:lib/` and `DH0:rtl/`:
+With `C:ir4c`, `C:pasta80`, `C:dolce`, and `C:pano` installed along with `DH0:lib/` and `DH0:pasta84/rtl/`:
 
 ```text
 Stack 65536
-C:mcp DH0:fibo.pas
+C:dolce DH0:fibo.pas
 ```
 
 See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
@@ -47,12 +47,12 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 ## AmigaOS Runtime & Path Notes
 
 - **CLI stack size:** AmigaOS defaults to a 4 KB shell stack, which is too small for `ir4c` and `pasta80`. Set `Stack 32768` (or `Stack 65536`) before invoking them (for example in `S:Startup-Sequence`).
-- **Volume and device paths:** Use Amiga `:` prefixes such as `DH0:` or `RAM:` (e.g. `C:pasta80 DH0:fibo.pas` and `C:ir4c -t amiga -I DH0:lib -I DH0:rtl -o DH0:fibo DH0:fibo.ir4`).
+- **Volume and device paths:** Use Amiga `:` prefixes such as `DH0:` or `RAM:` (e.g. `C:pasta80 DH0:fibo.pas` and `C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:fibo.ir4`).
 - **Parent directory and `T:`:** On AmigaOS, a leading `/` refers to the parent directory rather than the filesystem root, and AROS in `fs-uae` does not assign `T:` by default (use `RAM:` for temporary files).
 
 ## Test Results
 
-Via `C:mcp --selftest` in `fs-uae --amiga_model=A1200 --warp_mode=1` (2 MB Chip RAM, no Fast RAM; `DateStamp` timer):
+Via `C:dolce --selftest` in `fs-uae --amiga_model=A1200 --warp_mode=1` (2 MB Chip RAM, no Fast RAM; `DateStamp` timer):
 
 ```text
 ======================================

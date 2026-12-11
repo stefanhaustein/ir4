@@ -41,7 +41,7 @@ make agon   # builds build/ir4c_agon.bin via agondev (-DIR4_MINIMAL -DIR4_ENABLE
 
 ### Self-Hosted PASTA/80 Test Results
 
-With `mcp.bin` in `/mos/`, `pasta80.bin` and `ir4c.bin` in `/bin/`, and `pasta84/rtl`, `lib`, and `pasta84/tests` on the SD card, `mcp --selftest` compiles and runs the PASTA/80 suites natively on Agon (`core` and `files` currently hit `ir4c: out of memory` in Agon's ~334 KB compiler heap; `more` matches the 24-bit integer results):
+With `dolce.bin` in `/mos/`, `pasta80.bin` and `ir4c.bin` in `/bin/`, and `pasta84/rtl`, `lib`, and `pasta84/tests` on the SD card, `dolce --selftest` compiles and runs the PASTA/80 suites natively on Agon (`core` and `files` currently hit `ir4c: out of memory` in Agon's ~334 KB compiler heap; `more` matches the 24-bit integer results):
 
 ```text
 ======================================

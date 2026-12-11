@@ -105,7 +105,7 @@ fn rawkey ( -> :i )
   k
 end
 
-\ Blocking read of next key mapped to normalized ASCII or xkey_*.
+\ Blocking read of next key mapped to normalized ASCII or key_*.
 fn key ( -> :i )
   begin
     1
@@ -114,17 +114,17 @@ fn key ( -> :i )
     __agon_keymods -> var mods :i
     k 8 >> -> var vk :i
     k 255 and -> var ch :i
-    vk 0x96 = vk 0x97 = or if 0x4800 return then \ xkey_up
-    vk 0x98 = vk 0x99 = or if 0x5000 return then \ xkey_down
-    vk 0x9A = vk 0x9B = or if 0x4B00 return then \ xkey_left
-    vk 0x9C = vk 0x9D = or if 0x4D00 return then \ xkey_right
-    vk 0x85 = vk 0x86 = or if 0x4700 return then \ xkey_home
-    vk 0x87 = vk 0x88 = or if 0x4F00 return then \ xkey_end
-    vk 0x92 = vk 0x93 = or if 0x4900 return then \ xkey_pgup
-    vk 0x94 = vk 0x95 = or if 0x5100 return then \ xkey_pgdn
-    vk 0x82 = vk 0x83 = or if 0x5300 return then \ xkey_del
-    vk 0xA1 = if 0x3D00 return then              \ xkey_f3
-    vk 0xA8 = if 0x4400 return then              \ xkey_f10
+    vk 0x96 = vk 0x97 = or if 0x4800 return then \ key_up
+    vk 0x98 = vk 0x99 = or if 0x5000 return then \ key_down
+    vk 0x9A = vk 0x9B = or if 0x4B00 return then \ key_left
+    vk 0x9C = vk 0x9D = or if 0x4D00 return then \ key_right
+    vk 0x85 = vk 0x86 = or if 0x4700 return then \ key_home
+    vk 0x87 = vk 0x88 = or if 0x4F00 return then \ key_end
+    vk 0x92 = vk 0x93 = or if 0x4900 return then \ key_pgup
+    vk 0x94 = vk 0x95 = or if 0x5100 return then \ key_pgdn
+    vk 0x82 = vk 0x83 = or if 0x5300 return then \ key_del
+    vk 0xA1 = if 0x3D00 return then              \ key_f3
+    vk 0xA8 = if 0x4400 return then              \ key_f10
     mods 1 and 0 <> if
       vk 0x16 >= vk 0x2F <= and if vk 0x16 - 1 + return then
       vk 0x30 >= vk 0x49 <= and if vk 0x30 - 1 + return then

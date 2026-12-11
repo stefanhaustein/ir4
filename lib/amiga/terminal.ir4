@@ -76,12 +76,27 @@ fn __ami_csi_param ( idx :i -> :i )
   __ami_csi_p idx 4 * a+ @
 end
 
-\ Silently query console window (cols, rows, ok) via ACTION_DISK_INFO (25) -> Window struct
-fn __ami_win_size ( -> :i :i :i )
+\ Return Intuition Window pointer for CON: via ACTION_DISK_INFO (25), or 0 if unavailable.
+fn __ami_con_window ( -> :a )
   var dos :a
   var fh :a
   var port :i
   var id :a
+  __ami_ensure_dos -> dos
+  dos 0 i>a a= if 0 i>a return then
+  dos __ami_output -> fh
+  fh 0 i>a a= if 0 i>a return then
+  dos fh a>i __ami_isinteractive 0 = if 0 i>a return then
+  fh a>i 2 << i>a 8 a+ @ -> port
+  port 0 = if 0 i>a return then
+  __ami_id_raw a>i 3 + -4 and i>a -> id
+  0 id 28 a+ !
+  dos port 25 id a>i 2 u>> __ami_dopkt 0 = if 0 i>a return then
+  id 28 a+ @ i>a
+end
+
+\ Silently query console window (cols, rows, ok) via ACTION_DISK_INFO (25) -> Window struct
+fn __ami_win_size ( -> :i :i :i )
   var win :a
   var rp :a
   var font :a
@@ -89,17 +104,7 @@ fn __ami_win_size ( -> :i :i :i )
   var fh_px :i
   var cols :i
   var rows :i
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if 0 0 0 return then
-  dos __ami_output -> fh
-  fh 0 i>a a= if 0 0 0 return then
-  dos fh a>i __ami_isinteractive 0 = if 0 0 0 return then
-  fh a>i 2 << i>a 8 a+ @ -> port
-  port 0 = if 0 0 0 return then
-  __ami_id_raw a>i 3 + -4 and i>a -> id
-  0 id 28 a+ !
-  dos port 25 id a>i 2 u>> __ami_dopkt 0 = if 0 0 0 return then
-  id 28 a+ @ i>a -> win
+  __ami_con_window -> win
   win 0 i>a a= if 0 0 0 return then
   win 50 a+ @ i>a -> rp
   rp 0 i>a a= if 0 0 0 return then

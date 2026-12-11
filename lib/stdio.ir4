@@ -152,18 +152,19 @@ default fn rawkey ( -> :i )
   0
 end
 
-\ Extended navigation key codes returned by key (high byte = PC BIOS scan code, low byte = 0)
-const xkey_home  0x4700 :i
-const xkey_up    0x4800 :i
-const xkey_pgup  0x4900 :i
-const xkey_left  0x4B00 :i
-const xkey_right 0x4D00 :i
-const xkey_end   0x4F00 :i
-const xkey_down  0x5000 :i
-const xkey_pgdn  0x5100 :i
-const xkey_del   0x5300 :i
-const xkey_f3    0x3D00 :i
-const xkey_f10   0x4400 :i
+\ Extended navigation/event key codes returned by key (high byte = scan/event code, low byte = 0)
+const key_home  0x4700 :i
+const key_up    0x4800 :i
+const key_pgup  0x4900 :i
+const key_left  0x4B00 :i
+const key_right 0x4D00 :i
+const key_end   0x4F00 :i
+const key_down  0x5000 :i
+const key_pgdn  0x5100 :i
+const key_del   0x5300 :i
+const key_f3    0x3D00 :i
+const key_f10   0x4400 :i
+const key_mouse 0x6000 :i
 
 \ Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
 default fn key ( -> :i )

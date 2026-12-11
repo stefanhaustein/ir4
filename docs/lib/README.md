@@ -18,6 +18,7 @@
 - [joystick](joystick.md) — Joystick and gamepad input
 - [math](math.md) — Floating-point math helpers
 - [memory](memory.md) — Byte-slice memory operations
+- [mouse](mouse.md) — Mouse input (pixel coordinates, text cell coordinates, buttons, and key_mouse events)
 - [sound](sound.md) — Sound effects
 - [sprite](sprite.md) — Hardware sprites
 - [stdio](stdio.md) — Console I/O, formatting, and screen control

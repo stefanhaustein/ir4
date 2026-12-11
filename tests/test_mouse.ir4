@@ -1,0 +1,25 @@
+\ Test lib/mouse.ir4 (queryable capabilities & non-blocking mouse state)
+
+require "stdio.ir4"
+require "mouse.ir4"
+
+fn main ( -> :i )
+  mousecount -> var mc :i
+  mc 0 < if 1 return then
+
+  \ key_mouse constant must be > 255 for CRT #0 + scan split
+  key_mouse 0x6000 <> if 2 return then
+
+  \ Enable/disable reporting cleanly without blocking
+  1 mouseenable
+  0 mouseenable
+
+  \ Query coordinates and button state
+  mousex drop
+  mousey drop
+  mousecol drop
+  mouserow drop
+  mousebtn 0 < if 3 return then
+
+  0
+end

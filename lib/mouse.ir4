@@ -1,0 +1,22 @@
+\ lib/mouse.ir4 - Mouse input (pixel coordinates, text cell coordinates, buttons, and key_mouse events)
+
+\ Query number of mouse devices (0 = mouse unsupported, 1 = supported)
+default fn mousecount ( -> :i ) 0 end
+
+\ Enable (1) or disable (0) `key_mouse` events in `key` (disabled by default)
+default fn mouseenable ( on :i ) on drop end
+
+\ Current or last-event pixel X coordinate (`-1` if pixel coordinates are unavailable)
+default fn mousex ( -> :i ) -1 end
+
+\ Current or last-event pixel Y coordinate (`-1` if pixel coordinates are unavailable)
+default fn mousey ( -> :i ) -1 end
+
+\ Current or last-event 0-based text cell column (`-1` if unavailable)
+default fn mousecol ( -> :i ) -1 end
+
+\ Current or last-event 0-based text cell row (`-1` if unavailable)
+default fn mouserow ( -> :i ) -1 end
+
+\ Current or last-event button bitmask (`1` = left, `2` = right, `4` = middle)
+default fn mousebtn ( -> :i ) 0 end

@@ -286,7 +286,7 @@ fn __zxn_scan_raw ( -> :i )
   0
 end
 
-\ Translate a raw scan code from rawkey to ASCII, Ctrl (1..26), Esc (27), or xkey_*.
+\ Translate a raw scan code from rawkey to ASCII, Ctrl (1..26), Esc (27), or key_*.
 fn __zxn_translate_key ( raw :i -> :i )
   raw 0 = if 0 return then
   raw 0x0100 and -> var caps :i
@@ -300,10 +300,10 @@ fn __zxn_translate_key ( raw :i -> :i )
     0 return
   then
   raw 0x1000 and 0 <> if
-    raw 8 and 0 <> if 0x4800 return then      \ xkey_up
-    raw 4 and 0 <> if 0x5000 return then      \ xkey_down
-    raw 2 and 0 <> if 0x4B00 return then      \ xkey_left
-    raw 1 and 0 <> if 0x4D00 return then      \ xkey_right
+    raw 8 and 0 <> if 0x4800 return then      \ key_up
+    raw 4 and 0 <> if 0x5000 return then      \ key_down
+    raw 2 and 0 <> if 0x4B00 return then      \ key_left
+    raw 1 and 0 <> if 0x4D00 return then      \ key_right
     raw 128 and 0 <> if 59 return then        \ ;
     raw 64 and 0 <> if 34 return then         \ "
     raw 32 and 0 <> if 44 return then         \ ,

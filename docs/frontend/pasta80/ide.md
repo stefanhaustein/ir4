@@ -1,12 +1,12 @@
 # Self-Hosted PASTA/80 IDE
 
-The on-device PASTA/80 IDE combines the `mcp` resident build/run orchestrator with the `pano` full-screen editor (`pasta84/ide/`) to provide a self-hosted Pascal and IR4th edit-compile-run loop directly on target hardware.
+The on-device PASTA/80 IDE combines the `dolce` resident build/run orchestrator with the `pano` full-screen editor (`pasta84/ide/`) to provide a self-hosted Pascal and IR4th edit-compile-run loop directly on target hardware.
 
 For target-specific toolchain builds, disk/SD staging, and memory maps, see [Agon](agon.md), [X16GS](x16gs.md), and [Amiga](amiga.md).
 
 ## Editor & Build Loop
 
-Launch `mcp <source.pas>` (or `<source.ir4>`) to open the file in `pano`. Inside `pano`:
+Launch `dolce <source.pas>` (or `<source.ir4>`) to open the file in `pano`. Inside `pano`:
 
 - **^B** — Save and compile (Pascal or IR4th, selected by file extension)
 - **^R** — Save, compile, and run the resulting binary
@@ -14,14 +14,14 @@ Launch `mcp <source.pas>` (or `<source.ir4>`) to open the file in `pano`. Inside
 - **^K / ^U** — Cut / uncut line
 - **^X** — Exit `pano` back to the OS/monitor
 
-`mcp` passes `--errfile PANO.ERR` to both `pasta80` and `ir4c`. If compilation fails, the compiler writes the error location and message to `PANO.ERR`, and `mcp` re-opens `pano` with the cursor positioned at the error and the message in the status bar. When a file is loaded, the status bar also shows free heap memory.
+`dolce` passes `--errfile PANO.ERR` to both `pasta80` and `ir4c`. If compilation fails, the compiler writes the error location and message to `PANO.ERR`, and `dolce` re-opens `pano` with the cursor positioned at the error and the message in the status bar. When a file is loaded, the status bar also shows free heap memory.
 
-Passing `--wait` (`mcp --wait <file>`) pauses after each build (successful or not) until a key is pressed so compiler output can be read before returning to `pano`.
+Passing `--wait` (`dolce --wait <file>`) pauses after each build (successful or not) until a key is pressed so compiler output can be read before returning to `pano`.
 
 ## On-Device Self-Test
 
-`mcp --selftest` compiles and runs the PASTA/80 test suites directly on the target and reports per-suite assertion counts and `PASTA/80` / `ir4c` / `Run` timings:
+`dolce --selftest` compiles and runs the PASTA/80 test suites directly on the target and reports per-suite assertion counts and `PASTA/80` / `ir4c` / `Run` timings:
 
-- All suites: `mcp --selftest`
-- Single suite: `mcp --selftest <suite>` (`core`, `heap`, `files`, `more`, `params`, `sound`, or `overlays`)
-- Pause before/after: `mcp --selftest --wait`
+- All suites: `dolce --selftest`
+- Single suite: `dolce --selftest <suite>` (`core`, `heap`, `files`, `more`, `params`, `sound`, or `overlays`)
+- Pause before/after: `dolce --selftest --wait`

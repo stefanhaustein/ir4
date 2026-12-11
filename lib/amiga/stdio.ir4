@@ -22,6 +22,18 @@ var __ami_q_head :i
 var __ami_q_tail :i
 var __ami_out_buf :bytes 128
 var __ami_out_len :i
+var __ami_m_on :i
+var __ami_m_x :i
+var __ami_m_y :i
+var __ami_m_btn :i
+var __ami_csi_pbuf :bytes 24
+
+init
+  -1 -> __ami_m_x
+  -1 -> __ami_m_y
+  0 -> __ami_m_btn
+  0 -> __ami_m_on
+end
 
 fn __ami_ensure_dos ( -> :a )
   __ami_dos_base 0 i>a a= if
@@ -165,45 +177,76 @@ fn __ami_decode_csi ( blocking :i -> :i )
   var c :i
   var c2 :i
   var param :i
+  var pcnt :i
+  var have :i
   0 -> param
+  0 -> pcnt
+  0 -> have
   blocking __ami_csi_next -> c
   begin
     c 48 >= c 57 <= and c 59 = or c 63 = or
   while
     c 48 >= c 57 <= and if
       param 10 * c 48 - + -> param
+      1 -> have
     else c 59 = if
+      pcnt 6 < if
+        param __ami_csi_pbuf pcnt 4 * a+ !
+        1 +-> pcnt
+      then
       0 -> param
+      0 -> have
     then then
     blocking __ami_csi_next -> c
   repeat
-  c 65 = if 0x4800 return then   \ xkey_up
-  c 66 = if 0x5000 return then   \ xkey_down
-  c 67 = if 0x4D00 return then   \ xkey_right
-  c 68 = if 0x4B00 return then   \ xkey_left
-  c 72 = if 0x4700 return then   \ xkey_home
-  c 70 = if 0x4F00 return then   \ xkey_end
-  c 84 = if 0x4900 return then   \ xkey_pgup
-  c 83 = if 0x5100 return then   \ xkey_pgdn
+  have pcnt 6 < and if
+    param __ami_csi_pbuf pcnt 4 * a+ !
+    1 +-> pcnt
+  then
+  c 124 = pcnt 5 >= and if
+    __ami_csi_pbuf @ 2 = if
+      __ami_csi_pbuf 4 a+ @ -> var code :i
+      __ami_csi_pbuf 8 a+ @ -> var qual :i
+      __ami_csi_pbuf 12 a+ @ -> __ami_m_x
+      __ami_csi_pbuf 16 a+ @ -> __ami_m_y
+      0 -> var btn :i
+      qual 0x4000 and 0 <> if btn 1 or -> btn then
+      qual 0x2000 and 0 <> if btn 2 or -> btn then
+      qual 0x1000 and 0 <> if btn 4 or -> btn then
+      btn -> __ami_m_btn
+      __ami_m_on 0 <> if
+        code 104 = code 105 = or code 106 = or if 0x6000 return then
+      then
+      -1 return
+    then
+  then
+  c 65 = if 0x4800 return then   \ key_up
+  c 66 = if 0x5000 return then   \ key_down
+  c 67 = if 0x4D00 return then   \ key_right
+  c 68 = if 0x4B00 return then   \ key_left
+  c 72 = if 0x4700 return then   \ key_home
+  c 70 = if 0x4F00 return then   \ key_end
+  c 84 = if 0x4900 return then   \ key_pgup
+  c 83 = if 0x5100 return then   \ key_pgdn
   c 32 = if
     blocking __ami_csi_next -> c2
-    c2 64 = if 0x4700 return then \ xkey_home
-    c2 65 = if 0x4F00 return then \ xkey_end
+    c2 64 = if 0x4700 return then \ key_home
+    c2 65 = if 0x4F00 return then \ key_end
     0 return
   then
   c 126 = if
-    param 2 = param 13 = or if 0x3D00 return then \ xkey_f3
-    param 9 = param 21 = or if 0x4400 return then \ xkey_f10
-    param 3 = if 0x5300 return then \ xkey_del
-    param 5 = if 0x4900 return then \ xkey_pgup
-    param 6 = if 0x5100 return then \ xkey_pgdn
-    param 1 = param 7 = or if 0x4700 return then \ xkey_home
-    param 4 = param 8 = or if 0x4F00 return then \ xkey_end
+    param 2 = param 13 = or if 0x3D00 return then \ key_f3
+    param 9 = param 21 = or if 0x4400 return then \ key_f10
+    param 3 = if 0x5300 return then \ key_del
+    param 5 = if 0x4900 return then \ key_pgup
+    param 6 = if 0x5100 return then \ key_pgdn
+    param 1 = param 7 = or if 0x4700 return then \ key_home
+    param 4 = param 8 = or if 0x4F00 return then \ key_end
   then
   0
 end
 
-fn __ami_xkey_from ( c :i blocking :i -> :i )
+fn __ami_key_from ( c :i blocking :i -> :i )
   var c2 :i
   c 155 = if blocking __ami_decode_csi return then
   c 27 = if
@@ -213,10 +256,15 @@ fn __ami_xkey_from ( c :i blocking :i -> :i )
     c2 __ami_q_push
     27 return
   then
-  c 127 = if 0x5300 return then  \ xkey_del
+  c 127 = if 0x5300 return then  \ key_del
   c
 end
 
 fn key ( -> :i )
-  rawkey 1 __ami_xkey_from
+  begin
+    rawkey 1 __ami_key_from -> var k :i
+    k -1 <> if k return then
+    1
+  while repeat
+  0
 end

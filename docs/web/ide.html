@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="../style.css">
 </head>
 <body>
-  <h2>PASTA/80 Web IDE (mcp / pano)</h2>
+  <h2>PASTA/80 Web IDE (dolce / pano)</h2>
   <p>Shortcuts: <code>Ctrl+B</code> Build, <code>Ctrl+R</code> Run, <code>Esc</code> Menu, <code>Ctrl+X</code> Exit.
   Click the screen to focus keyboard input.</p>
 
@@ -52,10 +52,10 @@
       height: 240,
       scale: 2,
       vfs: vfs,
-      args: ["/bin/mcp.bc", "/fibo.pas"]
+      args: ["/bin/dolce.bc", "/fibo.pas"]
     });
-    var mcpBytes = vfs.entries[vfs.normPath("/bin/mcp.bc")].data;
-    var vm = IR4VM.createIr4VM(mcpBytes, host, 1048576);
+    var dolceBytes = vfs.entries[vfs.normPath("/bin/dolce.bc")].data;
+    var vm = IR4VM.createIr4VM(dolceBytes, host, 1048576);
     function pump() {
       var st = vm.step(50000);
       if (st === "running") {

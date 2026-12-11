@@ -1,0 +1,22 @@
+\ lib/arm64/mouse.ir4 - macOS/Unix terminal XTerm SGR (?1006h) mouse support
+
+require "stdio.ir4"
+
+data __arm64_mouse_on_seq  27 :i8 "[?1000h" 27 :i8 "[?1006h" 0 :i8 end
+data __arm64_mouse_off_seq 27 :i8 "[?1006l" 27 :i8 "[?1000l" 0 :i8 end
+
+fn mousecount ( -> :i ) 1 end
+
+fn mouseenable ( on :i )
+  on 0 <> if
+    1 -> __arm64_mouse_on
+    __arm64_mouse_on_seq type0
+  else
+    0 -> __arm64_mouse_on
+    __arm64_mouse_off_seq type0
+  then
+end
+
+fn mousecol ( -> :i ) __arm64_mcol end
+fn mouserow ( -> :i ) __arm64_mrow end
+fn mousebtn ( -> :i ) __arm64_mbtn end

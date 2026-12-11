@@ -1,0 +1,75 @@
+\ lib/amiga/mouse.ir4 - AmigaOS mouse support (CON: raw mouse events + Window/CIA hardware state)
+
+require "terminal.ir4"
+
+fn mousecount ( -> :i ) 1 end
+
+fn mouseenable ( on :i )
+  on 0 <> if
+    1 -> __ami_m_on
+    27 emit 91 emit 50 emit 123 emit   \ CSI 2 { (enable IECLASS_RAWMOUSE)
+  else
+    0 -> __ami_m_on
+    27 emit 91 emit 50 emit 125 emit   \ CSI 2 } (disable IECLASS_RAWMOUSE)
+  then
+  __ami_flush_out
+end
+
+fn mousex ( -> :i )
+  var win :a
+  __ami_con_window -> win
+  win 0 i>a a<> if
+    win 14 a+ i16@ win 54 a+ u8@ - return
+  then
+  __ami_m_x
+end
+
+fn mousey ( -> :i )
+  var win :a
+  __ami_con_window -> win
+  win 0 i>a a<> if
+    win 12 a+ i16@ win 55 a+ u8@ - return
+  then
+  __ami_m_y
+end
+
+fn mousecol ( -> :i )
+  var win :a
+  var rp :a
+  var font :a
+  var fw :i
+  __ami_con_window -> win
+  win 0 i>a a= if -1 return then
+  win 50 a+ @ i>a -> rp
+  rp 0 i>a a= if -1 return then
+  rp 52 a+ @ i>a -> font
+  font 0 i>a a= if -1 return then
+  font 24 a+ u16@ -> fw
+  fw 0 <= if -1 return then
+  win 14 a+ i16@ win 54 a+ u8@ - fw /
+end
+
+fn mouserow ( -> :i )
+  var win :a
+  var rp :a
+  var font :a
+  var fh_px :i
+  __ami_con_window -> win
+  win 0 i>a a= if -1 return then
+  win 50 a+ @ i>a -> rp
+  rp 0 i>a a= if -1 return then
+  rp 52 a+ @ i>a -> font
+  font 0 i>a a= if -1 return then
+  font 20 a+ u16@ -> fh_px
+  fh_px 0 <= if -1 return then
+  win 12 a+ i16@ win 55 a+ u8@ - fh_px /
+end
+
+fn mousebtn ( -> :i )
+  0 -> var btn :i
+  0xBFE001 i>a u8@ 64 and 0 = if btn 1 or -> btn then
+  0xDFF016 i>a u16@ -> var pot :i
+  pot 0x0400 and 0 = if btn 2 or -> btn then
+  pot 0x0100 and 0 = if btn 4 or -> btn then
+  btn __ami_m_btn or
+end

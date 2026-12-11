@@ -17,6 +17,17 @@ var __arm64_rbuf :bytes 4
 var __arm64_wbuf :bytes 4
 var __arm64_q_has :i
 var __arm64_q_ch :i
+var __arm64_mcol :i
+var __arm64_mrow :i
+var __arm64_mbtn :i
+var __arm64_mouse_on :i
+
+init
+  -1 -> __arm64_mcol
+  -1 -> __arm64_mrow
+  0 -> __arm64_mbtn
+  0 -> __arm64_mouse_on
+end
 
 fn __arm64_tty_init ( )
   __arm64_tty_state 0 <> if return then
@@ -86,9 +97,48 @@ fn rawkey ( -> :i )
   b 0 < if 0 else b then
 end
 
+fn __arm64_decode_sgr_mouse ( -> :i )
+  0 -> var b :i
+  0 -> var col :i
+  0 -> var row :i
+  0 -> var idx :i
+  __arm64_read_byte -> var c :i
+  begin
+    c 48 >= c 57 <= and c 59 = or
+  while
+    c 59 = if
+      1 +-> idx
+    else
+      c 48 - -> var d :i
+      idx 0 = if b 10 * d + -> b
+      else idx 1 = if col 10 * d + -> col
+      else row 10 * d + -> row
+      then then
+    then
+    __arm64_read_byte -> c
+  repeat
+  col 1 - -> __arm64_mcol
+  row 1 - -> __arm64_mrow
+  c 109 = if
+    0 -> __arm64_mbtn
+    -1 return
+  then
+  c 77 <> if -1 return then
+  b 64 and 0 <> if -1 return then
+  b 3 and -> var bc :i
+  bc 0 = if 1 -> __arm64_mbtn
+  else bc 1 = if 4 -> __arm64_mbtn
+  else bc 2 = if 2 -> __arm64_mbtn
+  else 0 -> __arm64_mbtn
+  then then then
+  __arm64_mouse_on 0 <> __arm64_mbtn 0 <> and if 0x6000 return then
+  -1
+end
+
 fn __arm64_decode_csi ( -> :i )
   0 -> var param :i
   __arm64_read_byte -> var c :i
+  c 60 = if __arm64_decode_sgr_mouse return then
   begin
     c 48 >= c 57 <= and
     c 59 = or
@@ -100,47 +150,55 @@ fn __arm64_decode_csi ( -> :i )
     then
     __arm64_read_byte -> c
   repeat
-  c 65 = if 0x4800 return then \ xkey_up
-  c 66 = if 0x5000 return then \ xkey_down
-  c 67 = if 0x4D00 return then \ xkey_right
-  c 68 = if 0x4B00 return then \ xkey_left
-  c 72 = if 0x4700 return then \ xkey_home
-  c 70 = if 0x4F00 return then \ xkey_end
+  c 65 = if 0x4800 return then \ key_up
+  c 66 = if 0x5000 return then \ key_down
+  c 67 = if 0x4D00 return then \ key_right
+  c 68 = if 0x4B00 return then \ key_left
+  c 72 = if 0x4700 return then \ key_home
+  c 70 = if 0x4F00 return then \ key_end
   c 126 = if
-    param 3 = if 0x5300 return then \ xkey_del
-    param 5 = if 0x4900 return then \ xkey_pgup
-    param 6 = if 0x5100 return then \ xkey_pgdn
-    param 1 = param 7 = or if 0x4700 return then \ xkey_home
-    param 4 = param 8 = or if 0x4F00 return then \ xkey_end
-    param 13 = if 0x3D00 return then \ xkey_f3
-    param 21 = if 0x4400 return then \ xkey_f10
+    param 3 = if 0x5300 return then \ key_del
+    param 5 = if 0x4900 return then \ key_pgup
+    param 6 = if 0x5100 return then \ key_pgdn
+    param 1 = param 7 = or if 0x4700 return then \ key_home
+    param 4 = param 8 = or if 0x4F00 return then \ key_end
+    param 13 = if 0x3D00 return then \ key_f3
+    param 21 = if 0x4400 return then \ key_f10
   then
   0
 end
 
 fn key ( -> :i )
-  rawkey -> var c :i
-  c 27 = if
-    20 __arm64_poll_in 0 = if 27 return then
-    __arm64_read_byte -> var c2 :i
-    c2 0 < if 27 return then
-    c2 91 = if __arm64_decode_csi return then
-    c2 79 = if
-      __arm64_read_byte -> var c3 :i
-      c3 72 = if 0x4700 return then \ xkey_home
-      c3 70 = if 0x4F00 return then \ xkey_end
-      c3 65 = if 0x4800 return then \ xkey_up
-      c3 66 = if 0x5000 return then \ xkey_down
-      c3 67 = if 0x4D00 return then \ xkey_right
-      c3 68 = if 0x4B00 return then \ xkey_left
-      c3 82 = if 0x3D00 return then \ xkey_f3
-      0 return
+  begin
+    rawkey -> var c :i
+    c 27 = if
+      20 __arm64_poll_in 0 = if 27 return then
+      __arm64_read_byte -> var c2 :i
+      c2 0 < if 27 return then
+      c2 91 = if
+        __arm64_decode_csi -> var ck :i
+        ck -1 <> if ck return then
+      else c2 79 = if
+        __arm64_read_byte -> var c3 :i
+        c3 72 = if 0x4700 return then \ key_home
+        c3 70 = if 0x4F00 return then \ key_end
+        c3 65 = if 0x4800 return then \ key_up
+        c3 66 = if 0x5000 return then \ key_down
+        c3 67 = if 0x4D00 return then \ key_right
+        c3 68 = if 0x4B00 return then \ key_left
+        c3 82 = if 0x3D00 return then \ key_f3
+        0 return
+      else
+        c2 -> __arm64_q_ch
+        1 -> __arm64_q_has
+        27 return
+      then then
+    else
+      c 127 = if 8 return then  \ Backspace -> #8
+      c 10 = if 13 return then  \ LF -> CR (#13)
+      c return
     then
-    c2 -> __arm64_q_ch
-    1 -> __arm64_q_has
-    27 return
-  then
-  c 127 = if 8 return then  \ Backspace -> #8
-  c 10 = if 13 return then  \ LF -> CR (#13)
-  c
+    1
+  while repeat
+  0
 end

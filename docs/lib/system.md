@@ -14,6 +14,10 @@ System, CLI arguments, environment, CWD, and clock API
 
   Copy argument idx (0 .. sysargc-1) into buf (at most max bytes); return length or < 0 if unavailable
 
+- **sysbinext** ( buf :a max :i -> :i )
+
+  Copy target executable filename extension into buf (up to max bytes); return length
+
 - **syscwd** ( buf :a max :i -> :i )
 
   Copy current working directory path into buf (at most max bytes); return length or < 0

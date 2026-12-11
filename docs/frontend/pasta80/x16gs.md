@@ -22,9 +22,9 @@ From the IR4th repository root:
 # 1. On-X16GS IR4(th) compiler -> build/x16gs/ir4c.prg + IR4C.BIN
 make x16gs
 
-# 2. Resident Bank $F0 launcher & selftest runner -> build/x16gs-fs/MCP.PRG + MCP.BIN
+# 2. Resident Bank $F0 launcher & selftest runner -> build/x16gs-fs/DOLCE.PRG + DOLCE.BIN
 mkdir -p build/x16gs-fs
-./pasta84/pasta84.sh --release -t x16gs -b 0xF01000 -o build/x16gs-fs/MCP.PRG pasta84/ide/mcp.pas
+./pasta84/pasta84.sh --release -t x16gs -b 0xF01000 -o build/x16gs-fs/DOLCE.PRG pasta84/ide/dolce.pas
 
 # 3. On-X16GS Pascal compiler -> build/x16gs-fs/PASTA80.PRG + PASTA80.BIN
 ./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PASTA80.PRG pasta84/pasta80.pas
@@ -38,7 +38,7 @@ mkdir -p build/x16gs-fs
 Copy the compiler binaries, runtime libraries, and test suites into your X16GS filesystem directory (for example `build/x16gs-fs`):
 
 ```text
-MCP.PRG, MCP.BIN          <- resident launcher at $F0:1000
+DOLCE.PRG, DOLCE.BIN      <- resident launcher at $F0:1000
 PANO.PRG, PANO.BIN        <- IDE editor at $01:1000
 PASTA80.PRG, PASTA80.BIN  <- on-device Pascal compiler at $01:1000
 IR4C.PRG, IR4C.BIN        <- build/x16gs/ir4c.prg + IR4C.BIN
@@ -50,19 +50,19 @@ pasta84/tests/            <- pasta84/tests/
 
 ## Running the IDE
 
-`MCP fibo.pas` (with arguments passed via the `"IR4A"` mailbox described below) loads the `pano` editor. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+`DOLCE fibo.pas` (with arguments passed via the `"IR4A"` mailbox described below) loads the `pano` editor. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 
 ## Running the Self-Test
 
-MCP stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child `.PRG` binaries in Banks `$01+` (`$01:1000+`). Command-line arguments (`MCP --selftest` or `MCP --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
+DOLCE stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child `.PRG` binaries in Banks `$01+` (`$01:1000+`). Command-line arguments (`DOLCE --selftest` or `DOLCE --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
 
-To run `MCP --selftest` in `x16emu` from the command line, write `"IR4A"` + `argc` + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
+To run `DOLCE --selftest` in `x16emu` from the command line, write `"IR4A"` + `argc` + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
 
 ```sh
 python3 -c '
-data = b"IR4A\x02MCP\x00--selftest\x00"
+data = b"IR4A\x02DOLCE\x00--selftest\x00"
 lines = [":".join(f"POKE{0x0500+i+j},{b}" for j, b in enumerate(data[i:i+5])) for i in range(0, len(data), 5)]
-lines += ["LOAD\"MCP.PRG\"", "RUN", "POWEROFF"]
+lines += ["LOAD\"DOLCE.PRG\"", "RUN", "POWEROFF"]
 open("build/x16gs-fs/run_selftest.bas", "w").write("\n".join(lines) + "\n")
 '
 SDL_VIDEODRIVER=dummy ./x16-emulator/build/x16emu -gs -mhz 12 \
@@ -73,7 +73,7 @@ SDL_VIDEODRIVER=dummy ./x16-emulator/build/x16emu -gs -mhz 12 \
 
 ## Test Results
 
-Via `MCP --selftest` in `x16emu -gs -mhz 12 -warp` (12 MHz cycle-counter timing):
+Via `DOLCE --selftest` in `x16emu -gs -mhz 12 -warp` (12 MHz cycle-counter timing):
 
 ```text
 ======================================

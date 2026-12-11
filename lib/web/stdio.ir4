@@ -21,16 +21,16 @@ end
 
 fn key ( -> :i )
   web_key -> var k :i
-  k 128 = if 0x4800 return then  \ xkey_up
-  k 129 = if 0x5000 return then  \ xkey_down
-  k 130 = if 0x4B00 return then  \ xkey_left
-  k 131 = if 0x4D00 return then  \ xkey_right
-  k 132 = if 0x4700 return then  \ xkey_home
-  k 133 = if 0x4F00 return then  \ xkey_end
-  k 134 = if 0x4900 return then  \ xkey_pgup
-  k 135 = if 0x5100 return then  \ xkey_pgdn
-  k 136 = if 0x5300 return then  \ xkey_del
-  k 137 = if 0x3D00 return then  \ xkey_f3
-  k 138 = if 0x4400 return then  \ xkey_f10
+  k 128 = if 0x4800 return then  \ key_up
+  k 129 = if 0x5000 return then  \ key_down
+  k 130 = if 0x4B00 return then  \ key_left
+  k 131 = if 0x4D00 return then  \ key_right
+  k 132 = if 0x4700 return then  \ key_home
+  k 133 = if 0x4F00 return then  \ key_end
+  k 134 = if 0x4900 return then  \ key_pgup
+  k 135 = if 0x5100 return then  \ key_pgdn
+  k 136 = if 0x5300 return then  \ key_del
+  k 137 = if 0x3D00 return then  \ key_f3
+  k 138 = if 0x4400 return then  \ key_f10
   k
 end

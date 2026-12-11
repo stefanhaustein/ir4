@@ -32,11 +32,37 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
 - **key** ( -> :i )
 
   Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
-  - *agon:* Blocking read of next key mapped to normalized ASCII or xkey_*.
-  - *c64:* Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or xkey_*.
-  - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*.
-  - *x16gs:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or xkey_*, blinking the text cursor while waiting when enabled by termcursor.
+  - *agon:* Blocking read of next key mapped to normalized ASCII or key_*.
+  - *c64:* Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or key_*.
+  - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*.
+  - *x16gs:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*, blinking the text cursor while waiting when enabled by termcursor.
   - *zx81:* Blocking read decoded via ROM `$07BD` to normalized ASCII.
+
+- **key_del** ( -> :i )
+
+- **key_down** ( -> :i )
+
+- **key_end** ( -> :i )
+
+- **key_f10** ( -> :i )
+
+- **key_f3** ( -> :i )
+
+- **key_home** ( -> :i )
+
+  Extended navigation/event key codes returned by key (high byte = scan/event code, low byte = 0)
+
+- **key_left** ( -> :i )
+
+- **key_mouse** ( -> :i )
+
+- **key_pgdn** ( -> :i )
+
+- **key_pgup** ( -> :i )
+
+- **key_right** ( -> :i )
+
+- **key_up** ( -> :i )
 
 - **keyavail** ( -> :i )
 
@@ -68,29 +94,6 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
   Print *n* as signed decimal, right-aligned with spaces to width *w*
 
 - **typeu** ( n :i ) — Print *n* as minimal unsigned decimal
-- **xkey_del** ( -> :i )
-
-- **xkey_down** ( -> :i )
-
-- **xkey_end** ( -> :i )
-
-- **xkey_f10** ( -> :i )
-
-- **xkey_f3** ( -> :i )
-
-- **xkey_home** ( -> :i )
-
-  Extended navigation key codes returned by key (high byte = PC BIOS scan code, low byte = 0)
-
-- **xkey_left** ( -> :i )
-
-- **xkey_pgdn** ( -> :i )
-
-- **xkey_pgup** ( -> :i )
-
-- **xkey_right** ( -> :i )
-
-- **xkey_up** ( -> :i )
 
 ## Platform Specifics
 

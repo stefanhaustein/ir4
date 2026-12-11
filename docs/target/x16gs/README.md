@@ -49,4 +49,4 @@ make x16gs        # builds build/x16gs/ir4c.prg + IR4C.BIN
 make test-x16gs   # runs all X16GS library tests and verifies self-hosted HELLO.PRG & SPHERES.PRG
 ```
 
-When launched interactively on X16GS without a pre-populated `$0500` argument mailbox, `ir4c.prg` prompts for the input `.ir4` file and output `.prg` path. For full on-device Pascal self-hosting (`MCP.PRG` + `PASTA80.PRG` + `IR4C.PRG`), see [../../frontend/pasta80/x16gs.md](../../frontend/pasta80/x16gs.md).
+When launched interactively on X16GS without a pre-populated `$0500` argument mailbox, `ir4c.prg` prompts for the input `.ir4` file and output `.prg` path. For full on-device Pascal self-hosting (`DOLCE.PRG` + `PASTA80.PRG` + `IR4C.PRG`), see [../../frontend/pasta80/x16gs.md](../../frontend/pasta80/x16gs.md).

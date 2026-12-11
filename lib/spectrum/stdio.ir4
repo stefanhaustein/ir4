@@ -262,7 +262,7 @@ fn __spec_scan_raw ( -> :i )
   0
 end
 
-\ Maps Caps+Symbol (Extend) -> Ctrl (1..26), Caps+Space (Break) -> Esc (27), Caps+5..8 -> xkey_*.
+\ Maps Caps+Symbol (Extend) -> Ctrl (1..26), Caps+Space (Break) -> Esc (27), Caps+5..8 -> key_*.
 fn __spec_translate_key ( raw :i -> :i )
   raw 0 = if 0 return then
   raw 0x0100 and -> var caps :i

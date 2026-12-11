@@ -36,7 +36,7 @@ Each compilation unit (`Unit`) stores its state in flat, pointerless arrays so i
 
 ### Zero-Makefile `require` Integration
 
-To avoid requiring Makefiles on retro targets or changing `mcp` / `pasta84` invocations:
+To avoid requiring Makefiles on retro targets or changing `dolce` / `pasta84` invocations:
 
 - When `ir4c` encounters `require "lib.ir4"`, it checks for a matching `lib.i4o` (for the active target/platform and newer than `lib.ir4` and its dependencies on hosts with timestamps).
 - **Cache hit:** Loads only the interface section during compilation, then passes `lib.i4o` into the link step for `--gc-sections` and relocation.
