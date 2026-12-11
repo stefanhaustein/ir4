@@ -24,7 +24,7 @@ data s_tick   "Tick: " 0 :i8 end
 data s_hexp   " ($" 0 :i8 end
 data s_pad4   ")    " 0 :i8 end
 data s_key    "Key:    $" 0 :i8 end
-data s_xkey   "XKey:   $" 0 :i8 end
+data s_rawkey "RawKey: $" 0 :i8 end
 data s_cnt    " cnt=" 0 :i8 end
 data s_sp4    "    " 0 :i8 end
 data s_jkbd   "Joy Kbd: " 0 :i8 end
@@ -34,7 +34,7 @@ data s_jhdr   "         4321RLDU" 0 :i8 end
 data s_chdr   "   0123456789ABCDEF 0123456789ABCDEF" 0 :i8 end
 data s_chdr_n "0123456789ABCDEF0123456789ABCDEF" 0 :i8 end
 data s_raw    ":raw" 0 :i8 end
-data s_xplat  ":xpl" 0 :i8 end
+data s_std    ":std" 0 :i8 end
 data s_nat    ":nat" 0 :i8 end
 data s_txt    ":txt" 0 :i8 end
 data s_colk   ":" 0 :i8 end
@@ -43,7 +43,7 @@ fn print_key ( ch :i )
   3 termfg ch emit 7 termfg
 end
 
-fn draw_charset ( r0 :i use_x :i fg :i cb :i sb :i bd :i )
+fn draw_charset ( r0 :i use_raw :i fg :i cb :i sb :i bd :i )
   termwidth 36 < -> var narrow :i
   7 termfg sb termbg
   0 2 termgoto
@@ -54,9 +54,9 @@ fn draw_charset ( r0 :i use_x :i fg :i cb :i sb :i bd :i )
   67 print_key 6 termfg
   getcharset charset_text = if s_txt else s_nat then type0
   7 termfg 32 rawemit
-  88 print_key
+  82 print_key
   6 termfg
-  use_x if s_xplat else s_raw then type0
+  use_raw if s_raw else s_std then type0
   7 termfg
   0 r0 termgoto
   narrow if s_chdr_n else s_chdr then type0
@@ -72,7 +72,7 @@ fn draw_charset ( r0 :i use_x :i fg :i cb :i sb :i bd :i )
       narrow 0 = col 16 = and if 32 rawemit then
       base col + -> var ch :i
       ch 127 <> if
-        use_x if ch emit else ch rawemit then
+        use_raw if ch rawemit else ch emit then
       then
       1 +-> col
     repeat
@@ -85,14 +85,14 @@ fn draw_charset ( r0 :i use_x :i fg :i cb :i sb :i bd :i )
   7 termfg sb termbg
 end
 
-fn draw_static ( use_x :i fg :i cb :i sb :i bd :i -> :i )
+fn draw_static ( use_raw :i fg :i cb :i sb :i bd :i -> :i )
   bd gfxborder
   7 termfg sb termbg
   termclear
   0 0 termgoto
   s_title type0 termwidth typei 120 emit termheight typei s_qopen type0 81 print_key s_quit type0
 
-  4 use_x fg cb sb bd draw_charset
+  4 use_raw fg cb sb bd draw_charset
 
   0 13 termgoto
   s_sfx type0 sfxcount typei
@@ -139,12 +139,12 @@ fn print_joy_bits ( mask :i )
 end
 
 fn main ( )
-  0 -> var use_x :i
+  0 -> var use_raw :i
   7 -> var fg :i
   0 -> var cb :i
   0 -> var sb :i
   0 -> var bd :i
-  use_x fg cb sb bd draw_static -> var r_joy :i
+  use_raw fg cb sb bd draw_static -> var r_joy :i
 
   0 -> var last_k :i
   0 -> var prev_k :i
@@ -157,44 +157,44 @@ fn main ( )
     16 13 termgoto
     7 termfg s_tick type0 6 termfg t typei 7 termfg
 
-    keyavail if use_x if key else rawkey then else 0 then -> var k :i
+    keyavail if use_raw if rawkey else key then else 0 then -> var k :i
     k 0 <> k prev_k <> and if
       k 255 and -> var kc :i
       kc 113 = kc 81 = or if
         0 r_joy jc 2 + + termgoto
         return
       then
-      kc 120 = kc 88 = or if
-        1 use_x xor -> use_x
-        4 use_x fg cb sb bd draw_charset
+      kc 114 = kc 82 = or if
+        1 use_raw xor -> use_raw
+        4 use_raw fg cb sb bd draw_charset
       then
       kc 99 = kc 67 = or if
         getcharset charset_text = if charset_native else charset_text then setcharset
-        use_x fg cb sb bd draw_static -> r_joy
+        use_raw fg cb sb bd draw_static -> r_joy
       then
       kc 102 = kc 70 = or if
         fg 1 + 15 and -> fg
-        4 use_x fg cb sb bd draw_charset
+        4 use_raw fg cb sb bd draw_charset
       then
       kc 98 = kc 66 = or if
         cb 1 + 15 and -> cb
-        4 use_x fg cb sb bd draw_charset
+        4 use_raw fg cb sb bd draw_charset
       then
       kc 115 = kc 83 = or if
         sb 1 + 15 and -> sb
-        use_x fg cb sb bd draw_static -> r_joy
+        use_raw fg cb sb bd draw_static -> r_joy
       then
       kc 111 = kc 79 = or if
         bd 1 + 15 and -> bd
         bd gfxborder
-        4 use_x fg cb sb bd draw_charset
+        4 use_raw fg cb sb bd draw_charset
       then
       k -> last_k
       1 +-> key_cnt
     then
     k -> prev_k
     0 12 termgoto
-    use_x if s_xkey else s_key then type0
+    use_raw if s_rawkey else s_key then type0
     6 termfg last_k last_k 255 > if 4 else 2 then typehw 32 rawemit 40 rawemit
     last_k 32 >= last_k 126 <= and if last_k emit else 46 rawemit then
     41 rawemit s_cnt type0 key_cnt typei
