@@ -20,7 +20,7 @@ var __ami_raw_in :i
 var __ami_q_buf :bytes 32
 var __ami_q_head :i
 var __ami_q_tail :i
-var __ami_out_buf :bytes 128
+var __ami_out_buf :bytes 512
 var __ami_out_len :i
 var __ami_m_on :i
 var __ami_m_prev_btn :i
@@ -250,15 +250,44 @@ end
 
 fn emit ( c :i )
   \ Keep ESC sequences intact inside a single dos.library/Write packet
-  c 27 = __ami_out_len 112 >= and if
+  c 27 = __ami_out_len 496 >= and if
     __ami_flush_out
   then
   c __ami_out_buf __ami_out_len a+ i8!
   1 +-> __ami_out_len
-  __ami_out_len 128 >= c 10 = c 13 = or or if
+  __ami_out_len 512 >= c 10 = c 13 = or or if
     __ami_flush_out
   then
   c __ami_track_out
+end
+
+fn type ( s :a len :i )
+  len 0 <= if return then
+  begin len 0 > while
+    s u8@ -> var c :i
+    c 32 >= c 127 < and __ami_esc_st 0 = and if
+      c __ami_out_buf __ami_out_len a+ i8!
+      1 +-> __ami_out_len
+      __ami_out_len 512 >= if __ami_flush_out then
+      __ami_cx 0 >= if
+        1 +-> __ami_cx
+        __ami_cy 0 >= __ami_cy 64 < and if
+          __ami_cx 250 >= if
+            __ami_nuke_term_cache
+          else
+            __ami_row_end __ami_cy a+ u8@ -> var cur_end :i
+            cur_end 255 <> __ami_cx cur_end > and if
+              __ami_cx __ami_row_end __ami_cy a+ i8!
+            then
+          then
+        then
+      then
+    else
+      c emit
+    then
+    s 1 a+ -> s
+    -1 +-> len
+  repeat
 end
 
 fn __ami_hw_mouse_btn ( -> :i )
