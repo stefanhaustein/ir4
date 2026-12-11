@@ -14,31 +14,42 @@ fn termx ( -> :i ) __zxn_tx end
 fn termy ( -> :i ) __zxn_ty end
 
 fn termclear ( )
+  __zxn_cur_hide
   0x4000 i>a 6144 0 memfill
   0x5800 i>a 768 __zxn_attr memfill
   0 -> __zxn_tx
   0 -> __zxn_ty
+  __zxn_cur_show
 end
 
 fn termgoto ( x :i y :i )
+  __zxn_cur_hide
   x 0 < if 0 -> x then
   x 31 > if 31 -> x then
   y 0 < if 0 -> y then
   y 23 > if 23 -> y then
   x -> __zxn_tx
   y -> __zxn_ty
+  __zxn_cur_show
 end
 
 fn termcleareol ( )
+  __zxn_cur_hide
   __zxn_tx -> var x :i
   begin x 32 < while
     x __zxn_ty 32 __zxn_attr __zxn_draw_glyph
     1 +-> x
   repeat
+  __zxn_cur_show
 end
 
 fn termcleareos ( )
-  termcleareol
+  __zxn_cur_hide
+  __zxn_tx -> var x0 :i
+  begin x0 32 < while
+    x0 __zxn_ty 32 __zxn_attr __zxn_draw_glyph
+    1 +-> x0
+  repeat
   __zxn_ty 1 + -> var y :i
   begin y 24 < while
     0 -> var x :i
@@ -48,9 +59,18 @@ fn termcleareos ( )
     repeat
     1 +-> y
   repeat
+  __zxn_cur_show
 end
 
-fn termcursor ( visible :i ) visible drop end
+fn termcursor ( visible :i )
+  visible 0 <> if
+    1 -> __zxn_cur_vis
+    __zxn_cur_show
+  else
+    __zxn_cur_hide
+    0 -> __zxn_cur_vis
+  then
+end
 
 fn termfg ( c :i )
   __zxn_ansi_col c 15 and a+ u8@ -> var sc :i

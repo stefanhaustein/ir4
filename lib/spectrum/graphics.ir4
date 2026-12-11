@@ -131,6 +131,8 @@ fn gfxdone ( )
   0x5800 i>a 768 0x38 memfill
   0 -> __spec_tx
   0 -> __spec_ty
+  0 -> __spec_cur_drawn
+  __spec_cur_show
 end
 
 fn gfxvsync ( )

@@ -1,0 +1,545 @@
+\ lib/zxnext/file.ir4 - ZX Spectrum Next ESXDOS / NextZXOS (RST $08) file & directory I/O
+
+require "i32.ir4"
+require "memory.ir4"
+
+var __zxn_drv     :i
+var __zxn_fds     :bytes 32
+var __zxn_dds     :bytes 16
+var __zxn_pbuf1   :bytes 256
+var __zxn_pbuf2   :bytes 256
+var __zxn_statbuf :bytes 16
+var __zxn_dirbuf  :bytes 272
+
+init
+  0 -> __zxn_drv
+end
+
+code zxnext __zxn_esx_getdrv ( -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0xAF :i8                      \\   XOR A
+  0xCF :i8                      \\   RST 0x08
+  0x89 :i8                      \\   DEFB 0x89           ; M_GETSETDRV
+  0x30 :i8 0x05 :i8             \\   JR NC, drv_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR drv_done
+                                \\ drv_ok:
+  0x6F :i8                      \\   LD L, A
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+                                \\ drv_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ f012
+
+code zxnext __zxn_esx_open ( drv :i path0 :a mode :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xC1 :i8                      \\   POP BC              ; C = mode
+  0xE1 :i8                      \\   POP HL              ; HL = path0
+  0xD1 :i8                      \\   POP DE              ; E = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x41 :i8                      \\   LD B, C             ; B = mode
+  0x7B :i8                      \\   LD A, E             ; A = drv
+  0xCF :i8                      \\   RST 0x08
+  0x9A :i8                      \\   DEFB 0x9A           ; F_OPEN
+  0x30 :i8 0x05 :i8             \\   JR NC, open_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR open_done
+                                \\ open_ok:
+  0x6F :i8                      \\   LD L, A
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+                                \\ open_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 8fa2
+
+code zxnext __zxn_esx_close ( fh :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; L = fh
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7D :i8                      \\   LD A, L
+  0xCF :i8                      \\   RST 0x08
+  0x9B :i8                      \\   DEFB 0x9B           ; F_CLOSE
+  0x30 :i8 0x05 :i8             \\   JR NC, cls_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR cls_done
+                                \\ cls_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ cls_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 4da5
+
+code zxnext __zxn_esx_sync ( fh :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; L = fh
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7D :i8                      \\   LD A, L
+  0xCF :i8                      \\   RST 0x08
+  0x9C :i8                      \\   DEFB 0x9C           ; F_SYNC
+  0x30 :i8 0x05 :i8             \\   JR NC, sync_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR sync_done
+                                \\ sync_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ sync_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 044b
+
+code zxnext __zxn_esx_read ( fh :i buf :a len :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xC1 :i8                      \\   POP BC              ; BC = len
+  0xE1 :i8                      \\   POP HL              ; HL = buf
+  0xD1 :i8                      \\   POP DE              ; E = fh
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0x9D :i8                      \\   DEFB 0x9D           ; F_READ
+  0x30 :i8 0x05 :i8             \\   JR NC, rd_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x02 :i8             \\   JR rd_done
+                                \\ rd_ok:
+  0x60 :i8                      \\   LD H, B
+  0x69 :i8                      \\   LD L, C
+                                \\ rd_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 4c2f
+
+code zxnext __zxn_esx_write ( fh :i buf :a len :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xC1 :i8                      \\   POP BC              ; BC = len
+  0xE1 :i8                      \\   POP HL              ; HL = buf
+  0xD1 :i8                      \\   POP DE              ; E = fh
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0x9E :i8                      \\   DEFB 0x9E           ; F_WRITE
+  0x30 :i8 0x05 :i8             \\   JR NC, wr_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x02 :i8             \\   JR wr_done
+                                \\ wr_ok:
+  0x60 :i8                      \\   LD H, B
+  0x69 :i8                      \\   LD L, C
+                                \\ wr_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ bdc2
+
+code zxnext __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xC1 :i8                      \\   POP BC              ; BC = hi
+  0xD1 :i8                      \\   POP DE              ; DE = lo
+  0xE1 :i8                      \\   POP HL              ; L = mode
+  0xF1 :i8                      \\   POP AF              ; A = fh (low byte popped as AF!)
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0xCF :i8                      \\   RST 0x08
+  0x9F :i8                      \\   DEFB 0x9F           ; F_SEEK
+  0x30 :i8 0x05 :i8             \\   JR NC, sk_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR sk_done
+                                \\ sk_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ sk_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a9eb
+
+code zxnext __zxn_esx_getpos ( fh :i out4 :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = out4
+  0xD1 :i8                      \\   POP DE              ; E = fh
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0xE5 :i8                      \\   PUSH HL             ; save out4
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0xA0 :i8                      \\   DEFB 0xA0           ; F_GETPOS -> BCDE
+  0xE1 :i8                      \\   POP HL              ; HL = out4
+  0x30 :i8 0x05 :i8             \\   JR NC, gp_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x0A :i8             \\   JR gp_done
+                                \\ gp_ok:
+  0x73 :i8                      \\   LD (HL), E
+  0x23 :i8                      \\   INC HL
+  0x72 :i8                      \\   LD (HL), D
+  0x23 :i8                      \\   INC HL
+  0x71 :i8                      \\   LD (HL), C
+  0x23 :i8                      \\   INC HL
+  0x70 :i8                      \\   LD (HL), B
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ gp_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ cc6e
+
+code zxnext __zxn_esx_fstat ( fh :i buf :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = buf
+  0xD1 :i8                      \\   POP DE              ; E = fh
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0xA1 :i8                      \\   DEFB 0xA1           ; F_FSTAT
+  0x30 :i8 0x05 :i8             \\   JR NC, fs_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR fs_done
+                                \\ fs_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ fs_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ d325
+
+code zxnext __zxn_esx_stat ( drv :i path0 :a buf :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xD1 :i8                      \\   POP DE              ; DE = buf
+  0xE1 :i8                      \\   POP HL              ; HL = path0
+  0xC1 :i8                      \\   POP BC              ; C = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x79 :i8                      \\   LD A, C
+  0xCF :i8                      \\   RST 0x08
+  0xAC :i8                      \\   DEFB 0xAC           ; F_STAT
+  0x30 :i8 0x05 :i8             \\   JR NC, st_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR st_done
+                                \\ st_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ st_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 9fbb
+
+code zxnext __zxn_esx_unlink ( drv :i path0 :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = path0
+  0xD1 :i8                      \\   POP DE              ; E = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0xAD :i8                      \\   DEFB 0xAD           ; F_UNLINK
+  0x30 :i8 0x05 :i8             \\   JR NC, ul_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR ul_done
+                                \\ ul_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ ul_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 6f5a
+
+code zxnext __zxn_esx_rename ( drv :i old0 :a new0 :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xD1 :i8                      \\   POP DE              ; DE = new0
+  0xE1 :i8                      \\   POP HL              ; HL = old0
+  0xC1 :i8                      \\   POP BC              ; C = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x79 :i8                      \\   LD A, C
+  0xCF :i8                      \\   RST 0x08
+  0xB0 :i8                      \\   DEFB 0xB0           ; F_RENAME
+  0x30 :i8 0x05 :i8             \\   JR NC, rn_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR rn_done
+                                \\ rn_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ rn_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 8efb
+
+code zxnext __zxn_esx_opendir ( drv :i path0 :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = path0
+  0xD1 :i8                      \\   POP DE              ; E = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0x06 :i8 0x00 :i8             \\   LD B, 0
+  0xCF :i8                      \\   RST 0x08
+  0xA3 :i8                      \\   DEFB 0xA3           ; F_OPENDIR
+  0x30 :i8 0x05 :i8             \\   JR NC, od_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR od_done
+                                \\ od_ok:
+  0x6F :i8                      \\   LD L, A
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+                                \\ od_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a94e
+
+code zxnext __zxn_esx_readdir ( dd :i buf :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = buf
+  0xD1 :i8                      \\   POP DE              ; E = dd
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0xA4 :i8                      \\   DEFB 0xA4           ; F_READDIR
+  0x30 :i8 0x05 :i8             \\   JR NC, rdir_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR rdir_done
+                                \\ rdir_ok:
+  0x6F :i8                      \\   LD L, A
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+                                \\ rdir_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ f559
+
+code zxnext __zxn_esx_mkdir ( drv :i path0 :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = path0
+  0xD1 :i8                      \\   POP DE              ; E = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0xAA :i8                      \\   DEFB 0xAA           ; F_MKDIR
+  0x30 :i8 0x05 :i8             \\   JR NC, mk_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR mk_done
+                                \\ mk_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ mk_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ d0e9
+
+code zxnext __zxn_esx_rmdir ( drv :i path0 :a -> :i )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE1 :i8                      \\   POP HL              ; HL = path0
+  0xD1 :i8                      \\   POP DE              ; E = drv
+  0xFD :i8 0xE5 :i8             \\   PUSH IY
+  0x7B :i8                      \\   LD A, E
+  0xCF :i8                      \\   RST 0x08
+  0xAB :i8                      \\   DEFB 0xAB           ; F_RMDIR
+  0x30 :i8 0x05 :i8             \\   JR NC, rm_ok
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, -1
+  0x18 :i8 0x03 :i8             \\   JR rm_done
+                                \\ rm_ok:
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+                                \\ rm_done:
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0xE5 :i8                      \\   PUSH HL
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ 0d71
+
+fn __zxn_ensure_drv ( -> :i )
+  __zxn_drv 0 = if
+    __zxn_esx_getdrv -> var d :i
+    d 0 > if d else 0x2A then -> __zxn_drv
+  then
+  __zxn_drv
+end
+
+fn __zxn_copy_path ( path :a len :i dst :a -> :i )
+  len 0 < len 255 > or if -1 return then
+  len 0 > if
+    dst path len memcpy
+  then
+  0 dst len a+ i8!
+  0
+end
+
+fn __zxn_get_fh ( fd :i -> :i )
+  fd 0 < fd 15 > or if -1 return then
+  __zxn_fds fd 1 << a+ u16@ 1 -
+end
+
+fn __zxn_get_dh ( dd :i -> :i )
+  dd 0 < dd 7 > or if -1 return then
+  __zxn_dds dd 1 << a+ u16@ 1 -
+end
+
+fn fsopen ( path :a len :i mode :i -> :i )
+  mode 0 < mode 3 > or if -1 return then
+  path len __zxn_pbuf1 __zxn_copy_path 0 <> if -1 return then
+  0x01 -> var emode :i
+  mode 1 = if 0x0F -> emode then
+  mode 2 = if 0x0A -> emode then
+  mode 3 = if 0x03 -> emode then
+  __zxn_ensure_drv __zxn_pbuf1 emode __zxn_esx_open -> var fh :i
+  fh 0 < if -1 return then
+  mode 2 = if
+    fh __zxn_statbuf __zxn_esx_fstat 0 <> if
+      fh __zxn_esx_close drop
+      -1 return
+    then
+    fh 0 __zxn_statbuf 7 a+ u16@ __zxn_statbuf 9 a+ u16@ __zxn_esx_seek 0 <> if
+      fh __zxn_esx_close drop
+      -1 return
+    then
+  then
+  0 -> var i :i
+  begin i 16 < while
+    __zxn_fds i 1 << a+ u16@ 0 = if
+      fh 1 + __zxn_fds i 1 << a+ i16!
+      i return
+    then
+    1 +-> i
+  repeat
+  fh __zxn_esx_close drop
+  -1
+end
+
+fn fsclose ( fd :i -> :i )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < if -1 return then
+  0 __zxn_fds fd 1 << a+ i16!
+  fh __zxn_esx_close
+end
+
+fn fsread ( fd :i buf :a len :i -> :i )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < len 0 < or if -1 return then
+  len 0 = if 0 return then
+  fh buf len __zxn_esx_read
+end
+
+fn fswrite ( fd :i buf :a len :i -> :i )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < len 0 < or if -1 return then
+  len 0 = if 0 return then
+  fh buf len __zxn_esx_write
+end
+
+fn fsseek ( fd :i pos :i32 -> :i )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < pos 0 i>i32 i32< or if -1 return then
+  pos __zxn_statbuf i32!
+  fh 0 __zxn_statbuf u16@ __zxn_statbuf 2 a+ u16@ __zxn_esx_seek
+end
+
+fn fspos ( fd :i -> :i32 )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < if -1 i>i32 return then
+  fh __zxn_statbuf __zxn_esx_getpos 0 <> if -1 i>i32 return then
+  __zxn_statbuf i32@
+end
+
+fn fssize ( fd :i -> :i32 )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < if -1 i>i32 return then
+  fh __zxn_statbuf __zxn_esx_fstat 0 <> if -1 i>i32 return then
+  __zxn_statbuf 7 a+ u16@ i>i32 __zxn_statbuf 9 a+ u16@ i>i32 16 i32<< i32or
+end
+
+fn fsflush ( fd :i -> :i )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < if -1 return then
+  fh __zxn_esx_sync
+end
+
+fn fsdelete ( path :a len :i -> :i )
+  path len __zxn_pbuf1 __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __zxn_pbuf1 __zxn_esx_unlink
+end
+
+fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
+  oldp oldlen __zxn_pbuf1 __zxn_copy_path 0 <> if -1 return then
+  newp newlen __zxn_pbuf2 __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __zxn_pbuf1 __zxn_pbuf2 __zxn_esx_rename
+end
+
+fn fsdiropen ( path :a len :i -> :i )
+  len 0 = if
+    46 __zxn_pbuf1 i8!
+    0 __zxn_pbuf1 1 a+ i8!
+  else
+    path len __zxn_pbuf1 __zxn_copy_path 0 <> if -1 return then
+  then
+  __zxn_ensure_drv __zxn_pbuf1 __zxn_esx_opendir -> var dh :i
+  dh 0 < if -1 return then
+  0 -> var i :i
+  begin i 8 < while
+    __zxn_dds i 1 << a+ u16@ 0 = if
+      dh 1 + __zxn_dds i 1 << a+ i16!
+      i return
+    then
+    1 +-> i
+  repeat
+  dh __zxn_esx_close drop
+  -1
+end
+
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+  dd __zxn_get_dh -> var dh :i
+  dh 0 < max 0 < or if -1 0 0 i>i32 return then
+  dh __zxn_dirbuf __zxn_esx_readdir -> var got :i
+  got 0 <= if got 0 0 i>i32 return then
+  __zxn_dirbuf u8@ -> var attr :i
+  0 -> var flags :i
+  attr 0x10 and 0 <> if flags 1 or -> flags then
+  attr 0x01 and 0 <> if flags 2 or -> flags then
+  __zxn_dirbuf 1 a+ -> var np :a
+  0 -> var nlen :i
+  begin np nlen a+ u8@ 0 <> while
+    1 +-> nlen
+  repeat
+  nlen max > if -1 0 0 i>i32 return then
+  nlen 0 > if
+    buf np nlen memcpy
+  then
+  np nlen 5 + a+ -> var sp :a
+  sp u16@ i>i32 sp 2 a+ u16@ i>i32 16 i32<< i32or -> var sz :i32
+  flags 1 and 0 <> if 0 i>i32 -> sz then
+  nlen flags sz
+end
+
+fn fsdirclose ( dd :i -> :i )
+  dd __zxn_get_dh -> var dh :i
+  dh 0 < if -1 return then
+  0 __zxn_dds dd 1 << a+ i16!
+  dh __zxn_esx_close
+end
+
+fn fsmkdir ( path :a len :i -> :i )
+  path len __zxn_pbuf1 __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __zxn_pbuf1 __zxn_esx_mkdir
+end
+
+fn fsrmdir ( path :a len :i -> :i )
+  path len __zxn_pbuf1 __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __zxn_pbuf1 __zxn_esx_rmdir
+end
+
+fn fsstat ( path :a len :i -> :i32 :i32 )
+  path len __zxn_pbuf1 __zxn_copy_path 0 <> if -1 i>i32 0 i>i32 return then
+  __zxn_ensure_drv __zxn_pbuf1 __zxn_statbuf __zxn_esx_stat 0 <> if
+    -1 i>i32 0 i>i32 return
+  then
+  __zxn_statbuf 2 a+ u8@ 0x10 and 0 <> if
+    0 i>i32 -> var sz :i32
+  else
+    __zxn_statbuf 7 a+ u16@ i>i32 __zxn_statbuf 9 a+ u16@ i>i32 16 i32<< i32or -> sz
+  then
+  __zxn_statbuf 5 a+ u16@ i>i32 16 i32<< __zxn_statbuf 3 a+ u16@ i>i32 i32or -> var mtime :i32
+  sz mtime
+end
+
+cleanup
+  0 -> var i :i
+  begin i 16 < while
+    i fsclose drop
+    1 +-> i
+  repeat
+  0 -> i
+  begin i 8 < while
+    i fsdirclose drop
+    1 +-> i
+  repeat
+end

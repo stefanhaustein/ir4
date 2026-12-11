@@ -14,31 +14,42 @@ fn termx ( -> :i ) __spec_tx end
 fn termy ( -> :i ) __spec_ty end
 
 fn termclear ( )
+  __spec_cur_hide
   0x4000 i>a 6144 0 memfill
   0x5800 i>a 768 __spec_attr memfill
   0 -> __spec_tx
   0 -> __spec_ty
+  __spec_cur_show
 end
 
 fn termgoto ( x :i y :i )
+  __spec_cur_hide
   x 0 < if 0 -> x then
   x 31 > if 31 -> x then
   y 0 < if 0 -> y then
   y 23 > if 23 -> y then
   x -> __spec_tx
   y -> __spec_ty
+  __spec_cur_show
 end
 
 fn termcleareol ( )
+  __spec_cur_hide
   __spec_tx -> var x :i
   begin x 32 < while
     x __spec_ty 32 __spec_attr __spec_draw_glyph
     1 +-> x
   repeat
+  __spec_cur_show
 end
 
 fn termcleareos ( )
-  termcleareol
+  __spec_cur_hide
+  __spec_tx -> var x0 :i
+  begin x0 32 < while
+    x0 __spec_ty 32 __spec_attr __spec_draw_glyph
+    1 +-> x0
+  repeat
   __spec_ty 1 + -> var y :i
   begin y 24 < while
     0 -> var x :i
@@ -48,9 +59,18 @@ fn termcleareos ( )
     repeat
     1 +-> y
   repeat
+  __spec_cur_show
 end
 
-fn termcursor ( visible :i ) visible drop end
+fn termcursor ( visible :i )
+  visible 0 <> if
+    1 -> __spec_cur_vis
+    __spec_cur_show
+  else
+    __spec_cur_hide
+    0 -> __spec_cur_vis
+  then
+end
 
 fn termfg ( c :i )
   __spec_ansi_col c 15 and a+ u8@ -> var sc :i
