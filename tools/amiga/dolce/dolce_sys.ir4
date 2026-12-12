@@ -1,0 +1,238 @@
+\ dolce_sys.ir4 - Exec, DOS, Intuition, Graphics, and console.device LVO bridge for Amiga dolce
+
+\ Exec LVOs (A6 = SysBase at 4)
+extern __exec_openlib    0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
+extern __exec_closelib   0xFE62 ( A6 :a A1 :a )
+extern __exec_allocmem   0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
+extern __exec_freemem    0xFF2E ( A6 :a A1 :a D0 :i )
+extern __exec_findtask   0xFEDA ( A6 :a A1 :a -> D0 :a )
+extern __exec_allocsig   0xFEB6 ( A6 :a D0 :i -> D0 :i )
+extern __exec_freesig    0xFEB0 ( A6 :a D0 :i )
+extern __exec_signal     0xFEBC ( A6 :a A1 :a D0 :i )
+extern __exec_wait       0xFEC2 ( A6 :a D0 :i -> D0 :i )
+extern __exec_getmsg     0xFE8C ( A6 :a A0 :a -> D0 :a )
+extern __exec_putmsg     0xFE92 ( A6 :a A0 :a A1 :a )
+extern __exec_replymsg   0xFE86 ( A6 :a A1 :a )
+extern __exec_opendev    0xFE44 ( A6 :a A0 :a D0 :i A1 :a D1 :i -> D0 :i )
+extern __exec_closedev   0xFE3E ( A6 :a A1 :a )
+extern __exec_doio       0xFE38 ( A6 :a A1 :a -> D0 :i )
+extern __exec_sendio     0xFE32 ( A6 :a A1 :a )
+extern __exec_abortio    0xFE20 ( A6 :a A1 :a )
+extern __exec_waitio     0xFE26 ( A6 :a A1 :a -> D0 :i )
+extern __exec_cacheclearu 0xFD84 ( A6 :a )
+extern __exec_rawkeyconv 0xFFD0 ( A6 :a A0 :a A1 :a D1 :i A2 :a -> D0 :i )
+
+\ Intuition LVOs
+extern __int_openwin     0xFF34 ( A6 :a A0 :a -> D0 :a )
+extern __int_closewin    0xFFB8 ( A6 :a A0 :a )
+extern __int_setmenu     0xFEF8 ( A6 :a A0 :a A1 :a -> D0 :i )
+extern __int_clrmenu     0xFFCA ( A6 :a A0 :a )
+extern __int_sizewin     0xFEE0 ( A6 :a A0 :a D0 :i D1 :i )
+extern __int_wintofront  0xFEC8 ( A6 :a A0 :a )
+extern __int_activatewin 0xFE3E ( A6 :a A0 :a )
+extern __int_setwintitles 0xFEEC ( A6 :a A0 :a A1 :a A2 :a )
+extern __int_addgadget    0xFFD6 ( A6 :a A0 :a A1 :a D0 :i -> D0 :i )
+extern __int_refreshgads  0xFF22 ( A6 :a A0 :a A1 :a A2 :a )
+
+\ Graphics LVOs
+extern __gfx_text        0xFFC4 ( A6 :a A1 :a A0 :a D0 :i )
+extern __gfx_move        0xFF10 ( A6 :a A1 :a D0 :i D1 :i )
+extern __gfx_rectfill    0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
+extern __gfx_setapen     0xFEAA ( A6 :a A1 :a D0 :i )
+extern __gfx_setbpen     0xFEA4 ( A6 :a A1 :a D0 :i )
+extern __gfx_setdrmd     0xFE9E ( A6 :a A1 :a D0 :i )
+extern __gfx_readpixel   0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
+
+\ DOS LVOs
+extern __dos_open          0xFFE2 ( A6 :a D1 :a D2 :i -> D0 :i )
+extern __dos_close         0xFFDC ( A6 :a D1 :i -> D0 :i )
+extern __dos_systemtags    0xFDA2 ( A6 :a D1 :a D2 :a -> D0 :i )
+extern __dos_allocdosobj   0xFF1C ( A6 :a D1 :i D2 :a -> D0 :a )
+extern __dos_freedosobj    0xFF16 ( A6 :a D1 :i D2 :a )
+extern __dos_createnewproc 0xFE0E ( A6 :a D1 :a -> D0 :a )
+extern __dos_duplock       0xFFA0 ( A6 :a D1 :i -> D0 :i )
+extern __dos_unlock        0xFFA6 ( A6 :a D1 :i )
+extern __dos_currentdir    0xFF82 ( A6 :a D1 :i -> D0 :i )
+
+fn ami_openlib ( name :a ver :i -> :a )
+  4 i>a a@ name ver __exec_openlib
+end
+
+fn ami_closelib ( lib :a )
+  4 i>a a@ lib __exec_closelib
+end
+
+fn ami_allocmem ( bytes :i flags :i -> :a )
+  4 i>a a@ bytes flags __exec_allocmem
+end
+
+fn ami_freemem ( ptr :a bytes :i )
+  4 i>a a@ ptr bytes __exec_freemem
+end
+
+fn ami_findtask ( name :a -> :a )
+  4 i>a a@ name __exec_findtask
+end
+
+fn ami_allocsig ( sig :i -> :i )
+  4 i>a a@ sig __exec_allocsig
+end
+
+fn ami_freesig ( sig :i )
+  4 i>a a@ sig __exec_freesig
+end
+
+fn ami_signal ( task :a sigs :i )
+  4 i>a a@ task sigs __exec_signal
+end
+
+fn ami_wait ( mask :i -> :i )
+  4 i>a a@ mask __exec_wait
+end
+
+fn ami_getmsg ( port :a -> :a )
+  4 i>a a@ port __exec_getmsg
+end
+
+fn ami_putmsg ( port :a msg :a )
+  4 i>a a@ port msg __exec_putmsg
+end
+
+fn ami_replymsg ( msg :a )
+  4 i>a a@ msg __exec_replymsg
+end
+
+fn ami_opendev ( name :a unit :i ior :a flags :i -> :i )
+  4 i>a a@ name unit ior flags __exec_opendev
+end
+
+fn ami_closedev ( ior :a )
+  4 i>a a@ ior __exec_closedev
+end
+
+fn ami_doio ( ior :a -> :i )
+  4 i>a a@ ior __exec_doio
+end
+
+fn ami_sendio ( ior :a )
+  4 i>a a@ ior __exec_sendio
+end
+
+fn ami_abortio ( ior :a )
+  4 i>a a@ ior __exec_abortio
+end
+
+fn ami_waitio ( ior :a -> :i )
+  4 i>a a@ ior __exec_waitio
+end
+
+fn ami_rawkeyconvert ( con_dev :a ie :a buf :a len :i keymap :a -> :i )
+  con_dev ie buf len keymap __exec_rawkeyconv
+end
+
+fn ami_openwindow ( intbase :a nw :a -> :a )
+  intbase nw __int_openwin
+end
+
+fn ami_closewindow ( intbase :a win :a )
+  intbase win __int_closewin
+end
+
+fn ami_setmenustrip ( intbase :a win :a menu :a -> :i )
+  intbase win menu __int_setmenu
+end
+
+fn ami_clearmenustrip ( intbase :a win :a )
+  intbase win __int_clrmenu
+end
+
+fn ami_sizewindow ( intbase :a win :a dx :i dy :i )
+  intbase win dx dy __int_sizewin
+end
+
+fn ami_wintofront ( intbase :a win :a )
+  intbase win __int_wintofront
+end
+
+fn ami_activatewin ( intbase :a win :a )
+  intbase win __int_activatewin
+end
+
+fn ami_setwintitle ( intbase :a win :a wtitle :a )
+  intbase win wtitle -1 i>a __int_setwintitles
+end
+
+fn ami_addgadget ( intbase :a win :a gad :a pos :i -> :i )
+  intbase win gad pos __int_addgadget
+end
+
+fn ami_refreshgadgets ( intbase :a gads :a win :a req :a )
+  intbase gads win req __int_refreshgads
+end
+
+fn ami_gfx_text ( gfxbase :a rp :a s :a count :i )
+  gfxbase rp s count __gfx_text
+end
+
+fn ami_gfx_move ( gfxbase :a rp :a x :i y :i )
+  gfxbase rp x y __gfx_move
+end
+
+fn ami_gfx_rectfill ( gfxbase :a rp :a x1 :i y1 :i x2 :i y2 :i )
+  gfxbase rp x1 y1 x2 y2 __gfx_rectfill
+end
+
+fn ami_gfx_setapen ( gfxbase :a rp :a pen :i )
+  gfxbase rp pen __gfx_setapen
+end
+
+fn ami_gfx_setbpen ( gfxbase :a rp :a pen :i )
+  gfxbase rp pen __gfx_setbpen
+end
+
+fn ami_gfx_setdrmd ( gfxbase :a rp :a mode :i )
+  gfxbase rp mode __gfx_setdrmd
+end
+
+fn ami_gfx_readpixel ( gfxbase :a rp :a x :i y :i -> :i )
+  gfxbase rp x y __gfx_readpixel
+end
+
+fn ami_dos_open ( dosbase :a name :a mode :i -> :i )
+  dosbase name mode __dos_open
+end
+
+fn ami_dos_close ( dosbase :a fh :i -> :i )
+  dosbase fh __dos_close
+end
+
+fn ami_systemtags ( dosbase :a cmd :a tags :a -> :i )
+  dosbase cmd tags __dos_systemtags
+end
+
+fn ami_allocdosobj ( dosbase :a type :i tags :a -> :a )
+  dosbase type tags __dos_allocdosobj
+end
+
+fn ami_freedosobj ( dosbase :a type :i ptr :a )
+  dosbase type ptr __dos_freedosobj
+end
+
+fn ami_cacheclearu ( )
+  4 i>a a@ __exec_cacheclearu
+end
+
+fn ami_createnewproc ( dosbase :a tags :a -> :a )
+  dosbase tags __dos_createnewproc
+end
+
+fn ami_dup_curdir ( dosbase :a -> :i )
+  var old :i
+  dosbase 0 __dos_currentdir -> old
+  dosbase old __dos_currentdir drop
+  old 0 <> if dosbase old __dos_duplock else 0 then
+end
+
+fn ami_dos_unlock ( dosbase :a lock :i )
+  lock 0 <> if dosbase lock __dos_unlock then
+end

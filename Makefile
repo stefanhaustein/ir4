@@ -602,7 +602,7 @@ AMIGA_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fron
                   -D__IR4_32__ -DIR4_HOST_AMIGA -DIR4_TARGETED \
                   -DIR4_TARGET_AMIGA=1 -DIR4_TARGET_M68K=1
 
-amiga: $(BUILD)/amiga/ir4c
+amiga: $(BUILD)/amiga/ir4c $(BUILD)/amiga/dolce
 
 $(BUILD)/amiga/ir4c: $(BUILD)/.asm_sync $(TARGET) $(AMIGA_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/reg_lower.h src/backend/m68k.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/amiga/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
@@ -629,8 +629,17 @@ $(BUILD)/amiga/ir4c: $(BUILD)/.asm_sync $(TARGET) $(AMIGA_SRCS) src/ir4.h src/co
 	@python3 tools/m68k/check_hunk.py $(BUILD)/amiga/ir4c
 	@echo "Built $(BUILD)/amiga/ir4c"
 
+$(BUILD)/amiga/dolce: $(BUILD)/amiga/ir4c tools/amiga/dolce/dolce.c tools/amiga/dolce/amiga_os.h tools/amiga/dolce/dolce_sys.ir4 lcc/lib/c.ir4 lib/*.ir4 lib/amiga/*.ir4
+	@mkdir -p $(BUILD)/amiga-dolce $(BUILD)/amiga
+	$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Itools/amiga/dolce -D__IR4_32__ -DIR4_HOST_AMIGA tools/amiga/dolce/dolce.c -o $(BUILD)/amiga-dolce/dolce.i
+	"$(LCC_RCC)" -target=ir4/32 -prefix="p0_" $(BUILD)/amiga-dolce/dolce.i $(BUILD)/amiga-dolce/dolce.ir4
+	@printf 'require "dolce_sys.ir4"\nrequire "dolce.ir4"\n' > $(BUILD)/amiga-dolce/all.ir4
+	./$(TARGET) -t amiga -I lcc/lib -I tools/amiga/dolce -I $(BUILD)/amiga-dolce -o $(BUILD)/amiga/dolce $(BUILD)/amiga-dolce/all.ir4
+	@python3 tools/m68k/check_hunk.py $(BUILD)/amiga/dolce
+	@echo "Built $(BUILD)/amiga/dolce"
+
 amiga-pkg: amiga
-	@python3 tools/m68k/make_amiga_pkg.py --skip-make-amiga
+	@python3 tools/amiga/make_amiga_pkg.py --skip-make-amiga
 
 WEB_SRCS = src/collections.c src/path.c src/codebuf.c \
            src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \

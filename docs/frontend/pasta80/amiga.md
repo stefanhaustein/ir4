@@ -12,19 +12,15 @@ This guide covers building and running the self-hosted `ir4c` and PASTA/80 Pasca
 From the IR4th repository root:
 
 ```sh
-# 1. On-Amiga IR4(th) compiler -> build/amiga/ir4c
+# 1. On-Amiga IR4(th) compiler & native Intuition IDE launcher -> build/amiga/ir4c + build/amiga/dolce
 make amiga
 
-# 2. On-Amiga PASTA/80 Pascal compiler -> build/amiga/pasta80
+# 2. On-Amiga PASTA/80 Pascal compiler & editor -> build/amiga/pasta80 + build/amiga/pano
 # (HOME=/tmp prevents ~/.pasta80.cfg from overriding HomeDir away from pasta84/rtl)
 HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.ir4
-
-# 3. On-Amiga IDE launcher & editor -> build/amiga/dolce + build/amiga/pano
-HOME=/tmp ./pasta84/pasta80 pasta84/ide/dolce.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/dolce pasta84/ide/dolce.ir4
-HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano_amiga.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano_amiga.ir4
+HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano.pas
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano.ir4
 ```
 
 You can also run the automated self-host verification target (`fs-uae` with `--amiga_model=A1200`):
@@ -35,10 +31,9 @@ make test-amiga-selfhost
 
 ## Running the IDE
 
-With `C:ir4c`, `C:pasta80`, `C:dolce`, and `C:pano` installed along with `DH0:lib/` and `DH0:pasta84/rtl/`:
+With `C:ir4c`, `C:pasta80`, `C:dolce`, and `C:pano` installed along with `DH0:lib/` and `DH0:pasta84/rtl/` (`C:dolce` opens its own native Intuition window with pull-down menus and a 64 KB child CLI stack):
 
 ```text
-Stack 65536
 C:dolce DH0:fibo.pas
 ```
 

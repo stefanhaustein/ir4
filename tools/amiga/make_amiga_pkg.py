@@ -144,16 +144,16 @@ def main():
         os.makedirs(d, exist_ok=True)
 
     shutil.copy2(os.path.join(root, "build", "amiga", "ir4c"), os.path.join(bin_dir, "ir4c"))
+    shutil.copy2(os.path.join(root, "build", "amiga", "dolce"), os.path.join(bin_dir, "dolce"))
 
     for name, src, cwd in (
-        ("dolce", os.path.join(pasta_dir, "ide", "dolce.pas"), root),
         ("pano", os.path.join(pasta_dir, "ide", "pano.pas"), root),
         ("pasta80", os.path.join(pasta_dir, "pasta80.pas"), pasta_dir),
     ):
         run_cmd([pasta80_host, "--release", src], cwd=cwd)
         ir4_path = os.path.splitext(src)[0] + ".ir4"
         run_cmd(
-            [ir4c_host, "-t", "amiga", "-I", rtl_dir, "-I", lib_dir, ir4_path, "-o", os.path.join(bin_dir, name)],
+            [ir4c_host, "-t", "amiga", "-I", rtl_dir, ir4_path, "-o", os.path.join(bin_dir, name)],
             cwd=root,
         )
         os.remove(ir4_path)
@@ -179,9 +179,8 @@ def main():
 
     start_script = (
         "FailAt 20\n"
-        "Stack 65536\n"
-        "Assign C: bin ADD\n"
-        "C:dolce examples/boing.pas\n"
+        "Assign >NIL: C: bin ADD\n"
+        "C:dolce >NIL: <NIL: examples/boing.pas\n"
     )
     start_path = os.path.join(out_dir, "Start_IDE")
     with open(start_path, "w", encoding="ascii") as f:
@@ -197,14 +196,15 @@ def main():
         "Quick Start (Shell / CLI):\n"
         "  CD <this drawer>\n"
         "  Execute Start_IDE\n"
-        "  (or: Stack 65536 / Assign C: bin ADD / C:dolce examples/hello.pas)\n\n"
-        "Editor Shortcuts:\n"
+        "  (or: Assign C: bin ADD / C:dolce examples/hello.pas)\n\n"
+        "Menus & Editor Shortcuts:\n"
+        "  Right mouse button opens native Intuition File / Edit / Go / Run menus.\n"
         "  Ctrl+B   Build current/main file\n"
         "  Ctrl+R   Build & Run\n"
+        "  Ctrl+L   Open file\n"
         "  Ctrl+O   Save file\n"
         "  Ctrl+Y   Page Up\n"
         "  Ctrl+V   Page Down\n"
-        "  Esc      Menu bar (or click menus/items/lines with the mouse)\n"
         "  Ctrl+X   Exit editor\n"
     )
     with open(os.path.join(out_dir, "README.txt"), "w", encoding="ascii") as f:
