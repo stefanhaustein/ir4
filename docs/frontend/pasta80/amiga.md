@@ -63,15 +63,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25   143.3s   114.4s     6.9s   264.6s
-    heap       26       26        0    12.6s    14.6s     9.6s    36.8s
-   files      194      194        0    55.8s    49.1s    24.3s   129.2s
-    more       49       45        4    18.6s    11.6s     0.9s    31.1s
-  params        6        5        1     5.1s     7.9s     0.5s    13.5s
-   sound        4        4        0     4.8s     8.6s     5.0s    18.4s
-overlays       32       32        0    15.8s    13.1s     0.6s    29.5s
+    core     1572     1547       25   142.5s   115.7s     6.6s   264.8s
+    heap       26       26        0    12.1s    13.4s     7.8s    33.3s
+   files      194      194        0    54.5s    46.9s    23.7s   125.1s
+    more       49       45        4    17.6s    10.6s     0.9s    29.1s
+  params        6        5        1     5.0s     7.6s     0.5s    13.1s
+   sound        4        4        0     4.6s     8.1s     5.0s    17.7s
+overlays       32       32        0    14.9s    12.3s     0.6s    27.8s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1853       30   256.0s   219.3s    47.8s   523.1s
+   Total     1883     1853       30   251.2s   214.6s    45.1s   510.9s
 ```
 
 (`core` now compiles and runs on 2 MB Chip RAM with 1547/1572 passing; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
@@ -86,3 +86,4 @@ overlays       32       32        0    15.8s    13.1s     0.6s    29.5s
 | 2026-12-12 |   263.7s | 228.0s |  47.6s |  539.3s | Further codegen/size optimizations (`ir4c`: 248.8s -> 228.0s; 1853/1883 passed) |
 | 2026-12-12 |   264.1s | 240.9s |  47.1s |  552.1s | Smaller binaries (`selftest`: 28180 B); `ir4c` +12.9s, `Run` 47.1s (1853/1883 passed) |
 | 2026-12-12 |   256.0s | 219.3s |  47.8s |  523.1s | Fastest full run (`selftest`: 27220 B; `PASTA/80` -8.1s, `ir4c` -21.6s; 1853/1883 passed) |
+| 2026-12-12 |   251.2s | 214.6s |  45.1s |  510.9s | New fastest full run (`selftest`: 25800 B; all 3 phases faster; 1853/1883 passed) |

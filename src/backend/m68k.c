@@ -150,102 +150,80 @@ static void m68_call_helper(u16 hid, u16 entry) {
 }
 
 static void m68_emit_mul32(void) {
+    /* __m68k_mul32: D4 = a, D5 = b -> D4 = a * b */
     cb_begin_sec(cb_cur_addr());
     m68k_mul32_addr = m68k_load_base + cb_cur_addr();
     cb_set_helper_addr(HM68_MUL32, cb_cur_addr());
-    cb_emit_be16(0x48E7U); cb_emit_be16(0xF000U); /* MOVEM.L D0-D3, -(SP) */
-    m68_load_disp(M68K_D0, M68K_SP, 24);           /* D0 = a */
-    m68_load_disp(M68K_D1, M68K_SP, 20);           /* D1 = b */
-    cb_emit_be16(0x3400U);                         /* MOVE.W D0, D2 (a_lo) */
-    cb_emit_be16(0xC4C1U);                         /* MULU.W D1, D2 (a_lo * b_lo) */
-    cb_emit_be16(0x2600U);                         /* MOVE.L D0, D3 */
-    cb_emit_be16(0x4843U);                         /* SWAP D3 (a_hi) */
-    cb_emit_be16(0xC6C1U);                         /* MULU.W D1, D3 (a_hi * b_lo) */
-    cb_emit_be16(0x4841U);                         /* SWAP D1 (b_hi) */
-    cb_emit_be16(0xC2C0U);                         /* MULU.W D0, D1 (a_lo * b_hi) */
-    cb_emit_be16(0xD641U);                         /* ADD.W D1, D3 */
-    cb_emit_be16(0x4843U);                         /* SWAP D3 */
-    cb_emit_be16(0x4243U);                         /* CLR.W D3 */
-    cb_emit_be16(0xD483U);                         /* ADD.L D3, D2 */
-    m68_store_disp(M68K_D2, M68K_SP, 24);
-    cb_emit_be16(0x4CDFU); cb_emit_be16(0x000FU); /* MOVEM.L (SP)+, D0-D3 */
+    cb_emit_be16(0x48E7U); cb_emit_be16(0xC000U); /* MOVEM.L D0-D1, -(SP) */
+    cb_emit_be16(0x3004U);                         /* MOVE.W D4, D0 (a_lo) */
+    cb_emit_be16(0xC0C5U);                         /* MULU.W D5, D0 (a_lo * b_lo) */
+    cb_emit_be16(0x2204U);                         /* MOVE.L D4, D1 */
+    cb_emit_be16(0x4841U);                         /* SWAP D1 (a_hi) */
+    cb_emit_be16(0xC2C5U);                         /* MULU.W D5, D1 (a_hi * b_lo) */
+    cb_emit_be16(0x4845U);                         /* SWAP D5 (b_hi) */
+    cb_emit_be16(0xC8C5U);                         /* MULU.W D5, D4 (a_lo * b_hi) */
+    cb_emit_be16(0x4845U);                         /* SWAP D5 (restore D5) */
+    cb_emit_be16(0xD244U);                         /* ADD.W D4, D1 */
+    cb_emit_be16(0x4841U);                         /* SWAP D1 */
+    cb_emit_be16(0x4241U);                         /* CLR.W D1 */
+    cb_emit_be16(0xD081U);                         /* ADD.L D1, D0 */
+    cb_emit_be16(0x2800U);                         /* MOVE.L D0, D4 */
+    cb_emit_be16(0x4CDFU); cb_emit_be16(0x0003U); /* MOVEM.L (SP)+, D0-D1 */
     m68_rts();
     cb_end_sec();
 }
 
 static void m68_emit_udivmod32(void) {
-    size_t udiv_loop, udiv_skip, udiv_done;
+    size_t udiv_loop, udiv_done;
     cb_begin_sec(cb_cur_addr());
-    /* __m68k_udivmod32: stack [ret, b, a] -> a_slot=quot, b_slot=rem */
+    /* __m68k_udivmod32: D4 = dividend, D5 = divisor -> D4 = quot, D5 = rem */
     m68k_udivmod32_addr = m68k_load_base + cb_cur_addr();
     cb_set_helper_addr(HM68_UDIVMOD32, cb_cur_addr());
-    cb_emit_be16(0x48E7U); cb_emit_be16(0xF000U); /* MOVEM.L D0-D3, -(SP) */
-    m68_load_disp(M68K_D0, M68K_SP, 24);           /* D0 = dividend */
-    m68_load_disp(M68K_D1, M68K_SP, 20);           /* D1 = divisor */
-    cb_emit_be16(0x7400U);                         /* MOVEQ #0, D2 (rem) */
-    cb_emit_be16(0x4A81U);                         /* TST.L D1 */
+    cb_emit_be16(0x48E7U); cb_emit_be16(0xC000U); /* MOVEM.L D0-D1, -(SP) */
+    cb_emit_be16(0x7000U);                         /* MOVEQ #0, D0 (rem) */
+    cb_emit_be16(0x4A85U);                         /* TST.L D5 */
     udiv_done = cb_pc();
     cb_emit_be16(0x6700U); cb_emit_be16(0);        /* BEQ.W done */
-    cb_emit_be16(0x761FU);                         /* MOVEQ #31, D3 */
+    cb_emit_be16(0x721FU);                         /* MOVEQ #31, D1 */
     udiv_loop = cb_pc();
-    cb_emit_be16(0xD080U);                         /* ADD.L D0, D0 */
-    cb_emit_be16(0xD582U);                         /* ADDX.L D2, D2 */
-    cb_emit_be16(0xB481U);                         /* CMP.L D1, D2 */
-    udiv_skip = cb_pc();
-    cb_emit_be16(0x6500U); cb_emit_be16(0);        /* BCS.W skip */
-    cb_emit_be16(0x9481U);                         /* SUB.L D1, D2 */
-    cb_emit_be16(0x5280U);                         /* ADDQ.L #1, D0 */
-    cb_patch_locally_be16(udiv_skip + 2, (u16)(i16)((i32)cb_pc() - (i32)(udiv_skip + 2)));
-    cb_emit_be16(0x51CBU);                         /* DBRA D3, udiv_loop */
+    cb_emit_be16(0xD884U);                         /* ADD.L D4, D4 */
+    cb_emit_be16(0xD180U);                         /* ADDX.L D0, D0 */
+    cb_emit_be16(0xB085U);                         /* CMP.L D5, D0 */
+    cb_emit_be16(0x6504U);                         /* BCS.S +4 (skip SUB.L + ADDQ.L) */
+    cb_emit_be16(0x9085U);                         /* SUB.L D5, D0 */
+    cb_emit_be16(0x5284U);                         /* ADDQ.L #1, D4 */
+    cb_emit_be16(0x51C9U);                         /* DBRA D1, udiv_loop */
     cb_emit_be16((u16)(i16)((i32)udiv_loop - (i32)cb_pc()));
     cb_patch_locally_be16(udiv_done + 2, (u16)(i16)((i32)cb_pc() - (i32)(udiv_done + 2)));
-    m68_store_disp(M68K_D0, M68K_SP, 24);          /* quot */
-    m68_store_disp(M68K_D2, M68K_SP, 20);          /* rem */
-    cb_emit_be16(0x4CDFU); cb_emit_be16(0x000FU); /* MOVEM.L (SP)+, D0-D3 */
+    cb_emit_be16(0x2A00U);                         /* MOVE.L D0, D5 (rem) */
+    cb_emit_be16(0x4CDFU); cb_emit_be16(0x0003U); /* MOVEM.L (SP)+, D0-D1 */
     m68_rts();
     cb_end_sec();
 }
 
 static void m68_emit_sdivmod32(void) {
-    size_t sdiv_a_pos, sdiv_b_pos, sdiv_q_pos, sdiv_r_pos;
     cb_begin_sec(cb_cur_addr());
-    /* __m68k_sdivmod32: stack [ret, b, a] -> a_slot=quot, b_slot=rem */
+    /* __m68k_sdivmod32: D4 = a, D5 = b -> D4 = quot, D5 = rem */
     m68k_sdivmod32_addr = m68k_load_base + cb_cur_addr();
     cb_set_helper_addr(HM68_SDIVMOD32, cb_cur_addr());
-    cb_emit_be16(0x48E7U); cb_emit_be16(0xF000U); /* MOVEM.L D0-D3, -(SP) */
-    m68_load_disp(M68K_D0, M68K_SP, 24);           /* D0 = a */
-    m68_load_disp(M68K_D1, M68K_SP, 20);           /* D1 = b */
-    cb_emit_be16(0x2600U);                         /* MOVE.L D0, D3 (orig_a) */
-    cb_emit_be16(0x2400U);                         /* MOVE.L D0, D2 */
-    cb_emit_be16(0xB382U);                         /* EOR.L D1, D2 (orig_a ^ orig_b) */
-    cb_emit_be16(0x4A80U);                         /* TST.L D0 */
-    sdiv_a_pos = cb_pc();
-    cb_emit_be16(0x6A00U); cb_emit_be16(0);        /* BPL.W */
-    cb_emit_be16(0x4480U);                         /* NEG.L D0 */
-    cb_patch_locally_be16(sdiv_a_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(sdiv_a_pos + 2)));
-    cb_emit_be16(0x4A81U);                         /* TST.L D1 */
-    sdiv_b_pos = cb_pc();
-    cb_emit_be16(0x6A00U); cb_emit_be16(0);        /* BPL.W */
-    cb_emit_be16(0x4481U);                         /* NEG.L D1 */
-    cb_patch_locally_be16(sdiv_b_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(sdiv_b_pos + 2)));
-    m68_push_reg(M68K_D0);
-    m68_push_reg(M68K_D1);
+    cb_emit_be16(0x48E7U); cb_emit_be16(0xC000U); /* MOVEM.L D0-D1, -(SP) */
+    cb_emit_be16(0x2204U);                         /* MOVE.L D4, D1 (orig_a) */
+    cb_emit_be16(0x2004U);                         /* MOVE.L D4, D0 */
+    cb_emit_be16(0xBB80U);                         /* EOR.L D5, D0 (orig_a ^ orig_b) */
+    cb_emit_be16(0x4A84U);                         /* TST.L D4 */
+    cb_emit_be16(0x6A02U);                         /* BPL.S +2 */
+    cb_emit_be16(0x4484U);                         /* NEG.L D4 */
+    cb_emit_be16(0x4A85U);                         /* TST.L D5 */
+    cb_emit_be16(0x6A02U);                         /* BPL.S +2 */
+    cb_emit_be16(0x4485U);                         /* NEG.L D5 */
     m68_jsr_abs((u32)m68k_udivmod32_addr);
-    m68_pop_reg(M68K_D1);                          /* D1 = |rem| */
-    m68_pop_reg(M68K_D0);                          /* D0 = |quot| */
-    cb_emit_be16(0x4A82U);                         /* TST.L D2 */
-    sdiv_q_pos = cb_pc();
-    cb_emit_be16(0x6A00U); cb_emit_be16(0);        /* BPL.W */
-    cb_emit_be16(0x4480U);                         /* NEG.L D0 */
-    cb_patch_locally_be16(sdiv_q_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(sdiv_q_pos + 2)));
-    cb_emit_be16(0x4A83U);                         /* TST.L D3 */
-    sdiv_r_pos = cb_pc();
-    cb_emit_be16(0x6A00U); cb_emit_be16(0);        /* BPL.W */
-    cb_emit_be16(0x4481U);                         /* NEG.L D1 */
-    cb_patch_locally_be16(sdiv_r_pos + 2, (u16)(i16)((i32)cb_pc() - (i32)(sdiv_r_pos + 2)));
-    m68_store_disp(M68K_D0, M68K_SP, 24);
-    m68_store_disp(M68K_D1, M68K_SP, 20);
-    cb_emit_be16(0x4CDFU); cb_emit_be16(0x000FU); /* MOVEM.L (SP)+, D0-D3 */
+    cb_emit_be16(0x4A80U);                         /* TST.L D0 */
+    cb_emit_be16(0x6A02U);                         /* BPL.S +2 */
+    cb_emit_be16(0x4484U);                         /* NEG.L D4 */
+    cb_emit_be16(0x4A81U);                         /* TST.L D1 */
+    cb_emit_be16(0x6A02U);                         /* BPL.S +2 */
+    cb_emit_be16(0x4485U);                         /* NEG.L D5 */
+    cb_emit_be16(0x4CDFU); cb_emit_be16(0x0003U); /* MOVEM.L (SP)+, D0-D1 */
     m68_rts();
     cb_end_sec();
 }
@@ -416,15 +394,47 @@ static size_t m68r_load_fn_addr(u8 dst, size_t target_addr) {
     return pos;
 }
 
+static u16 m68r_save_mask(const u8 used_loc_regs[RB_COUNT]) {
+    u16 mask = 0;
+    u8 i;
+    for (i = 0; i < used_loc_regs[RB_GP]; i++)
+        mask |= (u16)(1U << m68r_gp_loc[i]);
+    for (i = 0; i < used_loc_regs[RB_ADDR]; i++)
+        mask |= (u16)(1U << m68r_addr_loc[i]);
+    return mask;
+}
+
+static void m68r_emit_epilogue_unlk(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes) {
+    u8 gp_used = used_loc_regs[RB_GP];
+    u8 addr_used = used_loc_regs[RB_ADDR];
+    u8 cnt = (u8)(gp_used + addr_used);
+    i32 disp = -(i32)(frame_bytes + (u32)cnt * 4U);
+    if (cnt >= 2 && disp >= -32768 && disp <= 32767) {
+        cb_emit_be16(0x4CEEU); /* MOVEM.L disp(A6), <regs> */
+        cb_emit_be16(m68r_save_mask(used_loc_regs));
+        cb_emit_be16((u16)(i16)disp);
+    } else {
+        u8 i;
+        for (i = 0; i < gp_used; i++)
+            m68_load_disp(m68r_gp_loc[i], M68K_FP, -(i32)(frame_bytes + (i + 1) * 4));
+        for (i = 0; i < addr_used; i++)
+            m68_load_disp(m68r_addr_loc[i], M68K_FP, -(i32)(frame_bytes + (gp_used + i + 1) * 4));
+    }
+    cb_emit_be16(0x4E5EU); /* UNLK A6 */
+}
+
 static void m68r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
                           size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
                           const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
     u8 gp_used = used_loc_regs[RB_GP];
     u8 addr_used = used_loc_regs[RB_ADDR];
-    u32 save_bytes = (u32)(gp_used + addr_used) * 4U;
+    u8 cnt = (u8)(gp_used + addr_used);
+    u32 save_bytes = (u32)cnt * 4U;
     u32 total_frame = frame_bytes + save_bytes;
+    i32 save_disp = -(i32)total_frame;
     size_t i;
     size_t out_slot = 0;
+    int zero_loaded = 0;
     (void)name;
 
     if (total_frame <= 32768U) {
@@ -436,10 +446,16 @@ static void m68r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u3
         m68_adda_imm32(M68K_SP, -(i32)total_frame);
     }
 
-    for (i = 0; i < gp_used; i++)
-        m68_store_disp(m68r_gp_loc[i], M68K_FP, -(i32)(frame_bytes + (i + 1) * 4));
-    for (i = 0; i < addr_used; i++)
-        m68_store_disp(m68r_addr_loc[i], M68K_FP, -(i32)(frame_bytes + (gp_used + i + 1) * 4));
+    if (cnt >= 2 && save_disp >= -32768 && save_disp <= 32767) {
+        cb_emit_be16(0x48EEU); /* MOVEM.L <regs>, disp(A6) */
+        cb_emit_be16(m68r_save_mask(used_loc_regs));
+        cb_emit_be16((u16)(i16)save_disp);
+    } else {
+        for (i = 0; i < gp_used; i++)
+            m68_store_disp(m68r_gp_loc[i], M68K_FP, -(i32)(frame_bytes + (i + 1) * 4));
+        for (i = 0; i < addr_used; i++)
+            m68_store_disp(m68r_addr_loc[i], M68K_FP, -(i32)(frame_bytes + (gp_used + i + 1) * 4));
+    }
 
     for (i = 0; i < param_cnt; i++) {
         StackType ty = locals[i].type;
@@ -469,22 +485,29 @@ static void m68r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u3
         if (loc_is_reg[i]) {
             m68_move_imm32(loc_reg[i], 0);
         } else {
-            m68_move_imm32(M68K_D4, 0);
+            if (!zero_loaded) {
+                m68_move_imm32(M68K_D4, 0);
+                zero_loaded = 1;
+            }
             m68r_spill_store(M68K_D4, locals[i].type, loc_off[i]);
         }
     }
 }
 
 static void m68r_fn_end(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes) {
-    u8 gp_used = used_loc_regs[RB_GP];
-    u8 addr_used = used_loc_regs[RB_ADDR];
-    u8 i;
-    for (i = 0; i < gp_used; i++)
-        m68_load_disp(m68r_gp_loc[i], M68K_FP, -(i32)(frame_bytes + (i + 1) * 4));
-    for (i = 0; i < addr_used; i++)
-        m68_load_disp(m68r_addr_loc[i], M68K_FP, -(i32)(frame_bytes + (gp_used + i + 1) * 4));
-    cb_emit_be16(0x4E5EU); /* UNLK A6 */
+    m68r_emit_epilogue_unlk(used_loc_regs, frame_bytes);
     m68_rts();
+}
+
+static size_t m68r_tail_call(size_t target_addr, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes) {
+    size_t pos;
+    m68r_emit_epilogue_unlk(used_loc_regs, frame_bytes);
+    pos = cb_pc();
+    if (m68k_hunk_mode)
+        cb_add_code_reloc32(pos + 2, 0);
+    cb_emit_be16(0x4EF9U); /* JMP abs.L */
+    cb_emit_be32((u32)(m68k_load_base + target_addr));
+    return pos;
 }
 
 static IrOp m68_norm32(IrOp op) {
@@ -593,6 +616,18 @@ static void m68_emit_shift_imm(u16 dir_left, u16 arith, u8 dst, u8 lhs, u8 count
     }
 }
 
+static void m68_load_d4_d5(u8 lhs, u8 rhs) {
+    if (lhs == M68K_D5 && rhs == M68K_D4) {
+        cb_emit_be16(0xC945U); /* EXG D4, D5 */
+    } else if (rhs == M68K_D4) {
+        m68r_mov_reg(M68K_D5, rhs, TY_W);
+        m68r_mov_reg(M68K_D4, lhs, TY_W);
+    } else {
+        m68r_mov_reg(M68K_D4, lhs, TY_W);
+        m68r_mov_reg(M68K_D5, rhs, TY_W);
+    }
+}
+
 static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     op = m68_norm32(op);
     if (op >= OP_EQ && op <= OP_AGT) {
@@ -650,37 +685,41 @@ static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         }
         break;
     case OP_MUL:
-        m68_push_reg(lhs);
-        m68_push_reg(rhs);
+        if (dst == M68K_D5)
+            m68_push_reg(M68K_D4);
+        m68_load_d4_d5(lhs, rhs);
         m68_call_helper(HM68_MUL32, 0);
-        m68_adda_imm32(M68K_SP, 4);
-        m68_pop_reg(dst);
+        m68r_mov_reg(dst, M68K_D4, TY_W);
+        if (dst == M68K_D5)
+            m68_pop_reg(M68K_D4);
         break;
     case OP_DIV:
     case OP_MOD:
-        m68_push_reg(lhs);
-        m68_push_reg(rhs);
+        if (dst == M68K_D5)
+            m68_push_reg(M68K_D4);
+        m68_load_d4_d5(lhs, rhs);
+        if (op == OP_DIV && rhs == M68K_D5)
+            m68_push_reg(M68K_D5);
         m68_call_helper(HM68_SDIVMOD32, 0);
-        if (op == OP_DIV) {
-            m68_adda_imm32(M68K_SP, 4);
-            m68_pop_reg(dst);
-        } else {
-            m68_pop_reg(dst);
-            m68_adda_imm32(M68K_SP, 4);
-        }
+        if (op == OP_DIV && rhs == M68K_D5)
+            m68_pop_reg(M68K_D5);
+        m68r_mov_reg(dst, (op == OP_DIV) ? M68K_D4 : M68K_D5, TY_W);
+        if (dst == M68K_D5)
+            m68_pop_reg(M68K_D4);
         break;
     case OP_UDIV:
     case OP_UMOD:
-        m68_push_reg(lhs);
-        m68_push_reg(rhs);
+        if (dst == M68K_D5)
+            m68_push_reg(M68K_D4);
+        m68_load_d4_d5(lhs, rhs);
+        if (op == OP_UDIV && rhs == M68K_D5)
+            m68_push_reg(M68K_D5);
         m68_call_helper(HM68_UDIVMOD32, 0);
-        if (op == OP_UDIV) {
-            m68_adda_imm32(M68K_SP, 4);
-            m68_pop_reg(dst);
-        } else {
-            m68_pop_reg(dst);
-            m68_adda_imm32(M68K_SP, 4);
-        }
+        if (op == OP_UDIV && rhs == M68K_D5)
+            m68_pop_reg(M68K_D5);
+        m68r_mov_reg(dst, (op == OP_UDIV) ? M68K_D4 : M68K_D5, TY_W);
+        if (dst == M68K_D5)
+            m68_pop_reg(M68K_D4);
         break;
     case OP_AND:
         if (dst == rhs && dst != lhs) { u8 t = lhs; lhs = rhs; rhs = t; }
@@ -810,6 +849,22 @@ static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
                 return 1;
             }
         }
+        return 0;
+    case OP_UDIV:
+        if (imm > 0 && (((u32)imm & ((u32)imm - 1U)) == 0)) {
+            u8 sh = 0;
+            u32 u = (u32)imm;
+            while (u > 1U) {
+                u >>= 1;
+                sh++;
+            }
+            m68_emit_shift_imm(0, 1, dst, lhs, sh);
+            return 1;
+        }
+        return 0;
+    case OP_UMOD:
+        if (imm > 0 && (((u32)imm & ((u32)imm - 1U)) == 0))
+            return m68r_alu_imm(OP_AND, dst, lhs, imm - 1);
         return 0;
     case OP_AND:
         if (imm == 0) {
@@ -1143,13 +1198,19 @@ static void m68r_br_back(BranchCond cond, u8 reg, size_t target_addr) {
             cb_emit_be16((u16)(0x4A80U | REG3(reg)));
         }
         diff = (i32)target_addr - (i32)(cb_cur_addr() + 2);
-        if (diff < -32768 || diff > 32767)
+        if (diff >= -128 && diff <= -2) {
+            cb_emit_be16((u16)(0x6700U | ((u16)diff & 0xFFU))); /* BEQ.S */
+        } else if (diff >= -32768 && diff <= 32767) {
+            cb_emit_be16(0x6700U); /* BEQ.W */
+            cb_emit_be16((u16)(i16)diff);
+        } else {
             ir4_die("m68k backward branch out of 16-bit range");
-        cb_emit_be16(0x6700U); /* BEQ.W */
-        cb_emit_be16((u16)(i16)diff);
+        }
     } else {
         i32 diff = (i32)target_addr - (i32)(cb_cur_addr() + 2);
-        if (diff >= -32768 && diff <= 32767) {
+        if (diff >= -128 && diff <= -2) {
+            cb_emit_be16((u16)(0x6000U | ((u16)diff & 0xFFU))); /* BRA.S */
+        } else if (diff >= -32768 && diff <= 32767) {
             cb_emit_be16(0x6000U); /* BRA.W */
             cb_emit_be16((u16)(i16)diff);
         } else {
@@ -1186,6 +1247,10 @@ static int m68r_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_
     else
         m68_emit_cmp(lhs, rhs);
     diff = (i32)target_addr - (i32)(cb_cur_addr() + 2);
+    if (diff >= -128 && diff <= -2) {
+        cb_emit_be16((u16)(0x6000U | (cc << 8) | ((u16)diff & 0xFFU))); /* Bcc.S */
+        return 1;
+    }
     if (diff < -32768 || diff > 32767)
         return 0;
     cb_emit_be16((u16)(0x6000U | (cc << 8)));
@@ -1314,7 +1379,7 @@ const RegBackend reg_be_m68k = {
     m68_patch_jtab,
     m68_call,
     m68r_icall,
-    m68r_call_extern, NULL, NULL, NULL,
+    m68r_call_extern, NULL, NULL, m68r_tail_call,
     m68r_load_data_mem, m68r_store_data_mem,
     m68r_load_local_mem, m68r_store_local_mem,
     m68r_load_out_ret, m68r_store_caller_ret};
