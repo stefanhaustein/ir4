@@ -2859,4 +2859,6 @@ const RegBackend reg_be_65816 = {
     reg816_load_data_mem,
     reg816_store_data_mem,
     reg816_load_local_mem,
-    reg816_store_local_mem};
+    reg816_store_local_mem,
+    NULL,
+    NULL};

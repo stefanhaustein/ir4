@@ -52,7 +52,7 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 
 ## Test Results
 
-Via `C:dolce --selftest` in `fs-uae --amiga_model=A1200 --warp_mode=1` (2 MB Chip RAM, no Fast RAM; `DateStamp` timer):
+Via `C:selftest` in `fs-uae --amiga_model=A1200 --warp_mode=1` (2 MB Chip RAM, no Fast RAM; `DateStamp` timer):
 
 ```text
 ======================================
@@ -61,23 +61,25 @@ Results of PASTA/80 version 1.00 tests
 
                            Amiga ---> Amiga
 
-   Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
---------  --------  --------  --------  --------  --------  --------  --------
-    core         -         -         -    399.6s    100.3s         -    499.9s
-    heap        26        26         0     39.2s     24.5s      8.0s     71.7s
-   files       194       194         0    148.9s     61.1s    292.0s    502.0s
-    more        49        45         4     48.5s     19.4s      1.0s     68.9s
-  params         6         5         1      9.2s     20.7s      0.5s     30.4s
-   sound         4         4         0      7.6s     19.0s      5.0s     31.6s
-overlays        32        32         0     40.5s     22.0s      0.4s     62.9s
---------  --------  --------  --------  --------  --------  --------  --------
-   Total       311       306         5    693.5s    267.0s    306.9s   1267.4s
+   Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
+-------- -------- -------- -------- -------- -------- -------- --------
+    core     1572     1547       25   152.8s   137.6s     6.7s   297.1s
+    heap       26       26        0    12.8s    15.2s     8.5s    36.5s
+   files      194      194        0    59.2s    54.3s    25.2s   138.7s
+    more       49       45        4    18.9s    11.6s     0.8s    31.3s
+  params        6        5        1     4.9s     7.6s     0.5s    13.0s
+   sound        4        4        0     4.5s     8.5s     5.0s    18.0s
+overlays       32       32        0    16.1s    14.0s     0.5s    30.6s
+-------- -------- -------- -------- -------- -------- -------- --------
+   Total     1883     1853       30   269.2s   248.8s    47.2s   565.2s
 ```
 
-(`core` hit `ir4c: out of memory` at `208/236` under the default 2 MB Chip RAM configuration; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 16/32-bit assertion mismatches, and `params` fails 1 assertion at line 27.)
+(`core` now compiles and runs on 2 MB Chip RAM with 1547/1572 passing; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
 
 ## Performance Progression
 
 | Date       | PASTA/80 |   ir4c |   Run |   Total | Notes |
 | ---        |     ---: |   ---: |  ---: |    ---: | --- |
 | 2026-12-02 |   693.5s | 267.0s | 306.9s | 1267.4s | Baseline A1200 (`DateStamp` timing; `core` OOM in `ir4c` at 208/236 on 2 MB Chip RAM) |
+| 2026-12-12 |   268.7s | 218.1s |  40.1s |  526.9s | A1200 (`DateStamp` timing; `core` OOM in `reg_lower` on 2 MB Chip RAM) |
+| 2026-12-12 |   269.2s | 248.8s |  47.2s |  565.2s | `core` now fits in 2 MB Chip RAM (`ir4c` + run complete: 1547/1572 passed) |

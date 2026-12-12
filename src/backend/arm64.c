@@ -280,6 +280,29 @@ static void a64r_store_out_arg(u8 src_reg, StackType type, u32 sp_off) {
     }
 }
 
+static void a64r_load_out_ret(u8 dst_reg, StackType type, u32 sp_off) {
+    u32 scaled_op = (type == TY_F) ? 0xFD400000UL : 0xF9400000UL;
+    if ((sp_off / 8) <= 4095) {
+        cb_emit32(scaled_op | ((sp_off / 8) << 10) | (31UL << 5) | (u32)dst_reg);
+    } else {
+        a64r_mov_u64(15, sp_off, 0);
+        cb_emit32(0x8B2F63EFUL); /* ADD X15, SP, X15 */
+        cb_emit32(scaled_op | (15UL << 5) | (u32)dst_reg);
+    }
+}
+
+static void a64r_store_caller_ret(u8 src_reg, StackType type, u32 slot_idx) {
+    u32 pos_off = 16U + slot_idx * 8U;
+    u32 scaled_op = (type == TY_F) ? 0xFD000000UL : 0xF9000000UL;
+    if ((pos_off / 8) <= 4095) {
+        cb_emit32(scaled_op | ((pos_off / 8) << 10) | (29UL << 5) | (u32)src_reg);
+    } else {
+        a64r_mov_u64(15, pos_off, 0);
+        cb_emit32(0x8B0F03AFUL); /* ADD X15, X29, X15 */
+        cb_emit32(scaled_op | (15UL << 5) | (u32)src_reg);
+    }
+}
+
 static void a64r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
                           size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
                           const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
@@ -750,4 +773,5 @@ const RegBackend reg_be_arm64 = {
     a64r_mov_uimm32, a64r_mov_fconst, a64r_load_data_addr, a64r_load_fn_addr,
     a64r_alu_reg, a64r_alu_imm, a64r_fp_op, a64r_load_mem, a64r_store_mem, a64r_bcopy,
     a64r_br_fwd, a64r_br_back, a64r_cmp_br_fwd, a64r_cmp_br_back, a64_patch_fwd,
-    a64r_emit_jtab, a64_patch_jtab, a64_call, a64r_icall, a64r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    a64r_emit_jtab, a64_patch_jtab, a64_call, a64r_icall, a64r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    a64r_load_out_ret, a64r_store_caller_ret};

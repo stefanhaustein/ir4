@@ -364,6 +364,22 @@ static void rvr_store_out_arg(u8 src_reg, StackType type, u32 sp_off) {
     }
 }
 
+static void rvr_load_out_ret(u8 dst_reg, StackType type, u32 sp_off) {
+    (void)type;
+    if (sp_off <= 2047) {
+        rv_lw(dst_reg, (i32)sp_off, RV_SP);
+    } else {
+        u32 tmp = (dst_reg != RV_T2) ? RV_T2 : RV_T1;
+        rv_li(tmp, sp_off);
+        cb_emit32(enc_r(0x00, tmp, RV_SP, 0, tmp, 0x33UL));
+        rv_lw(dst_reg, 0, tmp);
+    }
+}
+
+static void rvr_store_caller_ret(u8 src_reg, StackType type, u32 slot_idx) {
+    rvr_spill_store(src_reg, type, -(i32)(8U + slot_idx * 4U));
+}
+
 static void rvr_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
                          size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
                          const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
@@ -895,4 +911,5 @@ const RegBackend reg_be_rv32 = {
     rvr_mov_uimm32, rvr_mov_fconst, rvr_load_data_addr, rvr_load_fn_addr,
     rvr_alu_reg, rvr_alu_imm, rvr_fp_op, rvr_load_mem, rvr_store_mem, rvr_bcopy,
     rvr_br_fwd, rvr_br_back, rvr_cmp_br_fwd, rvr_cmp_br_back, rv_patch_fwd,
-    rvr_emit_jtab, rv_patch_jtab, rv_call, rvr_icall, rvr_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    rvr_emit_jtab, rv_patch_jtab, rv_call, rvr_icall, rvr_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    rvr_load_out_ret, rvr_store_caller_ret};

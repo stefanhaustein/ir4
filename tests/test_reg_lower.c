@@ -304,7 +304,7 @@ static const RegBackend mock_rbe = {
     m_store_out_arg, m_mov_reg, m_mov_imm, m_mov_uimm32, m_mov_fconst, m_load_data_addr,
     m_load_fn_addr, m_alu_reg, m_alu_imm, m_fp_op, m_load_mem, m_store_mem, m_emit_bcopy,
     m_br_fwd, m_br_back, m_cmp_br_fwd, m_cmp_br_back, m_patch_fwd, m_emit_jtab, m_patch_jtab,
-    m_call, m_icall, m_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    m_call, m_icall, m_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 
 static void push_ir(FnIR *fn, IrKind kind, IrOp op) {
     IrInstr *ins = add_mock_ir(fn);

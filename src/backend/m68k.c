@@ -3,9 +3,9 @@
  * Strict plain 68000 ISA (no 68020+ instructions).
  *
  * Register & Frame Convention:
- *   - D0..D3 (0..3):  GP expression stack & call args/returns (caller-saved)
+ *   - D0..D2 (0..2):  GP expression stack & call args/returns (caller-saved)
  *   - D4..D5 (4..5):  GP scratch
- *   - D7, D6 (7, 6):  GP callee-saved locals
+ *   - D7,D6,D3:       GP callee-saved locals
  *   - A0..A1 (8..9):  Address expression stack & call args/returns (caller-saved)
  *   - A2 (10):        Address callee-saved local
  *   - A3..A4 (11..12): Address scratch
@@ -325,8 +325,8 @@ const Backend be_m68k = {"m68k",
 
 /* --- Register-Stack Backend (reg_be_m68k) --- */
 
-static const u8 m68r_gp_stk[4] = {M68K_D0, M68K_D1, M68K_D2, M68K_D3};
-static const u8 m68r_gp_loc[2] = {M68K_D7, M68K_D6};
+static const u8 m68r_gp_stk[3] = {M68K_D0, M68K_D1, M68K_D2};
+static const u8 m68r_gp_loc[3] = {M68K_D7, M68K_D6, M68K_D3};
 static const u8 m68r_addr_stk[2] = {M68K_A0, M68K_A1};
 static const u8 m68r_addr_loc[1] = {M68K_A2};
 
@@ -356,6 +356,16 @@ static void m68r_sp_adj(i32 delta) { m68_adda_imm32(M68K_SP, delta); }
 static void m68r_store_out_arg(u8 src_reg, StackType type, u32 sp_off) {
     (void)type;
     m68_store_disp(src_reg, M68K_SP, (i32)sp_off);
+}
+
+static void m68r_load_out_ret(u8 dst_reg, StackType type, u32 sp_off) {
+    (void)type;
+    m68_load_disp(dst_reg, M68K_SP, (i32)sp_off);
+}
+
+static void m68r_store_caller_ret(u8 src_reg, StackType type, u32 slot_idx) {
+    (void)type;
+    m68_store_disp(src_reg, M68K_FP, (i32)(8 + slot_idx * 4));
 }
 
 static void m68r_mov_reg(u8 dst, u8 src, StackType type) {
@@ -1065,10 +1075,9 @@ static u8 parse_m68k_ext_reg(const char *s) {
 }
 
 static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
-    size_t k;
-    int save_a2 = 0;
-    int save_d7 = 0;
-    int save_d6 = 0;
+    static const u8 callee_regs[4] = {M68K_A2, M68K_D7, M68K_D6, M68K_D3};
+    size_t k, m;
+    u8 save_mask = 0;
     u32 saved_bytes = 4;
     u32 ovf_idx = 0;
     if (!FN_FLAG(sig, FN_FL_HAS_ADDR) || !FN_HAS_EXT(sig))
@@ -1076,25 +1085,17 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
 
     for (k = 0; k < sig->in_cnt; k++) {
         u8 dst = parse_m68k_ext_reg(FN_EXT_IN_REG(sig, k));
-        if (dst == M68K_A2)
-            save_a2 = 1;
-        else if (dst == M68K_D7)
-            save_d7 = 1;
-        else if (dst == M68K_D6)
-            save_d6 = 1;
+        for (m = 0; m < 4; m++) {
+            if (dst == callee_regs[m])
+                save_mask |= (u8)(1U << m);
+        }
     }
 
-    if (save_a2) {
-        m68_push_reg(M68K_A2);
-        saved_bytes += 4;
-    }
-    if (save_d7) {
-        m68_push_reg(M68K_D7);
-        saved_bytes += 4;
-    }
-    if (save_d6) {
-        m68_push_reg(M68K_D6);
-        saved_bytes += 4;
+    for (m = 0; m < 4; m++) {
+        if (save_mask & (u8)(1U << m)) {
+            m68_push_reg(callee_regs[m]);
+            saved_bytes += 4;
+        }
     }
     m68_push_reg(M68K_FP); /* preserve A6 frame pointer */
     for (k = 0; k < sig->in_cnt; k++) {
@@ -1114,12 +1115,10 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
     cb_emit_be16(0x4EAEU); /* JSR d16(A6) */
     cb_emit_be16((u16)sig->addr);
     m68_pop_reg(M68K_FP); /* restore A6 frame pointer */
-    if (save_d6)
-        m68_pop_reg(M68K_D6);
-    if (save_d7)
-        m68_pop_reg(M68K_D7);
-    if (save_a2)
-        m68_pop_reg(M68K_A2);
+    for (m = 4; m > 0; m--) {
+        if (save_mask & (u8)(1U << (m - 1)))
+            m68_pop_reg(callee_regs[m - 1]);
+    }
 
     if (sig->out_cnt == 1) {
         const char *out_name = FN_EXT_OUT_REG(sig);
@@ -1131,7 +1130,7 @@ static void m68r_call_extern(const FnSig *sig, const u8 *arg_regs) {
 
 const RegBackend reg_be_m68k = {
     4,
-    {{1, 4, m68r_gp_stk, 2, m68r_gp_loc, {M68K_D4, M68K_D5, M68K_D4}},
+    {{1, 3, m68r_gp_stk, 3, m68r_gp_loc, {M68K_D4, M68K_D5, M68K_D4}},
      {0, 0, NULL, 0, NULL, {0, 0, 0}},
      {1, 2, m68r_addr_stk, 1, m68r_addr_loc, {M68K_A3, M68K_A4, M68K_A3}}},
     m68_cur_addr,
@@ -1163,4 +1162,5 @@ const RegBackend reg_be_m68k = {
     m68_patch_jtab,
     m68_call,
     m68r_icall,
-    m68r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    m68r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    m68r_load_out_ret, m68r_store_caller_ret};

@@ -74,6 +74,8 @@ typedef struct {
     int (*store_data_mem)(IrOp op, u8 src, size_t data_offset);
     int (*load_local_mem)(IrOp op, u8 dst, i32 frame_off);
     int (*store_local_mem)(IrOp op, u8 src, i32 frame_off);
+    void (*load_out_ret)(u8 dst_reg, StackType type, u32 sp_off);
+    void (*store_caller_ret)(u8 src_reg, StackType type, u32 slot_idx);
 } RegBackend;
 
 typedef struct {

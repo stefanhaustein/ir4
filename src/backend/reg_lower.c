@@ -47,14 +47,30 @@ VEC_OF(RegPendingJtabVec, RegPendingJtab);
 #define MAX_VSTACK 254
 #endif
 
+#define SAVED_TYPE_BYTES ((MAX_VSTACK + 3) / 4)
+
 typedef struct {
     u8 valid;
     u8 depth;
-    u8 types[MAX_VSTACK];
+    u8 types[SAVED_TYPE_BYTES];
 } SavedStack;
 
+static void saved_set_type(SavedStack *ss, size_t idx, StackType ty) {
+    size_t b = idx >> 2;
+    u8 sh = (u8)((idx & 3U) << 1);
+    u8 v = (u8)(((unsigned)ty - 1U) & 3U);
+    ss->types[b] = (u8)((ss->types[b] & (u8)~(3U << sh)) | (u8)(v << sh));
+}
+
+static StackType saved_get_type(const SavedStack *ss, size_t idx) {
+    size_t b = idx >> 2;
+    u8 sh = (u8)((idx & 3U) << 1);
+    return (StackType)(((ss->types[b] >> sh) & 3U) + 1U);
+}
+
 static SavedStack *s_saved = NULL;
-static u8 *s_br_tgt = NULL;
+static size_t s_saved_cap = 0;
+static u16 *s_br_tgt = NULL;
 static size_t *s_ir_addr = NULL;
 static size_t s_ir_cap = 0;
 static u8 *s_loc_addr_taken = NULL;
@@ -65,18 +81,29 @@ static size_t s_loc_cap = 0;
 
 static void ensure_ir_scratch(size_t need) {
     if (need > s_ir_cap) {
-        size_t ncap = s_ir_cap ? s_ir_cap * 2 : 256;
-        while (ncap < need)
-            ncap *= 2;
-        free(s_saved);
+        size_t ncap = need + (need >> 2);
+        if (ncap < 64)
+            ncap = 64;
         free(s_br_tgt);
         free(s_ir_addr);
-        s_saved = (SavedStack *)malloc(ncap * sizeof(SavedStack));
-        s_br_tgt = (u8 *)malloc(ncap);
+        s_br_tgt = (u16 *)malloc(ncap * sizeof(u16));
         s_ir_addr = (size_t *)malloc(ncap * sizeof(size_t));
-        if (!s_saved || !s_br_tgt || !s_ir_addr)
+        if (!s_br_tgt || !s_ir_addr)
             ir4_die("out of memory in reg_lower");
         s_ir_cap = ncap;
+    }
+}
+
+static void ensure_saved_scratch(size_t need) {
+    if (need > s_saved_cap) {
+        size_t ncap = need + (need >> 2);
+        if (ncap < 16)
+            ncap = 16;
+        free(s_saved);
+        s_saved = (SavedStack *)malloc(ncap * sizeof(SavedStack));
+        if (!s_saved)
+            ir4_die("out of memory in reg_lower");
+        s_saved_cap = ncap;
     }
 }
 
@@ -84,9 +111,9 @@ static void ensure_loc_scratch(size_t need) {
     if (need < 1)
         need = 1;
     if (need > s_loc_cap) {
-        size_t ncap = s_loc_cap ? s_loc_cap * 2 : 32;
-        while (ncap < need)
-            ncap *= 2;
+        size_t ncap = need + (need >> 2);
+        if (ncap < 16)
+            ncap = 16;
         free(s_loc_addr_taken);
         free(s_loc_is_reg);
         free(s_loc_reg);
@@ -382,36 +409,46 @@ static void restore_live_below(RegState *st, size_t keep_below) {
     }
 }
 
-static void save_branch_state(SavedStack *saved, size_t target_ir, size_t ir_len,
-                              const RegState *st) {
+static void save_branch_state(SavedStack *saved, const u16 *br_tgt_map, size_t target_ir,
+                              size_t ir_len, const RegState *st) {
     size_t i;
+    u16 tid;
+    SavedStack *ss;
     if (target_ir > ir_len)
         return;
-    saved[target_ir].valid = 1;
-    saved[target_ir].depth = (u8)st->depth;
+    tid = br_tgt_map[target_ir];
+    if (!tid)
+        return;
+    ss = &saved[tid - 1];
+    ss->valid = 1;
+    ss->depth = (u8)st->depth;
     for (i = 0; i < st->depth && i < MAX_VSTACK; i++)
-        saved[target_ir].types[i] = (u8)st->stk[i].type;
+        saved_set_type(ss, i, st->stk[i].type);
 }
 
-static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
-                      const FnSigVec *fn_sigs, const SizeVec *jtab_targets,
-                      u8 *loc_addr_taken, size_t *out_max_depth, size_t *out_spill_depth) {
+static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
+                       const FnSigVec *fn_sigs, const SizeVec *jtab_targets,
+                       u8 *loc_addr_taken, size_t *out_max_depth, size_t *out_spill_depth,
+                       size_t *out_tgt_cnt) {
     size_t i;
     size_t depth = 0, spill_depth = 0;
     size_t max_depth = sig->out_cnt;
     size_t min_stk_regs = 16;
+    size_t tgt_cnt = 0;
     StackType types[MAX_VSTACK];
-    SavedStack *saved = s_saved;
-    u8 *br_tgt = s_br_tgt;
+    SavedStack *saved;
+    u16 *br_tgt = s_br_tgt;
     int dead = 0;
     const IrInstr *ins;
 
-    memset(br_tgt, 0, w->ir_len + 1);
+    memset(br_tgt, 0, (w->ir_len + 1) * sizeof(u16));
 
     for (i = 0; i < RB_COUNT; i++) {
         if (rbe->banks[i].enabled && rbe->banks[i].num_stk_regs < min_stk_regs)
             min_stk_regs = rbe->banks[i].num_stk_regs;
     }
+    if (sig->out_cnt > min_stk_regs && sig->out_cnt > spill_depth)
+        spill_depth = sig->out_cnt;
 
     for (i = 0, ins = FN_IR_PTR(w); i < w->ir_len; i++, ins++) {
         if (ins->kind == IR_LOCAL_OP && ins->u.loc.op == LOCAL_ADDR)
@@ -429,18 +466,29 @@ static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
         }
     }
     for (i = 0; i <= w->ir_len; i++) {
-        if (br_tgt[i])
-            saved[i].valid = 0;
+        if (br_tgt[i]) {
+            if (tgt_cnt >= 0xFFFFU)
+                ir4_die("too many branch targets in reg_lower");
+            tgt_cnt++;
+            br_tgt[i] = (u16)tgt_cnt;
+        }
     }
+    ensure_saved_scratch(tgt_cnt);
+    saved = s_saved;
+    for (i = 0; i < tgt_cnt; i++)
+        saved[i].valid = 0;
+    *out_tgt_cnt = tgt_cnt;
 
     for (i = 0, ins = FN_IR_PTR(w); i <= w->ir_len; i++, ins++) {
-        if (br_tgt[i] && saved[i].valid) {
+        u16 tid = br_tgt[i];
+        if (tid && saved[tid - 1].valid) {
             size_t k;
-            depth = saved[i].depth;
+            const SavedStack *ss = &saved[tid - 1];
+            depth = ss->depth;
             for (k = 0; k < depth; k++)
-                types[k] = (StackType)saved[i].types[k];
+                types[k] = saved_get_type(ss, k);
             dead = 0;
-        } else if (br_tgt[i] && dead) {
+        } else if (tid && dead) {
             depth = 0;
             dead = 0;
         }
@@ -448,7 +496,7 @@ static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
             break;
         if (dead)
             continue;
-        if (br_tgt[i] && depth > spill_depth)
+        if (tid && depth > spill_depth)
             spill_depth = depth;
         {
             switch (ins->kind) {
@@ -548,12 +596,13 @@ static u8 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                     depth--;
                 if (depth > spill_depth)
                     spill_depth = depth;
-                if ((size_t)ins->u.br.target <= w->ir_len) {
+                if ((size_t)ins->u.br.target <= w->ir_len && br_tgt[ins->u.br.target]) {
                     size_t k;
-                    saved[ins->u.br.target].valid = 1;
-                    saved[ins->u.br.target].depth = (u8)depth;
+                    SavedStack *ss = &saved[br_tgt[ins->u.br.target] - 1];
+                    ss->valid = 1;
+                    ss->depth = (u8)depth;
                     for (k = 0; k < depth; k++)
-                        saved[ins->u.br.target].types[k] = (u8)types[k];
+                        saved_set_type(ss, k, types[k]);
                 }
                 if (ins->u.br.cond == BR_JMP)
                     dead = 1;
@@ -612,7 +661,7 @@ static int try_store_data_mem(RegState *st, const VSlot *bs, size_t val_idx, IrO
     return ok;
 }
 
-static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, const u8 *br_tgt_map,
+static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, const u16 *br_tgt_map,
                             SavedStack *saved, const size_t *ir_addr, RegPendingBrVec *pending,
                             size_t *ip) {
     const RegBackend *rbe = st->rbe;
@@ -696,7 +745,7 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
                     RegPendingBr *pb = VEC_ADD(*pending);
                     pb->patch_offset = patch_off;
                     pb->target_ir = bins->u.br.target;
-                    save_branch_state(saved, bins->u.br.target, w->ir_len, st);
+                    save_branch_state(saved, br_tgt_map, bins->u.br.target, w->ir_len, st);
                     *ip = i + 1;
                     return;
                 }
@@ -860,7 +909,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     u8 *loc_is_reg;
     u8 *loc_reg;
     i32 *loc_off;
-    u8 *br_tgt_map;
+    u16 *br_tgt_map;
+    size_t tgt_cnt = 0;
     i32 local_bytes = 0;
     int has_addr_local = 0;
     u32 frame_bytes;
@@ -892,15 +942,13 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     pending_jtab.cap = 0;
 
     br_tgt_map = prescan_fn(rbe, sig, w, fn_sigs, jtab_targets, loc_addr_taken, &max_depth,
-                            &spill_depth);
+                            &spill_depth, &tgt_cnt);
 
     saved = s_saved;
     ir_addr = s_ir_addr;
 
-    for (i = 0; i <= w->ir_len; i++) {
-        if (br_tgt_map[i])
-            saved[i].valid = 0;
-    }
+    for (i = 0; i < tgt_cnt; i++)
+        saved[i].valid = 0;
 
     for (i = 0; i < w->loc_len; i++) {
         const RegBank *bk = bank_for(rbe, FN_LOCALS_PTR(w)[i].type);
@@ -939,7 +987,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     st.local_bytes = local_bytes;
 
     for (i = 0, ins = FN_IR_PTR(w); i <= w->ir_len; i++, ins++) {
-        int br_tgt = br_tgt_map[i];
+        u16 tid = br_tgt_map[i];
+        int br_tgt = (tid != 0);
         if (br_tgt && !dead)
             flush_all(&st);
 
@@ -965,11 +1014,12 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
             }
         }
 
-        if (br_tgt && saved[i].valid) {
+        if (tid && saved[tid - 1].valid) {
             size_t k;
-            st.depth = saved[i].depth;
+            const SavedStack *ss = &saved[tid - 1];
+            st.depth = ss->depth;
             for (k = 0; k < st.depth; k++) {
-                st.stk[k].type = (StackType)saved[i].types[k];
+                st.stk[k].type = saved_get_type(ss, k);
                 st.stk[k].kind = VK_REG;
             }
             dead = 0;
@@ -988,11 +1038,24 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 
         {
             switch (ins->kind) {
-            case IR_FN_END:
+            case IR_FN_END: {
+                size_t ret_k, ret_slot = 0;
                 flush_all(&st);
+                for (ret_k = 0; ret_k < sig->out_cnt; ret_k++) {
+                    StackType ot = FN_OUT_TYPE(sig, ret_k);
+                    if (!slot_in_reg(&st, ret_k, ot)) {
+                        u8 tmp;
+                        if (!rbe->store_caller_ret)
+                            ir4_die("return value count exceeds register bank limit");
+                        tmp = read_slot_typed(&st, ret_k, 0);
+                        rbe->store_caller_ret(tmp, ot, (u32)ret_slot);
+                        ret_slot++;
+                    }
+                }
                 rbe->fn_end(used_loc_regs, frame_bytes);
                 dead = 1;
                 break;
+            }
 
             case IR_PUSH_W:
                 check_vstack_push(st.depth);
@@ -1184,6 +1247,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 size_t out_cnt = csig->out_cnt;
                 size_t base_d = st.depth - in_cnt;
                 size_t stk_cnt = 0;
+                size_t out_stk_cnt = 0, max_stk_cnt;
                 u32 out_arg_bytes;
                 size_t k, out_slot = 0, call_addr, call_pc;
 
@@ -1241,7 +1305,12 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     if (!slot_in_reg(&st, k, FN_IN_TYPE(csig, k)))
                         stk_cnt++;
                 }
-                out_arg_bytes = (u32)((stk_cnt * rbe->word_bytes + 15U) & ~15U);
+                for (k = 0; k < out_cnt; k++) {
+                    if (!slot_in_reg(&st, k, FN_OUT_TYPE(csig, k)))
+                        out_stk_cnt++;
+                }
+                max_stk_cnt = (stk_cnt > out_stk_cnt) ? stk_cnt : out_stk_cnt;
+                out_arg_bytes = (u32)((max_stk_cnt * rbe->word_bytes + 15U) & ~15U);
 
                 if (ir4_has_opt(IR4_OPT_TAIL_CALL) && rbe->tail_call && !has_addr_local &&
                     base_d == 0 && out_arg_bytes == 0 &&
@@ -1305,19 +1374,35 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     fc->fn_idx = target;
                     fc->is_fn_ptr = 0;
                 }
-                if (out_arg_bytes > 0)
-                    rbe->sp_adj((i32)out_arg_bytes);
 
                 for (k = out_cnt; k > 0; k--) {
                     size_t idx = k - 1;
                     StackType ot = FN_OUT_TYPE(csig, idx);
-                    u8 src;
-                    check_vstack_push(base_d + idx);
-                    src = slot_reg(&st, idx, ot);
-                    store_to_slot(&st, base_d + idx, src, ot);
-                    st.stk[base_d + idx].type = ot;
-                    st.stk[base_d + idx].kind = VK_REG;
+                    if (slot_in_reg(&st, idx, ot)) {
+                        u8 src = slot_reg(&st, idx, ot);
+                        check_vstack_push(base_d + idx);
+                        store_to_slot(&st, base_d + idx, src, ot);
+                        st.stk[base_d + idx].type = ot;
+                        st.stk[base_d + idx].kind = VK_REG;
+                    }
                 }
+                if (out_stk_cnt > 0) {
+                    size_t ret_slot = 0;
+                    for (k = 0; k < out_cnt; k++) {
+                        StackType ot = FN_OUT_TYPE(csig, k);
+                        if (!slot_in_reg(&st, k, ot)) {
+                            u8 dst = dst_reg_for(&st, base_d + k, ot);
+                            if (!rbe->load_out_ret)
+                                ir4_die("return value count exceeds register bank limit");
+                            check_vstack_push(base_d + k);
+                            rbe->load_out_ret(dst, ot, (u32)(ret_slot * rbe->word_bytes));
+                            commit_dst(&st, base_d + k, ot, dst);
+                            ret_slot++;
+                        }
+                    }
+                }
+                if (out_arg_bytes > 0)
+                    rbe->sp_adj((i32)out_arg_bytes);
                 restore_live_below(&st, base_d);
                 st.depth = base_d + out_cnt;
                 break;
@@ -1328,6 +1413,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 size_t out_cnt = ins->u.icall.out_cnt;
                 size_t base_d = st.depth - 1 - in_cnt;
                 size_t stk_cnt = 0;
+                size_t out_stk_cnt = 0, max_stk_cnt;
                 u32 out_arg_bytes;
                 size_t k, out_slot = 0;
                 u8 target_reg;
@@ -1336,7 +1422,12 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     if (!slot_in_reg(&st, k, st.stk[base_d + k].type))
                         stk_cnt++;
                 }
-                out_arg_bytes = (u32)((stk_cnt * rbe->word_bytes + 15U) & ~15U);
+                for (k = 0; k < out_cnt; k++) {
+                    if (!slot_in_reg(&st, k, (StackType)ins->u.icall.out_types[k]))
+                        out_stk_cnt++;
+                }
+                max_stk_cnt = (stk_cnt > out_stk_cnt) ? stk_cnt : out_stk_cnt;
+                out_arg_bytes = (u32)((max_stk_cnt * rbe->word_bytes + 15U) & ~15U);
 
                 save_live_below(&st, base_d);
                 for (k = 0; k < in_cnt; k++)
@@ -1362,19 +1453,35 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 target_reg = scratch_for(rbe, TY_A, 0);
                 load_from_slot(&st, st.depth - 1, target_reg, TY_A);
                 rbe->icall(target_reg);
-                if (out_arg_bytes > 0)
-                    rbe->sp_adj((i32)out_arg_bytes);
 
                 for (k = out_cnt; k > 0; k--) {
                     size_t idx = k - 1;
                     StackType ot = (StackType)ins->u.icall.out_types[idx];
-                    u8 src;
-                    check_vstack_push(base_d + idx);
-                    src = slot_reg(&st, idx, ot);
-                    store_to_slot(&st, base_d + idx, src, ot);
-                    st.stk[base_d + idx].type = ot;
-                    st.stk[base_d + idx].kind = VK_REG;
+                    if (slot_in_reg(&st, idx, ot)) {
+                        u8 src = slot_reg(&st, idx, ot);
+                        check_vstack_push(base_d + idx);
+                        store_to_slot(&st, base_d + idx, src, ot);
+                        st.stk[base_d + idx].type = ot;
+                        st.stk[base_d + idx].kind = VK_REG;
+                    }
                 }
+                if (out_stk_cnt > 0) {
+                    size_t ret_slot = 0;
+                    for (k = 0; k < out_cnt; k++) {
+                        StackType ot = (StackType)ins->u.icall.out_types[k];
+                        if (!slot_in_reg(&st, k, ot)) {
+                            u8 dst = dst_reg_for(&st, base_d + k, ot);
+                            if (!rbe->load_out_ret)
+                                ir4_die("return value count exceeds register bank limit");
+                            check_vstack_push(base_d + k);
+                            rbe->load_out_ret(dst, ot, (u32)(ret_slot * rbe->word_bytes));
+                            commit_dst(&st, base_d + k, ot, dst);
+                            ret_slot++;
+                        }
+                    }
+                }
+                if (out_arg_bytes > 0)
+                    rbe->sp_adj((i32)out_arg_bytes);
                 restore_live_below(&st, base_d);
                 st.depth = base_d + out_cnt;
                 break;
@@ -1468,7 +1575,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 pb = VEC_ADD(pending);
                 pb->patch_offset = rbe->br_fwd(ins->u.br.cond, cond_reg);
                 pb->target_ir = ins->u.br.target;
-                save_branch_state(saved, ins->u.br.target, w->ir_len, &st);
+                save_branch_state(saved, br_tgt_map, ins->u.br.target, w->ir_len, &st);
                 if (ins->u.br.cond == BR_JMP)
                     dead = 1;
                 break;
