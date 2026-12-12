@@ -149,6 +149,7 @@ fn gfxdone ( )
         sys_cop 0xDFF080 i>a a!
         0 0xDFF088 i>a i16!
       then
+      0x8020 0xDFF096 i>a i16!
       __ami_gfx_base __ami_waittof
     then
     0 -> __ami_has_view

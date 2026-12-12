@@ -247,6 +247,14 @@ fn __heap_end ( -> :a )
   __heap_start
 end
 
+var __ami_stdio_sync_fn :a
+
 fn sysbinext ( buf :a max :i -> :i )
   buf drop max drop 0
+end
+
+fn __ami_stdio_sync_exec ( )
+  __ami_stdio_sync_fn 0 i>a a<> if
+    __ami_stdio_sync_fn ( )
+  then
 end

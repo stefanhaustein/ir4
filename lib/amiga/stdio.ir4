@@ -1,5 +1,7 @@
 \ AmigaOS dos.library stdio for IR4th
 
+require "system.ir4"
+
 extern __ami_openlib       0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
 extern __ami_closelib      0xFE62 ( A6 :a A1 :a )
 extern __ami_output        0xFFC4 ( A6 :a -> D0 :a )
@@ -129,6 +131,23 @@ fn __ami_read_raw_timeout ( us :i -> :i )
   & __ami_ch_buf u8@
 end
 
+fn __ami_stdio_sync_cb ( )
+  __ami_flush_out
+  __ami_nuke_term_cache
+  __ami_dos_base 0 i>a a<> if
+    __ami_raw_in 0 <> if
+      __ami_dos_base dup __ami_input a>i 0 __ami_setmode drop
+    then
+  then
+  0 -> __ami_raw_in
+  0 -> __ami_q_head
+  0 -> __ami_q_tail
+end
+
+init
+  & __ami_stdio_sync_cb -> __ami_stdio_sync_fn
+end
+
 cleanup
   __ami_flush_out
   __ami_dos_base 0 i>a a<> if
@@ -219,6 +238,9 @@ fn __ami_track_out ( c :i )
   then
   c 59 = if
     1 +-> __ami_esc_pc
+    return
+  then
+  c 32 >= c 47 <= and if
     return
   then
   0 -> __ami_esc_st
