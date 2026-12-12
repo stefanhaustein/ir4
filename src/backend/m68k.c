@@ -384,6 +384,16 @@ static void m68r_mov_fconst(u8 dst, double val) {
     m68_move_imm32(dst, bits);
 }
 
+static void m68_emit_data_abs32(size_t offset) {
+    if (m68k_hunk_mode) {
+        cb_add_code_reloc32(cb_pc(), 1);
+        cb_add_data_reloc_kind(CB_DREL_M68K_OFF32, cb_pc(), 0, offset);
+    } else {
+        cb_add_data_reloc32(cb_pc(), offset);
+    }
+    cb_emit_be32(0);
+}
+
 static void m68r_load_data_addr(u8 dst, size_t offset) {
     if (offset == CB_HEAP_START_OFF) {
         size_t ptr_off = cb_heap_ptr_off(4);
@@ -393,10 +403,8 @@ static void m68r_load_data_addr(u8 dst, size_t offset) {
         cb_reset_data_target();
         return;
     }
-    m68_move_l_rr(dst, M68K_A5);
-    cb_emit_be16((u16)(0xD1FCU | (REG3(dst) << 9))); /* ADDA.L #imm32, An */
-    cb_add_data_reloc_kind(CB_DREL_M68K_OFF32, cb_pc(), 0, offset);
-    cb_emit_be32(0);
+    cb_emit_be16((u16)(0x41F9U | (REG3(dst) << 9))); /* LEA abs32.L, An */
+    m68_emit_data_abs32(offset);
 }
 
 static size_t m68r_load_fn_addr(u8 dst, size_t target_addr) {
@@ -930,6 +938,71 @@ static int m68r_store_local_mem(IrOp op, u8 src, i32 frame_off) {
     return 1;
 }
 
+static int m68r_load_data_mem(IrOp op, u8 dst, size_t data_offset) {
+    u16 dst_mode;
+    switch (op) {
+    case OP_I8FETCH:
+    case OP_U8FETCH:
+        if (op == OP_U8FETCH)
+            cb_emit_be16((u16)(0x7000U | (REG3(dst) << 9))); /* MOVEQ #0, dst */
+        cb_emit_be16((u16)(0x1039U | (REG3(dst) << 9)));     /* MOVE.B abs32.L, Dn */
+        m68_emit_data_abs32(data_offset);
+        if (op == OP_I8FETCH) {
+            cb_emit_be16((u16)(0x4880U | REG3(dst))); /* EXT.W */
+            cb_emit_be16((u16)(0x48C0U | REG3(dst))); /* EXT.L */
+        }
+        return 1;
+    case OP_I16FETCH:
+    case OP_U16FETCH:
+        if (op == OP_U16FETCH)
+            cb_emit_be16((u16)(0x7000U | (REG3(dst) << 9))); /* MOVEQ #0, dst */
+        cb_emit_be16((u16)(0x3039U | (REG3(dst) << 9)));     /* MOVE.W abs32.L, Dn */
+        m68_emit_data_abs32(data_offset);
+        if (op == OP_I16FETCH)
+            cb_emit_be16((u16)(0x48C0U | REG3(dst))); /* EXT.L */
+        return 1;
+    case OP_FETCH:
+    case OP_AFETCH:
+    case OP_FFETCH:
+    case OP_I32FETCH:
+        dst_mode = IS_AREG(dst) ? 1U : 0U;
+        cb_emit_be16((u16)(0x2039U | (REG3(dst) << 9) | (dst_mode << 6))); /* MOVE.L abs32.L, dst */
+        m68_emit_data_abs32(data_offset);
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static int m68r_store_data_mem(IrOp op, u8 src, size_t data_offset) {
+    u16 src_mode;
+    switch (op) {
+    case OP_I8STORE:
+    case OP_SI8STORE:
+        cb_emit_be16((u16)(0x13C0U | REG3(src))); /* MOVE.B Dn, abs32.L */
+        m68_emit_data_abs32(data_offset);
+        return 1;
+    case OP_I16STORE:
+    case OP_SI16STORE:
+        cb_emit_be16((u16)(0x33C0U | REG3(src))); /* MOVE.W Dn, abs32.L */
+        m68_emit_data_abs32(data_offset);
+        return 1;
+    case OP_STORE:
+    case OP_SSTORE:
+    case OP_ASTORE:
+    case OP_SASTORE:
+    case OP_FSTORE:
+    case OP_SFSTORE:
+    case OP_I32STORE:
+        src_mode = IS_AREG(src) ? 1U : 0U;
+        cb_emit_be16((u16)(0x23C0U | (src_mode << 3) | REG3(src))); /* MOVE.L src, abs32.L */
+        m68_emit_data_abs32(data_offset);
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 static void m68r_bcopy(u8 dst, u8 src, u8 len) {
     size_t br_zero;
     if (src != M68K_A4)
@@ -1172,6 +1245,7 @@ const RegBackend reg_be_m68k = {
     m68_patch_jtab,
     m68_call,
     m68r_icall,
-    m68r_call_extern, NULL, NULL, NULL, NULL, NULL,
+    m68r_call_extern, NULL, NULL, NULL,
+    m68r_load_data_mem, m68r_store_data_mem,
     m68r_load_local_mem, m68r_store_local_mem,
     m68r_load_out_ret, m68r_store_caller_ret};
