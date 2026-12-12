@@ -63,15 +63,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25   152.8s   137.6s     6.7s   297.1s
-    heap       26       26        0    12.8s    15.2s     8.5s    36.5s
-   files      194      194        0    59.2s    54.3s    25.2s   138.7s
-    more       49       45        4    18.9s    11.6s     0.8s    31.3s
-  params        6        5        1     4.9s     7.6s     0.5s    13.0s
-   sound        4        4        0     4.5s     8.5s     5.0s    18.0s
-overlays       32       32        0    16.1s    14.0s     0.5s    30.6s
+    core     1572     1547       25   150.2s   124.3s     6.6s   281.1s
+    heap       26       26        0    12.4s    13.9s     8.3s    34.6s
+   files      194      194        0    57.8s    49.7s    25.8s   133.3s
+    more       49       45        4    18.5s    11.3s     0.9s    30.7s
+  params        6        5        1     4.8s     7.4s     0.5s    12.7s
+   sound        4        4        0     4.4s     8.3s     5.0s    17.7s
+overlays       32       32        0    15.6s    13.1s     0.5s    29.2s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1853       30   269.2s   248.8s    47.2s   565.2s
+   Total     1883     1853       30   263.7s   228.0s    47.6s   539.3s
 ```
 
 (`core` now compiles and runs on 2 MB Chip RAM with 1547/1572 passing; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
@@ -83,3 +83,4 @@ overlays       32       32        0    16.1s    14.0s     0.5s    30.6s
 | 2026-12-02 |   693.5s | 267.0s | 306.9s | 1267.4s | Baseline A1200 (`DateStamp` timing; `core` OOM in `ir4c` at 208/236 on 2 MB Chip RAM) |
 | 2026-12-12 |   268.7s | 218.1s |  40.1s |  526.9s | A1200 (`DateStamp` timing; `core` OOM in `reg_lower` on 2 MB Chip RAM) |
 | 2026-12-12 |   269.2s | 248.8s |  47.2s |  565.2s | `core` now fits in 2 MB Chip RAM (`ir4c` + run complete: 1547/1572 passed) |
+| 2026-12-12 |   263.7s | 228.0s |  47.6s |  539.3s | Further codegen/size optimizations (`ir4c`: 248.8s -> 228.0s; 1853/1883 passed) |

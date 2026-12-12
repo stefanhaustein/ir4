@@ -214,6 +214,23 @@ static int is_divmod(IrOp op) {
     return op == OP_DIVMOD || op == OP_UDIVMOD || op == OP_DIVMOD32 || op == OP_UDIVMOD32;
 }
 
+static i32 mem_op_bytes(IrOp op) {
+    switch (op) {
+    case OP_I8FETCH:
+    case OP_U8FETCH:
+    case OP_I8STORE:
+    case OP_SI8STORE:
+        return 1;
+    case OP_I16FETCH:
+    case OP_U16FETCH:
+    case OP_I16STORE:
+    case OP_SI16STORE:
+        return 2;
+    default:
+        return 4;
+    }
+}
+
 typedef struct {
     const RegBackend *rbe;
     VSlot stk[MAX_VSTACK];
@@ -688,7 +705,7 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
                 commit_dst(st, st->depth - 1, rty, dst);
             } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
                        rbe->load_local_mem &&
-                       off >= 0 && off + 4 <= loc_off[bs->u.idx] &&
+                       off >= 0 && off + mem_op_bytes(mop) <= loc_off[bs->u.idx] &&
                        rbe->load_local_mem(mop, dst, loc_off[bs->u.idx] - off)) {
                 commit_dst(st, st->depth - 1, rty, dst);
             } else {
@@ -704,7 +721,7 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
                 return;
             } else if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && bs->kind == VK_LADDR &&
                        rbe->store_local_mem &&
-                       off >= 0 && off + 4 <= loc_off[bs->u.idx]) {
+                       off >= 0 && off + mem_op_bytes(mop) <= loc_off[bs->u.idx]) {
                 u8 val = read_slot_typed(st, st->depth - 2, 1);
                 if (rbe->store_local_mem(mop, val, loc_off[bs->u.idx] - off)) {
                     st->depth -= 2;

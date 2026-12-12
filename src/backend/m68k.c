@@ -920,6 +920,16 @@ static void m68r_store_mem(IrOp op, u8 src, u8 base, i32 off) {
     }
 }
 
+static int m68r_load_local_mem(IrOp op, u8 dst, i32 frame_off) {
+    m68r_load_mem(op, dst, M68K_FP, -frame_off);
+    return 1;
+}
+
+static int m68r_store_local_mem(IrOp op, u8 src, i32 frame_off) {
+    m68r_store_mem(op, src, M68K_FP, -frame_off);
+    return 1;
+}
+
 static void m68r_bcopy(u8 dst, u8 src, u8 len) {
     size_t br_zero;
     if (src != M68K_A4)
@@ -1162,5 +1172,6 @@ const RegBackend reg_be_m68k = {
     m68_patch_jtab,
     m68_call,
     m68r_icall,
-    m68r_call_extern, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    m68r_call_extern, NULL, NULL, NULL, NULL, NULL,
+    m68r_load_local_mem, m68r_store_local_mem,
     m68r_load_out_ret, m68r_store_caller_ret};
