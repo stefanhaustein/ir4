@@ -1,0 +1,109 @@
+\ lib/x16gs/mouse.ir4 - Commander X16GS KERNAL PS/2 mouse support ($FF68 / $FF6B)
+
+require "stdio.ir4"
+
+\ Call Bank-0 KERNAL MOUSE_CONFIG ($FF68: A = mode, X = width_chars, Y = height_chars).
+code x16gs __x16gs_mouse_cfg ( mode :i cols :i rows :i )
+  0x86 :i8 0x1E :i8                    \\   STX $1E             ; save data stack X
+  0x3B :i8                             \\   TSC
+  0x85 :i8 0x1C :i8                    \\   STA $1C             ; save native S
+  0xE2 :i8 0x20 :i8                    \\   SEP #$20
+  0xA9 :i8 0x38 :i8                    \\   LDA #$38            ; SEC
+  0x8F :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000450
+  0xA9 :i8 0xFB :i8                    \\   LDA #$FB            ; XCE
+  0x8F :i8 0x51 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000451
+  0xA9 :i8 0x58 :i8                    \\   LDA #$58            ; CLI
+  0x8F :i8 0x52 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000452
+  0xA9 :i8 0x20 :i8                    \\   LDA #$20            ; JSR
+  0x8F :i8 0x53 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000453
+  0xA9 :i8 0x68 :i8                    \\   LDA #$68            ; $FF68 lo
+  0x8F :i8 0x54 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000454
+  0xA9 :i8 0xFF :i8                    \\   LDA #$FF            ; $FF68 hi
+  0x8F :i8 0x55 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000455
+  0xA9 :i8 0x78 :i8                    \\   LDA #$78            ; SEI
+  0x8F :i8 0x56 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000456
+  0xA9 :i8 0x18 :i8                    \\   LDA #$18            ; CLC
+  0x8F :i8 0x57 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000457
+  0xA9 :i8 0xFB :i8                    \\   LDA #$FB            ; XCE
+  0x8F :i8 0x58 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000458
+  0xA9 :i8 0x6B :i8                    \\   LDA #$6B            ; RTL
+  0x8F :i8 0x59 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000459
+  0x8B :i8                             \\   PHB
+  0x68 :i8                             \\   PLA
+  0x8F :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   STA f:$00042A       ; save caller DBR
+  0xA9 :i8 0x00 :i8                    \\   LDA #$00
+  0x48 :i8                             \\   PHA
+  0xAB :i8                             \\   PLB                 ; DBR = $00
+  0xC2 :i8 0x20 :i8                    \\   REP #$20
+  0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
+  0x5B :i8                             \\   TCD                 ; D = $0000
+  0xA2 :i8 0xDF :i8 0x01 :i8           \\   LDX #$01DF
+  0x9A :i8                             \\   TXS
+  0xE2 :i8 0x30 :i8                    \\   SEP #$30            ; 8-bit A, X, Y
+  0xAD :i8 0x84 :i8 0x04 :i8           \\   LDA $0484           ; mode
+  0xAE :i8 0x88 :i8 0x04 :i8           \\   LDX $0488           ; cols
+  0xAC :i8 0x8C :i8 0x04 :i8           \\   LDY $048C           ; rows
+  0x22 :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   JSL $000450
+  0xAF :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   LDA f:$00042A       ; restore caller DBR
+  0x48 :i8                             \\   PHA
+  0xAB :i8                             \\   PLB
+  0xC2 :i8 0x30 :i8                    \\   REP #$30
+  0xA9 :i8 0x00 :i8 0x04 :i8           \\   LDA #$0400
+  0x5B :i8                             \\   TCD                 ; D = $0400
+  0xA6 :i8 0x1E :i8                    \\   LDX $1E             ; restore data stack X
+  0xA5 :i8 0x1C :i8                    \\   LDA $1C             ; restore native S
+  0x1B :i8                             \\   TCS
+end \\ 2fcd
+
+fn mousecount ( -> :i ) 1 end
+
+fn mouseenable ( on :i )
+  on 0 <> if
+    0 0x9F25 i>a i8!
+    0x9F2A i>a u8@ -> var hs :i
+    0x9F2B i>a u8@ -> var vs :i
+    80 hs * 7 >> -> var cols :i
+    60 vs * 7 >> -> var rows :i
+    cols 1 < if 80 -> cols then
+    rows 1 < if 60 -> rows then
+    1 cols rows __x16gs_mouse_cfg
+    1 -> __x16_m_on
+    0 -> __x16_m_key
+    __x16gs_mouse_get -> __x16_m_prev_btn drop drop
+    __x16_m_prev_btn -> __x16_m_btn
+  else
+    0 -> __x16_m_on
+    0 -> __x16_m_key
+    0 0 0 __x16gs_mouse_cfg
+  then
+end
+
+fn __x16_refresh_mouse ( )
+  0 0xFF71 __x16gs_kernal drop
+  __x16gs_mouse_get -> __x16_m_btn -> __x16_m_y -> __x16_m_x
+end
+
+fn mousex ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_x
+end
+
+fn mousey ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_y
+end
+
+fn mousecol ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_x 3 >>
+end
+
+fn mouserow ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_y 3 >>
+end
+
+fn mousebtn ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_btn
+end

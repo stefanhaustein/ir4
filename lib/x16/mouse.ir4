@@ -1,0 +1,79 @@
+\ lib/x16/mouse.ir4 - Commander X16 KERNAL PS/2 mouse support ($FF68 / $FF6B)
+
+require "stdio.ir4"
+
+\ Call KERNAL MOUSE_CONFIG ($FF68: A = mode, X = width_chars, Y = height_chars).
+code x16 __x16_mouse_cfg ( mode :i cols :i rows :i )
+  0xBD :i8 0 :as                \\   LDA STACK+0,X
+  0x85 :i8 0x04 :i8             \\   STA $04
+  0xBD :i8 2 :as                \\   LDA STACK+2,X
+  0x85 :i8 0x02 :i8             \\   STA $02
+  0xBD :i8 4 :as                \\   LDA STACK+4,X
+  0x85 :i8 0x03 :i8             \\   STA $03
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0xE8 :i8                      \\   INX
+  0x8A :i8                      \\   TXA
+  0x48 :i8                      \\   PHA
+  0xA5 :i8 0x03 :i8             \\   LDA $03
+  0xA6 :i8 0x02 :i8             \\   LDX $02
+  0xA4 :i8 0x04 :i8             \\   LDY $04
+  0x20 :i8 0x68 :i8 0xFF :i8    \\   JSR $FF68
+  0x68 :i8                      \\   PLA
+  0xAA :i8                      \\   TAX
+end \\ 50fd
+
+fn mousecount ( -> :i ) 1 end
+
+fn mouseenable ( on :i )
+  on 0 <> if
+    0 0x9F25 i>a i8!
+    0x9F2A i>a u8@ -> var hs :i
+    0x9F2B i>a u8@ -> var vs :i
+    80 hs * 7 >> -> var cols :i
+    60 vs * 7 >> -> var rows :i
+    cols 1 < if 80 -> cols then
+    rows 1 < if 60 -> rows then
+    1 cols rows __x16_mouse_cfg
+    1 -> __x16_m_on
+    0 -> __x16_m_key
+    __x16_mouse_get -> __x16_m_prev_btn drop drop
+    __x16_m_prev_btn -> __x16_m_btn
+  else
+    0 -> __x16_m_on
+    0 -> __x16_m_key
+    0 0 0 __x16_mouse_cfg
+  then
+end
+
+fn __x16_refresh_mouse ( )
+  __x16_mouse_get -> __x16_m_btn -> __x16_m_y -> __x16_m_x
+end
+
+fn mousex ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_x
+end
+
+fn mousey ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_y
+end
+
+fn mousecol ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_x 3 >>
+end
+
+fn mouserow ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_y 3 >>
+end
+
+fn mousebtn ( -> :i )
+  __x16_refresh_mouse
+  __x16_m_btn
+end

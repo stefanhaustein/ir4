@@ -4,11 +4,68 @@ extern rawemit 0xFFD2 ( A :i )
 extern __x16_getin 0xFFE4 ( -> A :i )
 
 var __x16_keybuf :i
+var __x16_m_on :i
+var __x16_m_prev_btn :i
+var __x16_m_key :i
+var __x16_m_x :i
+var __x16_m_y :i
+var __x16_m_btn :i
+
+\ Call KERNAL MOUSE_GET ($FF6B, X = $02 -> ZP $02..$05 = x,y; A = buttons).
+code x16 __x16_mouse_get ( -> :i :i :i )
+  0x8A :i8                      \\   TXA
+  0x48 :i8                      \\   PHA
+  0xA2 :i8 0x02 :i8             \\   LDX #$02
+  0x20 :i8 0x6B :i8 0xFF :i8    \\   JSR $FF6B
+  0x85 :i8 0x06 :i8             \\   STA $06
+  0x68 :i8                      \\   PLA
+  0xAA :i8                      \\   TAX
+  0xCA :i8                      \\   DEX
+  0xCA :i8                      \\   DEX
+  0xCA :i8                      \\   DEX
+  0xCA :i8                      \\   DEX
+  0xCA :i8                      \\   DEX
+  0xCA :i8                      \\   DEX
+  0xA5 :i8 0x02 :i8             \\   LDA $02
+  0x9D :i8 4 :as                \\   STA STACK+4,X
+  0xA5 :i8 0x03 :i8             \\   LDA $03
+  0x9D :i8 5 :as                \\   STA STACK+5,X
+  0xA5 :i8 0x04 :i8             \\   LDA $04
+  0x9D :i8 2 :as                \\   STA STACK+2,X
+  0xA5 :i8 0x05 :i8             \\   LDA $05
+  0x9D :i8 3 :as                \\   STA STACK+3,X
+  0xA5 :i8 0x06 :i8             \\   LDA $06
+  0x9D :i8 0 :as                \\   STA STACK+0,X
+  0xA9 :i8 0x00 :i8             \\   LDA #$00
+  0x9D :i8 1 :as                \\   STA STACK+1,X
+end \\ e193
+
+fn __x16_poll_mouse ( -> :i )
+  __x16_m_key 0 <> if 1 return then
+  __x16_m_on 0 = if 0 return then
+  __x16_mouse_get -> var btn :i -> var y :i -> var x :i
+  x -> __x16_m_x
+  y -> __x16_m_y
+  btn -> __x16_m_btn
+  btn __x16_m_prev_btn -1 xor and 0 <> if
+    btn -> __x16_m_prev_btn
+    0x6000 -> __x16_m_key
+    1 return
+  then
+  __x16_m_prev_btn btn -1 xor and 0 <> if
+    btn -> __x16_m_prev_btn
+    0x6100 -> __x16_m_key
+    1 return
+  then
+  0
+end
 
 fn keyavail ( -> :i )
   __x16_keybuf 0 <> if 1 return then
+  __x16_m_key 0 <> if 1 return then
   __x16_getin -> __x16_keybuf
-  __x16_keybuf 0 <> if 1 else 0 then
+  __x16_keybuf 0 <> if 1 return then
+  __x16_poll_mouse
 end
 
 fn rawkey ( -> :i )
@@ -29,7 +86,14 @@ var __x16_charset :i
 
 \ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*.
 fn key ( -> :i )
-  rawkey -> var c :i
+  0 -> var c :i
+  begin keyavail 0 = while repeat
+  __x16_m_key 0 <> if
+    __x16_m_key -> c
+    0 -> __x16_m_key
+    c return
+  then
+  rawkey -> c
   c 20 = if 8 return then
   c 145 = if 0x4800 return then  \ key_up
   c 17 = if 0x5000 return then   \ key_down
