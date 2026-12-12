@@ -678,6 +678,24 @@ static int try_store_data_mem(RegState *st, const VSlot *bs, size_t val_idx, IrO
     return ok;
 }
 
+static int invert_cmp_op(IrOp op, IrOp *out) {
+    switch (op) {
+    case OP_EQ:  *out = OP_NE; return 1;
+    case OP_NE:  *out = OP_EQ; return 1;
+    case OP_LT:  *out = OP_GE; return 1;
+    case OP_GE:  *out = OP_LT; return 1;
+    case OP_GT:  *out = OP_LE; return 1;
+    case OP_LE:  *out = OP_GT; return 1;
+    case OP_ULT: *out = OP_UGE; return 1;
+    case OP_UGE: *out = OP_ULT; return 1;
+    case OP_UGT: *out = OP_ULE; return 1;
+    case OP_ULE: *out = OP_UGT; return 1;
+    case OP_AEQ: *out = OP_ANE; return 1;
+    case OP_ANE: *out = OP_AEQ; return 1;
+    default: return 0;
+    }
+}
+
 static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, const u16 *br_tgt_map,
                             SavedStack *saved, const size_t *ir_addr, RegPendingBrVec *pending,
                             size_t *ip) {
@@ -740,15 +758,31 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
         return;
     }
 
-    /* Fused compare + conditional branch */
+    /* Fused compare + conditional branch (including `<cmp> 0 = jz`) */
     if (ir4_has_opt(IR4_OPT_CMP_BR) && op >= OP_EQ && op <= OP_AGT &&
         i + 1 < w->ir_len && !br_tgt_map[i + 1]) {
-        const IrInstr *bins = &ins[1];
-        if ((bins->kind == IR_BR_FWD || bins->kind == IR_BR_BACK) &&
-            bins->u.br.cond == BR_JZ) {
+        const IrInstr *bins = NULL;
+        IrOp cmp_op = op;
+        size_t adv = 0;
+        if ((ins[1].kind == IR_BR_FWD || ins[1].kind == IR_BR_BACK) &&
+            ins[1].u.br.cond == BR_JZ) {
+            bins = &ins[1];
+            adv = 1;
+        } else if (i + 3 < w->ir_len && !br_tgt_map[i + 2] && !br_tgt_map[i + 3] &&
+                   (ins[1].kind == IR_PUSH_W || ins[1].kind == IR_PUSH_I32) &&
+                   ins[1].u.w == 0 &&
+                   ins[2].kind == IR_ALU_OP &&
+                   (ins[2].u.op == OP_EQ || ins[2].u.op == OP_EQ32) &&
+                   (ins[3].kind == IR_BR_FWD || ins[3].kind == IR_BR_BACK) &&
+                   ins[3].u.br.cond == BR_JZ &&
+                   invert_cmp_op(op, &cmp_op)) {
+            bins = &ins[3];
+            adv = 3;
+        }
+        if (bins) {
             const VSlot *rs = &st->stk[st->depth - 1];
             int has_imm = (rs->kind == VK_CONST) ||
-                          ((op == OP_AEQ || op == OP_ANE) && rs->kind == VK_UCONST &&
+                          ((cmp_op == OP_AEQ || cmp_op == OP_ANE) && rs->kind == VK_UCONST &&
                            rs->u.uimm == 0);
             i32 imm = (rs->kind == VK_CONST) ? rs->u.imm : 0;
             u8 lhs = read_slot_typed(st, st->depth - 2, 0);
@@ -758,18 +792,18 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
             flush_all(st);
             if (bins->kind == IR_BR_FWD) {
                 size_t patch_off = 0;
-                if (rbe->cmp_br_fwd(op, has_imm, imm, lhs, rhs, &patch_off)) {
+                if (rbe->cmp_br_fwd(cmp_op, has_imm, imm, lhs, rhs, &patch_off)) {
                     RegPendingBr *pb = VEC_ADD(*pending);
                     pb->patch_offset = patch_off;
                     pb->target_ir = bins->u.br.target;
                     save_branch_state(saved, br_tgt_map, bins->u.br.target, w->ir_len, st);
-                    *ip = i + 1;
+                    *ip = i + adv;
                     return;
                 }
             } else {
-                if (rbe->cmp_br_back(op, has_imm, imm, lhs, rhs,
+                if (rbe->cmp_br_back(cmp_op, has_imm, imm, lhs, rhs,
                                      ir_addr[bins->u.br.target])) {
-                    *ip = i + 1;
+                    *ip = i + adv;
                     return;
                 }
             }
@@ -1253,7 +1287,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 size_t old_i = i;
                 lower_alu_instr(&st, w, ins, br_tgt_map, saved, ir_addr, &pending, &i);
                 if (i != old_i)
-                    ins++;
+                    ins += (i - old_i);
                 break;
             }
 

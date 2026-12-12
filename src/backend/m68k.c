@@ -548,6 +548,26 @@ static void m68_emit_cmp(u8 lhs, u8 rhs) {
     }
 }
 
+static void m68_emit_cmp_imm(u8 lhs, i32 imm) {
+    if (IS_AREG(lhs)) {
+        if (imm >= -32768 && imm <= 32767) {
+            cb_emit_be16((u16)(0xB0FCU | (REG3(lhs) << 9))); /* CMPA.W #imm16, An */
+            cb_emit_be16((u16)(i16)imm);
+        } else {
+            cb_emit_be16((u16)(0xB1FCU | (REG3(lhs) << 9))); /* CMPA.L #imm32, An */
+            cb_emit_be32((u32)imm);
+        }
+    } else if (imm == 0) {
+        cb_emit_be16((u16)(0x4A80U | REG3(lhs))); /* TST.L Dn */
+    } else if (imm >= -128 && imm <= 127) {
+        cb_emit_be16((u16)(0x7A00U | ((u16)imm & 0xFFU))); /* MOVEQ #imm8, D5 */
+        cb_emit_be16((u16)(0xB085U | (REG3(lhs) << 9)));   /* CMP.L D5, Dn */
+    } else {
+        cb_emit_be16((u16)(0x0C80U | REG3(lhs))); /* CMPI.L #imm32, Dn */
+        cb_emit_be32((u32)imm);
+    }
+}
+
 static void m68_emit_shift_reg(u16 dir_left, u16 arith, u8 dst, u8 lhs, u8 rhs) {
     if (dst == rhs) {
         m68_move_l_rr(M68K_D5, rhs);
@@ -710,6 +730,14 @@ static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
 
 static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
     op = m68_norm32(op);
+    if (op >= OP_EQ && op <= OP_AGT) {
+        u16 cc = m68_cond_code(op);
+        m68_emit_cmp_imm(lhs, imm);
+        cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst */
+        cb_emit_be16((u16)(0x4880U | REG3(dst)));              /* EXT.W dst */
+        cb_emit_be16((u16)(0x48C0U | REG3(dst)));              /* EXT.L dst */
+        return 1;
+    }
     switch (op) {
     case OP_ADD:
     case OP_AADD:
@@ -720,7 +748,7 @@ static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
             cb_emit_be16((u16)(0x5080U | (((u16)imm & 7U) << 9) | REG3(dst))); /* ADDQ.L */
         } else if (imm >= -8 && imm <= -1) {
             cb_emit_be16((u16)(0x5180U | (((u16)(-imm) & 7U) << 9) | REG3(dst))); /* SUBQ.L */
-        } else {
+        } else if (imm != 0) {
             cb_emit_be16((u16)(0x0680U | REG3(dst))); /* ADDI.L #imm32, Dn */
             cb_emit_be32((u32)imm);
         }
@@ -728,20 +756,85 @@ static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
     case OP_SUB:
     case OP_ASUB:
         return m68r_alu_imm(OP_ADD, dst, lhs, (i32)(0UL - (u32)imm));
+    case OP_MUL:
+        if (imm == 0) {
+            cb_emit_be16((u16)(0x7000U | (REG3(dst) << 9))); /* MOVEQ #0, dst */
+            return 1;
+        }
+        if (imm == 1) {
+            m68r_mov_reg(dst, lhs, TY_W);
+            return 1;
+        }
+        if (imm == -1) {
+            m68r_mov_reg(dst, lhs, TY_W);
+            cb_emit_be16((u16)(0x4480U | REG3(dst))); /* NEG.L dst */
+            return 1;
+        }
+        if (imm > 1) {
+            u32 u = (u32)imm;
+            u8 tz = 0;
+            while ((u & 1U) == 0) {
+                u >>= 1;
+                tz++;
+            }
+            if (u == 1U) {
+                m68_emit_shift_imm(1, 1, dst, lhs, tz);
+                return 1;
+            }
+            if (((u - 1U) & (u - 2U)) == 0) {
+                u8 k = 0;
+                u32 v = u - 1U;
+                while (v > 1U) {
+                    v >>= 1;
+                    k++;
+                }
+                m68_move_l_rr(M68K_D5, lhs);
+                m68_emit_shift_imm(1, 1, dst, lhs, k);
+                cb_emit_be16((u16)(0xD085U | (REG3(dst) << 9))); /* ADD.L D5, dst */
+                if (tz > 0)
+                    m68_emit_shift_imm(1, 1, dst, dst, tz);
+                return 1;
+            }
+            if (((u + 1U) & u) == 0) {
+                u8 k = 0;
+                u32 v = u + 1U;
+                while (v > 1U) {
+                    v >>= 1;
+                    k++;
+                }
+                m68_move_l_rr(M68K_D5, lhs);
+                m68_emit_shift_imm(1, 1, dst, lhs, k);
+                cb_emit_be16((u16)(0x9085U | (REG3(dst) << 9))); /* SUB.L D5, dst */
+                if (tz > 0)
+                    m68_emit_shift_imm(1, 1, dst, dst, tz);
+                return 1;
+            }
+        }
+        return 0;
     case OP_AND:
+        if (imm == 0) {
+            cb_emit_be16((u16)(0x7000U | (REG3(dst) << 9))); /* MOVEQ #0, dst */
+            return 1;
+        }
         m68r_mov_reg(dst, lhs, TY_W);
-        cb_emit_be16((u16)(0x0280U | REG3(dst))); /* ANDI.L #imm32, Dn */
-        cb_emit_be32((u32)imm);
+        if (imm != -1) {
+            cb_emit_be16((u16)(0x0280U | REG3(dst))); /* ANDI.L #imm32, Dn */
+            cb_emit_be32((u32)imm);
+        }
         return 1;
     case OP_OR:
         m68r_mov_reg(dst, lhs, TY_W);
-        cb_emit_be16((u16)(0x0080U | REG3(dst))); /* ORI.L #imm32, Dn */
-        cb_emit_be32((u32)imm);
+        if (imm != 0) {
+            cb_emit_be16((u16)(0x0080U | REG3(dst))); /* ORI.L #imm32, Dn */
+            cb_emit_be32((u32)imm);
+        }
         return 1;
     case OP_XOR:
         m68r_mov_reg(dst, lhs, TY_W);
-        cb_emit_be16((u16)(0x0A80U | REG3(dst))); /* EORI.L #imm32, Dn */
-        cb_emit_be32((u32)imm);
+        if (imm != 0) {
+            cb_emit_be16((u16)(0x0A80U | REG3(dst))); /* EORI.L #imm32, Dn */
+            cb_emit_be32((u32)imm);
+        }
         return 1;
     case OP_LSHIFT:
         m68_emit_shift_imm(1, 1, dst, lhs, (u8)imm);
@@ -1075,22 +1168,10 @@ static u16 m68_inv_cc(IrOp op) {
 
 static int m68r_cmp_br_fwd(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t *patch_off) {
     u16 cc = m68_inv_cc(op);
-    if (has_imm) {
-        if (IS_AREG(lhs)) {
-            if (imm >= -32768 && imm <= 32767) {
-                cb_emit_be16((u16)(0xB0FCU | (REG3(lhs) << 9))); /* CMPA.W #imm16, An */
-                cb_emit_be16((u16)(i16)imm);
-            } else {
-                cb_emit_be16((u16)(0xB1FCU | (REG3(lhs) << 9))); /* CMPA.L #imm32, An */
-                cb_emit_be32((u32)imm);
-            }
-        } else {
-            cb_emit_be16((u16)(0x0C80U | REG3(lhs))); /* CMPI.L #imm32, Dn */
-            cb_emit_be32((u32)imm);
-        }
-    } else {
+    if (has_imm)
+        m68_emit_cmp_imm(lhs, imm);
+    else
         m68_emit_cmp(lhs, rhs);
-    }
     *patch_off = cb_pc();
     cb_emit_be16((u16)(0x6000U | (cc << 8))); /* Bcc.W */
     cb_emit_be16(0);
@@ -1100,22 +1181,10 @@ static int m68r_cmp_br_fwd(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t
 static int m68r_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t target_addr) {
     u16 cc = m68_inv_cc(op);
     i32 diff;
-    if (has_imm) {
-        if (IS_AREG(lhs)) {
-            if (imm >= -32768 && imm <= 32767) {
-                cb_emit_be16((u16)(0xB0FCU | (REG3(lhs) << 9)));
-                cb_emit_be16((u16)(i16)imm);
-            } else {
-                cb_emit_be16((u16)(0xB1FCU | (REG3(lhs) << 9)));
-                cb_emit_be32((u32)imm);
-            }
-        } else {
-            cb_emit_be16((u16)(0x0C80U | REG3(lhs)));
-            cb_emit_be32((u32)imm);
-        }
-    } else {
+    if (has_imm)
+        m68_emit_cmp_imm(lhs, imm);
+    else
         m68_emit_cmp(lhs, rhs);
-    }
     diff = (i32)target_addr - (i32)(cb_cur_addr() + 2);
     if (diff < -32768 || diff > 32767)
         return 0;
