@@ -52,7 +52,7 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 
 ## Test Results
 
-Via `C:selftest` in `fs-uae --amiga_model=A1200 --warp_mode=1` (2 MB Chip RAM, no Fast RAM; `DateStamp` timer):
+Via `C:selftest` in `fs-uae --amiga_model=A1200 --fast_memory=4096 --warp_mode=1` (2 MB Chip RAM + 4 MB Fast RAM; `DateStamp` timer):
 
 ```text
 ======================================
@@ -63,18 +63,18 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25   142.5s   115.7s     6.6s   264.8s
-    heap       26       26        0    12.1s    13.4s     7.8s    33.3s
-   files      194      194        0    54.5s    46.9s    23.7s   125.1s
-    more       49       45        4    17.6s    10.6s     0.9s    29.1s
-  params        6        5        1     5.0s     7.6s     0.5s    13.1s
-   sound        4        4        0     4.6s     8.1s     5.0s    17.7s
-overlays       32       32        0    14.9s    12.3s     0.6s    27.8s
+    core     1572     1547       25    87.9s    53.8s     5.1s   146.8s
+    heap       26       26        0     7.7s     7.2s     6.0s    20.9s
+   files      194      194        0    34.5s    21.3s    14.5s    70.3s
+    more       49       45        4    11.7s     7.3s     0.7s    19.7s
+  params        6        5        1     3.5s     5.3s     0.4s     9.2s
+   sound        4        4        0     3.2s     5.2s     4.9s    13.3s
+overlays       32       32        0     9.8s     8.5s     0.4s    18.7s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1853       30   251.2s   214.6s    45.1s   510.9s
+   Total     1883     1853       30   158.3s   108.6s    32.0s   298.9s
 ```
 
-(`core` now compiles and runs on 2 MB Chip RAM with 1547/1572 passing; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
+(`core` passes 1547/1572; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
 
 ## Performance Progression
 
@@ -83,7 +83,5 @@ overlays       32       32        0    14.9s    12.3s     0.6s    27.8s
 | 2026-12-02 |   693.5s | 267.0s | 306.9s | 1267.4s | Baseline A1200 (`DateStamp` timing; `core` OOM in `ir4c` at 208/236 on 2 MB Chip RAM) |
 | 2026-12-12 |   268.7s | 218.1s |  40.1s |  526.9s | A1200 (`DateStamp` timing; `core` OOM in `reg_lower` on 2 MB Chip RAM) |
 | 2026-12-12 |   269.2s | 248.8s |  47.2s |  565.2s | `core` now fits in 2 MB Chip RAM (`ir4c` + run complete: 1547/1572 passed) |
-| 2026-12-12 |   263.7s | 228.0s |  47.6s |  539.3s | Further codegen/size optimizations (`ir4c`: 248.8s -> 228.0s; 1853/1883 passed) |
-| 2026-12-12 |   264.1s | 240.9s |  47.1s |  552.1s | Smaller binaries (`selftest`: 28180 B); `ir4c` +12.9s, `Run` 47.1s (1853/1883 passed) |
-| 2026-12-12 |   256.0s | 219.3s |  47.8s |  523.1s | Fastest full run (`selftest`: 27220 B; `PASTA/80` -8.1s, `ir4c` -21.6s; 1853/1883 passed) |
-| 2026-12-12 |   251.2s | 214.6s |  45.1s |  510.9s | New fastest full run (`selftest`: 25800 B; all 3 phases faster; 1853/1883 passed) |
+| 2026-12-12 |   247.3s | 170.0s |  45.8s |  463.1s | Optimizations and big `ir4c` speedup (`ir4c`: 214.6s -> 170.0s, `core` `ir4c` 86.8s; `selftest`: 25740 B; 1853/1883 passed) |
+| 2026-12-12 |   158.3s | 108.6s |  32.0s |  298.9s | **New standard baseline: A1200 + 4 MB Fast RAM** (`--fast_memory=4096`, no code changes vs. 463.1s run; 1853/1883 passed) |

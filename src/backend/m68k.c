@@ -27,6 +27,7 @@ static size_t m68k_mul32_addr = 0;
 static size_t m68k_udivmod32_addr = 0;
 static size_t m68k_sdivmod32_addr = 0;
 static size_t m68k_fp_addr = 0;
+static int m68r_has_frame = 1;
 
 void be_m68k_set_load_base(u32 base) {
     m68k_load_base = base;
@@ -343,7 +344,10 @@ static void m68r_load_out_ret(u8 dst_reg, StackType type, u32 sp_off) {
 
 static void m68r_store_caller_ret(u8 src_reg, StackType type, u32 slot_idx) {
     (void)type;
-    m68_store_disp(src_reg, M68K_FP, (i32)(8 + slot_idx * 4));
+    if (m68r_has_frame)
+        m68_store_disp(src_reg, M68K_FP, (i32)(8 + slot_idx * 4));
+    else
+        m68_store_disp(src_reg, M68K_SP, (i32)(4 + slot_idx * 4));
 }
 
 static void m68r_mov_reg(u8 dst, u8 src, StackType type) {
@@ -409,6 +413,8 @@ static void m68r_emit_epilogue_unlk(const u8 used_loc_regs[RB_COUNT], u32 frame_
     u8 addr_used = used_loc_regs[RB_ADDR];
     u8 cnt = (u8)(gp_used + addr_used);
     i32 disp = -(i32)(frame_bytes + (u32)cnt * 4U);
+    if (!m68r_has_frame)
+        return;
     if (cnt >= 2 && disp >= -32768 && disp <= 32767) {
         cb_emit_be16(0x4CEEU); /* MOVEM.L disp(A6), <regs> */
         cb_emit_be16(m68r_save_mask(used_loc_regs));
@@ -435,15 +441,28 @@ static void m68r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u3
     size_t i;
     size_t out_slot = 0;
     int zero_loaded = 0;
+    int has_stack_param = 0;
     (void)name;
 
-    if (total_frame <= 32768U) {
-        cb_emit_be16(0x4E56U); /* LINK A6, #-total_frame */
-        cb_emit_be16((u16)(i16)(-(i32)total_frame));
-    } else {
-        cb_emit_be16(0x4E56U);
-        cb_emit_be16(0);
-        m68_adda_imm32(M68K_SP, -(i32)total_frame);
+    for (i = 0; i < param_cnt; i++) {
+        StackType ty = locals[i].type;
+        const RegBank *bk = (ty == TY_A) ? &reg_be_m68k.banks[RB_ADDR] : &reg_be_m68k.banks[RB_GP];
+        if (i >= bk->num_stk_regs) {
+            has_stack_param = 1;
+            break;
+        }
+    }
+    m68r_has_frame = (frame_bytes != 0 || cnt != 0 || has_stack_param);
+
+    if (m68r_has_frame) {
+        if (total_frame <= 32768U) {
+            cb_emit_be16(0x4E56U); /* LINK A6, #-total_frame */
+            cb_emit_be16((u16)(i16)(-(i32)total_frame));
+        } else {
+            cb_emit_be16(0x4E56U);
+            cb_emit_be16(0);
+            m68_adda_imm32(M68K_SP, -(i32)total_frame);
+        }
     }
 
     if (cnt >= 2 && save_disp >= -32768 && save_disp <= 32767) {
