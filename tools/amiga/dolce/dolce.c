@@ -93,6 +93,8 @@ extern int sysargv(int idx, char *buf, int max);
 #define MAX_ROWS       64
 #define CSI_MAX_PARAMS 8
 
+#define WFLG_SIZEBRIGHT    0x00000010UL
+#define WFLG_SIZEBBOTTOM   0x00000020UL
 #define WFLG_NOCAREREFRESH 0x00020000UL
 
 /* AmigaOS 68k struct MsgPort (34 bytes, 2-byte aligned) */
@@ -232,6 +234,7 @@ static int  g_csi_have_dig = 0;
 static char g_csi_priv = 0;
 static char g_osc_buf[OSC_BUF_SIZE];
 static int  g_osc_len = 0;
+static char g_status_text[128];
 
 /* One-way OSC 777 menu & window title state */
 static HostMenu g_menus[MAX_MENUS];
@@ -545,25 +548,51 @@ static void term_repaint_all(void) {
     }
 }
 
-static void term_scroll_up(void) {
-    int r;
+static void term_scroll_lines(int delta) {
+    int eff_rows = (g_status_text[0] && g_rows > 1) ? (g_rows - 1) : g_rows;
+    int n, r;
+    if (delta == 0)
+        return;
     cursor_undraw();
-    for (r = 0; r < g_rows - 1; r++) {
-        memcpy(g_cells[r], g_cells[r + 1], (size_t)g_cols);
-        memcpy(g_attrs[r], g_attrs[r + 1], (size_t)g_cols);
+    n = (delta > 0) ? delta : -delta;
+    if (n >= eff_rows) {
+        if (eff_rows == g_rows)
+            term_clear_all(g_eff_attr);
+        else
+            for (r = 0; r < eff_rows; r++)
+                clear_row_range_gfx(r, 0, g_cols - 1, g_eff_attr);
+        return;
     }
-    fill_cells_rect(g_rows - 1, 0, g_rows - 1, g_cols - 1, g_eff_attr);
+    if (delta > 0) {
+        for (r = 0; r < eff_rows - n; r++) {
+            memcpy(g_cells[r], g_cells[r + n], (size_t)g_cols);
+            memcpy(g_attrs[r], g_attrs[r + n], (size_t)g_cols);
+        }
+        fill_cells_rect(eff_rows - n, 0, eff_rows - 1, g_cols - 1, g_eff_attr);
+    } else {
+        for (r = eff_rows - 1; r >= n; r--) {
+            memcpy(g_cells[r], g_cells[r - n], (size_t)g_cols);
+            memcpy(g_attrs[r], g_attrs[r - n], (size_t)g_cols);
+        }
+        fill_cells_rect(0, 0, n - 1, g_cols - 1, g_eff_attr);
+    }
     if (!g_rp || g_inner_w <= 0 || g_inner_h <= 0)
         return;
     rp_set_drmd(JAM2);
     rp_set_bpen(g_eff_attr >> 4);
-    ami_gfx_scrollraster(g_gfxbase, g_rp, 0, g_font_h,
+    ami_gfx_scrollraster(g_gfxbase, g_rp, 0, delta * g_font_h,
                          g_origin_x, g_origin_y,
                          g_origin_x + g_cols * g_font_w - 1,
-                         g_origin_y + g_rows * g_font_h - 1);
+                         g_origin_y + eff_rows * g_font_h - 1);
     g_rp_apen = -1;
     g_rp_drmd = -1;
 }
+
+static void term_scroll_up(void) {
+    term_scroll_lines(1);
+}
+
+static void draw_status_bar(void);
 
 static void term_linefeed(void) {
     if (g_cy + 1 < g_rows) {
@@ -660,6 +689,7 @@ static void term_update_geometry(int clear_grid) {
     } else {
         term_repaint_all();
     }
+    draw_status_bar();
 }
 
 /* --- OSC 777 native Intuition menu builder --- */
@@ -819,9 +849,86 @@ static void set_child_title(const char *cmd) {
     set_window_title(buf, (int)(9 + blen));
 }
 
+static void draw_status_bar(void) {
+    int x0, y0, x1, y1, avail_w, max_chars, slen, ty;
+    const char *sep;
+    int lx_end, rx_start;
+    if (!g_rp || !g_status_text[0] || g_rows < 2 || g_inner_w <= 0 || g_inner_h <= 0 || g_font_w <= 0)
+        return;
+    x0 = g_origin_x;
+    x1 = g_origin_x + g_inner_w - 1;
+    y0 = g_origin_y + (g_rows - 1) * g_font_h;
+    y1 = g_origin_y + g_inner_h - 1;
+    if (x1 < x0 + 8 || y1 < y0)
+        return;
+    avail_w = x1 - x0 - 4;
+    max_chars = avail_w / g_font_w;
+    if (max_chars <= 0)
+        return;
+    rp_set_drmd(JAM2);
+    rp_set_apen(1);
+    rp_set_bpen(2);
+    ty = y0 + g_font_base;
+    if (ty > y1)
+        ty = y1;
+    sep = strchr(g_status_text, '\t');
+    lx_end = x0 + 2;
+    rx_start = x1 - 1;
+    if (sep) {
+        int rlen = (int)strlen(sep + 1);
+        int llen = (int)(sep - g_status_text);
+        if (rlen > max_chars)
+            rlen = max_chars;
+        if (llen > max_chars - rlen - 1)
+            llen = max_chars - rlen - 1;
+        if (llen > 0) {
+            ami_gfx_move(g_gfxbase, g_rp, x0 + 2, ty);
+            ami_gfx_text(g_gfxbase, g_rp, g_status_text, llen);
+            lx_end = x0 + 2 + llen * g_font_w;
+        }
+        if (rlen > 0) {
+            rx_start = x1 - 2 - rlen * g_font_w;
+            ami_gfx_move(g_gfxbase, g_rp, rx_start, ty);
+            ami_gfx_text(g_gfxbase, g_rp, sep + 1, rlen);
+        }
+    } else {
+        slen = (int)strlen(g_status_text);
+        if (slen > max_chars)
+            slen = max_chars;
+        if (slen > 0) {
+            ami_gfx_move(g_gfxbase, g_rp, x0 + 2, ty);
+            ami_gfx_text(g_gfxbase, g_rp, g_status_text, slen);
+            lx_end = x0 + 2 + slen * g_font_w;
+        }
+    }
+    rp_set_apen(2);
+    ami_gfx_rectfill(g_gfxbase, g_rp, x0, y0, x0 + 1, y1);
+    if (lx_end < rx_start)
+        ami_gfx_rectfill(g_gfxbase, g_rp, lx_end, y0, rx_start - 1, y1);
+    ami_gfx_rectfill(g_gfxbase, g_rp, x1 - 1, y0, x1, y1);
+}
+
+static void handle_osc_777(const char *s, int len);
+
+static void install_break_menu(void) {
+    clear_menus();
+    handle_osc_777("M|Program|^C:Break", 18);
+}
+
 static void handle_osc_777(const char *s, int len) {
     if (len >= 1 && s[0] == 'C') {
         clear_menus();
+        g_status_text[0] = '\0';
+        return;
+    }
+    if (len >= 1 && s[0] == 'S') {
+        int slen = len - 1;
+        if (slen >= (int)sizeof(g_status_text))
+            slen = (int)sizeof(g_status_text) - 1;
+        if (slen > 0)
+            memcpy(g_status_text, s + 1, (size_t)slen);
+        g_status_text[slen] = '\0';
+        draw_status_bar();
         return;
     }
     if (len >= 4 && s[0] == 'M' && s[1] == '|') {
@@ -1045,6 +1152,12 @@ static void handle_csi_final(UBYTE cmd) {
             g_cur_vis = 0;
         else
             g_cur_vis = 1;
+        break;
+    case 'S':
+        term_scroll_lines(p0 > 0 ? p0 : 1);
+        break;
+    case 'T':
+        term_scroll_lines(-(p0 > 0 ? p0 : 1));
         break;
     case 'h':
         if (g_csi_priv == '?' && p0 == 25)
@@ -1395,6 +1508,31 @@ static void trigger_scroll_gadget(int gad_id) {
         in_push_str("\x9bS", 2);
 }
 
+static void signal_child_break(void) {
+    APTR sig_task = (g_sig_port && ((const UBYTE *)g_sig_port)[MP_FLAGS] == PA_SIGNAL)
+                    ? (APTR)rd32((const UBYTE *)g_sig_port, MP_SIGTASK) : NULL;
+    trace_log("sig_break", (long)sig_task, (long)g_child_proc);
+    if (sig_task)
+        ami_signal(sig_task, (long)SIGBREAKF_CTRL_C);
+    if (g_child_proc)
+        ami_signal(g_child_proc, (long)SIGBREAKF_CTRL_C);
+}
+
+static int trigger_break_if_child(void) {
+    if (!g_launch_pending || g_ide_state == IDE_PANO)
+        return 0;
+    signal_child_break();
+    if (!g_raw_mode) {
+        g_line_len = 0;
+        if (g_pending_read) {
+            reply_packet(g_pending_read, 0, 0);
+            g_pending_read = NULL;
+        }
+        return 1;
+    }
+    return 0;
+}
+
 static void handle_menupick(UWORD code) {
     int hops = 0;
     while (code != MENUNULL && hops < MAX_ITEMS) {
@@ -1404,20 +1542,15 @@ static void handle_menupick(UWORD code) {
         if (!hm)
             break;
         trace_log("menupick", (long)m, (long)ord);
+        if (hm->shortcut_len == 1 && hm->shortcut[0] == 0x03 && trigger_break_if_child()) {
+            code = hm->mi.NextSelect;
+            hops++;
+            continue;
+        }
         in_push_str(hm->shortcut, hm->shortcut_len);
         code = hm->mi.NextSelect;
         hops++;
     }
-}
-
-static void signal_child_break(void) {
-    if (g_sig_port && ((const UBYTE *)g_sig_port)[MP_FLAGS] == PA_SIGNAL) {
-        APTR sig_task = (APTR)rd32((const UBYTE *)g_sig_port, MP_SIGTASK);
-        if (sig_task)
-            ami_signal(sig_task, (long)SIGBREAKF_CTRL_C);
-    }
-    if (g_child_proc)
-        ami_signal(g_child_proc, (long)SIGBREAKF_CTRL_C);
 }
 
 static void handle_idcmp(struct IntuiMessage *im) {
@@ -1479,8 +1612,8 @@ static void handle_idcmp(struct IntuiMessage *im) {
         wr32(ie, 10, dead);
         kn = ami_rawkeyconvert(g_con_req->io_Device, (struct InputEvent *)ie, kbuf, (long)sizeof(kbuf), NULL);
         if (kn > 0) {
-            if (g_launch_pending && g_ide_state != IDE_PANO && kn == 1 && kbuf[0] == 0x03)
-                signal_child_break();
+            if (kn == 1 && kbuf[0] == 0x03 && trigger_break_if_child())
+                return;
             in_push_str(kbuf, (int)kn);
         }
     } else if (cls == IDCMP_NEWSIZE) {
@@ -1735,6 +1868,8 @@ static int launch_child(const char *cmd) {
 
     trace_log("launch", (long)g_ide_state, 0);
     set_child_title(g_launch_cmd);
+    if (g_ide_state != IDE_PANO)
+        install_break_menu();
     proc = ami_createnewproc(g_dosbase, np_tags);
     if (proc) {
         g_child_proc = proc;
@@ -1759,6 +1894,7 @@ static void ide_launch_pano(void) {
 }
 
 static void ide_enter_wait_key(const char *prefix) {
+    clear_menus();
     set_window_title("", 0);
     g_in_head = 0;
     g_in_tail = 0;
@@ -1953,11 +2089,15 @@ static void dump_test_snapshot(void) {
 static void handle_dos_packet(struct DosPacket *pkt) {
     switch (pkt->dp_Type) {
     case ACTION_WRITE:
+        if (pkt->dp_Port)
+            g_sig_port = pkt->dp_Port;
         if (!g_closing)
             term_put_bytes((const char *)pkt->dp_Arg2, pkt->dp_Arg3);
         reply_packet(pkt, pkt->dp_Arg3, 0);
         break;
     case ACTION_READ:
+        if (pkt->dp_Port)
+            g_sig_port = pkt->dp_Port;
         poll_win_port();
         poll_io_port();
         g_pending_read = pkt;
@@ -2225,10 +2365,11 @@ int main(void) {
         struct Message *msg;
         poll_win_port();
         poll_io_port();
-        while ((msg = ami_getmsg(g_pkt_port)) != NULL)
+        while ((msg = ami_getmsg(g_pkt_port)) != NULL) {
             handle_dos_packet(msg_to_pkt(msg));
-        poll_win_port();
-        poll_io_port();
+            poll_win_port();
+            poll_io_port();
+        }
         satisfy_pending_input();
         if (g_ide_state == IDE_WAIT_KEY) {
             if (g_closing) {
