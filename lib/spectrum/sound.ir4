@@ -55,4 +55,3 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
 end
 
 fn sfxstop ( ch :i ) ch drop end
-fn sfxtick ( ) end

@@ -196,7 +196,7 @@ fn sysmillis ( -> :i32 )
   __x16sys_rdtim32 50 i>i32 i32* 3 i>i32 i32/
 end
 
-fn syssleep ( ms :i )
+fn __syssleep ( ms :i )
   ms 0 <= if return then
   sysmillis -> var t0 :i32
   ms i>i32 -> var dur :i32

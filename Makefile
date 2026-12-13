@@ -510,7 +510,6 @@ test-web: $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t web -o $(BUILD)/hello_web.html examples/hello.ir4
 	./$(TARGET) -t web -o $(BUILD)/julia_web.html examples/julia.ir4
 	./$(TARGET) -t web -o $(BUILD)/spheres_web.html examples/spheres.ir4
-	./$(TARGET) -t web -o $(BUILD)/bricks_web.html examples/bricks.ir4
 
 docs-web: $(TARGET) tools/web/ir4_vm.js examples/spheres.ir4
 	mkdir -p docs/web

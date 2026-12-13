@@ -53,7 +53,7 @@ fn __zx81_scroll ( )
 end
 
 \ Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
-fn emit ( c :i )
+fn __emit ( c :i )
   0x403A i>a u8@ -> var row :i
   0x4039 i>a u8@ -> var col :i
   c 10 = c 13 = or if

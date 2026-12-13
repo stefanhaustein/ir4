@@ -1,6 +1,7 @@
 \ lib/c64/system.ir4 - Commodore 64 KERNAL system clock and sleep
 
 require "i32.ir4"
+require "memory.ir4"
 
 \ __c64_rdtim32 ( -> :i32 )  RDTIM $FFDE: A=LSB, X=mid, Y=MSB -> 4-byte :i32
 code c64 __c64_rdtim32 ( -> :i32 )
@@ -29,7 +30,7 @@ fn sysmillis ( -> :i32 )
   __c64_rdtim32 50 i>i32 i32* 3 i>i32 i32/
 end
 
-fn syssleep ( ms :i )
+fn __syssleep ( ms :i )
   ms 0 <= if return then
   sysmillis -> var t0 :i32
   ms i>i32 -> var dur :i32

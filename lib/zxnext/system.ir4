@@ -1,6 +1,7 @@
 \ lib/zxnext/system.ir4 - ZX Spectrum Next system hooks, IM2 50 Hz clock, and sleep
 
 require "i32.ir4"
+require "memory.ir4"
 
 \ Halt CPU until next 50 Hz IM2 frame interrupt
 code zxnext __zxn_halt ( )
@@ -15,7 +16,7 @@ fn sysmillis ( -> :i32 )
 end
 
 \ Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
-fn syssleep ( ms :i )
+fn __syssleep ( ms :i )
   ms 0 <= if return then
   sysmillis -> var t0 :i32
   ms i>i32 -> var dur :i32

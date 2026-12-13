@@ -228,7 +228,7 @@ fn sysmillis ( -> :i32 )
   ticks 20 i>i32 i32* i32+
 end
 
-fn syssleep ( ms :i )
+fn __syssleep ( ms :i )
   var dos :a
   var ticks :i
   ms 0 <= if return then

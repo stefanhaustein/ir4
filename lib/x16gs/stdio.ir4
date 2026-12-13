@@ -276,7 +276,7 @@ fn __x16_xlat ( c :i -> :i )
 end
 
 \ Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-fn emit ( c :i )
+fn __emit ( c :i )
   c 10 = if 13 rawemit return then
   c 13 = if 13 rawemit 145 rawemit return then
   c 8 = if 20 rawemit return then

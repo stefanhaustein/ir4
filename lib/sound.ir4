@@ -1,6 +1,8 @@
 \ lib/sound.ir4 - Sound effects
 \ Waveforms: 0 = pulse/square, 1 = sawtooth, 2 = triangle, 3 = noise.
 
+require "poll.ir4"
+
 \ Query number of hardware sound channels (0 = sound unsupported)
 default fn sfxcount ( -> :i ) 0 end
 
@@ -9,6 +11,3 @@ default fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i ) end
 
 \ Silence channel *ch* (default: no-op).
 default fn sfxstop ( ch :i ) end
-
-\ Advance software duration timers once per frame (required on platforms without hardware duration, e.g. C64/X16; default: no-op).
-default fn sfxtick ( ) end

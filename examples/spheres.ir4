@@ -210,7 +210,6 @@ hot fn run_loop ( floor8 :i )
   begin keyavail 0 = while
     floor8 min_x8 max_x8 step_balls
     gfxvsync
-    sfxtick
     gfxticks -> var now_t :i
     now_t prev_t - 255 and -> var dt :i
     now_t -> prev_t

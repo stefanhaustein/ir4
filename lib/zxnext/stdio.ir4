@@ -209,7 +209,7 @@ fn rawemit ( c :i )
   __zxn_cur_show
 end
 
-fn emit ( c :i )
+fn __emit ( c :i )
   c rawemit
 end
 

@@ -7,7 +7,7 @@ fn rawemit ( c :i )
   c putchar drop
 end
 
-fn emit ( c :i )
+fn __emit ( c :i )
   c putchar drop
 end
 

@@ -80,7 +80,7 @@ fn gfxdone ( )
   27 53265 i>a i8!
 end
 
-hot fn gfxvsync ( )
+hot fn __gfxvsync ( )
   begin 0xD011 i>a u8@ 128 and 0 <> while repeat
   begin 0xD011 i>a u8@ 128 and 0 = while repeat
 end

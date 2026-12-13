@@ -123,7 +123,7 @@ fn gfxwidth ( -> :i ) __ami_gw end
 fn gfxheight ( -> :i ) __ami_gh end
 fn gfxdepth ( -> :i ) __ami_gd end
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
   __ami_check_break
   __ami_gfx_base 0 i>a a<> if
     __ami_gfx_base __ami_waittof
@@ -366,9 +366,20 @@ fn gfxpx ( x :i y :i )
 end
 
 fn gfxgetpx ( x :i y :i -> :i )
-  __ami_rp 0 i>a a= if -1 return then
+  __ami_planes 0 i>a a= if -1 return then
   x 0 < x __ami_gw >= or y 0 < or y __ami_gh >= or if -1 return then
-  __ami_gfx_base __ami_rp x y __ami_readpixel
+  __ami_gw 3 >> -> var bpr :i
+  bpr __ami_gh * -> var plane_sz :i
+  128 x 7 and u>> -> var mask :i
+  __ami_planes y bpr * x 3 >> + a+ -> var ptr :a
+  0 -> var col :i
+  0 -> var p :i
+  begin p __ami_gd < while
+    ptr u8@ mask and 0 <> if col 1 p << or -> col then
+    plane_sz +-> ptr
+    1 +-> p
+  repeat
+  col
 end
 
 fn gfxhline ( x :i y :i w :i )
@@ -425,10 +436,13 @@ end
 
 fn gfxclear ( )
   __ami_planes 0 i>a a= if return then
-  0 -> var y :i
-  begin y __ami_gh < while
-    0 y __ami_gw gfxhline
-    1 +-> y
+  __ami_gw 3 >> __ami_gh * -> var plane_sz :i
+  0 -> var p :i
+  begin p __ami_gd < while
+    __ami_planes p plane_sz * a+ plane_sz
+    __ami_gcol p >> 1 and 0 <> if 255 else 0 then
+    memfill
+    1 +-> p
   repeat
 end
 

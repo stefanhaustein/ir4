@@ -18,9 +18,15 @@ make amiga
 # 2. On-Amiga PASTA/80 Pascal compiler & editor -> build/amiga/pasta80 + build/amiga/pano
 # (HOME=/tmp prevents ~/.pasta80.cfg from overriding HomeDir away from pasta84/rtl)
 HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.ir4
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.i4g
 HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano.ir4
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano.i4g
+```
+
+To build the self-contained portable package (`build/pasta80-amiga.zip` with `bin/`, `lib/`, `pasta84/rtl/`, `examples/`, and Workbench `Start_IDE`):
+
+```sh
+make amiga-pkg
 ```
 
 You can also run the automated self-host verification target (`fs-uae` with `--amiga_model=A1200`):

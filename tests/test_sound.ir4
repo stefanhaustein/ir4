@@ -1,4 +1,4 @@
-\ Test lib/sound.ir4 (sfxcount, sfxplay, sfxtick, sfxstop, bounds guards)
+\ Test lib/sound.ir4 (sfxcount, sfxplay, sfxstop, syspoll, bounds guards)
 
 require "sound.ir4"
 
@@ -31,14 +31,14 @@ fn main ( -> :i )
 
   0 -> var i :i
   begin i 20 < while
-    sfxtick
+    syspoll
     1 +-> i
   repeat
 
   cnt 0 > if
     0 440 10 0 0 sfxplay
     cnt 1 - 523 10 2 50 sfxplay
-    sfxtick
+    syspoll
     0 sfxstop
     cnt 1 - sfxstop
   then
@@ -47,7 +47,7 @@ fn main ( -> :i )
   0 -> i
   begin i 50 < while
     0 440 i 15 and i 3 and 16 sfxplay
-    sfxtick
+    syspoll
     0 sfxstop
     1 +-> i
   repeat

@@ -11,7 +11,7 @@ fn sysargv ( idx :i buf :a max :i -> :i ) idx buf max web_sysargv end
 fn sysenv ( name :a nlen :i buf :a max :i -> :i ) name drop nlen drop buf drop max drop -1 end
 fn syscwd ( buf :a max :i -> :i ) buf max web_syscwd end
 fn sysmillis ( -> :i32 ) web_sysmillis end
-fn syssleep ( ms :i ) ms web_syssleep end
+fn __syssleep ( ms :i ) ms web_syssleep end
 fn sysexit ( code :i ) __cleanup code web_sysexit end
 
 fn __heap_end ( -> :a ) 0xC0000 i>a end

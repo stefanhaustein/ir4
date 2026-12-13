@@ -1,0 +1,47 @@
+\ lib/poll.ir4 - Cooperative polling hooks
+
+const __SYS_POLL_MAX 8 :i
+var __sys_poll_fns :bytes 64
+var __sys_poll_active :i
+
+\ Register cooperative poll callback *cb* (`( )`); no-op if already registered or table full
+fn sysaddpoll ( cb :a )
+  cb 0 i>a a= if return then
+  0 -> var i :i
+  -1 -> var free_idx :i
+  begin i __SYS_POLL_MAX < while
+    __sys_poll_fns i size_a * a+ a@ -> var cur :a
+    cur cb a= if return then
+    cur 0 i>a a= free_idx 0 < and if i -> free_idx then
+    1 +-> i
+  repeat
+  free_idx 0 >= if
+    cb __sys_poll_fns free_idx size_a * a+ a!
+    1 +-> __sys_poll_active
+  then
+end
+
+\ Unregister cooperative poll callback *cb*
+fn sysrempoll ( cb :a )
+  0 -> var i :i
+  begin i __SYS_POLL_MAX < while
+    __sys_poll_fns i size_a * a+ -> var p :a
+    p a@ cb a= if
+      0 i>a p a!
+      -1 +-> __sys_poll_active
+      return
+    then
+    1 +-> i
+  repeat
+end
+
+\ Invoke all registered cooperative poll callbacks
+fn syspoll ( )
+  __sys_poll_active 0 = if return then
+  0 -> var i :i
+  begin i __SYS_POLL_MAX < while
+    __sys_poll_fns i size_a * a+ a@ -> var f :a
+    f 0 i>a a<> if f ( ) then
+    1 +-> i
+  repeat
+end

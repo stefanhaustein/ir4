@@ -21,7 +21,7 @@ code agon __agon_puts ( s :a len :i )
   0x5B :i8 0xDF :i8             \\   RST.LIL 0x18
 end \\ 4138
 
-fn emit ( c :i )
+fn __emit ( c :i )
   c 10 = if 13 rawemit then
   c rawemit
 end

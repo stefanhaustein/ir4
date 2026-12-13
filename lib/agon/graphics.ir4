@@ -83,7 +83,7 @@ code agon gfxticks ( -> :i )
   0xD5 :i8                             \\   PUSH DE
 end \\ 4f25
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
   23 rawemit 0 rawemit 195 rawemit
   __agon_spr_active 0 <> if 23 rawemit 27 rawemit 15 rawemit then
   gfxticks -> var t :i

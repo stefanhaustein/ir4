@@ -1,6 +1,9 @@
 \ lib/x16/sound.ir4 - Commander X16 VERA PSG sound effects (16 channels at VRAM $1F9C0)
 
-var __x16_sfx_tmr :bytes 32
+require "system.ir4"
+
+var __x16_sfx_tmr :bytes 64
+var __x16_sfx_active :i
 
 data __x16_sfx_waves
   0x3F :i8 0x7F :i8 0xBF :i8 0xFF :i8
@@ -21,12 +24,12 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   vf 8 u>> 255 and 0x9F23 i>a i8!
   vol 0 = if 0 else 0xC0 vol 2 << or vol 2 u>> or then 0x9F23 i>a i8!
   __x16_sfx_waves wave 3 and a+ u8@ 0x9F23 i>a i8!
-  0 -> var ticks :i
   dur_ms 0 > if
-    dur_ms 4 u>> -> ticks
-    ticks 1 < if 1 -> ticks then
+    sysmillis dur_ms i>i32 i32+ __x16_sfx_tmr ch 2 << a+ i32!
+    __x16_sfx_active 1 ch << or -> __x16_sfx_active
+  else
+    __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
   then
-  ticks __x16_sfx_tmr ch 1 << a+ i16!
 end
 
 fn sfxstop ( ch :i )
@@ -36,19 +39,25 @@ fn sfxstop ( ch :i )
   0xF9 0x9F21 i>a i8!
   0x01 0x9F22 i>a i8!
   0 0x9F23 i>a i8!
-  0 __x16_sfx_tmr ch 1 << a+ i16!
+  __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
 end
 
-fn sfxtick ( )
+fn __x16_sfx_poll ( )
+  __x16_sfx_active 0 = if return then
+  sysmillis -> var now :i32
   0 -> var ch :i
+  1 -> var bit :i
   begin ch 16 < while
-    __x16_sfx_tmr ch 1 << a+ -> var p :a
-    p i16@ -> var t :i
-    t 0 > if
-      -1 +-> t
-      t p i16!
-      t 0 = if ch sfxstop then
+    __x16_sfx_active bit and 0 <> if
+      now __x16_sfx_tmr ch 2 << a+ i32@ i32- 0 i>i32 i32>= if
+        ch sfxstop
+      then
     then
+    bit 1 << -> bit
     1 +-> ch
   repeat
+end
+
+init
+  & __x16_sfx_poll sysaddpoll
 end

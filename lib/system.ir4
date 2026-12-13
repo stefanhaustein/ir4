@@ -3,6 +3,7 @@
 require "i32.ir4"
 require "string.ir4"
 require "memory.ir4"
+require "poll.ir4"
 
 \ Return number of command-line arguments (including index 0); 0 if unavailable
 default fn sysargc ( -> :i )
@@ -32,8 +33,8 @@ default fn sysmillis ( -> :i32 )
   0 i>i32
 end
 
-\ Sleep for approximately ms milliseconds
-default fn syssleep ( ms :i )
+\ Platform sleep hook (default: no-op)
+default fn __syssleep ( ms :i )
   ms drop
 end
 
@@ -56,5 +57,12 @@ default fn sysbinext ( buf :a max :i -> :i )
   buf __sys_bin_ext_def n memcpy
   n
 end
+
+\ Sleep for approximately ms milliseconds and run cooperative poll hooks
+fn syssleep ( ms :i )
+  ms __syssleep
+  syspoll
+end
+
 
 

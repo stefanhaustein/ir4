@@ -28,7 +28,7 @@ end
 fn gfxdone ( )
 end
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
 end
 
 fn gfxrgb ( r :i g :i b :i -> :i )

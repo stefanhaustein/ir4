@@ -109,7 +109,7 @@ fn gfxdone ( )
   __zxn_cur_show
 end
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
   __zxn_l2_vsync
 end
 

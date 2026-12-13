@@ -22,5 +22,3 @@ fn sfxstop ( ch :i )
   ch 0 < ch 31 > or if return then
   23 rawemit 0 rawemit 0x85 rawemit ch rawemit 2 rawemit 0 rawemit
 end
-
-fn sfxtick ( ) end

@@ -10,33 +10,21 @@ import sys
 import zipfile
 
 
-EXAMPLES = [
-    "2048.pas",
-    "anagrams.pas",
-    "animals.pas",
-    "barnsley.pas",
-    "boing.pas",
-    "bubble.pas",
-    "calc.pas",
-    "colors.pas",
-    "crt.pas",
-    "fact.pas",
-    "fibo.pas",
-    "gfx.pas",
-    "hat.pas",
-    "hello.pas",
-    "hilbert.pas",
-    "life.pas",
-    "mandelbrot.pas",
-    "maze.pas",
-    "primes.pas",
-    "quick.pas",
-    "rot13.pas",
-    "sierpinski.pas",
-    "speedtest.pas",
-    "timer.pas",
-    "towers.pas",
-]
+EXCLUDED_EXAMPLES = {
+    "barnsley256.pas",   # ZX Spectrum Next only
+    "barnsleyagon.pas",  # Agon only
+    "beepfx.pas",        # ZX Spectrum only
+    "divmod.pas",        # Z80 assembly include
+    "hat256.pas",        # ZX Spectrum Next only
+    "hatagon.pas",       # Agon only
+    "hexdump.pas",       # Agon or CP/M only
+    "knight8.pas",       # ZX Spectrum only
+    "mandelbrot256.pas", # ZX Spectrum Next only
+    "screen.pas",        # Agon only
+    "ulam.pas",          # ZX Spectrum only
+    "zxattrs.pas",       # ZX Spectrum only
+    "zxsum.pas",         # ZX Spectrum only
+}
 
 
 def make_project_info(default_tool: str, stack_size: int = 65536) -> bytes:
@@ -117,6 +105,7 @@ def main():
     ap = argparse.ArgumentParser(description="Stage portable PASTA/80 Amiga package")
     ap.add_argument("--out-dir", default="build/PASTA80-amiga", help="Output drawer directory")
     ap.add_argument("--zip", default="build/pasta80-amiga.zip", help="Output zip path")
+    ap.add_argument("--hd-dir", default="build/amiga_amicon_hd", help="Bootable emulator HD directory to wipe and re-sync (empty to skip)")
     ap.add_argument("--skip-make-amiga", action="store_true", help="Skip 'make amiga' if already built")
     args = ap.parse_args()
 
@@ -171,7 +160,9 @@ def main():
 
     ex_src = os.path.join(pasta_dir, "examples")
     copied_ex = 0
-    for f in EXAMPLES:
+    for f in sorted(os.listdir(ex_src)):
+        if not f.endswith(".pas") or f in EXCLUDED_EXAMPLES:
+            continue
         p = os.path.join(ex_src, f)
         if os.path.isfile(p):
             shutil.copy2(p, os.path.join(dst_ex, f))
@@ -220,6 +211,34 @@ def main():
                 zf.write(full, rel)
 
     print(f"Staged {out_dir} ({copied_ex} examples) and {zip_path} ({os.path.getsize(zip_path)} bytes)")
+
+    if args.hd_dir:
+        hd_dir = os.path.join(root, args.hd_dir) if not os.path.isabs(args.hd_dir) else args.hd_dir
+        startup_path = os.path.join(hd_dir, "S", "Startup-Sequence")
+        startup_seq = (
+            "FailAt 20\n"
+            "CD DH0:\n"
+            "Assign >NIL: C: bin ADD\n"
+            "C:dolce >NIL: <NIL: examples/boing.pas\n"
+            "EndCLI >NIL:\n"
+        )
+        if os.path.isfile(startup_path):
+            with open(startup_path, "r", encoding="latin1") as f:
+                startup_seq = f.read()
+        if os.path.exists(hd_dir):
+            shutil.rmtree(hd_dir)
+        shutil.copytree(out_dir, hd_dir)
+        c_dir = os.path.join(hd_dir, "C")
+        os.makedirs(c_dir, exist_ok=True)
+        for tool in ("dolce", "ir4c", "pano", "pasta80"):
+            src_tool = os.path.join(out_dir, "bin", tool)
+            if os.path.isfile(src_tool):
+                shutil.copy2(src_tool, os.path.join(c_dir, tool))
+        s_dir = os.path.join(hd_dir, "S")
+        os.makedirs(s_dir, exist_ok=True)
+        with open(os.path.join(s_dir, "Startup-Sequence"), "w", encoding="ascii") as f:
+            f.write(startup_seq)
+        print(f"Synced clean HD {hd_dir}")
 
 
 if __name__ == "__main__":

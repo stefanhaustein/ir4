@@ -39,8 +39,14 @@ default fn gfxheight ( -> :i ) __gfx_h end
 \ Per-pixel color depth in bits (1 on attribute-cell targets like C64/Spectrum, where gfxrgb may still return palette colors per cell)
 default fn gfxdepth ( -> :i ) __gfx_depth end
 
-\ Wait for vertical blank / next frame sync (default: no-op)
-default fn gfxvsync ( ) end
+\ Platform vertical blank wait hook (default: no-op)
+default fn __gfxvsync ( ) end
+
+\ Wait for vertical blank / next frame sync and run cooperative poll hooks
+fn gfxvsync ( )
+  __gfxvsync
+  syspoll
+end
 
 \ Return platform tick counter (wraps monotonically; default: 0)
 default fn gfxticks ( -> :i ) 0 end

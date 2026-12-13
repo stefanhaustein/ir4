@@ -79,7 +79,7 @@ fn gfxdone ( )
   getcharset charset_text = if 1 else 2 then 0xFF62 __x16gs_kernal drop
 end
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
   0 0xFFDE __x16gs_kernal -> var t :i
   begin 0 0xFFDE __x16gs_kernal t = while repeat
 end

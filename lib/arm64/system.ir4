@@ -55,7 +55,7 @@ fn sysmillis ( -> :i32 )
   __arm64_tp @ 1000 * __arm64_tp 8 a+ @ 1000000 / + i>i32
 end
 
-fn syssleep ( ms :i )
+fn __syssleep ( ms :i )
   ms 0 > if
     ms 1000 * usleep drop
   then

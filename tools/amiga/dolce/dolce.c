@@ -63,7 +63,9 @@ extern void ami_wintofront(APTR intbase, struct Window *win);
 extern void ami_activatewin(APTR intbase, struct Window *win);
 extern void ami_setwintitle(APTR intbase, struct Window *win, const char *wtitle);
 extern long ami_addgadget(APTR intbase, struct Window *win, APTR gad, long pos);
+extern long ami_removegadget(APTR intbase, struct Window *win, APTR gad);
 extern void ami_refreshgadgets(APTR intbase, APTR gads, struct Window *win, APTR req);
+extern void ami_refreshwinframe(APTR intbase, struct Window *win);
 extern void ami_gfx_text(APTR gfxbase, APTR rp, const char *s, long count);
 extern void ami_gfx_move(APTR gfxbase, APTR rp, long x, long y);
 extern void ami_gfx_rectfill(APTR gfxbase, APTR rp, long x1, long y1, long x2, long y2);
@@ -262,6 +264,8 @@ static struct Border g_dn_norm[3];
 static struct Border g_dn_sel[3];
 static int   g_active_gad = 0;
 static int   g_gad_ticks = 0;
+static int   g_scroll_init = 0;
+static int   g_scroll_attached = 0;
 
 /* Child launcher & IDE orchestration state */
 #define IDE_NONE     0
@@ -291,6 +295,8 @@ static int  g_ide_col = 1;
 static char g_ide_src[96];
 static char g_ide_ir4[96];
 static char g_ide_out[96];
+static char g_ide_args[96];
+static char g_ide_extra[4][96];
 
 static void trace_log(const char *msg, long a, long b) {
     FILE *f;
@@ -916,6 +922,34 @@ static void install_break_menu(void) {
     handle_osc_777("M|Program|^C:Break", 18);
 }
 
+static void set_scroll_gadgets_visible(int show) {
+    if (!g_win || !g_intbase || !g_scroll_init)
+        return;
+    if (show) {
+        if (!g_scroll_attached) {
+            wr32(g_gad_up, GAD_NEXT, 0UL);
+            wr32(g_gad_down, GAD_NEXT, 0UL);
+            if (!g_modal) {
+                wr16(g_gad_up, GAD_FLAGS, rd16(g_gad_up, GAD_FLAGS) & (UWORD)~GFLG_DISABLED);
+                wr16(g_gad_down, GAD_FLAGS, rd16(g_gad_down, GAD_FLAGS) & (UWORD)~GFLG_DISABLED);
+            }
+            ami_addgadget(g_intbase, g_win, g_gad_up, 0xFFFFL);
+            ami_addgadget(g_intbase, g_win, g_gad_down, 0xFFFFL);
+            g_scroll_attached = 1;
+        }
+        ami_refreshwinframe(g_intbase, g_win);
+        ami_refreshgadgets(g_intbase, g_gad_up, g_win, NULL);
+    } else if (g_scroll_attached) {
+        ami_removegadget(g_intbase, g_win, g_gad_up);
+        ami_removegadget(g_intbase, g_win, g_gad_down);
+        wr32(g_gad_up, GAD_NEXT, 0UL);
+        wr32(g_gad_down, GAD_NEXT, 0UL);
+        g_scroll_attached = 0;
+        g_active_gad = 0;
+        ami_refreshwinframe(g_intbase, g_win);
+    }
+}
+
 static void set_modal_mode(int on) {
     if (g_modal == on)
         return;
@@ -927,18 +961,22 @@ static void set_modal_mode(int on) {
         else if (g_menu_attached)
             wr32((UBYTE *)g_win, WIN_FLAGS, flg & ~WFLG_RMBTRAP);
     }
-    if (rd16(g_gad_up, GAD_ID) == GAD_ID_UP) {
+    if (g_scroll_init && rd16(g_gad_up, GAD_ID) == GAD_ID_UP) {
         UWORD fup = rd16(g_gad_up, GAD_FLAGS);
         UWORD fdn = rd16(g_gad_down, GAD_FLAGS);
         if (on) {
             wr16(g_gad_up, GAD_FLAGS, fup | GFLG_DISABLED);
             wr16(g_gad_down, GAD_FLAGS, fdn | GFLG_DISABLED);
+            if (g_win && g_intbase && g_scroll_attached)
+                ami_refreshgadgets(g_intbase, g_gad_up, g_win, NULL);
         } else {
             wr16(g_gad_up, GAD_FLAGS, fup & (UWORD)~GFLG_DISABLED);
             wr16(g_gad_down, GAD_FLAGS, fdn & (UWORD)~GFLG_DISABLED);
+            if (g_win && g_intbase && g_scroll_attached) {
+                ami_refreshwinframe(g_intbase, g_win);
+                ami_refreshgadgets(g_intbase, g_gad_up, g_win, NULL);
+            }
         }
-        if (g_win && g_intbase)
-            ami_refreshgadgets(g_intbase, g_gad_up, g_win, NULL);
     }
     if (on)
         g_active_gad = 0;
@@ -1526,9 +1564,7 @@ static void attach_scroll_gadgets(void) {
     wr32(g_gad_down, GAD_SELECT, (ULONG)&g_dn_sel[0]);
     wr16(g_gad_down, GAD_ID, GAD_ID_DOWN);
 
-    ami_addgadget(g_intbase, g_win, g_gad_up, 0xFFFFL);
-    ami_addgadget(g_intbase, g_win, g_gad_down, 0xFFFFL);
-    ami_refreshgadgets(g_intbase, g_gad_up, g_win, NULL);
+    g_scroll_init = 1;
     g_rp_apen = -1;
     g_rp_bpen = -1;
     g_rp_drmd = -1;
@@ -1779,13 +1815,17 @@ static int file_exists(const char *path) {
 }
 
 static int read_ide_tmp(void) {
-    FILE *f = fopen("PANO.TMP", "r");
+    FILE *f = fopen("PANO.CTX", "r");
     char act[24], row_s[24], col_s[24];
+    int i;
     if (!f)
         return 0;
     act[0] = '\0';
     g_ide_src[0] = '\0';
     g_ide_out[0] = '\0';
+    g_ide_args[0] = '\0';
+    for (i = 0; i < 4; i++)
+        g_ide_extra[i][0] = '\0';
     row_s[0] = '\0';
     col_s[0] = '\0';
     if (!fgets(act, (int)sizeof(act), f) ||
@@ -1796,13 +1836,19 @@ static int read_ide_tmp(void) {
         fclose(f);
         return 0;
     }
+    if (fgets(g_ide_args, (int)sizeof(g_ide_args), f))
+        strip_eol(g_ide_args);
+    for (i = 0; i < 4; i++) {
+        if (fgets(g_ide_extra[i], (int)sizeof(g_ide_extra[i]), f))
+            strip_eol(g_ide_extra[i]);
+    }
     fclose(f);
     strip_eol(act);
     strip_eol(g_ide_src);
     strip_eol(g_ide_out);
     strip_eol(row_s);
     strip_eol(col_s);
-    if (g_ide_src[0] == '\0')
+    if ((act[0] != 'C' && act[0] != 'R') || g_ide_src[0] == '\0')
         return 0;
     if (g_ide_out[0] == '\0')
         replace_ext(g_ide_src, "", g_ide_out, sizeof(g_ide_out));
@@ -1815,10 +1861,13 @@ static int read_ide_tmp(void) {
 }
 
 static void write_ide_tmp(const char *act) {
-    FILE *f = fopen("PANO.TMP", "w");
+    FILE *f = fopen("PANO.CTX", "w");
+    int i;
     if (!f)
         return;
-    fprintf(f, "%s\n%s\n%s\n%d\n%d\n", act, g_ide_src, g_ide_out, g_ide_row, g_ide_col);
+    fprintf(f, "%s\n%s\n%s\n%d\n%d\n%s\n", act, g_ide_src, g_ide_out, g_ide_row, g_ide_col, g_ide_args);
+    for (i = 0; i < 4; i++)
+        fprintf(f, "%s\n", g_ide_extra[i]);
     fclose(f);
 }
 
@@ -1930,6 +1979,7 @@ static void ide_launch_pano(void) {
     else
         strcpy(cmd, "C:pano --ide --hybrid");
     g_ide_state = IDE_PANO;
+    set_scroll_gadgets_visible(1);
     launch_child(cmd);
 }
 
@@ -1961,13 +2011,18 @@ static void ide_start_ir4c(void) {
 
 static void ide_finish_build(int ok) {
     char msg[256];
+    char cmd[224];
     write_ide_tmp(ok ? "OK" : "ERR");
     if (ok) {
         if (g_ide_run) {
-            sprintf(msg, "\nRunning %s...\n", g_ide_out);
+            if (g_ide_args[0] != '\0')
+                sprintf(cmd, "%s %s", g_ide_out, g_ide_args);
+            else
+                strcpy(cmd, g_ide_out);
+            sprintf(msg, "\nRunning %s...\n", cmd);
             term_puts(msg);
             g_ide_state = IDE_RUN_BIN;
-            launch_child(g_ide_out);
+            launch_child(cmd);
         } else if (g_ide_wait) {
             ide_enter_wait_key("\n");
         } else {
@@ -2000,6 +2055,7 @@ static void ide_on_child_done(void) {
             g_closed = 1;
             break;
         }
+        set_scroll_gadgets_visible(0);
         set_window_title("", 0);
         term_puts("\x1b[0m\fWelcome to PASTA/80 on AmigaOS!\n\n");
         sprintf(msg, "Building %s...\n", g_ide_src);

@@ -66,7 +66,7 @@ fn __c64_xlat ( c :i -> :i )
 end
 
 \ Maps ASCII to PETSCII (`charset_text`: mixed case; `charset_native`: folds `a..z` to uppercase) and clears quote mode (`$D4`) after `"`.
-fn emit ( c :i )
+fn __emit ( c :i )
   c 10 = c 13 = or if 13 rawemit return then
   c 8 = if 20 rawemit return then
   c 32 < c 126 > or if return then

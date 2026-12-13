@@ -2,15 +2,22 @@
 \ Platform overrides implement raw `rawemit` (and optionally the `default fn` entries below).
 
 require "string.ir4"
+require "poll.ir4"
 
 \ Native boot/symbol-oriented character set (`setcharset`/`getcharset`)
 const charset_native 0 :i
 \ Text-oriented character set with lowercase support (`setcharset`/`getcharset`)
 const charset_text   1 :i
 
-\ Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
-default fn emit ( c :i )
+\ Platform character output hook (defaults to rawemit)
+default fn __emit ( c :i )
   c rawemit
+end
+
+\ Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
+fn emit ( c :i )
+  c __emit
+  c 10 = if syspoll then
 end
 
 \ Emit a newline

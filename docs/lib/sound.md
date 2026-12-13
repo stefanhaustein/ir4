@@ -13,9 +13,6 @@ Waveforms: 0 = pulse/square, 1 = sawtooth, 2 = triangle, 3 = noise.
   Play a tone on channel *ch* at *freq* Hz, volume *vol* (0..15), waveform *wave* (0..3), for *dur_ms* ms (0 = until sfxstop; default: no-op).
 
 - **sfxstop** ( ch :i ) — Silence channel *ch* (default: no-op).
-- **sfxtick** ( )
-
-  Advance software duration timers once per frame (required on platforms without hardware duration, e.g. C64/X16; default: no-op).
 
 ## Platform Specifics
 

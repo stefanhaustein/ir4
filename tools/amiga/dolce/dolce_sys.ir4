@@ -32,7 +32,9 @@ extern __int_wintofront  0xFEC8 ( A6 :a A0 :a )
 extern __int_activatewin 0xFE3E ( A6 :a A0 :a )
 extern __int_setwintitles 0xFEEC ( A6 :a A0 :a A1 :a A2 :a )
 extern __int_addgadget    0xFFD6 ( A6 :a A0 :a A1 :a D0 :i -> D0 :i )
+extern __int_removegad    0xFF1C ( A6 :a A0 :a A1 :a -> D0 :i )
 extern __int_refreshgads  0xFF22 ( A6 :a A0 :a A1 :a A2 :a )
+extern __int_refreshframe 0xFE38 ( A6 :a A0 :a )
 
 \ Graphics LVOs
 extern __gfx_text        0xFFC4 ( A6 :a A1 :a A0 :a D0 :i )
@@ -167,8 +169,16 @@ fn ami_addgadget ( intbase :a win :a gad :a pos :i -> :i )
   intbase win gad pos __int_addgadget
 end
 
+fn ami_removegadget ( intbase :a win :a gad :a -> :i )
+  intbase win gad __int_removegad
+end
+
 fn ami_refreshgadgets ( intbase :a gads :a win :a req :a )
   intbase gads win req __int_refreshgads
+end
+
+fn ami_refreshwinframe ( intbase :a win :a )
+  intbase win __int_refreshframe
 end
 
 fn ami_gfx_text ( gfxbase :a rp :a s :a count :i )

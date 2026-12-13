@@ -39,7 +39,7 @@ end
 fn gfxwidth ( -> :i ) web_gfxwidth end
 fn gfxheight ( -> :i ) web_gfxheight end
 fn gfxdepth ( -> :i ) web_gfxdepth end
-fn gfxvsync ( ) web_gfxvsync end
+fn __gfxvsync ( ) web_gfxvsync end
 fn gfxticks ( -> :i ) web_gfxticks end
 fn gfxmode ( mode :i ) mode web_gfxmode end
 fn gfxdone ( ) web_gfxdone end

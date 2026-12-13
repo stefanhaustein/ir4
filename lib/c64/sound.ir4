@@ -1,7 +1,10 @@
 \ lib/c64/sound.ir4 - Commodore 64 SID sound effects (3 voices at $D400)
 
-var __c64_sfx_tmr  :bytes 6
+require "system.ir4"
+
+var __c64_sfx_tmr  :bytes 12
 var __c64_sfx_ctrl :bytes 3
+var __c64_sfx_active :i
 
 data __c64_sfx_waves
   0x41 :i8 0x21 :i8 0x11 :i8 0x81 :i8
@@ -25,31 +28,37 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   __c64_sfx_waves wave 3 and a+ u8@ -> var ctrl :i
   ctrl __c64_sfx_ctrl ch a+ i8!
   ctrl v 4 a+ i8!
-  0 -> var ticks :i
   dur_ms 0 > if
-    dur_ms 4 u>> -> ticks
-    ticks 1 < if 1 -> ticks then
+    sysmillis dur_ms i>i32 i32+ __c64_sfx_tmr ch 2 << a+ i32!
+    __c64_sfx_active 1 ch << or -> __c64_sfx_active
+  else
+    __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
   then
-  ticks __c64_sfx_tmr ch 1 << a+ i16!
 end
 
 fn sfxstop ( ch :i )
   ch 0 < ch 2 > or if return then
   0 0xD404 ch 7 * + i>a i8!
   0 0xD406 ch 7 * + i>a i8!
-  0 __c64_sfx_tmr ch 1 << a+ i16!
+  __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
 end
 
-fn sfxtick ( )
+fn __c64_sfx_poll ( )
+  __c64_sfx_active 0 = if return then
+  sysmillis -> var now :i32
   0 -> var ch :i
+  1 -> var bit :i
   begin ch 3 < while
-    __c64_sfx_tmr ch 1 << a+ -> var p :a
-    p i16@ -> var t :i
-    t 0 > if
-      -1 +-> t
-      t p i16!
-      t 0 = if ch sfxstop then
+    __c64_sfx_active bit and 0 <> if
+      now __c64_sfx_tmr ch 2 << a+ i32@ i32- 0 i>i32 i32>= if
+        ch sfxstop
+      then
     then
+    bit 1 << -> bit
     1 +-> ch
   repeat
+end
+
+init
+  & __c64_sfx_poll sysaddpoll
 end

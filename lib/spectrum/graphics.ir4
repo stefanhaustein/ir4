@@ -135,7 +135,7 @@ fn gfxdone ( )
   __spec_cur_show
 end
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
   __spec_vsync_halt
 end
 

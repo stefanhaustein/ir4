@@ -85,7 +85,7 @@ end
 
 extern __x16_rdtim 0xFFDE ( -> A :i )
 
-fn gfxvsync ( )
+fn __gfxvsync ( )
   __x16_rdtim -> var t :i
   begin __x16_rdtim t = while repeat
 end
