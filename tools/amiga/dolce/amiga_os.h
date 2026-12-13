@@ -367,6 +367,7 @@ struct Border {
 #define GFLG_RELBOTTOM     0x0008U
 #define GFLG_RELRIGHT      0x0010U
 #define GFLG_SELECTED      0x0080U
+#define GFLG_DISABLED      0x0100U
 
 #define GACT_RELVERIFY     0x0001U
 #define GACT_IMMEDIATE     0x0002U

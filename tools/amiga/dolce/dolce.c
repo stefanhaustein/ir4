@@ -235,6 +235,7 @@ static char g_csi_priv = 0;
 static char g_osc_buf[OSC_BUF_SIZE];
 static int  g_osc_len = 0;
 static char g_status_text[128];
+static int  g_modal = 0;
 
 /* One-way OSC 777 menu & window title state */
 static HostMenu g_menus[MAX_MENUS];
@@ -915,10 +916,43 @@ static void install_break_menu(void) {
     handle_osc_777("M|Program|^C:Break", 18);
 }
 
+static void set_modal_mode(int on) {
+    if (g_modal == on)
+        return;
+    g_modal = on;
+    if (g_win) {
+        ULONG flg = rd32((const UBYTE *)g_win, WIN_FLAGS);
+        if (on)
+            wr32((UBYTE *)g_win, WIN_FLAGS, flg | WFLG_RMBTRAP);
+        else if (g_menu_attached)
+            wr32((UBYTE *)g_win, WIN_FLAGS, flg & ~WFLG_RMBTRAP);
+    }
+    if (rd16(g_gad_up, GAD_ID) == GAD_ID_UP) {
+        UWORD fup = rd16(g_gad_up, GAD_FLAGS);
+        UWORD fdn = rd16(g_gad_down, GAD_FLAGS);
+        if (on) {
+            wr16(g_gad_up, GAD_FLAGS, fup | GFLG_DISABLED);
+            wr16(g_gad_down, GAD_FLAGS, fdn | GFLG_DISABLED);
+        } else {
+            wr16(g_gad_up, GAD_FLAGS, fup & (UWORD)~GFLG_DISABLED);
+            wr16(g_gad_down, GAD_FLAGS, fdn & (UWORD)~GFLG_DISABLED);
+        }
+        if (g_win && g_intbase)
+            ami_refreshgadgets(g_intbase, g_gad_up, g_win, NULL);
+    }
+    if (on)
+        g_active_gad = 0;
+}
+
 static void handle_osc_777(const char *s, int len) {
     if (len >= 1 && s[0] == 'C') {
+        set_modal_mode(0);
         clear_menus();
         g_status_text[0] = '\0';
+        return;
+    }
+    if (len >= 2 && s[0] == 'L') {
+        set_modal_mode(s[1] == '1');
         return;
     }
     if (len >= 1 && s[0] == 'S') {
@@ -1562,23 +1596,28 @@ static void handle_idcmp(struct IntuiMessage *im) {
     UWORD gad_id = ((cls == IDCMP_GADGETDOWN || cls == IDCMP_GADGETUP) && iaddr)
                    ? rd16((const UBYTE *)iaddr, GAD_ID) : 0U;
 
-    if (cls == IDCMP_MENUPICK && code != MENUNULL)
+    if (cls == IDCMP_MENUPICK && code != MENUNULL && !g_modal)
         handle_menupick(code);
 
     ami_replymsg(&im->ExecMessage);
 
     if (cls == IDCMP_CLOSEWINDOW) {
+        if (g_modal)
+            return;
         g_active_gad = 0;
-        g_closing = 1;
-        in_push(0x18); /* Ctrl+X */
-        in_push(0x03); /* Ctrl+C */
-        in_push('\n');
-        signal_child_break();
+        if (g_launch_pending && g_ide_state == IDE_PANO) {
+            in_push(0x18); /* Ctrl+X: let pano prompt on modified buffer */
+        } else {
+            g_closing = 1;
+            in_push(0x03); /* Ctrl+C */
+            in_push('\n');
+            signal_child_break();
+        }
     } else if (cls == IDCMP_GADGETDOWN) {
         g_rp_apen = -1;
         g_rp_bpen = -1;
         g_rp_drmd = -1;
-        if (gad_id == GAD_ID_UP || gad_id == GAD_ID_DOWN) {
+        if (!g_modal && (gad_id == GAD_ID_UP || gad_id == GAD_ID_DOWN)) {
             trigger_scroll_gadget((int)gad_id);
             g_active_gad = (int)gad_id;
             g_gad_ticks = 0;
@@ -1802,6 +1841,7 @@ static int launch_child(const char *cmd) {
     g_raw_mode = 0;
     g_line_len = 0;
     g_sig_port = NULL;
+    set_modal_mode(0);
 
     clen = strlen(cmd);
     if (clen >= sizeof(g_launch_cmd))
