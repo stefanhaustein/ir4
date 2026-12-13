@@ -82,15 +82,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1551       21   138.0s    29.6s     4.1s   171.7s
-    heap       26       26        0     9.8s     3.9s     2.3s    16.0s
-   files      194      194        0    54.1s    13.5s    20.4s    88.0s
-    more       49       45        4    16.7s     2.8s     0.6s    20.1s
+    core     1572     1551       21   138.8s    29.6s     4.1s   172.5s
+    heap       26       26        0     9.9s     4.0s     2.3s    16.2s
+   files      194      194        0    54.3s    13.5s    20.4s    88.2s
+    more       49       45        4    16.8s     2.8s     0.6s    20.2s
   params        6        6        0     2.8s     2.0s     0.0s     4.8s
    sound        4        4        0     2.5s     2.8s     4.5s     9.8s
-overlays       32       32        0    13.3s     3.2s     0.0s    16.5s
+overlays       32       32        0    13.4s     3.2s     0.0s    16.6s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1858       25   237.2s    57.8s    31.9s   326.9s
+   Total     1883     1858       25   238.5s    57.9s    31.9s   328.3s
 
                              [  FAIL  ]
 ```
@@ -105,4 +105,5 @@ overlays       32       32        0    13.3s     3.2s     0.0s    16.5s
 | 2026-11-29 |   263.5s |  65.8s | 33.1s | 362.4s | Dependency hack |
 | 2026-11-29 |   264.3s |  67.2s | 33.5s | 365.0s | 32-bit `heap.ir4` + `--verbose`/`--errfile` |
 | 2026-12-13 |   237.2s |  57.8s | 31.9s | 326.9s | `dolce.ir4` chain-loader (19 KB at `$B0000`) + user-space `selftest.bin` |
+| 2026-12-13 |   238.5s |  57.9s | 31.9s | 328.3s | Backported PASTA/80 improvements |
 
