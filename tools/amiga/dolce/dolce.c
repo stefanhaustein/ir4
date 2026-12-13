@@ -71,6 +71,7 @@ extern void ami_gfx_setapen(APTR gfxbase, APTR rp, long pen);
 extern void ami_gfx_setbpen(APTR gfxbase, APTR rp, long pen);
 extern void ami_gfx_setdrmd(APTR gfxbase, APTR rp, long mode);
 extern long ami_gfx_readpixel(APTR gfxbase, APTR rp, long x, long y);
+extern void ami_gfx_scrollraster(APTR gfxbase, APTR rp, int dx, int dy, int xmin, int ymin, int xmax, int ymax);
 extern long ami_dos_open(APTR dosbase, const char *name, long mode);
 extern long ami_dos_close(APTR dosbase, long fh);
 extern APTR ami_allocdosobj(APTR dosbase, long type, APTR tags);
@@ -205,6 +206,7 @@ static int   g_wrap_pending = 0;
 static UBYTE g_fg_pen = 1;
 static UBYTE g_bg_pen = 0;
 static int   g_rev_vid = 0;
+static UBYTE g_eff_attr = 0x01;
 static int   g_cur_vis = 1;
 static int   g_cur_drawn = 0;
 static int   g_cur_dx = 0;
@@ -237,7 +239,7 @@ static HostMenuItem g_items[MAX_ITEMS];
 static int g_num_menus = 0;
 static int g_num_items = 0;
 static int g_menu_attached = 0;
-static char g_win_title[128] = "PASTA/80 IDE";
+static char g_win_title[128] = "Dolce";
 
 /* Right-border PageUp / PageDown gadgets (stacked above WFLG_SIZEGADGET) */
 #define GAD_ID_UP    1
@@ -271,6 +273,7 @@ static int g_open_fhs = 2;
 static struct Message g_launch_msg;
 static long g_launch_rc = 0;
 static int g_launch_pending = 0;
+static APTR g_child_proc = NULL;
 static UBYTE g_launch_stub[74];
 static ULONG g_sys_tags[15];
 static char g_launch_cmd[320];
@@ -368,10 +371,10 @@ static UBYTE in_pop(void) {
 
 /* --- Direct graphics.library RastPort renderer --- */
 
-static UBYTE eff_attr(void) {
+static void update_eff_attr(void) {
     UBYTE fg = g_rev_vid ? g_bg_pen : g_fg_pen;
     UBYTE bg = g_rev_vid ? g_fg_pen : g_bg_pen;
-    return (UBYTE)(((bg & 0x0FU) << 4) | (fg & 0x0FU));
+    g_eff_attr = (UBYTE)(((bg & 0x0FU) << 4) | (fg & 0x0FU));
 }
 
 static void rp_set_drmd(int mode) {
@@ -423,47 +426,47 @@ static void cursor_draw(void) {
     }
 }
 
-static int cell_visually_same(char old_ch, UBYTE old_attr, char new_ch, UBYTE new_attr) {
-    if (old_ch != new_ch)
-        return 0;
-    if (old_attr == new_attr)
-        return 1;
-    if (new_ch == ' ' && ((old_attr >> 4) == (new_attr >> 4)))
-        return 1;
-    return 0;
+static void draw_row_span(int row, int c0, int c1, UBYTE attr) {
+    rp_set_drmd(JAM2);
+    rp_set_apen(attr & 0x0FU);
+    rp_set_bpen(attr >> 4);
+    ami_gfx_move(g_gfxbase, g_rp,
+                 g_origin_x + c0 * g_font_w,
+                 g_origin_y + row * g_font_h + g_font_base);
+    ami_gfx_text(g_gfxbase, g_rp, g_cells[row] + c0, c1 - c0);
 }
 
-static void draw_row_span(int row, int c0, int c1) {
-    const char *rc;
-    const UBYTE *ra;
-    int c;
-    if (!g_rp || row < 0 || row >= g_rows)
-        return;
-    if (c0 < 0) c0 = 0;
-    if (c1 > g_cols) c1 = g_cols;
-    if (c0 >= c1)
-        return;
-    if (g_cur_drawn && g_cur_dy == row && g_cur_dx >= c0 && g_cur_dx < c1)
-        cursor_undraw();
+static void term_put_span(int row, int col, const char *chars, int len) {
+    char *dc;
+    UBYTE *da;
+    UBYTE attr = g_eff_attr;
 
-    rp_set_drmd(JAM2);
-    rc = g_cells[row];
-    ra = g_attrs[row];
-    c = c0;
-    while (c < c1) {
-        UBYTE a = ra[c];
-        int start = c;
-        long px, py;
-        c++;
-        while (c < c1 && ra[c] == a)
-            c++;
-        rp_set_apen((int)(a & 0x0FU));
-        rp_set_bpen((int)((a >> 4) & 0x0FU));
-        px = (long)(g_origin_x + start * g_font_w);
-        py = (long)(g_origin_y + row * g_font_h + g_font_base);
-        ami_gfx_move(g_gfxbase, g_rp, px, py);
-        ami_gfx_text(g_gfxbase, g_rp, rc + start, (long)(c - start));
+    if (!g_rp || row < 0 || row >= g_rows || col < 0 || len <= 0)
+        return;
+    if (col + len > g_cols)
+        len = g_cols - col;
+    if (len <= 0)
+        return;
+    dc = g_cells[row] + col;
+    da = g_attrs[row] + col;
+
+    while (len > 0 && *dc == *chars && *da == attr) {
+        dc++;
+        da++;
+        chars++;
+        col++;
+        len--;
     }
+    if (len == 0)
+        return;
+    while (dc[len - 1] == chars[len - 1] && da[len - 1] == attr)
+        len--;
+
+    if (g_cur_drawn && g_cur_dy == row)
+        cursor_undraw();
+    memcpy(dc, chars, (size_t)len);
+    memset(da, attr, (size_t)len);
+    draw_row_span(row, col, col + len, attr);
 }
 
 static void fill_cells_rect(int r0, int c0, int r1, int c1, UBYTE attr) {
@@ -478,7 +481,7 @@ static void fill_cells_rect(int r0, int c0, int r1, int c1, UBYTE attr) {
 }
 
 static void clear_row_range_gfx(int row, int c0, int c1, UBYTE attr) {
-    long x1, y1, x2, y2;
+    int y1;
     UBYTE bg = (UBYTE)(attr >> 4);
     if (c0 < 0) c0 = 0;
     if (c1 >= g_cols) c1 = g_cols - 1;
@@ -494,18 +497,17 @@ static void clear_row_range_gfx(int row, int c0, int c1, UBYTE attr) {
     }
     if (c0 > c1)
         return;
-    if (g_cur_drawn && g_cur_dy == row && g_cur_dx >= c0 && g_cur_dx <= c1)
+    if (g_cur_drawn && g_cur_dy == row)
         cursor_undraw();
     fill_cells_rect(row, c0, row, c1, attr);
     if (!g_rp)
         return;
     rp_set_drmd(JAM2);
-    rp_set_apen((int)(bg & 0x0FU));
-    x1 = (long)(g_origin_x + c0 * g_font_w);
-    y1 = (long)(g_origin_y + row * g_font_h);
-    x2 = (long)(g_origin_x + (c1 + 1) * g_font_w - 1);
-    y2 = y1 + (long)g_font_h - 1L;
-    ami_gfx_rectfill(g_gfxbase, g_rp, x1, y1, x2, y2);
+    rp_set_apen(bg);
+    y1 = g_origin_y + row * g_font_h;
+    ami_gfx_rectfill(g_gfxbase, g_rp,
+                     g_origin_x + c0 * g_font_w, y1,
+                     g_origin_x + (c1 + 1) * g_font_w - 1, y1 + g_font_h - 1);
 }
 
 static void clear_interior_gfx(UBYTE attr) {
@@ -513,11 +515,11 @@ static void clear_interior_gfx(UBYTE attr) {
         return;
     cursor_undraw();
     rp_set_drmd(JAM2);
-    rp_set_apen((int)((attr >> 4) & 0x0FU));
+    rp_set_apen(attr >> 4);
     ami_gfx_rectfill(g_gfxbase, g_rp,
-                     (long)g_origin_x, (long)g_origin_y,
-                     (long)(g_origin_x + g_inner_w - 1),
-                     (long)(g_origin_y + g_inner_h - 1));
+                     g_origin_x, g_origin_y,
+                     g_origin_x + g_inner_w - 1,
+                     g_origin_y + g_inner_h - 1);
 }
 
 static void term_clear_all(UBYTE attr) {
@@ -527,31 +529,40 @@ static void term_clear_all(UBYTE attr) {
 
 static void term_repaint_all(void) {
     int r;
-    UBYTE attr = eff_attr();
     if (!g_rp)
         return;
-    clear_interior_gfx(attr);
-    for (r = 0; r < g_rows; r++)
-        draw_row_span(r, 0, g_cols);
+    clear_interior_gfx(g_eff_attr);
+    for (r = 0; r < g_rows; r++) {
+        const UBYTE *ra = g_attrs[r];
+        int c = 0;
+        while (c < g_cols) {
+            UBYTE a = ra[c];
+            int start = c++;
+            while (c < g_cols && ra[c] == a)
+                c++;
+            draw_row_span(r, start, c, a);
+        }
+    }
 }
 
 static void term_scroll_up(void) {
-    UBYTE attr = eff_attr();
     int r;
     cursor_undraw();
-    if (g_rows > 1) {
-        memmove(&g_cells[0][0], &g_cells[1][0], (size_t)((g_rows - 1) * MAX_COLS));
-        memmove(&g_attrs[0][0], &g_attrs[1][0], (size_t)((g_rows - 1) * MAX_COLS));
-    }
-    memset(&g_cells[g_rows - 1][0], ' ', (size_t)MAX_COLS);
-    memset(&g_attrs[g_rows - 1][0], attr, (size_t)MAX_COLS);
     for (r = 0; r < g_rows - 1; r++) {
-        if (memcmp(g_cells[r], g_cells[r + 1], (size_t)g_cols) != 0 ||
-            memcmp(g_attrs[r], g_attrs[r + 1], (size_t)g_cols) != 0) {
-            draw_row_span(r, 0, g_cols);
-        }
+        memcpy(g_cells[r], g_cells[r + 1], (size_t)g_cols);
+        memcpy(g_attrs[r], g_attrs[r + 1], (size_t)g_cols);
     }
-    clear_row_range_gfx(g_rows - 1, 0, g_cols - 1, attr);
+    fill_cells_rect(g_rows - 1, 0, g_rows - 1, g_cols - 1, g_eff_attr);
+    if (!g_rp || g_inner_w <= 0 || g_inner_h <= 0)
+        return;
+    rp_set_drmd(JAM2);
+    rp_set_bpen(g_eff_attr >> 4);
+    ami_gfx_scrollraster(g_gfxbase, g_rp, 0, g_font_h,
+                         g_origin_x, g_origin_y,
+                         g_origin_x + g_cols * g_font_w - 1,
+                         g_origin_y + g_rows * g_font_h - 1);
+    g_rp_apen = -1;
+    g_rp_drmd = -1;
 }
 
 static void term_linefeed(void) {
@@ -645,7 +656,7 @@ static void term_update_geometry(int clear_grid) {
     g_cur_drawn = 0;
 
     if (clear_grid) {
-        term_clear_all(eff_attr());
+        term_clear_all(g_eff_attr);
     } else {
         term_repaint_all();
     }
@@ -769,7 +780,7 @@ static void rebuild_menustrip(void) {
 static void set_window_title(const char *s, int len) {
     size_t n;
     if (len <= 0) {
-        strcpy(g_win_title, "PASTA/80 IDE");
+        strcpy(g_win_title, "Dolce");
     } else {
         n = (size_t)len;
         if (n >= sizeof(g_win_title))
@@ -779,6 +790,33 @@ static void set_window_title(const char *s, int len) {
     }
     if (g_win)
         ami_setwintitle(g_intbase, g_win, g_win_title);
+}
+
+static void set_child_title(const char *cmd) {
+    char buf[128];
+    const char *p = cmd;
+    const char *tok_end;
+    const char *base;
+    size_t blen;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    tok_end = p;
+    while (*tok_end && *tok_end != ' ' && *tok_end != '\t')
+        tok_end++;
+    base = tok_end;
+    while (base > p && base[-1] != '/' && base[-1] != ':')
+        base--;
+    blen = (size_t)(tok_end - base);
+    if (blen == 0) {
+        set_window_title("", 0);
+        return;
+    }
+    if (blen > sizeof(buf) - 10)
+        blen = sizeof(buf) - 10;
+    memcpy(buf, "Dolce -- ", 9);
+    memcpy(buf + 9, base, blen);
+    buf[9 + blen] = '\0';
+    set_window_title(buf, (int)(9 + blen));
 }
 
 static void handle_osc_777(const char *s, int len) {
@@ -949,7 +987,7 @@ static void handle_csi_final(UBYTE cmd) {
         g_wrap_pending = 0;
         break;
     case 'J':
-        attr = eff_attr();
+        attr = g_eff_attr;
         g_wrap_pending = 0;
         if (p0 == 2) {
             term_clear_all(attr);
@@ -964,7 +1002,7 @@ static void handle_csi_final(UBYTE cmd) {
         }
         break;
     case 'K':
-        attr = eff_attr();
+        attr = g_eff_attr;
         g_wrap_pending = 0;
         if (p0 == 2) {
             clear_row_range_gfx(g_cy, 0, g_cols - 1, attr);
@@ -1000,6 +1038,7 @@ static void handle_csi_final(UBYTE cmd) {
                 g_bg_pen = 0;
             }
         }
+        update_eff_attr();
         break;
     case 'p':
         if (g_csi_have_dig && p0 == 0)
@@ -1026,7 +1065,6 @@ static void handle_csi_final(UBYTE cmd) {
 
 static void term_put_bytes(const char *buf, long len) {
     long i;
-    int dirty_row = -1, dirty_c0 = 0, dirty_c1 = 0, same_gap = 0;
     if (len <= 0)
         return;
     if (g_auto_len > 0) {
@@ -1042,58 +1080,30 @@ static void term_put_bytes(const char *buf, long len) {
 
         if (g_term_state == ST_NORM) {
             if (c >= 32 && c != 127 && c != 0x9B) {
-                UBYTE attr = eff_attr();
-                char ch = (char)c;
+                long run_start = i;
+                int max_run, run_len;
                 if (g_wrap_pending) {
-                    if (dirty_row >= 0) {
-                        draw_row_span(dirty_row, dirty_c0, dirty_c1);
-                        dirty_row = -1;
-                    }
                     g_cx = 0;
                     term_linefeed();
                     g_wrap_pending = 0;
-                    same_gap = 0;
                 }
-                if (dirty_row >= 0 && dirty_row != g_cy) {
-                    draw_row_span(dirty_row, dirty_c0, dirty_c1);
-                    dirty_row = -1;
-                    same_gap = 0;
+                max_run = g_cols - g_cx;
+                run_len = 1;
+                while (run_len < max_run && i + 1 < len) {
+                    UBYTE nc = (UBYTE)buf[i + 1];
+                    if (nc < 32 || nc == 127 || nc == 0x9B)
+                        break;
+                    i++;
+                    run_len++;
                 }
-                if (cell_visually_same(g_cells[g_cy][g_cx], g_attrs[g_cy][g_cx], ch, attr)) {
-                    g_attrs[g_cy][g_cx] = attr;
-                    if (dirty_row == g_cy) {
-                        same_gap++;
-                        if (same_gap >= 3) {
-                            draw_row_span(dirty_row, dirty_c0, dirty_c1);
-                            dirty_row = -1;
-                            same_gap = 0;
-                        }
-                    }
+                term_put_span(g_cy, g_cx, buf + run_start, run_len);
+                if (g_cx + run_len < g_cols) {
+                    g_cx += run_len;
                 } else {
-                    g_cells[g_cy][g_cx] = ch;
-                    g_attrs[g_cy][g_cx] = attr;
-                    same_gap = 0;
-                    if (dirty_row != g_cy) {
-                        dirty_row = g_cy;
-                        dirty_c0 = g_cx;
-                        dirty_c1 = g_cx + 1;
-                    } else {
-                        if (g_cx < dirty_c0) dirty_c0 = g_cx;
-                        if (g_cx + 1 > dirty_c1) dirty_c1 = g_cx + 1;
-                    }
-                }
-                if (g_cx + 1 < g_cols) {
-                    g_cx++;
-                } else {
+                    g_cx = g_cols - 1;
                     g_wrap_pending = 1;
                 }
                 continue;
-            }
-
-            if (dirty_row >= 0) {
-                draw_row_span(dirty_row, dirty_c0, dirty_c1);
-                dirty_row = -1;
-                same_gap = 0;
             }
 
             if (c == 0x1B) {
@@ -1117,7 +1127,7 @@ static void term_put_bytes(const char *buf, long len) {
                 g_cx = 0;
                 g_cy = 0;
                 g_wrap_pending = 0;
-                term_clear_all(eff_attr());
+                term_clear_all(g_eff_attr);
             } else if (c == '\t') {
                 int target = (g_cx + 8) & ~7;
                 char sp = ' ';
@@ -1137,11 +1147,12 @@ static void term_put_bytes(const char *buf, long len) {
                 g_fg_pen = 1;
                 g_bg_pen = 0;
                 g_rev_vid = 0;
+                update_eff_attr();
                 g_cur_vis = 1;
                 g_cx = 0;
                 g_cy = 0;
                 g_wrap_pending = 0;
-                term_clear_all(eff_attr());
+                term_clear_all(g_eff_attr);
                 g_term_state = ST_NORM;
             } else {
                 g_term_state = ST_NORM;
@@ -1181,8 +1192,6 @@ static void term_put_bytes(const char *buf, long len) {
         }
     }
 
-    if (dirty_row >= 0)
-        draw_row_span(dirty_row, dirty_c0, dirty_c1);
     if (g_cur_drawn && (!g_cur_vis || g_cur_dx != g_cx || g_cur_dy != g_cy))
         cursor_undraw();
     cursor_draw();
@@ -1401,6 +1410,16 @@ static void handle_menupick(UWORD code) {
     }
 }
 
+static void signal_child_break(void) {
+    if (g_sig_port && ((const UBYTE *)g_sig_port)[MP_FLAGS] == PA_SIGNAL) {
+        APTR sig_task = (APTR)rd32((const UBYTE *)g_sig_port, MP_SIGTASK);
+        if (sig_task)
+            ami_signal(sig_task, (long)SIGBREAKF_CTRL_C);
+    }
+    if (g_child_proc)
+        ami_signal(g_child_proc, (long)SIGBREAKF_CTRL_C);
+}
+
 static void handle_idcmp(struct IntuiMessage *im) {
     ULONG cls = im->Class;
     UWORD code = im->Code;
@@ -1421,11 +1440,7 @@ static void handle_idcmp(struct IntuiMessage *im) {
         in_push(0x18); /* Ctrl+X */
         in_push(0x03); /* Ctrl+C */
         in_push('\n');
-        if (g_sig_port && ((const UBYTE *)g_sig_port)[MP_FLAGS] == PA_SIGNAL) {
-            APTR sig_task = (APTR)rd32((const UBYTE *)g_sig_port, MP_SIGTASK);
-            if (sig_task)
-                ami_signal(sig_task, (long)SIGBREAKF_CTRL_C);
-        }
+        signal_child_break();
     } else if (cls == IDCMP_GADGETDOWN) {
         g_rp_apen = -1;
         g_rp_bpen = -1;
@@ -1463,8 +1478,11 @@ static void handle_idcmp(struct IntuiMessage *im) {
         wr16(ie, 8, qual);
         wr32(ie, 10, dead);
         kn = ami_rawkeyconvert(g_con_req->io_Device, (struct InputEvent *)ie, kbuf, (long)sizeof(kbuf), NULL);
-        if (kn > 0)
+        if (kn > 0) {
+            if (g_launch_pending && g_ide_state != IDE_PANO && kn == 1 && kbuf[0] == 0x03)
+                signal_child_break();
             in_push_str(kbuf, (int)kn);
+        }
     } else if (cls == IDCMP_NEWSIZE) {
         g_rp_apen = -1;
         g_rp_bpen = -1;
@@ -1716,8 +1734,10 @@ static int launch_child(const char *cmd) {
     np_tags[ni] = TAG_DONE;
 
     trace_log("launch", (long)g_ide_state, 0);
+    set_child_title(g_launch_cmd);
     proc = ami_createnewproc(g_dosbase, np_tags);
     if (proc) {
+        g_child_proc = proc;
         g_launch_pending = 1;
         return 1;
     }
@@ -1739,6 +1759,7 @@ static void ide_launch_pano(void) {
 }
 
 static void ide_enter_wait_key(const char *prefix) {
+    set_window_title("", 0);
     g_in_head = 0;
     g_in_tail = 0;
     g_cur_vis = 1;
@@ -1810,12 +1831,12 @@ static void ide_on_child_done(void) {
         remove(g_ide_out);
         remove("PANO.ERR");
         if (ends_with_ci(g_ide_src, ".pas")) {
-            replace_ext(g_ide_src, ".ir4", g_ide_ir4, sizeof(g_ide_ir4));
+            replace_ext(g_ide_src, ".i4g", g_ide_ir4, sizeof(g_ide_ir4));
             remove(g_ide_ir4);
             g_ide_state = IDE_PASTA;
             sprintf(cmd, "C:pasta80 --errfile PANO.ERR %s", g_ide_src);
             launch_child(cmd);
-        } else if (ends_with_ci(g_ide_src, ".ir4")) {
+        } else if (ends_with_ci(g_ide_src, ".ir4") || ends_with_ci(g_ide_src, ".i4g")) {
             strcpy(g_ide_ir4, g_ide_src);
             ide_start_ir4c();
         } else {
@@ -1857,6 +1878,7 @@ static void poll_io_port(void) {
     while ((msg = ami_getmsg(g_io_port)) != NULL) {
         if (msg == &g_launch_msg) {
             g_launch_pending = 0;
+            g_child_proc = NULL;
             trace_log("launch_done", g_launch_rc, (long)g_ide_state);
             ide_on_child_done();
         } else if (msg == (struct Message *)g_tmr_req) {

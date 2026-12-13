@@ -412,7 +412,7 @@ test-m68k: $(TARGET) tests/test_*.ir4
 		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
-test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_graphics.ir4 tests/test_sprite.ir4
+test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_graphics.ir4 tests/test_sprite.ir4 tests/test_sound.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/hello_amiga examples/hello.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/fnptr_amiga tests/test_fnptr.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/float_amiga tests/test_float.ir4
@@ -422,7 +422,8 @@ test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.i
 	./$(TARGET) -t amiga -o $(BUILD)/file_amiga tests/test_file.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/graphics_amiga tests/test_graphics.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/sprite_amiga tests/test_sprite.ir4
-	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga $(BUILD)/graphics_amiga $(BUILD)/sprite_amiga
+	./$(TARGET) -t amiga -o $(BUILD)/sound_amiga tests/test_sound.ir4
+	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga $(BUILD)/graphics_amiga $(BUILD)/sprite_amiga $(BUILD)/sound_amiga
 
 test-amiga-emu: test-amiga
 	@if command -v fs-uae >/dev/null 2>&1; then \
@@ -454,8 +455,8 @@ test-amiga-selfhost: amiga test-amiga
 		if [ -x pasta84/pasta80 ]; then \
 			HAS_PASTA=1; \
 			HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas; \
-			./$(TARGET) -t amiga -I pasta84/rtl -o $(BUILD)/amiga/pasta80 pasta84/pasta80.ir4; \
-			rm -f pasta84/pasta80.ir4; \
+			./$(TARGET) -t amiga -I pasta84/rtl -o $(BUILD)/amiga/pasta80 pasta84/pasta80.i4g; \
+			rm -f pasta84/pasta80.i4g; \
 			python3 tools/m68k/check_hunk.py $(BUILD)/amiga/pasta80; \
 			mkdir -p "$$HD/rtl"; \
 			cp $(BUILD)/amiga/pasta80 "$$HD/C/pasta80"; \
@@ -463,7 +464,7 @@ test-amiga-selfhost: amiga test-amiga
 			cp pasta84/examples/fibo.pas "$$HD/fibo.pas"; \
 			printf "C:pasta80 DH0:fibo.pas >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"pasta_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
-			printf "C:ir4c -t amiga -I DH0:lib -I DH0:rtl -o DH0:fibo DH0:fibo.ir4 >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "C:ir4c -t amiga -I DH0:lib -I DH0:rtl -o DH0:fibo DH0:fibo.i4g >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"ir4c_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "DH0:fibo >DH0:fibo_run.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"run_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
@@ -582,15 +583,15 @@ $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h sr
 		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_16__ -D__IR4_16X24__ lcc/lib/libc.c -o $(BUILD)/x16gs-build/libc16x24.i && \
 		"$(LCC_RCC)" -target=ir4/16x24 $(BUILD)/x16gs-build/libc16x24.i lcc/lib/libc16x24.ir4; \
 	fi
-	@rm -f $(BUILD)/x16gs-build/ir4c_all.ir4; \
+	@rm -f $(BUILD)/x16gs-build/ir4c_all.i4g; \
 	i=0; \
 	for s in $(X16GS_SRCS); do \
 		$(CC) $(X16GS_CPP_FLAGS) "$$s" -o "$(BUILD)/x16gs-build/m$$i.i" || exit 1; \
-		"$(LCC_RCC)" -target=ir4/16x24 -prefix="p$${i}_" "$(BUILD)/x16gs-build/m$$i.i" "$(BUILD)/x16gs-build/m$$i.ir4" || exit 1; \
-		echo "require \"m$$i.ir4\"" >> $(BUILD)/x16gs-build/ir4c_all.ir4; \
+		"$(LCC_RCC)" -target=ir4/16x24 -prefix="p$${i}_" "$(BUILD)/x16gs-build/m$$i.i" "$(BUILD)/x16gs-build/m$$i.i4g" || exit 1; \
+		echo "require \"m$$i.i4g\"" >> $(BUILD)/x16gs-build/ir4c_all.i4g; \
 		i=$$((i + 1)); \
 	done
-	./$(TARGET) -t x16gs -I lcc/lib -I $(BUILD)/x16gs-build -o $(BUILD)/x16gs/ir4c.prg $(BUILD)/x16gs-build/ir4c_all.ir4
+	./$(TARGET) -t x16gs -I lcc/lib -I $(BUILD)/x16gs-build -o $(BUILD)/x16gs/ir4c.prg $(BUILD)/x16gs-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/x16gs/ir4c.prg + $(BUILD)/x16gs/IR4C.BIN"
 
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
@@ -617,24 +618,24 @@ $(BUILD)/amiga/ir4c: $(BUILD)/.asm_sync $(TARGET) $(AMIGA_SRCS) src/ir4.h src/co
 		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_32__ lcc/lib/libc.c -o $(BUILD)/amiga-build/libc32.i && \
 		"$(LCC_RCC)" -target=ir4/32 $(BUILD)/amiga-build/libc32.i lcc/lib/libc32.ir4; \
 	fi
-	@rm -f $(BUILD)/amiga-build/ir4c_all.ir4; \
+	@rm -f $(BUILD)/amiga-build/ir4c_all.i4g; \
 	i=0; \
 	for s in $(AMIGA_SRCS); do \
 		$(CC) $(AMIGA_CPP_FLAGS) "$$s" -o "$(BUILD)/amiga-build/m$$i.i" || exit 1; \
-		"$(LCC_RCC)" -target=ir4/32 -prefix="p$${i}_" "$(BUILD)/amiga-build/m$$i.i" "$(BUILD)/amiga-build/m$$i.ir4" || exit 1; \
-		echo "require \"m$$i.ir4\"" >> $(BUILD)/amiga-build/ir4c_all.ir4; \
+		"$(LCC_RCC)" -target=ir4/32 -prefix="p$${i}_" "$(BUILD)/amiga-build/m$$i.i" "$(BUILD)/amiga-build/m$$i.i4g" || exit 1; \
+		echo "require \"m$$i.i4g\"" >> $(BUILD)/amiga-build/ir4c_all.i4g; \
 		i=$$((i + 1)); \
 	done
-	./$(TARGET) -t amiga -I lcc/lib -I $(BUILD)/amiga-build -o $(BUILD)/amiga/ir4c $(BUILD)/amiga-build/ir4c_all.ir4
+	./$(TARGET) -t amiga -I lcc/lib -I $(BUILD)/amiga-build -o $(BUILD)/amiga/ir4c $(BUILD)/amiga-build/ir4c_all.i4g
 	@python3 tools/m68k/check_hunk.py $(BUILD)/amiga/ir4c
 	@echo "Built $(BUILD)/amiga/ir4c"
 
 $(BUILD)/amiga/dolce: $(BUILD)/amiga/ir4c tools/amiga/dolce/dolce.c tools/amiga/dolce/amiga_os.h tools/amiga/dolce/dolce_sys.ir4 lcc/lib/c.ir4 lib/*.ir4 lib/amiga/*.ir4
 	@mkdir -p $(BUILD)/amiga-dolce $(BUILD)/amiga
 	$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Itools/amiga/dolce -D__IR4_32__ -DIR4_HOST_AMIGA tools/amiga/dolce/dolce.c -o $(BUILD)/amiga-dolce/dolce.i
-	"$(LCC_RCC)" -target=ir4/32 -prefix="p0_" $(BUILD)/amiga-dolce/dolce.i $(BUILD)/amiga-dolce/dolce.ir4
-	@printf 'require "dolce_sys.ir4"\nrequire "dolce.ir4"\n' > $(BUILD)/amiga-dolce/all.ir4
-	./$(TARGET) -t amiga -I lcc/lib -I tools/amiga/dolce -I $(BUILD)/amiga-dolce -o $(BUILD)/amiga/dolce $(BUILD)/amiga-dolce/all.ir4
+	"$(LCC_RCC)" -target=ir4/32 -prefix="p0_" $(BUILD)/amiga-dolce/dolce.i $(BUILD)/amiga-dolce/dolce.i4g
+	@printf 'require "dolce_sys.ir4"\nrequire "dolce.i4g"\n' > $(BUILD)/amiga-dolce/all.i4g
+	./$(TARGET) -t amiga -I lcc/lib -I tools/amiga/dolce -I $(BUILD)/amiga-dolce -o $(BUILD)/amiga/dolce $(BUILD)/amiga-dolce/all.i4g
 	@python3 tools/m68k/check_hunk.py $(BUILD)/amiga/dolce
 	@echo "Built $(BUILD)/amiga/dolce"
 
@@ -664,23 +665,23 @@ $(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/cod
 		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_32__ lcc/lib/libc.c -o $(BUILD)/web-build/libc32.i && \
 		"$(LCC_RCC)" -target=ir4/32 $(BUILD)/web-build/libc32.i lcc/lib/libc32.ir4; \
 	fi
-	@rm -f $(BUILD)/web-build/ir4c_all.ir4; \
+	@rm -f $(BUILD)/web-build/ir4c_all.i4g; \
 	i=0; \
 	for s in $(WEB_SRCS); do \
 		$(CC) $(WEB_CPP_FLAGS) "$$s" -o "$(BUILD)/web-build/m$$i.i" || exit 1; \
-		"$(LCC_RCC)" -target=ir4/32 -prefix="p$${i}_" "$(BUILD)/web-build/m$$i.i" "$(BUILD)/web-build/m$$i.ir4" || exit 1; \
-		echo "require \"m$$i.ir4\"" >> $(BUILD)/web-build/ir4c_all.ir4; \
+		"$(LCC_RCC)" -target=ir4/32 -prefix="p$${i}_" "$(BUILD)/web-build/m$$i.i" "$(BUILD)/web-build/m$$i.i4g" || exit 1; \
+		echo "require \"m$$i.i4g\"" >> $(BUILD)/web-build/ir4c_all.i4g; \
 		i=$$((i + 1)); \
 	done
-	./$(TARGET) -t bc32 --platform web -I lcc/lib -I $(BUILD)/web-build -o $(BUILD)/web/ir4c.bc $(BUILD)/web-build/ir4c_all.ir4
+	./$(TARGET) -t bc32 --platform web -I lcc/lib -I $(BUILD)/web-build -o $(BUILD)/web/ir4c.bc $(BUILD)/web-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/web/ir4c.bc"
 
 $(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta84/rtl/*.ir4 lib/*.ir4 lib/web/*.ir4
 	@mkdir -p $(BUILD)/web
 	@if [ -x pasta84/pasta80 ]; then \
 		HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas && \
-		./$(TARGET) -t bc32 --platform web -I pasta84/rtl -o $(BUILD)/web/pasta80.bc pasta84/pasta80.ir4 && \
-		rm -f pasta84/pasta80.ir4 && \
+		./$(TARGET) -t bc32 --platform web -I pasta84/rtl -o $(BUILD)/web/pasta80.bc pasta84/pasta80.i4g && \
+		rm -f pasta84/pasta80.i4g && \
 		echo "Built $(BUILD)/web/pasta80.bc"; \
 	else \
 		echo "pasta84/pasta80 not found; skipping pasta80.bc"; \

@@ -9,6 +9,7 @@ extern __ami_delay         0xFF3A ( A6 :a D1 :i )
 extern __ami_getcwdname    0xFDCC ( A6 :a D1 :i D2 :i -> D0 :i )
 extern __ami_getprogname   0xFDC0 ( A6 :a D1 :i D2 :i -> D0 :i )
 extern __ami_getvar        0xFC76 ( A6 :a D1 :i D2 :i D3 :i D4 :i -> D0 :i )
+extern __ami_setsignal     0xFECE ( A6 :a D0 :i D1 :i -> D0 :i )
 
 data __ami_sys_dos_name
   "dos.library" 0 :i8
@@ -236,11 +237,20 @@ fn syssleep ( ms :i )
   ms 19 + 20 / -> ticks
   ticks 1 < if 1 -> ticks then
   dos ticks __ami_delay
+  4 i>a a@ 0 0x1000 __ami_setsignal 0x1000 and 0 <> if
+    130 __cleanup __ami_exit_stub
+  then
 end
 
 fn sysexit ( code :i )
   __cleanup
   code __ami_exit_stub
+end
+
+fn __ami_check_break ( )
+  4 i>a a@ 0 0x1000 __ami_setsignal 0x1000 and 0 <> if
+    130 sysexit
+  then
 end
 
 fn __heap_end ( -> :a )

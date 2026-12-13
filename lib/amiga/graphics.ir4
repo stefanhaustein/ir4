@@ -124,6 +124,7 @@ fn gfxheight ( -> :i ) __ami_gh end
 fn gfxdepth ( -> :i ) __ami_gd end
 
 fn gfxvsync ( )
+  __ami_check_break
   __ami_gfx_base 0 i>a a<> if
     __ami_gfx_base __ami_waittof
   then

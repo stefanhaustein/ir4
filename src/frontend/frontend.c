@@ -3307,7 +3307,8 @@ static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out
     sep = last_path_sep(root_path);
     base = sep ? (sep + 1) : root_path;
     slen = strlen(base);
-    if (slen > 4 && strcmp(base + slen - 4, ".ir4") == 0)
+    if (slen > 4 && (strcmp(base + slen - 4, ".ir4") == 0 ||
+                     strcmp(base + slen - 4, ".i4g") == 0))
         slen -= 4;
     if (slen == 0) {
         base = "unit";

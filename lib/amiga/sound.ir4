@@ -1,0 +1,108 @@
+\ lib/amiga/sound.ir4 - Amiga Paula 4-channel sound effects ($DFF0A0..$DFF0DF)
+
+extern __ami_snd_allocmem 0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
+extern __ami_snd_freemem  0xFF2E ( A6 :a A1 :a D0 :i )
+
+\ 88-byte Chip RAM waveform buffer:
+\   0..7:   Pulse/square (4 words)
+\   8..15:  Sawtooth     (4 words)
+\   16..23: Triangle     (4 words)
+\   24..87: White noise  (32 words)
+data __ami_snd_waves
+  \ Pulse (8 bytes)
+  0x7F :i8 0x7F :i8 0x7F :i8 0x7F :i8 0x80 :i8 0x80 :i8 0x80 :i8 0x80 :i8
+  \ Sawtooth (8 bytes)
+  0x80 :i8 0xA4 :i8 0xC9 :i8 0xEE :i8 0x12 :i8 0x37 :i8 0x5C :i8 0x7F :i8
+  \ Triangle (8 bytes)
+  0x00 :i8 0x40 :i8 0x7F :i8 0x40 :i8 0x00 :i8 0xC0 :i8 0x80 :i8 0xC0 :i8
+end
+
+var __ami_snd_buf :a
+var __ami_sfx_tmr :bytes 16
+
+fn __ami_snd_ensure ( -> :i )
+  __ami_snd_buf 0 i>a a<> if 1 return then
+  4 i>a a@ 88 0x10002 __ami_snd_allocmem -> __ami_snd_buf
+  __ami_snd_buf 0 i>a a= if 0 return then
+  0 -> var i :i
+  begin i 24 < while
+    __ami_snd_waves i a+ u8@ __ami_snd_buf i a+ i8!
+    1 +-> i
+  repeat
+  0xACE1 -> var rng :i
+  0 -> i
+  begin i 64 < while
+    rng 25173 * 13849 + 0xFFFF and -> rng
+    rng 8 u>> 0xFF and __ami_snd_buf 24 i + a+ i8!
+    1 +-> i
+  repeat
+  1
+end
+
+fn sfxcount ( -> :i ) 4 end
+
+fn sfxstop ( ch :i )
+  ch 0 < ch 3 > or if return then
+  0 0xDFF0A0 ch 4 << + 8 + i>a i16!
+  1 ch << 0xDFF096 i>a i16!
+  0 __ami_sfx_tmr ch 2 << a+ !
+end
+
+fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
+  ch 0 < ch 3 > or if return then
+  freq 0 <= vol 0 <= or if ch sfxstop return then
+  __ami_snd_ensure 0 = if return then
+
+  vol 15 > if 15 -> vol then
+  vol 2 << vol 2 >> + -> var pvol :i
+
+  wave 3 and -> var w :i
+  4 -> var wlen :i
+  __ami_snd_buf w 3 << a+ -> var wptr :a
+  w 3 = if 32 -> wlen then
+
+  443362 freq / -> var per :i
+  per 124 < if 124 -> per then
+  per 65535 > if 65535 -> per then
+
+  1 ch << 0xDFF096 i>a i16!
+  0x00FF 0xDFF09E i>a i16!
+  0xDFF0A0 ch 4 << + i>a -> var aud :a
+  wptr aud a!
+  wlen aud 4 a+ i16!
+  per  aud 6 a+ i16!
+  pvol aud 8 a+ i16!
+  0x8200 1 ch << or 0xDFF096 i>a i16!
+
+  0 -> var ticks :i
+  dur_ms 0 > if
+    dur_ms 4 u>> -> ticks
+    ticks 1 < if 1 -> ticks then
+  then
+  ticks __ami_sfx_tmr ch 2 << a+ !
+end
+
+fn sfxtick ( )
+  0 -> var ch :i
+  begin ch 4 < while
+    __ami_sfx_tmr ch 2 << a+ -> var p :a
+    p @ -> var t :i
+    t 0 > if
+      -1 +-> t
+      t p !
+      t 0 = if ch sfxstop then
+    then
+    1 +-> ch
+  repeat
+end
+
+cleanup
+  0 sfxstop
+  1 sfxstop
+  2 sfxstop
+  3 sfxstop
+  __ami_snd_buf 0 i>a a<> if
+    4 i>a a@ __ami_snd_buf 88 __ami_snd_freemem
+    0 i>a -> __ami_snd_buf
+  then
+end

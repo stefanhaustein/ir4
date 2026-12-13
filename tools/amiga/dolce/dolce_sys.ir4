@@ -42,6 +42,7 @@ extern __gfx_setapen     0xFEAA ( A6 :a A1 :a D0 :i )
 extern __gfx_setbpen     0xFEA4 ( A6 :a A1 :a D0 :i )
 extern __gfx_setdrmd     0xFE9E ( A6 :a A1 :a D0 :i )
 extern __gfx_readpixel   0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
+extern __gfx_scrollraster 0xFE74 ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i D4 :i D5 :i )
 
 \ DOS LVOs
 extern __dos_open          0xFFE2 ( A6 :a D1 :a D2 :i -> D0 :i )
@@ -196,6 +197,10 @@ end
 
 fn ami_gfx_readpixel ( gfxbase :a rp :a x :i y :i -> :i )
   gfxbase rp x y __gfx_readpixel
+end
+
+fn ami_gfx_scrollraster ( gfxbase :a rp :a dx :i dy :i xmin :i ymin :i xmax :i ymax :i )
+  gfxbase rp dx dy xmin ymin xmax ymax __gfx_scrollraster
 end
 
 fn ami_dos_open ( dosbase :a name :a mode :i -> :i )

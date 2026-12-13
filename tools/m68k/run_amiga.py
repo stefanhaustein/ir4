@@ -20,6 +20,7 @@ DEFAULT_TESTS = [
     ("file", "build/file_amiga", "", None, None),
     ("graphics", "build/graphics_amiga", "", None, None),
     ("sprite", "build/sprite_amiga", "", None, None),
+    ("sound", "build/sound_amiga", "", None, None),
 ]
 
 

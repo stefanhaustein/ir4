@@ -151,7 +151,7 @@ def main():
         ("pasta80", os.path.join(pasta_dir, "pasta80.pas"), pasta_dir),
     ):
         run_cmd([pasta80_host, "--release", src], cwd=cwd)
-        ir4_path = os.path.splitext(src)[0] + ".ir4"
+        ir4_path = os.path.splitext(src)[0] + ".i4g"
         run_cmd(
             [ir4c_host, "-t", "amiga", "-I", rtl_dir, ir4_path, "-o", os.path.join(bin_dir, name)],
             cwd=root,
