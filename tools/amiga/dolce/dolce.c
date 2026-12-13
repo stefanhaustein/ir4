@@ -66,6 +66,7 @@ extern long ami_addgadget(APTR intbase, struct Window *win, APTR gad, long pos);
 extern long ami_removegadget(APTR intbase, struct Window *win, APTR gad);
 extern void ami_refreshgadgets(APTR intbase, APTR gads, struct Window *win, APTR req);
 extern void ami_refreshwinframe(APTR intbase, struct Window *win);
+extern long ami_millis(void);
 extern void ami_gfx_text(APTR gfxbase, APTR rp, const char *s, long count);
 extern void ami_gfx_move(APTR gfxbase, APTR rp, long x, long y);
 extern void ami_gfx_rectfill(APTR gfxbase, APTR rp, long x1, long y1, long x2, long y2);
@@ -267,13 +268,19 @@ static int   g_gad_ticks = 0;
 static int   g_scroll_init = 0;
 static int   g_scroll_attached = 0;
 
-/* Child launcher & IDE orchestration state */
+/* Child launcher & DOLCE.CHN / DOLCE.RES chain-loader state */
 #define IDE_NONE     0
 #define IDE_PANO     1
-#define IDE_PASTA    2
-#define IDE_IR4C     3
-#define IDE_RUN_BIN  4
-#define IDE_WAIT_KEY 5
+#define IDE_CHILD    2
+#define IDE_CHAIN_R  3
+#define IDE_WAIT_KEY 4
+#define MAX_CHAIN    8
+
+typedef struct {
+    char kind;
+    char cmd[96];
+    char args[192];
+} ChainStep;
 
 static struct FileHandle *g_fh_in = NULL;
 static struct FileHandle *g_fh_out = NULL;
@@ -287,16 +294,19 @@ static ULONG g_sys_tags[15];
 static char g_launch_cmd[320];
 
 static int  g_ide_mode = 1;
+static int  g_selftest_mode = 0;
 static int  g_ide_state = IDE_NONE;
 static int  g_ide_wait = 0;
-static int  g_ide_run = 0;
-static int  g_ide_row = 1;
-static int  g_ide_col = 1;
-static char g_ide_src[96];
-static char g_ide_ir4[96];
-static char g_ide_out[96];
-static char g_ide_args[96];
-static char g_ide_extra[4][96];
+static char g_init_args[160];
+
+static ChainStep g_chain[MAX_CHAIN];
+static int  g_chain_count = 0;
+static int  g_chain_idx = 0;
+static int  g_chain_failed = 0;
+static char g_res_buf[256];
+static int  g_res_len = 0;
+static int  g_res_written = 0;
+static long g_step_t0 = 0;
 
 static void trace_log(const char *msg, long a, long b) {
     FILE *f;
@@ -1776,99 +1786,74 @@ static void term_puts(const char *s) {
     term_put_bytes(s, (long)strlen(s));
 }
 
-static void replace_ext(const char *name, const char *ext, char *dst, size_t cap) {
-    size_t len = strlen(name);
-    size_t base_len = len;
-    size_t ext_len = strlen(ext);
-    size_t i;
-    for (i = len; i > 0; i--) {
-        char ch = name[i - 1];
-        if (ch == '/' || ch == ':')
-            break;
-        if (ch == '.') {
-            base_len = i - 1;
-            break;
-        }
-    }
-    if (base_len >= cap)
-        base_len = cap - 1;
-    memcpy(dst, name, base_len);
-    if (base_len + ext_len >= cap)
-        ext_len = cap - 1 - base_len;
-    if (ext_len > 0)
-        memcpy(dst + base_len, ext, ext_len);
-    dst[base_len + ext_len] = '\0';
-}
-
 static void strip_eol(char *s) {
     size_t n = strlen(s);
     while (n > 0 && (s[n - 1] == '\n' || s[n - 1] == '\r'))
         s[--n] = '\0';
 }
 
-static int file_exists(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f)
-        return 0;
-    fclose(f);
-    return 1;
+static int is_pano_cmd(const char *cmd) {
+    return ends_with_ci(cmd, ":pano") || ends_with_ci(cmd, "/pano") ||
+           ends_with_ci(cmd, "pano") && strlen(cmd) == 4;
 }
 
-static int read_ide_tmp(void) {
-    FILE *f = fopen("PANO.CTX", "r");
-    char act[24], row_s[24], col_s[24];
-    int i;
-    if (!f)
-        return 0;
-    act[0] = '\0';
-    g_ide_src[0] = '\0';
-    g_ide_out[0] = '\0';
-    g_ide_args[0] = '\0';
-    for (i = 0; i < 4; i++)
-        g_ide_extra[i][0] = '\0';
-    row_s[0] = '\0';
-    col_s[0] = '\0';
-    if (!fgets(act, (int)sizeof(act), f) ||
-        !fgets(g_ide_src, (int)sizeof(g_ide_src), f) ||
-        !fgets(g_ide_out, (int)sizeof(g_ide_out), f) ||
-        !fgets(row_s, (int)sizeof(row_s), f) ||
-        !fgets(col_s, (int)sizeof(col_s), f)) {
-        fclose(f);
-        return 0;
-    }
-    if (fgets(g_ide_args, (int)sizeof(g_ide_args), f))
-        strip_eol(g_ide_args);
-    for (i = 0; i < 4; i++) {
-        if (fgets(g_ide_extra[i], (int)sizeof(g_ide_extra[i]), f))
-            strip_eol(g_ide_extra[i]);
-    }
-    fclose(f);
-    strip_eol(act);
-    strip_eol(g_ide_src);
-    strip_eol(g_ide_out);
-    strip_eol(row_s);
-    strip_eol(col_s);
-    if ((act[0] != 'C' && act[0] != 'R') || g_ide_src[0] == '\0')
-        return 0;
-    if (g_ide_out[0] == '\0')
-        replace_ext(g_ide_src, "", g_ide_out, sizeof(g_ide_out));
-    g_ide_run = (act[0] == 'R');
-    g_ide_row = atoi(row_s);
-    if (g_ide_row <= 0) g_ide_row = 1;
-    g_ide_col = atoi(col_s);
-    if (g_ide_col <= 0) g_ide_col = 1;
-    return 1;
-}
-
-static void write_ide_tmp(const char *act) {
-    FILE *f = fopen("PANO.CTX", "w");
-    int i;
-    if (!f)
+static void res_append(long rc, long dsec) {
+    int n;
+    if (g_res_len >= (int)sizeof(g_res_buf) - 24)
         return;
-    fprintf(f, "%s\n%s\n%s\n%d\n%d\n%s\n", act, g_ide_src, g_ide_out, g_ide_row, g_ide_col, g_ide_args);
-    for (i = 0; i < 4; i++)
-        fprintf(f, "%s\n", g_ide_extra[i]);
+    n = sprintf(g_res_buf + g_res_len, "%ld %ld\n", rc, dsec);
+    if (n > 0)
+        g_res_len += n;
+}
+
+static void write_res_file(void) {
+    FILE *f = fopen("DOLCE.RES", "w");
+    if (f) {
+        if (g_res_len > 0)
+            fwrite(g_res_buf, 1, (size_t)g_res_len, f);
+        fclose(f);
+    }
+    g_res_written = 1;
+}
+
+static int load_chain(void) {
+    FILE *f = fopen("DOLCE.CHN", "r");
+    char line[300];
+    if (!f)
+        return 0;
+    g_chain_count = 0;
+    g_chain_idx = 0;
+    g_chain_failed = 0;
+    g_res_len = 0;
+    g_res_buf[0] = '\0';
+    g_res_written = 0;
+    while (g_chain_count < MAX_CHAIN && fgets(line, (int)sizeof(line), f)) {
+        char *p = line;
+        char *tab;
+        ChainStep *st;
+        strip_eol(line);
+        if (p[0] == '\0')
+            continue;
+        st = &g_chain[g_chain_count++];
+        st->kind = *p++;
+        if (*p == ' ')
+            p++;
+        tab = strchr(p, '\t');
+        if (tab) {
+            *tab = '\0';
+            strncpy(st->cmd, p, sizeof(st->cmd) - 1);
+            st->cmd[sizeof(st->cmd) - 1] = '\0';
+            strncpy(st->args, tab + 1, sizeof(st->args) - 1);
+            st->args[sizeof(st->args) - 1] = '\0';
+        } else {
+            strncpy(st->cmd, p, sizeof(st->cmd) - 1);
+            st->cmd[sizeof(st->cmd) - 1] = '\0';
+            st->args[0] = '\0';
+        }
+    }
     fclose(f);
+    remove("DOLCE.CHN");
+    return g_chain_count > 0;
 }
 
 static int launch_child(const char *cmd) {
@@ -1972,129 +1957,134 @@ static int launch_child(const char *cmd) {
     return 0;
 }
 
-static void ide_launch_pano(void) {
-    char cmd[256];
-    if (g_ide_src[0] != '\0')
-        sprintf(cmd, "C:pano --ide --hybrid %s", g_ide_src);
-    else
+static void launch_initial(void) {
+    char cmd[320];
+    if (g_selftest_mode) {
+        strcpy(cmd, "C:selftest");
+        if (g_ide_wait)
+            strcat(cmd, " --wait");
+        if (g_init_args[0] != '\0') {
+            strcat(cmd, " ");
+            strcat(cmd, g_init_args);
+        }
+        g_ide_state = IDE_CHILD;
+        set_scroll_gadgets_visible(0);
+    } else {
         strcpy(cmd, "C:pano --ide --hybrid");
-    g_ide_state = IDE_PANO;
-    set_scroll_gadgets_visible(1);
+        if (g_ide_wait)
+            strcat(cmd, " --wait");
+        if (g_init_args[0] != '\0') {
+            strcat(cmd, " ");
+            strcat(cmd, g_init_args);
+        }
+        g_ide_state = IDE_PANO;
+        set_scroll_gadgets_visible(1);
+    }
     launch_child(cmd);
 }
 
-static void ide_enter_wait_key(const char *prefix) {
+static void enter_wait_key(void) {
+    if (g_win) {
+        ami_wintofront(g_intbase, g_win);
+        ami_activatewin(g_intbase, g_win);
+    }
     clear_menus();
     set_window_title("", 0);
+    set_scroll_gadgets_visible(0);
     g_in_head = 0;
     g_in_tail = 0;
     g_cur_vis = 1;
-    if (prefix && prefix[0])
-        term_puts(prefix);
-    term_puts("Press any key to return to pano...");
+    term_puts("Press any key to return...");
     cursor_draw();
     g_ide_state = IDE_WAIT_KEY;
     if (g_auto_pos < g_auto_len)
         in_push(g_auto_keys[g_auto_pos++]);
 }
 
-static void ide_start_ir4c(void) {
-    char msg[256];
+static void advance_chain(void) {
     char cmd[320];
-    sprintf(msg, "Compiling %s -> %s...\n", g_ide_ir4, g_ide_out);
-    term_puts(msg);
-    g_ide_state = IDE_IR4C;
-    sprintf(cmd, "C:ir4c --errfile PANO.ERR --verbose -t amiga -I pasta84/rtl -I lib -o %s %s",
-            g_ide_out, g_ide_ir4);
-    launch_child(cmd);
-}
-
-static void ide_finish_build(int ok) {
-    char msg[256];
-    char cmd[224];
-    write_ide_tmp(ok ? "OK" : "ERR");
-    if (ok) {
-        if (g_ide_run) {
-            if (g_ide_args[0] != '\0')
-                sprintf(cmd, "%s %s", g_ide_out, g_ide_args);
-            else
-                strcpy(cmd, g_ide_out);
-            sprintf(msg, "\nRunning %s...\n", cmd);
-            term_puts(msg);
-            g_ide_state = IDE_RUN_BIN;
-            launch_child(cmd);
-        } else if (g_ide_wait) {
-            ide_enter_wait_key("\n");
-        } else {
-            term_puts("Returning to pano...\n");
-            ide_launch_pano();
+    for (;;) {
+        while (g_chain_idx < g_chain_count) {
+            ChainStep *st = &g_chain[g_chain_idx++];
+            if (st->kind == 'R') {
+                if (g_chain_failed) {
+                    res_append(-1L, -1L);
+                    continue;
+                }
+                if (st->args[0] != '\0')
+                    sprintf(cmd, "%s %s", st->cmd, st->args);
+                else
+                    strcpy(cmd, st->cmd);
+                set_scroll_gadgets_visible(0);
+                g_step_t0 = ami_millis();
+                g_ide_state = IDE_CHAIN_R;
+                launch_child(cmd);
+                return;
+            } else if (st->kind == 'W') {
+                res_append(0L, 0L);
+                if (!g_chain_failed) {
+                    enter_wait_key();
+                    return;
+                }
+            } else if (st->kind == 'A') {
+                write_res_file();
+                if (is_pano_cmd(st->cmd)) {
+                    if (strstr(st->args, "--hybrid") == NULL) {
+                        if (st->args[0] != '\0')
+                            sprintf(cmd, "%s --hybrid %s", st->cmd, st->args);
+                        else
+                            sprintf(cmd, "%s --hybrid", st->cmd);
+                    } else if (st->args[0] != '\0') {
+                        sprintf(cmd, "%s %s", st->cmd, st->args);
+                    } else {
+                        strcpy(cmd, st->cmd);
+                    }
+                    g_ide_state = IDE_PANO;
+                    set_scroll_gadgets_visible(1);
+                } else {
+                    if (st->args[0] != '\0')
+                        sprintf(cmd, "%s %s", st->cmd, st->args);
+                    else
+                        strcpy(cmd, st->cmd);
+                    g_ide_state = IDE_CHILD;
+                    set_scroll_gadgets_visible(0);
+                }
+                launch_child(cmd);
+                return;
+            }
         }
-    } else {
-        if (g_ide_wait) {
-            ide_enter_wait_key("\nBuild failed. ");
-        } else {
-            term_puts("\nBuild failed. Returning to pano...\n");
-            ide_launch_pano();
+        if (!g_res_written)
+            write_res_file();
+        if (!load_chain()) {
+            g_closed = 1;
+            return;
         }
     }
 }
 
 static void ide_on_child_done(void) {
-    char msg[256];
-    char cmd[256];
-    if (g_closing) {
+    if (g_closing || !g_ide_mode) {
         g_closed = 1;
         return;
     }
-    switch (g_ide_state) {
-    case IDE_NONE:
-        g_closed = 1;
-        break;
-    case IDE_PANO:
-        if (g_launch_rc != 0 || !read_ide_tmp()) {
-            g_closed = 1;
-            break;
-        }
-        set_scroll_gadgets_visible(0);
-        set_window_title("", 0);
-        term_puts("\x1b[0m\fWelcome to PASTA/80 on AmigaOS!\n\n");
-        sprintf(msg, "Building %s...\n", g_ide_src);
-        term_puts(msg);
-        remove(g_ide_out);
-        remove("PANO.ERR");
-        if (ends_with_ci(g_ide_src, ".pas")) {
-            replace_ext(g_ide_src, ".i4g", g_ide_ir4, sizeof(g_ide_ir4));
-            remove(g_ide_ir4);
-            g_ide_state = IDE_PASTA;
-            sprintf(cmd, "C:pasta80 --errfile PANO.ERR %s", g_ide_src);
-            launch_child(cmd);
-        } else if (ends_with_ci(g_ide_src, ".ir4") || ends_with_ci(g_ide_src, ".i4g")) {
-            strcpy(g_ide_ir4, g_ide_src);
-            ide_start_ir4c();
-        } else {
-            ide_finish_build(0);
-        }
-        break;
-    case IDE_PASTA:
-        if (g_launch_rc == 0 && file_exists(g_ide_ir4))
-            ide_start_ir4c();
-        else
-            ide_finish_build(0);
-        break;
-    case IDE_IR4C:
-        ide_finish_build(g_launch_rc == 0 && file_exists(g_ide_out));
-        break;
-    case IDE_RUN_BIN:
-        if (g_win) {
-            ami_wintofront(g_intbase, g_win);
-            ami_activatewin(g_intbase, g_win);
-        }
-        ide_enter_wait_key("\n");
-        break;
-    default:
-        g_closed = 1;
-        break;
+    if (g_ide_state == IDE_CHAIN_R) {
+        long dsec = (ami_millis() - g_step_t0) / 100L;
+        if (dsec < 0L)
+            dsec = 0L;
+        res_append(g_launch_rc, dsec);
+        if (g_launch_rc != 0L)
+            g_chain_failed = 1;
+        advance_chain();
+        return;
     }
+    if (g_ide_state == IDE_PANO || g_ide_state == IDE_CHILD) {
+        if (load_chain())
+            advance_chain();
+        else
+            g_closed = 1;
+        return;
+    }
+    g_closed = 1;
 }
 
 static void poll_win_port(void) {
@@ -2327,7 +2317,7 @@ int main(void) {
     int rc = 20;
 
     cmd_buf[0] = '\0';
-    g_ide_src[0] = '\0';
+    g_init_args[0] = '\0';
     while (argi < argc && sysargv(argi, arg_tmp, (int)sizeof(arg_tmp)) > 0) {
         if (strcmp(arg_tmp, "--keys") == 0 && argi + 1 < argc) {
             if (sysargv(argi + 1, arg_tmp, (int)sizeof(arg_tmp)) > 0)
@@ -2335,6 +2325,9 @@ int main(void) {
             argi += 2;
         } else if (strcmp(arg_tmp, "--wait") == 0) {
             g_ide_wait = 1;
+            argi++;
+        } else if (strcmp(arg_tmp, "--selftest") == 0) {
+            g_selftest_mode = 1;
             argi++;
         } else if (strcmp(arg_tmp, "-c") == 0 && argi + 1 < argc) {
             size_t pos = 0;
@@ -2356,19 +2349,23 @@ int main(void) {
             cmd_buf[pos] = '\0';
             argi = argc;
             break;
-        } else if (g_ide_src[0] == '\0') {
-            strncpy(g_ide_src, arg_tmp, sizeof(g_ide_src) - 1);
-            g_ide_src[sizeof(g_ide_src) - 1] = '\0';
-            argi++;
         } else {
+            size_t cur = strlen(g_init_args);
+            size_t alen = strlen(arg_tmp);
+            if (cur > 0 && cur + 1 < sizeof(g_init_args))
+                g_init_args[cur++] = ' ';
+            if (cur + alen < sizeof(g_init_args)) {
+                memcpy(g_init_args + cur, arg_tmp, alen);
+                g_init_args[cur + alen] = '\0';
+            }
             argi++;
         }
     }
     if (g_auto_len > 0) {
         FILE *tf = fopen("DH0:dolce_trace.log", "a");
         if (tf) {
-            fprintf(tf, "--- mode=%d src=%s cmd=%s (auto=%d) ---\n",
-                    g_ide_mode, g_ide_src, cmd_buf, g_auto_len);
+            fprintf(tf, "--- mode=%d st=%d args=%s cmd=%s (auto=%d) ---\n",
+                    g_ide_mode, g_selftest_mode, g_init_args, cmd_buf, g_auto_len);
             fclose(tf);
         }
     }
@@ -2442,8 +2439,8 @@ int main(void) {
     ami_activatewin(g_intbase, g_win);
 
     if (g_ide_mode) {
-        term_puts("Loading pano...\n");
-        ide_launch_pano();
+        term_puts(g_selftest_mode ? "Loading selftest...\n" : "Loading pano...\n");
+        launch_initial();
     } else if (cmd_buf[0] != '\0') {
         g_ide_state = IDE_NONE;
         launch_child(cmd_buf);
@@ -2472,8 +2469,8 @@ int main(void) {
                 g_closed = 1;
             } else if (in_avail() > 0) {
                 (void)in_pop();
-                term_puts(" Returning to pano...\n");
-                ide_launch_pano();
+                term_puts("\n");
+                advance_chain();
             }
         }
         if (!g_closed || g_launch_pending)

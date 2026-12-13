@@ -11,17 +11,13 @@ import zipfile
 
 
 EXCLUDED_EXAMPLES = {
-    "barnsley256.pas",   # ZX Spectrum Next only
-    "barnsleyagon.pas",  # Agon only
     "beepfx.pas",        # ZX Spectrum only
     "divmod.pas",        # Z80 assembly include
-    "hat256.pas",        # ZX Spectrum Next only
-    "hatagon.pas",       # Agon only
     "hexdump.pas",       # Agon or CP/M only
     "knight8.pas",       # ZX Spectrum only
-    "mandelbrot256.pas", # ZX Spectrum Next only
     "screen.pas",        # Agon only
     "ulam.pas",          # ZX Spectrum only
+    "wire3d.pas",        # Excluded on Amiga
     "zxattrs.pas",       # ZX Spectrum only
     "zxsum.pas",         # ZX Spectrum only
 }

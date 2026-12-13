@@ -1,5 +1,7 @@
 \ dolce_sys.ir4 - Exec, DOS, Intuition, Graphics, and console.device LVO bridge for Amiga dolce
 
+require "system.ir4"
+
 \ Exec LVOs (A6 = SysBase at 4)
 extern __exec_openlib    0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
 extern __exec_closelib   0xFE62 ( A6 :a A1 :a )
@@ -179,6 +181,10 @@ end
 
 fn ami_refreshwinframe ( intbase :a win :a )
   intbase win __int_refreshframe
+end
+
+fn ami_millis ( -> :i )
+  sysmillis i32>i
 end
 
 fn ami_gfx_text ( gfxbase :a rp :a s :a count :i )

@@ -26,14 +26,17 @@ From the IR4th repository root:
 # 1. On-Agon IR4(th) compiler -> build/ir4c_agon.bin
 make agon
 
-# 2. Resident $B0000 MOSlet launcher -> pasta84/ide/dolce.bin
-./pasta84/pasta84.sh --release -t agon -b 0xB0000 pasta84/ide/dolce.pas
+# 2. Resident $B0000 MOSlet chain-loader -> pasta84/ide/dolce.bin
+./build/ir4c -t agon -b 0xB0000 -o pasta84/ide/dolce.bin pasta84/ide/dolce.ir4
 
 # 3. Full-screen text editor -> pasta84/ide/pano.bin
 ./pasta84/pasta84.sh --release -t agon pasta84/ide/pano.pas
 
 # 4. On-Agon Pascal compiler -> pasta84/pasta80.bin
 ./pasta84/pasta84.sh --release -t agon pasta84/pasta80.pas
+
+# 5. On-Agon selftest runner -> pasta84/selftest.bin
+./pasta84/pasta84.sh --release -t agon pasta84/selftest.pas
 ```
 
 ## Stage the Agon SD Card
@@ -44,8 +47,10 @@ Copy the binaries and runtime libraries onto your Agon SD card (or an emulator S
 /mos/dolce.bin        <- pasta84/ide/dolce.bin
 /bin/pano.bin         <- pasta84/ide/pano.bin
 /bin/pasta80.bin      <- pasta84/pasta80.bin
+/bin/selftest.bin     <- pasta84/selftest.bin
 /bin/ir4c.bin         <- build/ir4c_agon.bin
 /pasta84/rtl/         <- pasta84/rtl/
+/pasta84/tests/       <- pasta84/tests/   (for dolce --selftest)
 /lib/                 <- lib/
 ```
 
@@ -73,19 +78,19 @@ Via `dolce --selftest` (or `dolce --selftest <suite>`) in `fab-agon-emulator` at
 Results of PASTA/80 version 1.00 tests
 ======================================
 
-                           Agon ---> Agon
+                            Agon ---> Agon
 
-   Tests     Cases    Passed    Failed  PASTA/80      ir4c       Run     Total
---------  --------  --------  --------  --------  --------  --------  --------
-    core      1572      1551        21    157.0s     31.4s      5.2s    193.6s
-    heap        26        26         0     11.0s      5.0s      2.2s     18.2s
-   files       194       194         0     58.7s     15.1s     20.2s     94.0s
-    more        49        45         4     17.6s      4.0s      1.2s     22.8s
-  params         6         6         0      2.7s      3.5s      0.1s      6.3s
-   sound         4         4         0      2.4s      3.8s      4.5s     10.7s
-overlays        32        32         0     14.9s      4.4s      0.1s     19.4s
---------  --------  --------  --------  --------  --------  --------  --------
-   Total      1883      1858        25    264.3s     67.2s     33.5s    365.0s
+   Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
+-------- -------- -------- -------- -------- -------- -------- --------
+    core     1572     1551       21   138.0s    29.6s     4.1s   171.7s
+    heap       26       26        0     9.8s     3.9s     2.3s    16.0s
+   files      194      194        0    54.1s    13.5s    20.4s    88.0s
+    more       49       45        4    16.7s     2.8s     0.6s    20.1s
+  params        6        6        0     2.8s     2.0s     0.0s     4.8s
+   sound        4        4        0     2.5s     2.8s     4.5s     9.8s
+overlays       32       32        0    13.3s     3.2s     0.0s    16.5s
+-------- -------- -------- -------- -------- -------- -------- --------
+   Total     1883     1858       25   237.2s    57.8s    31.9s   326.9s
 
                              [  FAIL  ]
 ```
@@ -99,4 +104,5 @@ overlays        32        32         0     14.9s      4.4s      0.1s     19.4s
 | 2026-11-28 |   386.5s | 111.9s | 33.2s |        | |
 | 2026-11-29 |   263.5s |  65.8s | 33.1s | 362.4s | Dependency hack |
 | 2026-11-29 |   264.3s |  67.2s | 33.5s | 365.0s | 32-bit `heap.ir4` + `--verbose`/`--errfile` |
+| 2026-12-13 |   237.2s |  57.8s | 31.9s | 326.9s | `dolce.ir4` chain-loader (19 KB at `$B0000`) + user-space `selftest.bin` |
 
