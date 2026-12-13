@@ -27,6 +27,8 @@ static size_t m816_fp_fmul_addr = 0;
 static size_t m816_fp_fdiv_addr = 0;
 static size_t m816_fp_w2f_addr = 0;
 static size_t m816_fp_f2w_addr = 0;
+static size_t m816_fp_i322f_addr = 0;
+static size_t m816_fp_f2i32_addr = 0;
 static size_t m816_fp_fcmp_addr = 0;
 
 typedef struct {
@@ -90,6 +92,8 @@ void be_65816_reset(void) {
     m816_fp_fdiv_addr = 0;
     m816_fp_w2f_addr = 0;
     m816_fp_f2w_addr = 0;
+    m816_fp_i322f_addr = 0;
+    m816_fp_f2i32_addr = 0;
     m816_fp_fcmp_addr = 0;
     be_65816_relax_reset();
 }
@@ -116,6 +120,8 @@ void be_65816_invalidate_from(size_t addr) {
         m816_fp_fdiv_addr = 0;
         m816_fp_w2f_addr = 0;
         m816_fp_f2w_addr = 0;
+        m816_fp_i322f_addr = 0;
+        m816_fp_f2i32_addr = 0;
         m816_fp_fcmp_addr = 0;
     }
 }
@@ -221,6 +227,8 @@ enum {
     H816_FP_FDIV,
     H816_FP_W2F,
     H816_FP_F2W,
+    H816_FP_I322F,
+    H816_FP_F2I32,
     H816_FP_FCMP
 };
 
@@ -534,6 +542,156 @@ static void emit_fp_conv_cmp(void) {
         cb_emit8(M816_RTL);
         cb_patch_locally8(zero_br + 1, (u8)(cb_pc() - (zero_br + 2)));
         emit8_16(M816_LDA_IMM, 0);
+        cb_emit8(M816_RTL);
+    }
+
+    /* ---- i322f: DP_TMP0..+2 (32-bit signed) -> DP_TMP0..+2 (32-bit f32) ---- */
+    {
+        size_t nz, pos, skip_16, loop_pc;
+        m816_fp_i322f_addr = cb_cur_addr();
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_ORA_DP, M816_DP_TMP0 + 2);
+        nz = cb_pc();
+        cb_emit8_8(M816_BNE, 0);
+        cb_emit8(M816_RTL);
+        cb_patch_locally8(nz + 1, (u8)(cb_pc() - (nz + 2)));
+        cb_emit8_8(M816_STZ_DP, M816_DP_RET);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        pos = cb_pc();
+        cb_emit8_8(M816_BPL, 0);
+        emit8_16(M816_LDY_IMM, 0x8000);
+        cb_emit8_8(M816_STY_DP, M816_DP_RET);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        emit8_16(M816_EOR_IMM, 0xFFFF);
+        cb_emit8(M816_CLC);
+        emit8_16(M816_ADC_IMM, 1);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        emit8_16(M816_EOR_IMM, 0xFFFF);
+        emit8_16(M816_ADC_IMM, 0);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0 + 2);
+        cb_patch_locally8(pos + 1, (u8)(cb_pc() - (pos + 2)));
+        emit8_16(M816_LDY_IMM, 127 + 31);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        skip_16 = cb_pc();
+        cb_emit8_8(M816_BNE, 0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0 + 2);
+        cb_emit8_8(M816_STZ_DP, M816_DP_TMP0);
+        emit8_16(M816_LDY_IMM, 127 + 15);
+        cb_patch_locally8(skip_16 + 1, (u8)(cb_pc() - (skip_16 + 2)));
+        loop_pc = cb_cur_addr();
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        cb_emit8_8(M816_BMI, 7);
+        cb_emit8_8(M816_ASL_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_ROL_DP, M816_DP_TMP0 + 2);
+        cb_emit8(M816_DEY);
+        cb_emit8_8(M816_BRA, (u8)((i8)((i32)loop_pc - (i32)(cb_cur_addr() + 2))));
+        /* Pack mantissa[22:0] and exp/sign */
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        cb_emit8(M816_XBA);
+        emit8_16(M816_AND_IMM, 0x00FF);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP1);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        cb_emit8(M816_XBA);
+        emit8_16(M816_AND_IMM, 0xFF00);
+        cb_emit8_8(M816_ORA_DP, M816_DP_TMP1);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        cb_emit8(M816_XBA);
+        emit8_16(M816_AND_IMM, 0x007F);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP1);
+        cb_emit8(M816_TYA);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_ASL_A);
+        cb_emit8_8(M816_ORA_DP, M816_DP_RET);
+        cb_emit8_8(M816_ORA_DP, M816_DP_TMP1);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0 + 2);
+        cb_emit8(M816_RTL);
+    }
+
+    /* ---- f2i32: DP_TMP0..+2 (32-bit f32) -> DP_TMP0..+2 (32-bit signed, trunc toward 0) ---- */
+    {
+        size_t zero_br, no_16, shift_done, loop_pc, neg_done;
+        m816_fp_f2i32_addr = cb_cur_addr();
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        cb_emit8_8(M816_STA_DP, M816_DP_RET);
+        emit8_16(M816_AND_IMM, 0x7FFF);
+        cb_emit8(M816_ASL_A);
+        cb_emit8(M816_XBA);
+        emit8_16(M816_AND_IMM, 0x00FF);
+        cb_emit8(M816_SEC);
+        emit8_16(M816_SBC_IMM, 127);
+        zero_br = cb_pc();
+        cb_emit8_8(M816_BCC, 0);
+        emit8_16(M816_CMP_IMM, 31);
+        cb_emit8_8(M816_BCC, 3);
+        emit8_16(M816_LDA_IMM, 31);
+        emit8_16(M816_EOR_IMM, 0xFFFF);
+        cb_emit8(M816_INC_A);
+        cb_emit8(M816_CLC);
+        emit8_16(M816_ADC_IMM, 31);
+        cb_emit8(M816_TAY);
+        /* Build 32-bit mant23 << 8 into DP_TMP0..+2 */
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        cb_emit8(M816_XBA);
+        emit8_16(M816_AND_IMM, 0xFF00);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP1);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        cb_emit8(M816_XBA);
+        emit8_16(M816_AND_IMM, 0x00FF);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        emit8_16(M816_AND_IMM, 0x007F);
+        emit8_16(M816_ORA_IMM, 0x0080);
+        cb_emit8(M816_XBA);
+        cb_emit8_8(M816_ORA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0 + 2);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP1);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        /* Shift right Y bits */
+        emit8_16(M816_CPY_IMM, 16);
+        no_16 = cb_pc();
+        cb_emit8_8(M816_BCC, 0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_STZ_DP, M816_DP_TMP0 + 2);
+        cb_emit8(M816_TYA);
+        cb_emit8(M816_SEC);
+        emit8_16(M816_SBC_IMM, 16);
+        cb_emit8(M816_TAY);
+        cb_patch_locally8(no_16 + 1, (u8)(cb_pc() - (no_16 + 2)));
+        emit8_16(M816_CPY_IMM, 0);
+        shift_done = cb_pc();
+        cb_emit8_8(M816_BEQ, 0);
+        loop_pc = cb_cur_addr();
+        cb_emit8_8(M816_LSR_DP, M816_DP_TMP0 + 2);
+        cb_emit8_8(M816_ROR_DP, M816_DP_TMP0);
+        cb_emit8(M816_DEY);
+        cb_emit8_8(M816_BNE, (u8)((i8)((i32)loop_pc - (i32)(cb_cur_addr() + 2))));
+        cb_patch_locally8(shift_done + 1, (u8)(cb_pc() - (shift_done + 2)));
+        cb_emit8_8(M816_LDY_DP, M816_DP_RET);
+        neg_done = cb_pc();
+        cb_emit8_8(M816_BPL, 0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0);
+        emit8_16(M816_EOR_IMM, 0xFFFF);
+        cb_emit8(M816_CLC);
+        emit8_16(M816_ADC_IMM, 1);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_LDA_DP, M816_DP_TMP0 + 2);
+        emit8_16(M816_EOR_IMM, 0xFFFF);
+        emit8_16(M816_ADC_IMM, 0);
+        cb_emit8_8(M816_STA_DP, M816_DP_TMP0 + 2);
+        cb_patch_locally8(neg_done + 1, (u8)(cb_pc() - (neg_done + 2)));
+        cb_emit8(M816_RTL);
+        cb_patch_locally8(zero_br + 1, (u8)(cb_pc() - (zero_br + 2)));
+        cb_emit8_8(M816_STZ_DP, M816_DP_TMP0);
+        cb_emit8_8(M816_STZ_DP, M816_DP_TMP0 + 2);
         cb_emit8(M816_RTL);
     }
 
@@ -1039,6 +1197,8 @@ static void emit_fp_helpers(void) {
     cb_set_helper_addr(H816_FP_FDIV, m816_fp_fdiv_addr);
     cb_set_helper_addr(H816_FP_W2F, m816_fp_w2f_addr);
     cb_set_helper_addr(H816_FP_F2W, m816_fp_f2w_addr);
+    cb_set_helper_addr(H816_FP_I322F, m816_fp_i322f_addr);
+    cb_set_helper_addr(H816_FP_F2I32, m816_fp_f2i32_addr);
     cb_set_helper_addr(H816_FP_FCMP, m816_fp_fcmp_addr);
     cb_end_sec();
 }
@@ -1062,6 +1222,7 @@ static void m816_emit_helpers(void) {
     if ((cb_helper_needed(H816_FP_FADD) || cb_helper_needed(H816_FP_FSUB) ||
          cb_helper_needed(H816_FP_FMUL) || cb_helper_needed(H816_FP_FDIV) ||
          cb_helper_needed(H816_FP_W2F) || cb_helper_needed(H816_FP_F2W) ||
+         cb_helper_needed(H816_FP_I322F) || cb_helper_needed(H816_FP_F2I32) ||
          cb_helper_needed(H816_FP_FCMP)) &&
         cb_helper_addr(H816_FP_FADD) == 0)
         emit_fp_helpers();
@@ -2124,7 +2285,7 @@ static void reg816_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         return;
     }
     reg816_mov_reg(M816_DP_TMP0, lhs, TY_F);
-    if (op != OP_W2F && op != OP_F2W)
+    if (op != OP_W2F && op != OP_F2W && op != OP_I322F && op != OP_F2I32)
         reg816_mov_reg(M816_DP_TMP1, rhs, TY_F);
 
     if (op == OP_W2F) {
@@ -2133,6 +2294,12 @@ static void reg816_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     } else if (op == OP_F2W) {
         m816_call_helper(H816_FP_F2W);
         cb_emit8_8(M816_STA_DP, dst);
+    } else if (op == OP_I322F) {
+        m816_call_helper(H816_FP_I322F);
+        reg816_mov_reg(dst, M816_DP_TMP0, TY_F);
+    } else if (op == OP_F2I32) {
+        m816_call_helper(H816_FP_F2I32);
+        reg816_mov_reg(dst, M816_DP_TMP0, TY_F);
     } else if (op == OP_FEQ || op == OP_FNE || op == OP_FLT || op == OP_FGT) {
         size_t t_br;
         u8 br_op;

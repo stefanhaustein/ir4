@@ -1679,6 +1679,17 @@ static void ez_op(IrOp op) {
         ez_call_helper(HEZ_RT, EZ80_RT_FTOL);
         cb_emit8(EZ80_PUSH_BC);
         break;
+    case OP_I322F:
+    case OP_F2I32:
+        cb_emit8(EZ80_POP_BC); /* BC = lo */
+        ez_pop_hl(); /* L = hi */
+        cb_emit8(EZ80_LD_A_L);
+        ez_call_helper(HEZ_RT, op == OP_I322F ? EZ80_RT_LTOF : EZ80_RT_FTOL);
+        emit8_24(EZ80_LD_HL_N24, 0);
+        cb_emit8(EZ80_LD_L_A);
+        ez_push_hl();
+        cb_emit8(EZ80_PUSH_BC);
+        break;
     case OP_MUL32:
         ez_pop_de();
         ez_pop_hl();
@@ -2140,12 +2151,12 @@ static void ez_emit_bc_vm_helper(void) {
     size_t rpush_addr, rpop_addr, read_u24_addr;
     size_t vm_next_addr, vm_restore_ip_addr, vm_call_tmp_addr;
     size_t bmi_imm7_pc;
-    size_t handlers[BC_UDIVMOD32 + 1];
+    size_t handlers[BC_F2I32 + 1];
     size_t i;
 
     ez_compact = 0;
     ez_ensure_rt_data();
-    for (i = 0; i <= BC_UDIVMOD32; i++)
+    for (i = 0; i <= BC_F2I32; i++)
         handlers[i] = 0;
 
     cb_begin_sec(cb_cur_addr());
@@ -2240,7 +2251,7 @@ static void ez_emit_bc_vm_helper(void) {
         vm_tbl_pc = cb_pc();
         vm_tbl_addr = cb_cur_addr();
         ez_patch_addr24(tbl_ref_pc, vm_tbl_addr);
-        for (i = 0; i <= BC_UDIVMOD32; i++)
+        for (i = 0; i <= BC_F2I32; i++)
             cb_emit24(0);
     }
 
@@ -2592,6 +2603,7 @@ static void ez_emit_bc_vm_helper(void) {
             {BC_FETCH32, OP_I32FETCH}, {BC_STORE32, OP_I32STORE},
             {BC_BCOPY, OP_BCOPY}, {BC_SEXT, OP_SEXT},
             {BC_W2F, OP_W2F}, {BC_F2W, OP_F2W},
+            {BC_I322F, OP_I322F}, {BC_F2I32, OP_F2I32},
             {BC_W2I32, OP_W2I32}, {BC_U2I32, OP_U2I32}, {BC_I322W, OP_I322W}
         };
         for (i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
@@ -2601,7 +2613,7 @@ static void ez_emit_bc_vm_helper(void) {
         }
     }
 
-    for (i = 0; i <= BC_UDIVMOD32; i++)
+    for (i = 0; i <= BC_F2I32; i++)
         ez_patch_addr24(vm_tbl_pc + i * 3, handlers[i]);
     cb_end_sec();
     ez_compact = saved;

@@ -204,7 +204,9 @@ enum {
     H6502_UDIVMOD16,
     H6502_SDIVMOD16,
     H6502_ICALL,
-    H6502_WOZFP
+    H6502_WOZFP,
+    H6502_I322F,
+    H6502_F2I32
 };
 
 static void m6502_call_helper(u16 hid, u16 entry_off) {
@@ -1896,6 +1898,12 @@ static void m6502_op(IrOp op) {
         cb_patch_locally8(skip_neg2, (u8)(cb_pc() - (skip_neg2 + 1)));
         break;
     }
+    case OP_I322F:
+        m6502_call_helper(H6502_I322F, 0);
+        break;
+    case OP_F2I32:
+        m6502_call_helper(H6502_F2I32, 0);
+        break;
     case OP_MUL32:
     case OP_DIV32:
     case OP_MOD32:
@@ -2306,7 +2314,7 @@ static void emit_6502_vm_helper(void) {
     u16 vm_restore_ip_addr;
     u16 vm_call_tmp_addr;
     u16 tbl_lo_pc, tbl_hi_pc, vm_tbl_pc, vm_tbl_addr, bmi_imm7_pc;
-    u16 handlers[BC_UDIVMOD + 1];
+    u16 handlers[BC_F2I32 + 1];
     size_t i;
 
     int saved_compact;
@@ -2314,7 +2322,7 @@ static void emit_6502_vm_helper(void) {
     saved_compact = m6502_compact;
     m6502_compact = 0;
     ensure_data_alloc();
-    for (i = 0; i <= BC_UDIVMOD; i++)
+    for (i = 0; i <= BC_F2I32; i++)
         handlers[i] = 0;
 
     cb_begin_sec(cb_cur_addr());
@@ -2374,7 +2382,7 @@ static void emit_6502_vm_helper(void) {
     /* Jump table */
     vm_tbl_pc = cb_pc();
     vm_tbl_addr = cb_cur_addr();
-    for (i = 0; i <= BC_UDIVMOD; i++)
+    for (i = 0; i <= BC_F2I32; i++)
         cb_emit16(0x0000);
     cb_patch_locally16(tbl_lo_pc, vm_tbl_addr);
     cb_add_sec_reloc(2, tbl_lo_pc, vm_tbl_addr);
@@ -2781,18 +2789,175 @@ static void emit_6502_vm_helper(void) {
     VM_OP(BC_SEXT, OP_SEXT, 0);
     VM_OP(BC_W2F, OP_W2F, 1);
     VM_OP(BC_F2W, OP_F2W, 1);
+    VM_OP(BC_I322F, OP_I322F, 1);
+    VM_OP(BC_F2I32, OP_F2I32, 1);
     VM_OP(BC_W2I32, OP_W2I32, 0);
     VM_OP(BC_U2I32, OP_U2I32, 0);
     VM_OP(BC_I322W, OP_I322W, 0);
 #undef VM_OP
 
-    for (i = 0; i <= BC_UDIVMOD; i++) {
+    for (i = 0; i <= BC_F2I32; i++) {
         u16 h = handlers[i] ? handlers[i] : handlers[BC_RET];
         cb_patch_locally16((u16)(vm_tbl_pc + i * 2), h);
         cb_add_sec_reloc(2, (u16)(vm_tbl_pc + i * 2), h);
     }
     cb_end_sec();
     m6502_compact = saved_compact;
+}
+
+static void emit_wozfp_neg32_zp(u8 zp_e) {
+    cb_emit8(M6502_SEC);
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    cb_emit8_8(M6502_SBC_ZP, zp_e);
+    cb_emit8_8(M6502_STA_ZP, zp_e);
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    cb_emit8_8(M6502_SBC_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    cb_emit8_8(M6502_SBC_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    cb_emit8_8(M6502_SBC_ZP, WOZFP_ZP_M1);
+    cb_emit8_8(M6502_STA_ZP, WOZFP_ZP_M1);
+}
+
+static void emit_i322f_helper(void) {
+    const u8 zp_e = (u8)(WOZFP_ZP_M1 + 3);
+    size_t nz_br, pos_br, norm_loop, norm_done, msb_br, store_br;
+    cb_begin_sec(cb_cur_addr());
+    cb_set_helper_addr(H6502_I322F, cb_cur_addr());
+    m6502_lda_stk(0);
+    cb_emit8_8(M6502_STA_ZP, zp_e);
+    m6502_lda_stk(1);
+    cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    m6502_lda_stk(2);
+    cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    m6502_lda_stk(3);
+    cb_emit8_8(M6502_STA_ZP, WOZFP_ZP_M1);
+    cb_emit8_8(M6502_ORA_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    cb_emit8_8(M6502_ORA_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    cb_emit8_8(M6502_ORA_ZP, zp_e);
+    nz_br = emit_br_fwd8(M6502_BNE);
+    cb_emit8_8(M6502_STA_ZP, WOZFP_ZP_X1);
+    cb_emit8(M6502_RTS);
+    patch_br8_here(nz_br);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
+    cb_emit8(M6502_PHA);
+    pos_br = emit_br_fwd8(M6502_BPL);
+    emit_wozfp_neg32_zp(zp_e);
+    patch_br8_here(pos_br);
+    cb_emit8_8(M6502_LDA_IMM, 0x9E);
+    cb_emit8_8(M6502_STA_ZP, WOZFP_ZP_X1);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
+    msb_br = emit_br_fwd8(M6502_BPL);
+    cb_emit8_8(0x46, WOZFP_ZP_M1); /* LSR M1 */
+    cb_emit8_8(0x66, (u8)(WOZFP_ZP_M1 + 1)); /* ROR M1+1 */
+    cb_emit8_8(0x66, (u8)(WOZFP_ZP_M1 + 2)); /* ROR M1+2 */
+    cb_emit8_8(0x66, zp_e); /* ROR E */
+    cb_emit8_8(M6502_INC_ZP, WOZFP_ZP_X1);
+    norm_done = cb_pc();
+    cb_emit8_8(M6502_BNE, 0x00); /* always taken */
+    patch_br8_here(msb_br);
+    norm_loop = cb_cur_addr();
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
+    cb_emit8_8(0x29, 0x40); /* AND #$40 */
+    {
+        size_t done2 = emit_br_fwd8(M6502_BNE);
+        cb_emit8_8(0x06, zp_e); /* ASL E */
+        cb_emit8_8(0x26, (u8)(WOZFP_ZP_M1 + 2)); /* ROL M1+2 */
+        cb_emit8_8(0x26, (u8)(WOZFP_ZP_M1 + 1)); /* ROL M1+1 */
+        cb_emit8_8(0x26, WOZFP_ZP_M1); /* ROL M1 */
+        cb_emit8_8(0xC6, WOZFP_ZP_X1); /* DEC X1 */
+        m6502_emit_jmp((u16)norm_loop);
+        patch_br8_here(done2);
+    }
+    patch_br8_here(norm_done);
+    cb_emit8(M6502_PLA);
+    store_br = emit_br_fwd8(M6502_BPL);
+    wozfp_call_keep_x(RT_FP_NEG);
+    patch_br8_here(store_br);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_X1);
+    m6502_sta_stk(0);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
+    m6502_sta_stk(1);
+    cb_emit8_8(M6502_LDA_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    m6502_sta_stk(2);
+    cb_emit8_8(M6502_LDA_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    m6502_sta_stk(3);
+    cb_emit8(M6502_RTS);
+    cb_end_sec();
+}
+
+static void emit_f2i32_helper(void) {
+    const u8 zp_e = (u8)(WOZFP_ZP_M1 + 3);
+    size_t pos_br, ge_one, lt_31, shift_done, shift_loop, done_br;
+    cb_begin_sec(cb_cur_addr());
+    cb_set_helper_addr(H6502_F2I32, cb_cur_addr());
+    m6502_lda_stk(0);
+    cb_emit8_8(M6502_STA_ZP, WOZFP_ZP_X1);
+    m6502_lda_stk(1);
+    cb_emit8_8(M6502_STA_ZP, WOZFP_ZP_M1);
+    m6502_lda_stk(2);
+    cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    m6502_lda_stk(3);
+    cb_emit8_8(M6502_STA_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
+    cb_emit8(M6502_PHA);
+    pos_br = emit_br_fwd8(M6502_BPL);
+    wozfp_call_keep_x(RT_FP_NEG);
+    patch_br8_here(pos_br);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_X1);
+    cb_emit8_8(M6502_CMP_IMM, 0x80);
+    ge_one = emit_br_fwd8(M6502_BCS);
+    cb_emit8(M6502_PLA);
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    m6502_sta_stk(0);
+    m6502_sta_stk(1);
+    m6502_sta_stk(2);
+    m6502_sta_stk(3);
+    cb_emit8(M6502_RTS);
+    patch_br8_here(ge_one);
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    cb_emit8_8(M6502_STA_ZP, zp_e);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_X1);
+    cb_emit8_8(M6502_CMP_IMM, 0x9F);
+    lt_31 = emit_br_fwd8(M6502_BCC);
+    cb_emit8_8(0x06, zp_e); /* ASL E */
+    cb_emit8_8(0x26, (u8)(WOZFP_ZP_M1 + 2)); /* ROL M1+2 */
+    cb_emit8_8(0x26, (u8)(WOZFP_ZP_M1 + 1)); /* ROL M1+1 */
+    cb_emit8_8(0x26, WOZFP_ZP_M1); /* ROL M1 */
+    shift_done = emit_br_fwd8(M6502_BNE);
+    patch_br8_here(lt_31);
+    cb_emit8(M6502_SEC);
+    cb_emit8_8(M6502_LDA_IMM, 0x9E);
+    cb_emit8_8(M6502_SBC_ZP, WOZFP_ZP_X1);
+    {
+        size_t zero_sh = emit_br_fwd8(M6502_BEQ);
+        cb_emit8(M6502_TAY);
+        shift_loop = cb_pc();
+        cb_emit8_8(0x46, WOZFP_ZP_M1); /* LSR M1 */
+        cb_emit8_8(0x66, (u8)(WOZFP_ZP_M1 + 1)); /* ROR M1+1 */
+        cb_emit8_8(0x66, (u8)(WOZFP_ZP_M1 + 2)); /* ROR M1+2 */
+        cb_emit8_8(0x66, zp_e); /* ROR E */
+        cb_emit8(M6502_DEY);
+        cb_emit8_8(M6502_BNE, (u8)((i8)((i32)shift_loop - (i32)(cb_pc() + 2))));
+        patch_br8_here(zero_sh);
+    }
+    patch_br8_here(shift_done);
+    cb_emit8(M6502_PLA);
+    done_br = emit_br_fwd8(M6502_BPL);
+    emit_wozfp_neg32_zp(zp_e);
+    patch_br8_here(done_br);
+    cb_emit8_8(M6502_LDA_ZP, zp_e);
+    m6502_sta_stk(0);
+    cb_emit8_8(M6502_LDA_ZP, (u8)(WOZFP_ZP_M1 + 2));
+    m6502_sta_stk(1);
+    cb_emit8_8(M6502_LDA_ZP, (u8)(WOZFP_ZP_M1 + 1));
+    m6502_sta_stk(2);
+    cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
+    m6502_sta_stk(3);
+    cb_emit8(M6502_RTS);
+    cb_end_sec();
 }
 
 static void m6502_emit_helpers(void) {
@@ -2807,6 +2972,10 @@ static void m6502_emit_helpers(void) {
         emit_sdivmod16_helper();
     if (cb_helper_needed(H6502_ICALL) && cb_helper_addr(H6502_ICALL) == 0)
         emit_icall_helper();
+    if (cb_helper_needed(H6502_I322F) && cb_helper_addr(H6502_I322F) == 0)
+        emit_i322f_helper();
+    if (cb_helper_needed(H6502_F2I32) && cb_helper_addr(H6502_F2I32) == 0)
+        emit_f2i32_helper();
     if (cb_helper_needed(H6502_WOZFP) && cb_helper_addr(H6502_WOZFP) == 0)
         emit_wozfp_helper();
 }

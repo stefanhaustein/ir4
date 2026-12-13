@@ -654,16 +654,17 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit32(enc_r(0x00, RV_T2, lhs, 4, dst, 0x33UL));
         return;
     }
+    int is_unary = (op == OP_W2F || op == OP_F2W || op == OP_I322F || op == OP_F2I32);
     if (lhs == RV_A1 && rhs == RV_A0) {
         rvr_mov_reg(RV_T2, lhs, TY_W);
         rvr_mov_reg(RV_A1, rhs, TY_W);
         rvr_mov_reg(RV_A0, RV_T2, TY_W);
-    } else if (rhs == RV_A0 && op != OP_W2F && op != OP_F2W) {
+    } else if (rhs == RV_A0 && !is_unary) {
         rvr_mov_reg(RV_A1, rhs, TY_W);
         rvr_mov_reg(RV_A0, lhs, TY_W);
     } else {
         rvr_mov_reg(RV_A0, lhs, TY_W);
-        if (op != OP_W2F && op != OP_F2W)
+        if (!is_unary)
             rvr_mov_reg(RV_A1, rhs, TY_W);
     }
 
@@ -701,14 +702,14 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         else
             cb_emit32(enc_r(0x00, RV_A0, RV_ZERO, 2, dst, 0x33UL));
         cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
-    } else if (op == OP_W2F) {
+    } else if (op == OP_W2F || op == OP_I322F) {
         if (rv_obj_mode) {
             rv_emit_extern_call("__floatsisf");
         } else {
             rv_call_fp_helper(RT_FP_ITOF);
         }
         rvr_mov_reg(dst, RV_A0, TY_W);
-    } else if (op == OP_F2W) {
+    } else if (op == OP_F2W || op == OP_F2I32) {
         if (rv_obj_mode) {
             rv_emit_extern_call("__fixsfsi");
         } else {

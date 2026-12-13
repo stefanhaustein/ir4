@@ -136,11 +136,12 @@ static void check_vstack_push(size_t depth) {
 static StackType alu_result_type(IrOp op) {
     if (op >= OP_FADD && op <= OP_FNEG)
         return TY_F;
-    if (op == OP_W2F)
+    if (op == OP_W2F || op == OP_I322F)
         return TY_F;
     if (op == OP_W2A || op == OP_AADD || op == OP_ASUB || op == OP_AADD32)
         return TY_A;
-    if (op == OP_W2I32 || op == OP_U2I32 || (op >= OP_ADD32 && op <= OP_RSHR32))
+    if (op == OP_W2I32 || op == OP_U2I32 || op == OP_F2I32 ||
+        (op >= OP_ADD32 && op <= OP_RSHR32))
         return TY_I32;
     if (op == OP_AFETCH)
         return TY_A;
@@ -156,8 +157,8 @@ static int op_arity(IrOp op) {
         return 3;
     if (op == OP_INVERT || op == OP_INV32 || op == OP_FNEG ||
         op == OP_SEXT || op == OP_W2A || op == OP_A2W ||
-        op == OP_W2F || op == OP_F2W || op == OP_W2I32 ||
-        op == OP_U2I32 || op == OP_I322W ||
+        op == OP_W2F || op == OP_F2W || op == OP_I322F || op == OP_F2I32 ||
+        op == OP_W2I32 || op == OP_U2I32 || op == OP_I322W ||
         (op >= OP_I8FETCH && op <= OP_I32FETCH &&
          op != OP_I8STORE && op != OP_I16STORE && op != OP_STORE &&
          op != OP_ASTORE && op != OP_FSTORE && op != OP_I32STORE))
@@ -207,7 +208,7 @@ static int is_mem_load(IrOp op) {
 static int is_fp_alu(IrOp op) {
     return (op >= OP_FADD && op <= OP_FNEG) ||
            (op >= OP_FEQ && op <= OP_FGT) ||
-           op == OP_W2F || op == OP_F2W;
+           op == OP_W2F || op == OP_F2W || op == OP_I322F || op == OP_F2I32;
 }
 
 static int is_divmod(IrOp op) {

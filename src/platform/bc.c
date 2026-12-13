@@ -811,6 +811,16 @@ static void bc_run_vm(int main_idx) {
             wr16(mem, sp, (u16)v);
             break;
         }
+        case BC_I322F: {
+            float f = (float)(i32)rd32(mem, sp);
+            wr_f(mem, sp, f);
+            break;
+        }
+        case BC_F2I32: {
+            i32 v = (i32)rd_f(mem, sp);
+            wr32(mem, sp, (u32)v);
+            break;
+        }
         case BC_W2I32: {
             i32 v = (i32)(i16)rd16(mem, sp);
             sp -= 2;

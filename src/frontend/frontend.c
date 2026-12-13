@@ -778,7 +778,9 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"f>i", OP_F2W, TY_F, TY_NONE, TY_W},
                                       {"i>i32", OP_W2I32, TY_W, TY_NONE, TY_I32},
                                       {"i>u32", OP_U2I32, TY_W, TY_NONE, TY_I32},
-                                      {"i32>i", OP_I322W, TY_I32, TY_NONE, TY_W}};
+                                      {"i32>i", OP_I322W, TY_I32, TY_NONE, TY_W},
+                                      {"i32>f", OP_I322F, TY_I32, TY_NONE, TY_F},
+                                      {"f>i32", OP_F2I32, TY_F, TY_NONE, TY_I32}};
 
 static IrInstr *emit_build_ir(IrKind kind, IrVec *ir) {
     IrInstr *ins = VEC_ADD(*ir);

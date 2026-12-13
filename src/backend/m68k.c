@@ -975,8 +975,10 @@ static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_FNE:
     case OP_FLT:
     case OP_FGT:  entry = RT_FP_CMP; break;
-    case OP_W2F:  entry = RT_FP_ITOF; ar = 1; break;
-    case OP_F2W:  entry = RT_FP_FTOI; ar = 1; break;
+    case OP_W2F:
+    case OP_I322F: entry = RT_FP_ITOF; ar = 1; break;
+    case OP_F2W:
+    case OP_F2I32: entry = RT_FP_FTOI; ar = 1; break;
     default:
         ir4_die("unimplemented m68k fp op");
         return;

@@ -552,6 +552,12 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
     case OP_F2W:
         cb_emit8(BC_F2W);
         break;
+    case OP_I322F:
+        cb_emit8(word_bytes == 4 ? BC_W2F : BC_I322F);
+        break;
+    case OP_F2I32:
+        cb_emit8(word_bytes == 4 ? BC_F2W : BC_F2I32);
+        break;
     case OP_W2I32:
     case OP_U2I32:
     case OP_I322W:

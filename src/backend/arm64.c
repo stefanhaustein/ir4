@@ -605,6 +605,12 @@ static void a64r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_F2W:
         cb_emit32(0x9E780000UL | ((u32)lhs << 5) | (u32)dst);
         break;
+    case OP_I322F:
+        cb_emit32(0x1E620000UL | ((u32)lhs << 5) | (u32)dst);
+        break;
+    case OP_F2I32:
+        cb_emit32(0x1E780000UL | ((u32)lhs << 5) | (u32)dst);
+        break;
     default:
         ir4_die("unimplemented ARM64 FP op");
     }

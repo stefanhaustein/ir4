@@ -260,6 +260,8 @@ Fixed-width memory operations (`u8@`, `i8@`, `i8!`, `u16@`, `i16@`, `i16!`) wide
 | `i>i32` | `( :i -- :i32 )` | Sign-extend (or truncate on 64-bit) `:i` to `:i32` |
 | `i>u32` | `( :i -- :i32 )` | Zero-extend (or truncate on 64-bit) `:i` to `:i32` |
 | `i32>i` | `( :i32 -- :i )` | Sign-extend (or truncate on 16-bit) `:i32` to `:i` |
+| `i32>f` | `( :i32 -- :f )` | Convert signed 32-bit integer `:i32` to float `:f` |
+| `f>i32` | `( :f -- :i32 )` | Truncate float `:f` toward zero to signed 32-bit integer `:i32` |
 
 ## 5. Control Flow & Static Stack Invariants
 
