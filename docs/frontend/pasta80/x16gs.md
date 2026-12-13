@@ -22,15 +22,18 @@ From the IR4th repository root:
 # 1. On-X16GS IR4(th) compiler -> build/x16gs/ir4c.prg + IR4C.BIN
 make x16gs
 
-# 2. Resident Bank $F0 launcher & selftest runner -> build/x16gs-fs/DOLCE.PRG + DOLCE.BIN
+# 2. Resident Bank $F0 chain-loader -> build/x16gs-fs/DOLCE.PRG + DOLCE.BIN
 mkdir -p build/x16gs-fs
-./pasta84/pasta84.sh --release -t x16gs -b 0xF01000 -o build/x16gs-fs/DOLCE.PRG pasta84/ide/dolce.pas
+./build/ir4c -t x16gs -b 0xF01000 -o build/x16gs-fs/DOLCE.PRG pasta84/ide/dolce.ir4
 
 # 3. On-X16GS Pascal compiler -> build/x16gs-fs/PASTA80.PRG + PASTA80.BIN
 ./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PASTA80.PRG pasta84/pasta80.pas
 
 # 4. On-X16GS IDE editor -> build/x16gs-fs/PANO.PRG + PANO.BIN
-./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PANO.PRG pasta84/ide/pano_x16gs.pas
+./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PANO.PRG pasta84/ide/pano.pas
+
+# 5. On-X16GS selftest runner -> build/x16gs-fs/SELFTEST.PRG + SELFTEST.BIN
+./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/SELFTEST.PRG pasta84/selftest.pas
 ```
 
 ## Stage the HostFS or SD Directory
@@ -38,10 +41,11 @@ mkdir -p build/x16gs-fs
 Copy the compiler binaries, runtime libraries, and test suites into your X16GS filesystem directory (for example `build/x16gs-fs`):
 
 ```text
-DOLCE.PRG, DOLCE.BIN      <- resident launcher at $F0:1000
-PANO.PRG, PANO.BIN        <- IDE editor at $01:1000
-PASTA80.PRG, PASTA80.BIN  <- on-device Pascal compiler at $01:1000
-IR4C.PRG, IR4C.BIN        <- build/x16gs/ir4c.prg + IR4C.BIN
+DOLCE.PRG, DOLCE.BIN       <- resident chain-loader at $F0:1000
+PANO.PRG, PANO.BIN         <- IDE editor at $01:1000
+PASTA80.PRG, PASTA80.BIN   <- on-device Pascal compiler at $01:1000
+SELFTEST.PRG, SELFTEST.BIN <- selftest runner at $01:1000
+IR4C.PRG, IR4C.BIN         <- build/x16gs/ir4c.prg + IR4C.BIN
 rtl/                      <- pasta84/rtl/
 pasta84/rtl/              <- pasta84/rtl/
 lib/                      <- lib/

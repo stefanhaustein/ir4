@@ -15,12 +15,14 @@ From the IR4th repository root:
 # 1. On-Amiga IR4(th) compiler & native Intuition IDE launcher -> build/amiga/ir4c + build/amiga/dolce
 make amiga
 
-# 2. On-Amiga PASTA/80 Pascal compiler & editor -> build/amiga/pasta80 + build/amiga/pano
+# 2. On-Amiga PASTA/80 Pascal compiler, editor & selftest -> build/amiga/pasta80 + build/amiga/pano + build/amiga/selftest
 # (HOME=/tmp prevents ~/.pasta80.cfg from overriding HomeDir away from pasta84/rtl)
 HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.i4g
 HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano.pas
 ./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano.i4g
+HOME=/tmp ./pasta84/pasta80 pasta84/selftest.pas
+./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/selftest pasta84/selftest.i4g
 ```
 
 To build the self-contained portable package (`build/pasta80-amiga.zip` with `bin/`, `lib/`, `pasta84/rtl/`, `examples/`, and Workbench `Start_IDE`):
@@ -53,7 +55,7 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 
 ## Test Results
 
-Via `C:selftest` in `fs-uae --amiga_model=A1200 --fast_memory=4096 --warp_mode=1` (2 MB Chip RAM + 4 MB Fast RAM; `DateStamp` timer):
+Via `C:dolce --selftest` (with `C:selftest` installed) in `fs-uae --amiga_model=A1200 --fast_memory=4096 --warp_mode=1` (2 MB Chip RAM + 4 MB Fast RAM; `DateStamp` timer):
 
 ```text
 ======================================
