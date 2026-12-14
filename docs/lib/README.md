@@ -26,3 +26,15 @@
 - [sysexec](sysexec.md) — Synchronous child process execution
 - [system](system.md) — System, CLI arguments, environment, CWD, and clock API
 - [terminal](terminal.md) — Text screen & cursor control (ANSI defaults)
+
+## Platform-Native APIs
+
+- [agon/mos](agon/mos.md) — Agon Light MOS and FatFS bindings (RST.LIL $08 / $18)
+- [amiga/dos](amiga/dos.md) — AmigaOS dos.library bindings
+- [amiga/exec](amiga/exec.md) — AmigaOS exec.library bindings
+- [amiga/gfx](amiga/gfx.md) — AmigaOS graphics.library bindings
+- [amiga/intuition](amiga/intuition.md) — AmigaOS intuition.library bindings
+- [c64/kernal](c64/kernal.md) — Commodore 64 KERNAL API bindings
+- [cpm/bdos](cpm/bdos.md) — CP/M BDOS entry point
+- [x16/kernal](x16/kernal.md) — Commander X16 KERNAL bindings ($FF5F..$FFF0)
+- [x16gs/kernal](x16gs/kernal.md) — Commander X16GS Bank-0 KERNAL trampolines and wrappers

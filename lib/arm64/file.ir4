@@ -18,7 +18,10 @@ extern closedir ( dirp :a -> :i )
 extern stat ( path0 :a buf :a -> :i )
 extern mkdir ( path0 :a mode :i -> :i )
 extern rmdir ( path0 :a -> :i )
+extern getcwd ( buf :a size :i -> :a )
 extern strlen ( s :a -> :i )
+
+var __arm64_cwdbuf :bytes 4096
 
 data __arm64_fmode_r  "rb" 0 :i8 end
 data __arm64_fmode_w  "w+b" 0 :i8 end
@@ -256,4 +259,17 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   __arm64_statbuf 48 a+ @ -> var mtime :i
   mtime 0xFFFFFFFF and i>i32 -> var mlo :i32
   sz mlo
+end
+
+fn fscwd ( buf :a max :i -> :i )
+  max 0 < if -1 return then
+  __arm64_cwdbuf 4096 getcwd -> var res :a
+  res 0 i>a a= if -1 return then
+  0 -> var n :i
+  begin n max < __arm64_cwdbuf n a+ u8@ 0 <> and while
+    __arm64_cwdbuf n a+ u8@ buf n a+ i8!
+    1 +-> n
+  repeat
+  n max < if 0 buf n a+ i8! then
+  n
 end

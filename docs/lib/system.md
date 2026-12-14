@@ -6,6 +6,10 @@ System, CLI arguments, environment, CWD, and clock API
 
 ## Functions
 
+- **sysaddpoll** ( cb :a )
+
+  Register cooperative poll callback *cb* (`( )`); no-op if already registered or table full
+
 - **sysargc** ( -> :i )
 
   Return number of command-line arguments (including index 0); 0 if unavailable
@@ -17,10 +21,6 @@ System, CLI arguments, environment, CWD, and clock API
 - **sysbinext** ( buf :a max :i -> :i )
 
   Copy target executable filename extension into buf (up to max bytes); return length
-
-- **syscwd** ( buf :a max :i -> :i )
-
-  Copy current working directory path into buf (at most max bytes); return length or < 0
 
 - **sysenv** ( name :a nlen :i buf :a max :i -> :i )
 
@@ -42,9 +42,11 @@ System, CLI arguments, environment, CWD, and clock API
   - *spectrum:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $FF04 * 20)
   - *zxnext:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $BF04 * 20)
 
-- **syssleep** ( ms :i ) — Sleep for approximately ms milliseconds
-  - *spectrum:* Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
-  - *zxnext:* Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
+- **syspoll** ( ) — Invoke all registered cooperative poll callbacks
+- **sysrempoll** ( cb :a ) — Unregister cooperative poll callback *cb*
+- **syssleep** ( ms :i )
+
+  Sleep for approximately ms milliseconds and run cooperative poll hooks
 
 ## Platform Specifics
 
@@ -98,7 +100,7 @@ Web runtime system functions
 
 ### x16
 
-Commander X16 KERNAL system clock, sleep, and CMDR-DOS CWD
+Commander X16 KERNAL system clock and sleep
 
 ### x16gs
 

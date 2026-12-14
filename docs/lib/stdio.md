@@ -19,10 +19,6 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
 - **emit** ( c :i )
 
   Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
-  - *c64:* Maps ASCII to PETSCII (`charset_text`: mixed case; `charset_native`: folds `a..z` to uppercase) and clears quote mode (`$D4`) after `"`.
-  - *x16:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-  - *x16gs:* Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
-  - *zx81:* Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
 
 - **getcharset** ( -> :i )
 
@@ -71,6 +67,7 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
 - **keyavail** ( -> :i )
 
   Number of queued/available input characters (0 if none, >0 if ready); default: 0
+  - *agon:* Returns 1 if a key event is pending in sysvar_vkeydown, 0 otherwise.
   - *zx81:* Returns 1 if a key is currently pressed in LAST_K (`$4025`), 0 otherwise.
 
 - **rawkey** ( -> :i )

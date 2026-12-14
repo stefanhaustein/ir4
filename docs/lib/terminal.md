@@ -21,7 +21,7 @@ Text screen & cursor control (ANSI defaults)
 - **termcursor** ( visible :i )
 
   Show (*visible* <> 0) or hide (*visible* = 0) the text cursor (ANSI default)
-  - *amiga:* AmigaOS console.device cursor visibility (CSI 0 p = hide, CSI p = show; AROS ignores harmlessly)
+  - *amiga:* AmigaOS console.device cursor visibility (CSI 0 p = hide, CSI p = show)
   - *c64:* Set cursor flash flag via BLNSW ($00CC: 0 = enabled, 1 = disabled).
   - *x16:* No-op on X16 (no single KERNAL cursor visibility toggle)
   - *x16gs:* Enable (*visible* <> 0) or disable (*visible* = 0) text cursor display & blinking.

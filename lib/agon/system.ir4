@@ -3,8 +3,6 @@
 require "i32.ir4"
 require "agon/mos.ir4"
 
-var __agon_cwdbuf :bytes 256
-
 fn __agon_scan_args ( want :i buf :a max :i -> :i )
   want 0 = if
     max 0 < if -1 return then
@@ -53,18 +51,6 @@ end
 fn sysargv ( idx :i buf :a max :i -> :i )
   idx 0 < if -1 return then
   idx buf max __agon_scan_args
-end
-
-fn syscwd ( buf :a max :i -> :i )
-  max 0 < if -1 return then
-  __agon_cwdbuf 256 ffs_getcwd 0 <> if -1 return then
-  0 -> var n :i
-  begin n max < __agon_cwdbuf n a+ u8@ 0 <> and while
-    __agon_cwdbuf n a+ u8@ buf n a+ i8!
-    1 +-> n
-  repeat
-  n max < if 0 buf n a+ i8! then
-  n
 end
 
 fn sysmillis ( -> :i32 )

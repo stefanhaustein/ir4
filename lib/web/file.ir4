@@ -18,6 +18,7 @@ extern web_fsdirclose ( dd :i -> :i )
 extern web_fsmkdir    ( path :a len :i -> :i )
 extern web_fsrmdir    ( path :a len :i -> :i )
 extern web_fsstat     ( path :a len :i mtime_out :a -> :i32 )
+extern web_syscwd     ( buf :a max :i -> :i )
 
 fn fsopen ( path :a len :i mode :i -> :i )
   path len mode web_fsopen
@@ -88,6 +89,10 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   path len & mtime web_fsstat -> var sz :i32
   sz 0 i>i32 i32< if -1 i>i32 0 i>i32 return then
   sz mtime
+end
+
+fn fscwd ( buf :a max :i -> :i )
+  buf max web_syscwd
 end
 
 cleanup

@@ -382,3 +382,12 @@ fn fsdirclose ( dd :i -> :i )
   0 __cpm_diropen i8!
   0
 end
+
+fn fscwd ( buf :a max :i -> :i )
+  max 0 < if -1 return then
+  25 0 bdos -> var drv :i
+  max 0 > if drv 65 + buf i8! then
+  max 1 > if 58 buf 1 a+ i8! then
+  max 2 > if 0 buf 2 a+ i8! then
+  max 2 < if max else 2 then
+end

@@ -14,6 +14,10 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
   Close file descriptor fd; returns 0 on success or < 0 on error
 
+- **fscwd** ( buf :a max :i -> :i )
+
+  Copy current working directory path into buf (at most max bytes); return length or < 0
+
 - **fsdelete** ( path :a len :i -> :i )
 
   Delete existing file at (path, len); fails if missing; returns 0 on success or < 0 on error

@@ -158,29 +158,6 @@ fn sysenv ( name :a nlen :i buf :a max :i -> :i )
   res max > if max else res then
 end
 
-fn syscwd ( buf :a max :i -> :i )
-  var dos :a
-  var n :i
-  var i :i
-  max 0 < if -1 return then
-  dos_base -> dos
-  dos 0 i>a a= if -1 return then
-  dos 20 a+ u16@ 36 < if -1 return then
-  __ami_str_buf 256 dos_getcwdname 0 = if -1 return then
-  0 -> n
-  begin n 255 < __ami_str_buf n a+ u8@ 0 <> and while
-    1 +-> n
-  repeat
-  n max > if max -> n then
-  0 -> i
-  begin i n < while
-    __ami_str_buf i a+ u8@ buf i a+ i8!
-    1 +-> i
-  repeat
-  n max < if 0 buf n a+ i8! then
-  n
-end
-
 fn sysmillis ( -> :i32 )
   var days :i
   var mins :i32

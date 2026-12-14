@@ -33,6 +33,10 @@
   x16emu -rom /path/to/rom.bin -prg out.prg -run
   ```
 
+## Native APIs
+
+- [x16/kernal](../../lib/x16/kernal.md) — Direct Commander X16 KERNAL bindings (`require "x16/kernal.ir4"`).
+
 ---
 
 # Commander X16 Cartridge (`-t x16-cart`) & Bank Switching

@@ -1,7 +1,7 @@
 \ lib/sound.ir4 - Sound effects
 \ Waveforms: 0 = pulse/square, 1 = sawtooth, 2 = triangle, 3 = noise.
 
-require "poll.ir4"
+require "system.ir4"
 
 \ Query number of hardware sound channels (0 = sound unsupported)
 default fn sfxcount ( -> :i ) 0 end

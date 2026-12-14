@@ -709,6 +709,17 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   sz mtime
 end
 
+fn fscwd ( buf :a max :i -> :i )
+  max 0 < if -1 return then
+  __x16_save_cwd
+  __x16_cwd_len 3 - -> var clen :i
+  clen 0 < if -1 return then
+  clen max > if max -> clen then
+  clen 0 > if buf __x16_cwd __x16_cwd_off 3 + a+ clen memcpy then
+  clen max < if 0 buf clen a+ i8! then
+  clen
+end
+
 \ Flush and close all files still open when the program exits
 cleanup
   0 -> var fd :i

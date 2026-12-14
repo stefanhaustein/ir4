@@ -23,6 +23,10 @@
 - **`gfxrgb`:** Maps `0..255` RGB to Agon's default 16-color VGA palette (`0..15`, where `15` = bright white and `8` = dark gray) for 4/6-bpp modes, plus 1-bpp and 2-bpp handling.
 - **Running in `fab-agon-emulator`:** Place `out.bin` on the emulated SD card alongside `MOS.bin`/`firmware.bin`, then `load out.bin` and `run` (or use `SDL_AUDIODRIVER=dummy` for silent headless runs).
 
+## Native APIs
+
+- [agon/mos](../../lib/agon/mos.md) — Direct Agon MOS and FatFS bindings (`require "agon/mos.ir4"`).
+
 ## Running `ir4c` Natively on Agon
 
 You can build a minimal Agon-only `ir4c` binary (~70 KB) using `agondev`:

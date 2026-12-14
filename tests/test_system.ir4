@@ -1,4 +1,4 @@
-\ Test lib/system.ir4 (sysargc, sysargv, sysenv, sysenv0, syscwd, sysmillis, syssleep)
+\ Test lib/system.ir4 (sysargc, sysargv, sysenv, sysenv0, sysmillis, syssleep)
 
 require "system.ir4"
 
@@ -54,15 +54,6 @@ fn main ( -> :i )
     env_path 4 sysbuf 2 sysenv 2 > if 15 return then
     argc 3 <> if 16 return then
     0 sysbuf 64 sysargv 0 <= if 17 return then
-    sysbuf 64 syscwd 0 <= if 18 return then
-  then
-
-  sysbuf -1 syscwd 0 >= if 19 return then
-  sysbuf 64 syscwd -> var clen :i
-  clen 0 >= if
-    clen 0 = if 20 return then
-    sysbuf2 1 syscwd 1 <> if 21 return then
-    sysbuf2 u8@ sysbuf u8@ <> if 22 return then
   then
 
   0 syssleep

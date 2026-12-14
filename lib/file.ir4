@@ -141,6 +141,12 @@ fn fsrmdir0 ( path0 :a -> :i )
   path0 str0>str fsrmdir
 end
 
+\ Copy current working directory path into buf (at most max bytes); return length or < 0
+default fn fscwd ( buf :a max :i -> :i )
+  buf drop max drop
+  -1
+end
+
 \ Stat file at (path, len); returns (size, mtime) with size < 0 on error;
 \ mtime = 0 when modification times are unavailable on the target
 default fn fsstat ( path :a len :i -> :i32 :i32 )

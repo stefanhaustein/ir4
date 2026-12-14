@@ -39,3 +39,7 @@ Uses **VIC Bank 3 (`$C000–$FFFF`)** so there is no mid-RAM graphics hole:
   ```sh
   x64sc -autostartprgmode 1 -autostart out.prg
   ```
+
+## Native APIs
+
+- [c64/kernal](../../lib/c64/kernal.md) — Direct Commodore 64 KERNAL bindings (`require "c64/kernal.ir4"`).

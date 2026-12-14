@@ -1,0 +1,16 @@
+\ lib/web/mouse.ir4 - Web terminal mouse support
+
+extern web_mouse_enable ( on :i )
+extern web_mouse_col    ( -> :i )
+extern web_mouse_row    ( -> :i )
+extern web_mouse_btn    ( -> :i )
+
+fn mousecount ( -> :i ) 1 end
+
+fn mouseenable ( on :i )
+  on web_mouse_enable
+end
+
+fn mousecol ( -> :i ) web_mouse_col end
+fn mouserow ( -> :i ) web_mouse_row end
+fn mousebtn ( -> :i ) web_mouse_btn end

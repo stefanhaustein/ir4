@@ -18,6 +18,15 @@
 - **System & Heap (`system.ir4`, `heap.ir4`):** AmigaOS `sysargc` / `sysargv` CLI parsing, `sysexit`, and `exec.library` dynamic heap (`AllocMem` / `FreeMem` / `AvailMem`) with automatic cleanup on exit.
 - **File I/O (`file.ir4`):** `dos.library` file and directory operations (`fsopen`, `fsread`, `fswrite`, `fsseek`, `fspos`, `fssize`, `fsdelete`, `fsrename`, `fsdir*`, `fsmkdir`, `fsrmdir`).
 
+## Native APIs
+
+Direct AmigaOS library bindings (available via `require "amiga/<name>.ir4"`):
+
+- [amiga/exec](../../lib/amiga/exec.md) — `exec.library` (`OpenLibrary`, `CloseLibrary`, `AllocMem`, `FreeMem`, `AvailMem`, `Wait`)
+- [amiga/dos](../../lib/amiga/dos.md) — `dos.library` (`Open`, `Close`, `Read`, `Write`, `Seek`, `Lock`, `Examine`, `ExNext`, `Execute`, etc.)
+- [amiga/gfx](../../lib/amiga/gfx.md) — `graphics.library` (`SetAPen`, `Move`, `Draw`, `RectFill`, `WritePixel`, `ReadPixel`, `WaitTOF`, etc.)
+- [amiga/intuition](../../lib/amiga/intuition.md) — `intuition.library` (`OpenScreen`, `CloseScreen`, `OpenWindow`, `CloseWindow`, `GetMsg`, `ReplyMsg`, etc.)
+
 ## Running & Testing in `fs-uae`
 
 ```sh

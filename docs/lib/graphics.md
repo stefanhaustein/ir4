@@ -95,7 +95,7 @@ Platform overrides implement the `default fn` entries below.
 
   Draw a vertical line of height *h* starting at (*x*, *y*) (default: gfxpx loop)
 
-- **gfxvsync** ( ) — Wait for vertical blank / next frame sync (default: no-op)
+- **gfxvsync** ( ) — Wait for vertical blank / next frame sync and run cooperative poll hooks
 - **gfxwidth** ( -> :i ) — Current graphics screen width in pixels
 
 ## Platform Specifics

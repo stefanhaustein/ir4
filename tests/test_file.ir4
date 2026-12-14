@@ -306,5 +306,13 @@ fn main ( -> :i )
     then
   then
 
+  rbuf -1 fscwd 0 >= if 75 return then
+  rbuf 64 fscwd -> var clen :i
+  clen 0 >= if
+    clen 0 = if 76 return then
+    rbuf 32 a+ 1 fscwd 1 <> if 77 return then
+    rbuf 32 a+ u8@ rbuf u8@ <> if 78 return then
+  then
+
   0
 end

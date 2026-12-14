@@ -25,3 +25,7 @@
   ```sh
   tnylpo out.com
   ```
+
+## Native APIs
+
+- [cpm/bdos](../../lib/cpm/bdos.md) — Direct CP/M BDOS entry point (`require "cpm/bdos.ir4"`).

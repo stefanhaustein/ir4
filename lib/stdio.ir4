@@ -2,7 +2,7 @@
 \ Platform overrides implement raw `rawemit` (and optionally the `default fn` entries below).
 
 require "string.ir4"
-require "poll.ir4"
+require "system.ir4"
 
 \ Native boot/symbol-oriented character set (`setcharset`/`getcharset`)
 const charset_native 0 :i

@@ -9,11 +9,14 @@ LIB_DIR = ROOT / "lib"
 DOCS_DIR = ROOT / "docs" / "lib"
 OUT_PATH = DOCS_DIR / "README.md"
 
+
 PLATFORMS = sorted(
     d.name for d in LIB_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")
 )
 
 FN_RE = re.compile(r"^((?:(?:default|hot)\s+)*)fn\s+(\S+)\s*\(([^)]*)\)")
+CODE_RE = re.compile(r"^code\s+\S+\s+(\S+)\s*\(([^)]*)\)")
+EXTERN_RE = re.compile(r"^extern\s+(\S+)\s+(\S+)\s*\(([^)]*)\)")
 CONST_RE = re.compile(r"^(?:default\s+)?const\s+(\S+)\s+\S+\s+(:\S+)")
 
 
@@ -40,6 +43,27 @@ def parse_lib(path: Path):
             name, sig = m.group(2), m.group(3).strip()
             if not name.startswith("__"):
                 doc = " ".join(pending)
+                sig_str = f"**{name}** ( {sig} )" if sig else f"**{name}** ( )"
+                entries.append((name, sig_str, doc))
+            pending = []
+            continue
+        m = CODE_RE.match(stripped)
+        if m:
+            name, sig = m.group(1), m.group(2).strip()
+            if not name.startswith("__"):
+                doc = " ".join(pending)
+                doc = re.sub(rf"^{re.escape(name)}\s*\([^)]*\)\s*", "", doc)
+                sig_str = f"**{name}** ( {sig} )" if sig else f"**{name}** ( )"
+                entries.append((name, sig_str, doc))
+            pending = []
+            continue
+        m = EXTERN_RE.match(stripped)
+        if m:
+            name, addr, sig = m.group(1), m.group(2), m.group(3).strip()
+            if not name.startswith("__"):
+                doc = " ".join(pending)
+                if not doc:
+                    doc = f"Address `{addr}`"
                 sig_str = f"**{name}** ( {sig} )" if sig else f"**{name}** ( )"
                 entries.append((name, sig_str, doc))
             pending = []
@@ -163,9 +187,63 @@ def main():
             mod_out.append("")
         (DOCS_DIR / f"{mod_stem}.md").write_text("\n".join(mod_out), encoding="utf-8")
 
+    top_names = {p.name for p in files}
+    native_mods: list[tuple[str, Path, list[str], list[tuple[str, str, str]]]] = []
+    for plat in PLATFORMS:
+        plat_dir = LIB_DIR / plat
+        for p in sorted(plat_dir.glob("*.ir4"), key=lambda x: x.stem.lower()):
+            if p.name in top_names:
+                continue
+            hdr, ents = parse_lib(p)
+            native_mods.append((plat, p, hdr, ents))
+
+    if native_mods:
+        index_out.append("")
+        index_out.append("## Platform-Native APIs")
+        index_out.append("")
+        expected_by_plat: dict[str, set[str]] = {}
+        for plat, p, hdr, ents in native_mods:
+            mod_stem = p.stem
+            expected_by_plat.setdefault(plat, set()).add(mod_stem)
+            summary = strip_mod_prefix(hdr[0], p.name, plat) if hdr else ""
+            index_out.append(
+                f"- [{plat}/{mod_stem}]({plat}/{mod_stem}.md) — {summary}"
+            )
+            ldir = DOCS_DIR / plat
+            ldir.mkdir(parents=True, exist_ok=True)
+            mod_out = [
+                f"# {plat}/{mod_stem}",
+                "",
+                f"[← Library Index](../README.md) · [Target Overview](../../target/{plat}/README.md) · Source: [lib/{plat}/{p.name}](../../../lib/{plat}/{p.name})",
+                "",
+                f"Include with `require \"{plat}/{p.name}\"`.",
+                "",
+            ]
+            body_hdr = [strip_mod_prefix(h, p.name, plat) for h in hdr]
+            if body_hdr:
+                mod_out.extend(body_hdr)
+                mod_out.append("")
+            mod_out.append("## Bindings")
+            mod_out.append("")
+            for name, sig_md, doc in sorted(ents, key=lambda e: e[0].lower()):
+                if doc and len(sig_md) + len(doc) <= 88:
+                    mod_out.append(f"- {sig_md} — {doc}")
+                else:
+                    mod_out.append(f"- {sig_md}")
+                    if doc:
+                        mod_out.append("")
+                        mod_out.append(f"  {doc}")
+            if mod_out and mod_out[-1] != "":
+                mod_out.append("")
+            (ldir / f"{mod_stem}.md").write_text("\n".join(mod_out), encoding="utf-8")
+        for plat, expected in expected_by_plat.items():
+            for stale in (DOCS_DIR / plat).glob("*.md"):
+                if stale.stem not in expected:
+                    stale.unlink()
+
     index_out.append("")
     OUT_PATH.write_text("\n".join(index_out), encoding="utf-8")
-    print(f"Wrote {DOCS_DIR.relative_to(ROOT)}/*.md ({len(parsed)} modules)")
+    print(f"Wrote {DOCS_DIR.relative_to(ROOT)}/*.md ({len(parsed)} modules) + {len(native_mods)} platform-native modules")
 
 
 if __name__ == "__main__":

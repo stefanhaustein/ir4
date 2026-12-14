@@ -1315,6 +1315,54 @@
     });
     window.addEventListener("keyup", function (e) { keysDown[e.code] = false; });
 
+    var mouseEnabled = false;
+    var mouseCol = 0;
+    var mouseRow = 0;
+    var mouseBtn = 0;
+    function wakeInput() {
+      if (resumeFn) { resumeToken++; var fn = resumeFn; resumeFn = null; fn(); }
+    }
+    function updateMousePos(e) {
+      var rect = termPre.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      var c = Math.floor((e.clientX - rect.left) * termCols / rect.width);
+      var r = Math.floor((e.clientY - rect.top) * termRows / rect.height);
+      mouseCol = Math.max(0, Math.min(termCols - 1, c));
+      mouseRow = Math.max(0, Math.min(termRows - 1, r));
+    }
+    function domButtonsToMask(buttons) {
+      return buttons & 7;
+    }
+    termPre.addEventListener("mousedown", function (e) {
+      if (!mouseEnabled || gfxActive) return;
+      wrap.focus();
+      updateMousePos(e);
+      var nb = domButtonsToMask(e.buttons);
+      if (nb !== mouseBtn) {
+        mouseBtn = nb;
+        keyQueue.push(0x6000);
+        wakeInput();
+      }
+      e.preventDefault();
+    });
+    termPre.addEventListener("contextmenu", function (e) {
+      if (mouseEnabled && !gfxActive) e.preventDefault();
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (!mouseEnabled || gfxActive) return;
+      updateMousePos(e);
+    });
+    window.addEventListener("mouseup", function (e) {
+      if (!mouseEnabled || gfxActive) return;
+      updateMousePos(e);
+      var nb = domButtonsToMask(e.buttons);
+      if (nb !== mouseBtn) {
+        mouseBtn = nb;
+        keyQueue.push(0x6100);
+        wakeInput();
+      }
+    });
+
     var audioCtx = null;
     var voices = [null, null, null, null];
     var vfs = opts.vfs || createVfs({ storagePrefix: opts.storagePrefix || null });
@@ -1328,6 +1376,14 @@
           if (keyQueue.length > 0) vm.pushI32(keyQueue.shift());
           else vm.retryExtern();
         },
+        web_mouse_enable: function (vm) {
+          mouseEnabled = vm.popI32() !== 0;
+          if (!mouseEnabled) mouseBtn = 0;
+          termPre.style.userSelect = mouseEnabled ? "none" : "text";
+        },
+        web_mouse_col: function (vm) { vm.pushI32(mouseCol); },
+        web_mouse_row: function (vm) { vm.pushI32(mouseRow); },
+        web_mouse_btn: function (vm) { vm.pushI32(mouseBtn); },
         web_termwidth: function (vm) { vm.pushI32(termCols); },
         web_termheight: function (vm) { vm.pushI32(termRows); },
         web_termx: function (vm) { vm.pushI32(tx); },
@@ -1716,6 +1772,10 @@
         putchar: function (vm) { var c = vm.popI32() & 0xFF; emitChar(c); vm.pushI32(c); },
         web_keyavail: function (vm) { vm.pushI32(0); },
         web_key: function (vm) { vm.pushI32(0); },
+        web_mouse_enable: function (vm) { vm.popI32(); },
+        web_mouse_col: function (vm) { vm.pushI32(0); },
+        web_mouse_row: function (vm) { vm.pushI32(0); },
+        web_mouse_btn: function (vm) { vm.pushI32(0); },
         web_termwidth: function (vm) { vm.pushI32(80); },
         web_termheight: function (vm) { vm.pushI32(30); },
         web_termx: function (vm) { vm.pushI32(tx); },

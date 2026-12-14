@@ -395,6 +395,20 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   sz mtime
 end
 
+var __agon_cwdbuf :bytes 256
+
+fn fscwd ( buf :a max :i -> :i )
+  max 0 < if -1 return then
+  __agon_cwdbuf 256 ffs_getcwd 0 <> if -1 return then
+  0 -> var n :i
+  begin n max < __agon_cwdbuf n a+ u8@ 0 <> and while
+    __agon_cwdbuf n a+ u8@ buf n a+ i8!
+    1 +-> n
+  repeat
+  n max < if 0 buf n a+ i8! then
+  n
+end
+
 \ Flush and close all files still open when the program exits
 cleanup
   0 -> var fd :i

@@ -32,6 +32,10 @@
 - **File I/O (`file.ir4`):** Supports up to 8 concurrent open files (LFNs `2..9`) with buffered `MACPTR` / `MCIOUT` block transfers and lazy directory-based `fssize` lookup.
 - **Graphics, Sprites, Sound & Joystick (`graphics.ir4`, `sprite.ir4`, `sound.ir4`, `joystick.ir4`):** VERA 320x240 / 160x120 8bpp bitmap graphics, hardware sprites, PSG sound channels, and SNES/keyboard controller polling via `joystick_get` (`$FF56`).
 
+## Native APIs
+
+- [x16gs/kernal](../../lib/x16gs/kernal.md) — Direct Bank-0 KERNAL trampolines and wrappers (`require "x16gs/kernal.ir4"`).
+
 ## Running in `x16emu`
 
 Place both `out.prg` and `OUT.BIN` in the host filesystem directory (`-fsroot`):

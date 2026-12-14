@@ -49,3 +49,15 @@ AmigaOS mouse support (CON: raw mouse events + Window/CIA hardware state)
 ### arm64
 
 macOS/Unix terminal XTerm SGR (?1006h) mouse support
+
+### web
+
+Web terminal mouse support
+
+### x16
+
+Commander X16 KERNAL PS/2 mouse support ($FF68 / $FF6B)
+
+### x16gs
+
+Commander X16GS KERNAL PS/2 mouse support ($FF68 / $FF6B)

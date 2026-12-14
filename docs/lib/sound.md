@@ -20,6 +20,10 @@ Waveforms: 0 = pulse/square, 1 = sawtooth, 2 = triangle, 3 = noise.
 
 Agon VDP sound effects (VDU 23, 0, &85)
 
+### amiga
+
+Amiga Paula 4-channel sound effects ($DFF0A0..$DFF0DF)
+
 ### c64
 
 Commodore 64 SID sound effects (3 voices at $D400)
