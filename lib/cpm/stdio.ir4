@@ -1,6 +1,6 @@
 \ lib/cpm/stdio.ir4 - CP/M BDOS console I/O (BDOS 2 / 6 / 11)
 
-extern bdos 0x0005 ( C :i DE :i -> A :i )
+require "cpm/bdos.ir4"
 
 fn rawemit ( c :i )
   2 c bdos drop

@@ -1,8 +1,8 @@
 \ lib/cpm/system.ir4 - CP/M BDOS CLI arguments and current drive letter
 
 require "i32.ir4"
-
-extern __cpm_sys_bdos 0x0005 ( C :i DE :i -> A :i )
+require "memory.ir4"
+require "cpm/bdos.ir4"
 
 fn __cpm_scan_args ( want :i buf :a max :i -> :i )
   want 0 = if
@@ -59,7 +59,7 @@ end
 
 fn syscwd ( buf :a max :i -> :i )
   max 0 < if -1 return then
-  25 0 __cpm_sys_bdos -> var drv :i
+  25 0 bdos -> var drv :i
   max 0 > if drv 65 + buf i8! then
   max 1 > if 58 buf 1 a+ i8! then
   max 2 > if 0 buf 2 a+ i8! then
@@ -69,7 +69,7 @@ end
 fn sysexit ( code :i )
   __cleanup
   code drop
-  0 0 __cpm_sys_bdos drop
+  0 0 bdos drop
 end
 
 fn __heap_end ( -> :a )

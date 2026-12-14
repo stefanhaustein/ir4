@@ -1,0 +1,3 @@
+\ lib/cpm/bdos.ir4 - CP/M BDOS entry point
+
+extern bdos 0x0005 ( C :i DE :i -> A :i )
