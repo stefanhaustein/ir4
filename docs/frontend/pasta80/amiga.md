@@ -2,6 +2,14 @@
 
 This guide covers building and running the self-hosted `ir4c` and PASTA/80 Pascal compilers on AmigaOS (or in `fs-uae`).
 
+## Download
+
+Prebuilt Amiga package (`pasta80-amiga.zip`, containing `bin/`, `lib/`, `pasta84/rtl/`, `examples/`, and `Start_IDE`):
+
+- [IR4th / PASTA/80 for Amiga (amiga-pre1)](https://github.com/stefanhaustein/ir4/releases/tag/amiga-pre1)
+
+Unpack the drawer onto your Amiga drive and double-click `Start_IDE` from Workbench (or `Execute Start_IDE` from Shell).
+
 ## CPU Requirement (A1200 / 68EC020)
 
 - **PASTA/80 and Pascal programs require an A1200 (68EC020 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (A500), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (Guru Meditation). The 68EC020 in the Amiga 1200 supports unaligned accesses natively.
