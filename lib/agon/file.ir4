@@ -3,193 +3,7 @@
 require "memory.ir4"
 require "string.ir4"
 require "i32.ir4"
-
-\ __mos_del ( path0 :a -> :i )  MOS $05: HL=path0 -> A=status (0=ok)
-code agon __mos_del ( path0 :a -> :i )
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xD5 :i8                             \\   PUSH DE
-  0x3E :i8 0x05 :i8                    \\   LD A, 0x05
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ 266d
-
-\ __mos_ren ( old0 :a new0 :a -> :i )  MOS $06: HL=old0, DE=new0 -> A=status (0=ok)
-code agon __mos_ren ( old0 :a new0 :a -> :i )
-  0xC1 :i8                             \\   POP BC
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xC5 :i8                             \\   PUSH BC
-  0x3E :i8 0x06 :i8                    \\   LD A, 0x06
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ d49d
-
-\ __mos_fopen ( path0 :a mode :i -> :i )  MOS $0A: HL=path0, C=mode -> A=handle (0=err)
-code agon __mos_fopen ( path0 :a mode :i -> :i )
-  0xD1 :i8                             \\   POP DE
-  0xC1 :i8                             \\   POP BC
-  0xE1 :i8                             \\   POP HL
-  0xD5 :i8                             \\   PUSH DE
-  0x3E :i8 0x0A :i8                    \\   LD A, 0x0A
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ b997
-
-\ __mos_fclose ( handle :i -> :i )  MOS $0B: C=handle -> A=remaining open handles
-code agon __mos_fclose ( handle :i -> :i )
-  0xD1 :i8                             \\   POP DE
-  0xC1 :i8                             \\   POP BC
-  0xD5 :i8                             \\   PUSH DE
-  0x3E :i8 0x0B :i8                    \\   LD A, 0x0B
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ 8a65
-
-\ __mos_getfil ( handle :i -> :a )  MOS $19: C=handle -> HLU=FIL*
-code agon __mos_getfil ( handle :i -> :a )
-  0xD1 :i8                      \\   POP DE
-  0xC1 :i8                      \\   POP BC
-  0xD5 :i8                      \\   PUSH DE
-  0x3E :i8 0x19 :i8             \\   LD A, 0x19
-  0x5B :i8 0xCF :i8             \\   RST.LIL 0x08
-  0xD1 :i8                      \\   POP DE
-  0xE5 :i8                      \\   PUSH HL
-  0xD5 :i8                      \\   PUSH DE
-end \\ 5c6f
-
-\ __mos_fread ( handle :i buf :a count :i -> :i )  MOS $1A: C=handle, HL=buf, DE=count -> DE=read
-code agon __mos_fread ( handle :i buf :a count :i -> :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE
-  0xE1 :i8                      \\   POP HL
-  0xC1 :i8                      \\   POP BC
-  0xFD :i8 0xE5 :i8             \\   PUSH IY
-  0x3E :i8 0x1A :i8             \\   LD A, 0x1A
-  0x5B :i8 0xCF :i8             \\   RST.LIL 0x08
-  0xE1 :i8                      \\   POP HL
-  0xD5 :i8                      \\   PUSH DE
-  0xE5 :i8                      \\   PUSH HL
-end \\ 74dd
-
-\ __mos_fwrite ( handle :i buf :a count :i -> :i )  MOS $1B: C=handle, HL=buf, DE=count -> DE=written
-code agon __mos_fwrite ( handle :i buf :a count :i -> :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE
-  0xE1 :i8                      \\   POP HL
-  0xC1 :i8                      \\   POP BC
-  0xFD :i8 0xE5 :i8             \\   PUSH IY
-  0x3E :i8 0x1B :i8             \\   LD A, 0x1B
-  0x5B :i8 0xCF :i8             \\   RST.LIL 0x08
-  0xE1 :i8                      \\   POP HL
-  0xD5 :i8                      \\   PUSH DE
-  0xE5 :i8                      \\   PUSH HL
-end \\ 314a
-
-\ __mos_flseek ( handle :i pos :i -> :i )  MOS $1C: C=handle, HLU=pos, E=0 -> A=status
-code agon __mos_flseek ( handle :i pos :i -> :i )
-  0xFD :i8 0xE1 :i8                    \\   POP IY
-  0xE1 :i8                             \\   POP HL
-  0xC1 :i8                             \\   POP BC
-  0xFD :i8 0xE5 :i8                    \\   PUSH IY
-  0x1E :i8 0x00 :i8                    \\   LD E, 0
-  0x3E :i8 0x1C :i8                    \\   LD A, 0x1C
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ 8de6
-
-\ __mos_mkdir ( path0 :a -> :i )  MOS $07: HL=path0 -> A=status (0=ok)
-code agon __mos_mkdir ( path0 :a -> :i )
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xD5 :i8                             \\   PUSH DE
-  0x3E :i8 0x07 :i8                    \\   LD A, 0x07
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ e2e5
-
-\ __ffs_dopen ( dir :a path0 :a -> :i )  MOS $91: HL=dir, DE=path0 -> A=FRESULT
-code agon __ffs_dopen ( dir :a path0 :a -> :i )
-  0xC1 :i8                             \\   POP BC
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xC5 :i8                             \\   PUSH BC
-  0x3E :i8 0x91 :i8                    \\   LD A, 0x91
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ 4071
-
-\ __ffs_dclose ( dir :a -> :i )  MOS $92: HL=dir -> A=FRESULT
-code agon __ffs_dclose ( dir :a -> :i )
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xD5 :i8                             \\   PUSH DE
-  0x3E :i8 0x92 :i8                    \\   LD A, 0x92
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ d73f
-
-\ __ffs_dread ( dir :a filinfo :a -> :i )  MOS $93: HL=dir, DE=filinfo -> A=FRESULT
-code agon __ffs_dread ( dir :a filinfo :a -> :i )
-  0xC1 :i8                             \\   POP BC
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xC5 :i8                             \\   PUSH BC
-  0x3E :i8 0x93 :i8                    \\   LD A, 0x93
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ a685
-
-\ __ffs_stat ( filinfo :a path0 :a -> :i )  MOS $96: HL=filinfo, DE=path0 -> A=FRESULT
-code agon __ffs_stat ( filinfo :a path0 :a -> :i )
-  0xC1 :i8                             \\   POP BC
-  0xD1 :i8                             \\   POP DE
-  0xE1 :i8                             \\   POP HL
-  0xC5 :i8                             \\   PUSH BC
-  0x3E :i8 0x96 :i8                    \\   LD A, 0x96
-  0x5B :i8 0xCF :i8                    \\   RST.LIL 0x08
-  0x21 :i8 0x00 :i8 0x00 :i8 0x00 :i8  \\   LD HL, 0
-  0x6F :i8                             \\   LD L, A
-  0xD1 :i8                             \\   POP DE
-  0xE5 :i8                             \\   PUSH HL
-  0xD5 :i8                             \\   PUSH DE
-end \\ 0fe2
+require "agon/mos.ir4"
 
 var __agon_handles :bytes 8
 var __agon_modes   :bytes 8
@@ -229,12 +43,12 @@ fn __agon_flush_buf ( fd :i -> :i )
   0 __agon_blen fd __agon_cell !
   k 2 = if
     bl 0 > if
-      __agon_handles fd a+ u8@ fd __agon_fbuf bl __mos_fwrite bl <> if -1 return then
+      __agon_handles fd a+ u8@ fd __agon_fbuf bl mos_fwrite bl <> if -1 return then
     then
     0 return
   then
   bp bl < if
-    __agon_handles fd a+ u8@ __agon_pos fd __agon_cell32 i32@ i32>i __mos_flseek 0 <> if -1 return then
+    __agon_handles fd a+ u8@ __agon_pos fd __agon_cell32 i32@ i32>i mos_flseek 0 <> if -1 return then
   then
   0
 end
@@ -259,26 +73,26 @@ fn fsopen ( path :a len :i mode :i -> :i )
   0 -> var h :i
   0 -> var smode :i
   mode 0 = if
-    __agon_path 1 __mos_fopen -> h
+    __agon_path 1 mos_fopen -> h
     1 -> smode
   else mode 1 = if
-    __agon_path 11 __mos_fopen -> h
+    __agon_path 11 mos_fopen -> h
     3 -> smode
   else mode 2 = if
-    __agon_path 3 __mos_fopen -> h
-    h 0 = if __agon_path 11 __mos_fopen -> h then
+    __agon_path 3 mos_fopen -> h
+    h 0 = if __agon_path 11 mos_fopen -> h then
     2 -> smode
   else
-    __agon_path 3 __mos_fopen -> h
+    __agon_path 3 mos_fopen -> h
     3 -> smode
   then then then
   h 0 = if -1 return then
-  h __mos_getfil 11 a+ i32@ -> var sz :i32
+  h mos_getfil 11 a+ i32@ -> var sz :i32
   sz 0 i>i32 i32< if 2147483647 i>i32 -> sz then
   0 i>i32 -> var pos :i32
   mode 2 = if
     0 i>i32 sz i32< if
-      h sz i32>i __mos_flseek drop
+      h sz i32>i mos_flseek drop
       sz -> pos
     then
   then
@@ -295,7 +109,7 @@ end
 fn fsclose ( fd :i -> :i )
   fd __agon_valid_fd 0 = if -1 return then
   fd __agon_flush_buf -> var ferr :i
-  __agon_handles fd a+ u8@ __mos_fclose drop
+  __agon_handles fd a+ u8@ mos_fclose drop
   0 __agon_handles fd a+ i8!
   0 __agon_modes fd a+ i8!
   0 __agon_bkind fd a+ i8!
@@ -329,11 +143,11 @@ fn fsread ( fd :i buf :a len :i -> :i )
     then
   then
   len 256 >= if
-    __agon_handles fd a+ u8@ buf len __mos_fread -> var got :i
+    __agon_handles fd a+ u8@ buf len mos_fread -> var got :i
     __agon_pos fd __agon_cell32 i32@ got i>i32 i32+ __agon_pos fd __agon_cell32 i32!
     total got + return
   then
-  __agon_handles fd a+ u8@ fd __agon_fbuf 256 __mos_fread -> var rgot :i
+  __agon_handles fd a+ u8@ fd __agon_fbuf 256 mos_fread -> var rgot :i
   rgot 0 <= if total return then
   len rgot < if len else rgot then -> var rtake :i
   buf fd __agon_fbuf rtake memcpy
@@ -374,7 +188,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   then
   fd __agon_flush_buf 0 <> if -1 return then
   len 256 >= if
-    __agon_handles fd a+ u8@ buf len __mos_fwrite -> var put :i
+    __agon_handles fd a+ u8@ buf len mos_fwrite -> var put :i
     __agon_pos fd __agon_cell32 i32@ put i>i32 i32+ -> var npos2 :i32
     npos2 __agon_pos fd __agon_cell32 i32!
     __agon_size fd __agon_cell32 i32@ npos2 i32< if
@@ -411,7 +225,7 @@ fn fsgetc ( fd :i -> :i )
     fd __agon_flush_buf 0 <> if -1 return then
   then
   0 __agon_bkind fd a+ i8!
-  __agon_handles fd a+ u8@ fd __agon_fbuf 256 __mos_fread -> var got :i
+  __agon_handles fd a+ u8@ fd __agon_fbuf 256 mos_fread -> var got :i
   got 0 <= if -1 return then
   1 __agon_bkind fd a+ i8!
   1 __agon_bpos fd __agon_cell !
@@ -450,7 +264,7 @@ fn fsseek ( fd :i pos :i32 -> :i )
   0 __agon_bkind fd a+ i8!
   0 __agon_bpos fd __agon_cell !
   0 __agon_blen fd __agon_cell !
-  __agon_handles fd a+ u8@ pos i32>i __mos_flseek 0 <> if -1 return then
+  __agon_handles fd a+ u8@ pos i32>i mos_flseek 0 <> if -1 return then
   pos __agon_pos fd __agon_cell32 i32!
   0
 end
@@ -472,18 +286,18 @@ end
 
 fn fsdelete ( path :a len :i -> :i )
   __agon_path path len __agon_copy_path 0 <> if -1 return then
-  __agon_path __mos_del 0 <> if -1 else 0 then
+  __agon_path mos_del 0 <> if -1 else 0 then
 end
 
 fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   __agon_path oldp oldlen __agon_copy_path 0 <> if -1 return then
   __agon_path2 newp newlen __agon_copy_path 0 <> if -1 return then
-  __agon_path2 1 __mos_fopen -> var chk :i
+  __agon_path2 1 mos_fopen -> var chk :i
   chk 0 <> if
-    chk __mos_fclose drop
+    chk mos_fclose drop
     -1 return
   then
-  __agon_path __agon_path2 __mos_ren 0 <> if -1 else 0 then
+  __agon_path __agon_path2 mos_ren 0 <> if -1 else 0 then
 end
 
 var __agon_dirs    :bytes 256
@@ -511,7 +325,7 @@ fn fsdiropen ( path :a len :i -> :i )
   then
   dd __agon_dir_ptr -> var dp :a
   dp 64 0 memfill
-  dp __agon_path __ffs_dopen 0 <> if -1 return then
+  dp __agon_path ffs_dopen 0 <> if -1 return then
   1 __agon_diropen dd a+ i8!
   dd
 end
@@ -523,7 +337,7 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
   begin
     -1
   while
-    dp __agon_filinfo __ffs_dread 0 <> if -1 0 0 i>i32 return then
+    dp __agon_filinfo ffs_dread 0 <> if -1 0 0 i>i32 return then
     __agon_filinfo 22 a+ -> var namep :a
     namep u8@ 0 = if 0 0 0 i>i32 return then
     namep strlen0 -> var namelen :i
@@ -553,24 +367,24 @@ end
 fn fsdirclose ( dd :i -> :i )
   dd 0 < dd 3 > or if -1 return then
   __agon_diropen dd a+ u8@ 0 = if -1 return then
-  dd __agon_dir_ptr __ffs_dclose drop
+  dd __agon_dir_ptr ffs_dclose drop
   0 __agon_diropen dd a+ i8!
   0
 end
 
 fn fsmkdir ( path :a len :i -> :i )
   __agon_path path len __agon_copy_path 0 <> if -1 return then
-  __agon_path __mos_mkdir 0 <> if -1 else 0 then
+  __agon_path mos_mkdir 0 <> if -1 else 0 then
 end
 
 fn fsrmdir ( path :a len :i -> :i )
   __agon_path path len __agon_copy_path 0 <> if -1 return then
-  __agon_path __mos_del 0 <> if -1 else 0 then
+  __agon_path mos_del 0 <> if -1 else 0 then
 end
 
 fn fsstat ( path :a len :i -> :i32 :i32 )
   __agon_path path len __agon_copy_path 0 <> if -1 i>i32 0 i>i32 return then
-  __agon_filinfo __agon_path __ffs_stat 0 <> if -1 i>i32 0 i>i32 return then
+  __agon_filinfo __agon_path ffs_stat 0 <> if -1 i>i32 0 i>i32 return then
   __agon_filinfo 8 a+ u8@ 16 and 0 <> if
     0 i>i32 -> var sz :i32
   else

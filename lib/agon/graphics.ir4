@@ -123,21 +123,13 @@ fn gfxpx ( x :i y :i )
   69 x y __vdu_plot
 end
 
-\ __agon_gfx_sysvars ( -> :a )  MOS $08: returns IX -> HLU
-code agon __agon_gfx_sysvars ( -> :a )
-  0x3E :i8 0x08 :i8             \\   LD A, 0x08
-  0x5B :i8 0xCF :i8             \\   RST.LIL 0x08
-  0xDD :i8 0xE5 :i8             \\   PUSH IX
-  0xE1 :i8                      \\   POP HL
-  0xD1 :i8                      \\   POP DE
-  0xE5 :i8                      \\   PUSH HL
-  0xD5 :i8                      \\   PUSH DE
-end \\ f605
+require "stdio.ir4"
+require "agon/mos.ir4"
 
 \ Read pixel color index at (*x*, *y*) via VDP `VDU 23, 0, $84`; returns -1 if out of bounds or unsupported.
 fn gfxgetpx ( x :i y :i -> :i )
   x 0 < x __gw >= or y 0 < y __gh >= or or if -1 return then
-  __agon_gfx_sysvars -> var sv :a
+  mos_sysvars -> var sv :a
   sv 4 a+ -> var pf :a
   pf u8@ 251 and pf i8!
   23 rawemit 0 rawemit 0x84 rawemit

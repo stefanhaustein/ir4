@@ -1,17 +1,6 @@
 \ lib/agon/joystick.ir4 - Agon Light keyboard-mapped joystick (via MOS $1E mos_getkbmap)
 
-\ MOS $1E (mos_getkbmap) -> IXU = pointer to 32-byte live virtual key bitmap
-code agon __agon_kbmap ( -> :a )
-  0xDD :i8 0xE5 :i8             \\   PUSH IX
-  0x3E :i8 0x1E :i8             \\   LD A, 0x1E
-  0x5B :i8 0xCF :i8             \\   RST.LIL 0x08
-  0xDD :i8 0xE5 :i8             \\   PUSH IX
-  0xE1 :i8                      \\   POP HL
-  0xDD :i8 0xE1 :i8             \\   POP IX
-  0xD1 :i8                      \\   POP DE
-  0xE5 :i8                      \\   PUSH HL
-  0xD5 :i8                      \\   PUSH DE
-end \\ acb7
+require "agon/mos.ir4"
 
 fn __agon_key ( km :a vk :i -> :i )
   km vk 3 >> a+ u8@ 1 vk 7 and << and 0 <>
@@ -21,7 +10,7 @@ fn joycount ( -> :i ) 0 end
 
 fn joystate ( port :i -> :i )
   port -1 <> if 0 return then
-  __agon_kbmap -> var km :a
+  mos_kbmap -> var km :a
   km 0 i>a a= if 0 return then
   0 -> var st :i
   km 150 __agon_key km 44 __agon_key or km 70 __agon_key or if st 1 or -> st then

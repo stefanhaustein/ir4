@@ -1,6 +1,7 @@
 \ lib/agon/terminal.ir4 - Agon Light VDP text screen & cursor control
 
 require "stdio.ir4"
+require "agon/mos.ir4"
 
 const __agon_vdu_cls    12 :i
 const __agon_vdu_color  17 :i
@@ -9,19 +10,8 @@ const __agon_vdu_rst_vp 26 :i
 const __agon_vdu_txt_vp 28 :i
 const __agon_vdu_tab    31 :i
 
-\ __agon_term_sysvars ( -> :a )  MOS $08: returns IX -> HLU
-code agon __agon_term_sysvars ( -> :a )
-  0x3E :i8 0x08 :i8             \\   LD A, 0x08
-  0x5B :i8 0xCF :i8             \\   RST.LIL 0x08
-  0xDD :i8 0xE5 :i8             \\   PUSH IX
-  0xE1 :i8                      \\   POP HL
-  0xD1 :i8                      \\   POP DE
-  0xE5 :i8                      \\   PUSH HL
-  0xD5 :i8                      \\   PUSH DE
-end \\ f605
-
 fn __agon_term_query ( flag :i vdu :i -> :a )
-  __agon_term_sysvars -> var sv :a
+  mos_sysvars -> var sv :a
   sv 4 a+ -> var pf :a
   pf u8@ 255 flag - and pf i8!
   __agon_vdu_sys rawemit 0 rawemit vdu rawemit
