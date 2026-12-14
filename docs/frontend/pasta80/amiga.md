@@ -63,7 +63,7 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 
 ## Test Results
 
-Benchmarks are cold-started from a freshly synced `make amiga-pkg` directory (no pre-existing `.i4o` caches). Via `C:dolce --selftest` (`DOLCE.CHN` / `DOLCE.RES`, `sysmillis` timer) in `fs-uae --amiga_model=A1200 --fast_memory=4096 --warp_mode=1` (2 MB Chip RAM + 4 MB Fast RAM; `overlays` timed standalone):
+Benchmarks are cold-started from a freshly synced `make amiga-pkg` directory (no pre-existing `.i4o` caches). Via `C:dolce --quiet --selftest` (`DOLCE.CHN` / `DOLCE.RES`, `sysmillis` timer) in `fs-uae --amiga_model=A1200 --fast_memory=4096 --warp_mode=1` (2 MB Chip RAM + 4 MB Fast RAM):
 
 ```text
 ======================================
@@ -74,15 +74,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25    91.8s    67.4s    38.2s   197.4s
-    heap       26       26        0     8.9s     9.5s    15.3s    33.7s
-   files      194      194        0    36.6s    30.6s    18.8s    86.0s
-    more       49       45        4    13.2s     8.1s     2.1s    23.4s
-  params        6        5        1     4.5s     6.0s     1.4s    11.9s
-   sound        4        4        0     4.2s     8.6s     5.9s    18.7s
-overlays       32       32        0    10.4s    23.0s     1.0s    34.4s
+    core     1572     1547       25    89.0s    69.9s     4.7s   163.6s
+    heap       26       26        0     7.9s    10.0s     6.8s    24.7s
+   files      194      194        0    35.1s    31.0s    14.5s    80.6s
+    more       49       45        4    11.9s     8.3s     0.8s    21.0s
+  params        6        5        1     3.6s     6.5s     0.5s    10.6s
+   sound        4        4        0     3.3s     8.3s     5.0s    16.6s
+overlays       32       32        0    10.3s    10.1s     0.5s    20.9s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1853       30   169.6s   153.2s    82.7s   405.5s
+   Total     1883     1853       30   161.1s   144.1s    32.8s   338.0s
 ```
 
 (`core` passes 1547/1572; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
@@ -95,5 +95,5 @@ overlays       32       32        0    10.4s    23.0s     1.0s    34.4s
 | 2026-12-12 |   268.7s | 218.1s |  40.1s |  526.9s | A1200 (`DateStamp` timing; `core` OOM in `reg_lower` on 2 MB Chip RAM) |
 | 2026-12-12 |   269.2s | 248.8s |  47.2s |  565.2s | `core` now fits in 2 MB Chip RAM (`ir4c` + run complete: 1547/1572 passed) |
 | 2026-12-12 |   247.3s | 170.0s |  45.8s |  463.1s | Optimizations and big `ir4c` speedup (`ir4c`: 214.6s -> 170.0s, `core` `ir4c` 86.8s; `selftest`: 25740 B; 1853/1883 passed) |
-| 2026-12-12 |   158.3s | 108.6s |  32.0s |  298.9s | **New standard baseline: A1200 + 4 MB Fast RAM** (`--fast_memory=4096`, no code changes vs. 463.1s run; 1853/1883 passed) |
 | 2026-12-14 |   169.6s | 153.2s |  82.7s |  405.5s | Cold-started `DOLCE.CHN` / `DOLCE.RES` chain-loader (`sysmillis` timer; `core` `>NIL:` 1.7s wall vs 38.2s `sysmillis` under `dolce` printing/scrolling, `overlays` `ir4c` 23.0s standalone on cold `.i4o` cache; 1853/1883 passed) |
+| 2026-12-14 |   161.1s | 144.1s |  32.8s |  338.0s | Added `dolce --quiet` (skips console output during `R` chain steps); full cold-started run in 52.6s host wall-clock; `Run` 82.7s -> 32.8s (`core` 38.2s -> 4.7s); 1853/1883 passed |
