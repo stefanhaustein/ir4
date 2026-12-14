@@ -1,13 +1,14 @@
 \ lib/c64/stdio.ir4 - Commodore 64 KERNAL console I/O (`$FFD2` / `$FFE4`)
 
+require "c64/kernal.ir4"
+
 extern rawemit 0xFFD2 ( A :i )
-extern __c64_getin 0xFFE4 ( -> A :i )
 
 var __c64_keybuf :i
 
 fn keyavail ( -> :i )
   __c64_keybuf 0 <> if 1 return then
-  __c64_getin -> __c64_keybuf
+  kernal_getin -> __c64_keybuf
   __c64_keybuf 0 <> if 1 else 0 then
 end
 
@@ -19,7 +20,7 @@ fn rawkey ( -> :i )
     c return
   then
   begin
-    __c64_getin -> c
+    kernal_getin -> c
     c 0 =
   while repeat
   c

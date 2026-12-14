@@ -2,121 +2,10 @@
 
 require "memory.ir4"
 require "i32.ir4"
+require "c64/kernal.ir4"
 
 \ CBM 1541 DOS reports directory sizes in 254-byte blocks
 const fsgranularity 254 :i
-
-extern __c64_readst 0xFFB7 ( -> A :i )
-extern __c64_close  0xFFC3 ( A :i )
-extern __c64_clrchn 0xFFCC ( )
-extern __c64_chrin  0xFFCF ( -> A :i )
-extern __c64_chrout 0xFFD2 ( A :i )
-
-\ __c64_setlfs ( lfn :i dev :i sa :i ) -> SETLFS $FFBA (A=lfn, X=dev, Y=sa)
-code c64 __c64_setlfs ( lfn :i dev :i sa :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0xA8 :i8                      \\   TAY
-  0xBD :i8 2 :as                \\   LDA STACK+2,X
-  0x85 :i8 0xFC :i8             \\   STA $FC
-  0xBD :i8 4 :as                \\   LDA STACK+4,X
-  0x85 :i8 0xFB :i8             \\   STA $FB
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0xFC :i8             \\   LDX $FC
-  0xA5 :i8 0xFB :i8             \\   LDA $FB
-  0x20 :i8 0xBA :i8 0xFF :i8    \\   JSR $FFBA
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-end \\ 1ddb
-
-\ __c64_setnam ( addr :a len :i ) -> SETNAM $FFBD (A=len, X=lo, Y=hi)
-code c64 __c64_setnam ( addr :a len :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0x85 :i8 0xFB :i8             \\   STA $FB
-  0xBD :i8 2 :as                \\   LDA STACK+2,X
-  0x85 :i8 0xFC :i8             \\   STA $FC
-  0xBD :i8 3 :as                \\   LDA STACK+3,X
-  0xA8 :i8                      \\   TAY
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0xFC :i8             \\   LDX $FC
-  0xA5 :i8 0xFB :i8             \\   LDA $FB
-  0x20 :i8 0xBD :i8 0xFF :i8    \\   JSR $FFBD
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-end \\ c547
-
-\ __c64_open ( -> :i ) -> OPEN $FFC0 (0 ok, -1 on C=1)
-code c64 __c64_open ( -> :i )
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0x20 :i8 0xC0 :i8 0xFF :i8    \\   JSR $FFC0
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xB0 :i8 0x09 :i8             \\   BCS err
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-  0x60 :i8                      \\   RTS
-                                \\ err:
-  0xA9 :i8 0xFF :i8             \\   LDA #$FF
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ 2b57
-
-\ __c64_chkin ( lfn :i -> :i ) -> CHKIN $FFC6 (0 ok, -1 on C=1)
-code c64 __c64_chkin ( lfn :i -> :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0x85 :i8 0xFB :i8             \\   STA $FB
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0xFB :i8             \\   LDX $FB
-  0x20 :i8 0xC6 :i8 0xFF :i8    \\   JSR $FFC6
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xB0 :i8 0x09 :i8             \\   BCS err
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-  0x60 :i8                      \\   RTS
-                                \\ err:
-  0xA9 :i8 0xFF :i8             \\   LDA #$FF
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ e755
-
-\ __c64_ckout ( lfn :i -> :i ) -> CKOUT $FFC9 (0 ok, -1 on C=1)
-code c64 __c64_ckout ( lfn :i -> :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0x85 :i8 0xFB :i8             \\   STA $FB
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0xFB :i8             \\   LDX $FB
-  0x20 :i8 0xC9 :i8 0xFF :i8    \\   JSR $FFC9
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xB0 :i8 0x09 :i8             \\   BCS err
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-  0x60 :i8                      \\   RTS
-                                \\ err:
-  0xA9 :i8 0xFF :i8             \\   LDA #$FF
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ c15a
 
 \ 4 open file slots (LFNs 2..5, SA 2..5) + 1 directory slot (LFN 6, SA 0)
 var __c64_fmode   :bytes 4
@@ -140,9 +29,9 @@ end
 
 fn __c64_ensure_cmd ( -> :i )
   __c64_cmdopen u8@ 0 <> if 0 return then
-  15 8 15 __c64_setlfs
-  0 i>a 0 __c64_setnam
-  __c64_open 0 <> if -1 return then
+  15 8 15 kernal_setlfs
+  0 i>a 0 kernal_setnam
+  kernal_open 0 <> if -1 return then
   1 __c64_cmdopen i8!
   0
 end
@@ -152,21 +41,21 @@ end
 fn __c64_read_dos_status ( cmd :a clen :i scount :a -> :i )
   __c64_ensure_cmd 0 <> if -1 return then
   clen 0 > if
-    15 __c64_ckout 0 <> if __c64_clrchn -1 return then
+    15 kernal_ckout 0 <> if kernal_clrchn -1 return then
     0 -> var j :i
     begin j clen < while
-      cmd j a+ u8@ __c64_chrout
+      cmd j a+ u8@ kernal_chrout
       1 +-> j
     repeat
-    13 __c64_chrout
-    __c64_clrchn
+    13 kernal_chrout
+    kernal_clrchn
   then
-  15 __c64_chkin 0 <> if __c64_clrchn -1 return then
+  15 kernal_chkin 0 <> if kernal_clrchn -1 return then
   0 -> var n :i
   1 -> var running :i
   begin running while
-    __c64_chrin -> var ch :i
-    __c64_readst -> var st :i
+    kernal_chrin -> var ch :i
+    kernal_readst -> var st :i
     ch 13 = st 191 and 0 <> or if
       0 -> running
     else
@@ -177,7 +66,7 @@ fn __c64_read_dos_status ( cmd :a clen :i scount :a -> :i )
       st 64 and 0 <> if 0 -> running then
     then
   repeat
-  __c64_clrchn
+  kernal_clrchn
   n 2 < if -1 return then
   __c64_status u8@ 48 - 10 * __c64_status 1 a+ u8@ 48 - + -> var code :i
   scount 0 i>a a<> if
@@ -216,16 +105,16 @@ end
 \ Parse next CBM "$" directory entry from active CHKIN stream (LFN 6).
 \ Returns (namelen, flags, size) or (0, 0, 0) on end or (-1, 0, 0) on error.
 fn __c64_dir_next ( buf :a max :i -> :i :i :i32 )
-  6 __c64_chkin 0 <> if __c64_clrchn -1 0 0 i>i32 return then
+  6 kernal_chkin 0 <> if kernal_clrchn -1 0 0 i>i32 return then
   begin
     -1
   while
-    __c64_chrin -> var lo :i
-    __c64_readst 131 and 0 <> if __c64_clrchn 0 0 0 i>i32 return then
-    __c64_chrin -> var hi :i
-    lo 0 = hi 0 = and if __c64_clrchn 0 0 0 i>i32 return then
-    __c64_chrin -> var blo :i
-    __c64_chrin -> var bhi :i
+    kernal_chrin -> var lo :i
+    kernal_readst 131 and 0 <> if kernal_clrchn 0 0 0 i>i32 return then
+    kernal_chrin -> var hi :i
+    lo 0 = hi 0 = and if kernal_clrchn 0 0 0 i>i32 return then
+    kernal_chrin -> var blo :i
+    kernal_chrin -> var bhi :i
     blo bhi 8 << + -> var blocks :i
     0 -> var got_quote :i
     0 -> var is_hdr :i
@@ -234,8 +123,8 @@ fn __c64_dir_next ( buf :a max :i -> :i :i :i32 )
     0 -> var flags :i
     0 -> var state :i
     begin
-      __c64_chrin -> var c :i
-      __c64_readst 195 and 0 <> c 0 = or -> var eol :i
+      kernal_chrin -> var c :i
+      kernal_readst 195 and 0 <> c 0 = or -> var eol :i
       c 0 <> if
         state 0 = if
           c 18 = if 1 -> is_hdr then
@@ -263,7 +152,7 @@ fn __c64_dir_next ( buf :a max :i -> :i :i :i32 )
       eol 0 =
     while repeat
     is_hdr 0 = got_quote 0 <> and nlen 0 > and if
-      __c64_clrchn
+      kernal_clrchn
       overflow 0 <> if -1 0 0 i>i32 return then
       0 i>i32 -> var sz :i32
       flags 1 and 0 = if
@@ -272,7 +161,7 @@ fn __c64_dir_next ( buf :a max :i -> :i :i :i32 )
       nlen flags sz return
     then
   repeat
-  __c64_clrchn
+  kernal_clrchn
   0 0 0 i>i32
 end
 
@@ -283,32 +172,32 @@ fn __c64_lookup_size ( name :a nlen :i -> :i32 )
   48 __c64_name 1 a+ i8!
   58 __c64_name 2 a+ i8!
   __c64_name 3 a+ name nlen __c64_to_petscii
-  7 8 0 __c64_setlfs
-  __c64_name nlen 3 + __c64_setnam
-  __c64_open 0 <> if 0 i>i32 return then
-  7 __c64_chkin 0 <> if __c64_clrchn 7 __c64_close 0 i>i32 return then
-  __c64_chrin drop
-  __c64_chrin drop
+  7 8 0 kernal_setlfs
+  __c64_name nlen 3 + kernal_setnam
+  kernal_open 0 <> if 0 i>i32 return then
+  7 kernal_chkin 0 <> if kernal_clrchn 7 kernal_close 0 i>i32 return then
+  kernal_chrin drop
+  kernal_chrin drop
   0 i>i32 -> var found_sz :i32
   begin
-    __c64_chrin -> var lo :i
-    __c64_readst 131 and 0 <> if
+    kernal_chrin -> var lo :i
+    kernal_readst 131 and 0 <> if
       0
     else
-      __c64_chrin -> var hi :i
+      kernal_chrin -> var hi :i
       lo 0 = hi 0 = and if
         0
       else
-        __c64_chrin -> var blo :i
-        __c64_chrin -> var bhi :i
+        kernal_chrin -> var blo :i
+        kernal_chrin -> var bhi :i
         blo bhi 8 << + -> var blocks :i
         0 -> var is_hdr :i
         0 -> var got_q :i
         begin
-          __c64_chrin -> var c :i
+          kernal_chrin -> var c :i
           c 18 = if 1 -> is_hdr then
           c 34 = if 1 -> got_q then
-          c 0 <> __c64_readst 195 and 0 = and
+          c 0 <> kernal_readst 195 and 0 = and
         while repeat
         is_hdr 0 = got_q 0 <> and if
           blocks __c64_blocks_to_bytes -> found_sz
@@ -319,12 +208,12 @@ fn __c64_lookup_size ( name :a nlen :i -> :i32 )
       then
     then
   while repeat
-  __c64_clrchn
-  7 __c64_close
+  kernal_clrchn
+  7 kernal_close
   found_sz
 end
 
-fn __c64_open_lfn ( lfn :i path :a len :i suffix1 :i -> :i )
+fn kernal_open_lfn ( lfn :i path :a len :i suffix1 :i -> :i )
   len 1 < len 53 > or if -1 return then
   48 __c64_name i8!
   58 __c64_name 1 a+ i8!
@@ -333,11 +222,11 @@ fn __c64_open_lfn ( lfn :i path :a len :i suffix1 :i -> :i )
   83 __c64_name len 3 + a+ i8!
   44 __c64_name len 4 + a+ i8!
   suffix1 __c64_name len 5 + a+ i8!
-  lfn 8 lfn __c64_setlfs
-  __c64_name len 6 + __c64_setnam
-  __c64_open 0 <> if -1 return then
+  lfn 8 lfn kernal_setlfs
+  __c64_name len 6 + kernal_setnam
+  kernal_open 0 <> if -1 return then
   __c64_dos_ok 0 <> if
-    lfn __c64_close
+    lfn kernal_close
     -1 return
   then
   0
@@ -362,11 +251,11 @@ fn fsopen ( path :a len :i mode :i -> :i )
     58 __c64_name 2 a+ i8!
     __c64_name 3 a+ path len __c64_to_petscii
     __c64_name len 3 + __c64_dos_cmd drop
-    lfn path len 87 __c64_open_lfn 0 <> if -1 return then
+    lfn path len 87 kernal_open_lfn 0 <> if -1 return then
     2 -> smode
   else mode 2 = if
-    lfn path len 65 __c64_open_lfn 0 <> if
-      lfn path len 87 __c64_open_lfn 0 <> if -1 return then
+    lfn path len 65 kernal_open_lfn 0 <> if
+      lfn path len 87 kernal_open_lfn 0 <> if -1 return then
       0 i>i32 -> sz
     else
       path len __c64_lookup_size -> sz
@@ -375,7 +264,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
     2 -> smode
   else
     path len __c64_lookup_size -> sz
-    lfn path len 82 __c64_open_lfn 0 <> if -1 return then
+    lfn path len 82 kernal_open_lfn 0 <> if -1 return then
     1 -> smode
   then then
   smode __c64_fmode fd a+ i8!
@@ -388,8 +277,8 @@ end
 fn fsclose ( fd :i -> :i )
   fd 0 < fd 3 > or if -1 return then
   __c64_fmode fd a+ u8@ 0 = if -1 return then
-  __c64_clrchn
-  fd 2 + __c64_close
+  kernal_clrchn
+  fd 2 + kernal_close
   0 __c64_fmode fd a+ i8!
   0 __c64_feof fd a+ i8!
   0
@@ -400,23 +289,23 @@ fn fsread ( fd :i buf :a len :i -> :i )
   __c64_fmode fd a+ u8@ 1 <> if -1 return then
   len 0 = if 0 return then
   __c64_feof fd a+ u8@ 0 <> if 0 return then
-  fd 2 + __c64_chkin 0 <> if __c64_clrchn -1 return then
+  fd 2 + kernal_chkin 0 <> if kernal_clrchn -1 return then
   0 -> var total :i
   begin
     total len < if __c64_feof fd a+ u8@ 0 = else false then
   while
-    __c64_chrin -> var b :i
-    __c64_readst -> var st :i
+    kernal_chrin -> var b :i
+    kernal_readst -> var st :i
     st 131 and 0 <> if
       1 __c64_feof fd a+ i8!
-      __c64_clrchn
+      kernal_clrchn
       total 0 > if total else -1 then return
     then
     st 64 and 0 <> if 1 __c64_feof fd a+ i8! then
     b buf total a+ i8!
     1 +-> total
   repeat
-  __c64_clrchn
+  kernal_clrchn
   __c64_fpos fd 2 << a+ i32@ total i>i32 i32+ __c64_fpos fd 2 << a+ i32!
   total
 end
@@ -425,17 +314,17 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   fd 0 < fd 3 > or len 0 < or if -1 return then
   __c64_fmode fd a+ u8@ 2 <> if -1 return then
   len 0 = if 0 return then
-  fd 2 + __c64_ckout 0 <> if __c64_clrchn -1 return then
+  fd 2 + kernal_ckout 0 <> if kernal_clrchn -1 return then
   0 -> var total :i
   begin total len < while
-    buf total a+ u8@ __c64_chrout
-    __c64_readst 131 and 0 <> if
-      __c64_clrchn
+    buf total a+ u8@ kernal_chrout
+    kernal_readst 131 and 0 <> if
+      kernal_clrchn
       -1 return
     then
     1 +-> total
   repeat
-  __c64_clrchn
+  kernal_clrchn
   __c64_fpos fd 2 << a+ i32@ total i>i32 i32+ -> var npos :i32
   npos __c64_fpos fd 2 << a+ i32!
   __c64_fsize fd 2 << a+ i32@ npos i32< if
@@ -503,13 +392,13 @@ fn fsdiropen ( path :a len :i -> :i )
   else
     -1 return
   then then
-  6 8 0 __c64_setlfs
-  __c64_name len __c64_setnam
-  __c64_open 0 <> if -1 return then
-  6 __c64_chkin 0 <> if __c64_clrchn 6 __c64_close -1 return then
-  __c64_chrin drop
-  __c64_chrin drop
-  __c64_clrchn
+  6 8 0 kernal_setlfs
+  __c64_name len kernal_setnam
+  kernal_open 0 <> if -1 return then
+  6 kernal_chkin 0 <> if kernal_clrchn 6 kernal_close -1 return then
+  kernal_chrin drop
+  kernal_chrin drop
+  kernal_clrchn
   1 __c64_diropen i8!
   0
 end
@@ -521,8 +410,8 @@ end
 
 fn fsdirclose ( dd :i -> :i )
   dd 0 <> __c64_diropen u8@ 0 = or if -1 return then
-  __c64_clrchn
-  6 __c64_close
+  kernal_clrchn
+  6 kernal_close
   0 __c64_diropen i8!
   0
 end
