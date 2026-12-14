@@ -311,11 +311,11 @@ typedef struct {
 /* Maximum number of locals per function (including parameters and :bytes copies). */
 #define IR4_MAX_LOCALS 128
 
-/* Error reporting & optional live progress (enabled by --verbose; lexer.c) */
+/* Error reporting & optional live progress (enabled by --progress; lexer.c) */
 void ir4_set_errfile(const char *path);
 void ir4_write_errfile(const char *msg);
 void ir4_die(const char *msg);
-void ir4_set_verbose(int enable);
+void ir4_set_progress(int enable);
 void ir4_status(const char *msg);
 void ir4_status_file(const char *prefix, const char *path, u32 line_num);
 void ir4_status_prog(const char *prefix, int done, int total);

@@ -64,7 +64,7 @@ static const Platform *const platforms[] = {
 static void print_usage(void) {
     fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|c64|x16|x16-cart|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
-                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--run] <input.ir4> [-- <args...>]\n");
+                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] [--run] <input.ir4> [-- <args...>]\n");
 }
 
 #ifdef IR4_HOST_X16GS
@@ -322,8 +322,8 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(argv[i], "--rebuild") == 0) {
             ir4_set_rebuild(1);
-        } else if (strcmp(argv[i], "--verbose") == 0) {
-            ir4_set_verbose(1);
+        } else if (strcmp(argv[i], "--progress") == 0) {
+            ir4_set_progress(1);
         } else if (strcmp(argv[i], "--quiet") == 0 || strcmp(argv[i], "-q") == 0) {
             quiet = 1;
 #if IR4_TARGET_JIT

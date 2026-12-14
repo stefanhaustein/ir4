@@ -295,6 +295,7 @@ static char g_launch_cmd[320];
 
 static int  g_ide_mode = 1;
 static int  g_selftest_mode = 0;
+static int  g_quiet = 0;
 static int  g_ide_state = IDE_NONE;
 static int  g_ide_wait = 0;
 static char g_init_args[160];
@@ -2177,7 +2178,7 @@ static void handle_dos_packet(struct DosPacket *pkt) {
     case ACTION_WRITE:
         if (pkt->dp_Port)
             g_sig_port = pkt->dp_Port;
-        if (!g_closing)
+        if (!g_closing && !(g_quiet && g_ide_state == IDE_CHAIN_R))
             term_put_bytes((const char *)pkt->dp_Arg2, pkt->dp_Arg3);
         reply_packet(pkt, pkt->dp_Arg3, 0);
         break;
@@ -2328,6 +2329,9 @@ int main(void) {
             argi++;
         } else if (strcmp(arg_tmp, "--selftest") == 0) {
             g_selftest_mode = 1;
+            argi++;
+        } else if (strcmp(arg_tmp, "--quiet") == 0) {
+            g_quiet = 1;
             argi++;
         } else if (strcmp(arg_tmp, "-c") == 0 && argi + 1 < argc) {
             size_t pos = 0;

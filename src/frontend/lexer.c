@@ -54,12 +54,12 @@ void ir4_add_lib_root(const char *path) {
     VEC_PUSH(extra_lib_roots, path);
 }
 
-/* Live terminal progress (\r status lines) enabled via --verbose. */
-static int ir4_verbose = 0;
+/* Live terminal progress (\r status lines) enabled via --progress. */
+static int ir4_progress = 0;
 static int status_len = 0;
 
-void ir4_set_verbose(int enable) {
-    ir4_verbose = enable;
+void ir4_set_progress(int enable) {
+    ir4_progress = enable;
 }
 
 static const char *short_path(const char *path) {
@@ -78,7 +78,7 @@ static const char *short_path(const char *path) {
 void ir4_status(const char *msg) {
     int n;
     int i;
-    if (!ir4_verbose)
+    if (!ir4_progress)
         return;
     n = (int)strlen(msg) + 2;
     fprintf(stdout, "\r  %s", msg);
@@ -91,7 +91,7 @@ void ir4_status(const char *msg) {
 void ir4_status_file(const char *prefix, const char *path, u32 line_num) {
     char buf[72];
     const char *sp;
-    if (!ir4_verbose)
+    if (!ir4_progress)
         return;
     sp = short_path(path);
     if (line_num > 0)
@@ -103,7 +103,7 @@ void ir4_status_file(const char *prefix, const char *path, u32 line_num) {
 
 void ir4_status_prog(const char *prefix, int done, int total) {
     char buf[72];
-    if (!ir4_verbose)
+    if (!ir4_progress)
         return;
     sprintf(buf, "%s (%d/%d)...", prefix, done, total);
     ir4_status(buf);
