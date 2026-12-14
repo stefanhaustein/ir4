@@ -2,112 +2,7 @@
 
 require "i32.ir4"
 require "memory.ir4"
-
-\ __x16sys_rdtim32 ( -> :i32 )  RDTIM $FFDE: A=LSB, X=mid, Y=MSB -> 4-byte :i32
-code x16 __x16sys_rdtim32 ( -> :i32 )
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0x20 :i8 0xDE :i8 0xFF :i8    \\   JSR $FFDE
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0x86 :i8 0x03 :i8             \\   STX $03
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0xA5 :i8 0x03 :i8             \\   LDA $03
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-  0x98 :i8                      \\   TYA
-  0x9D :i8 2 :as                \\   STA STACK+2,X
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x9D :i8 3 :as                \\   STA STACK+3,X
-end \\ 49a0
-
-extern __x16sys_readst 0xFFB7 ( -> A :i )
-extern __x16sys_close  0xFFC3 ( A :i )
-extern __x16sys_clrchn 0xFFCC ( )
-extern __x16sys_chrin  0xFFCF ( -> A :i )
-
-code x16 __x16sys_setlfs ( lfn :i dev :i sa :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0xA8 :i8                      \\   TAY
-  0xBD :i8 2 :as                \\   LDA STACK+2,X
-  0x85 :i8 0x03 :i8             \\   STA $03
-  0xBD :i8 4 :as                \\   LDA STACK+4,X
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0x03 :i8             \\   LDX $03
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x20 :i8 0xBA :i8 0xFF :i8    \\   JSR $FFBA
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-end \\ 854a
-
-code x16 __x16sys_setnam ( addr :a len :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0xBD :i8 2 :as                \\   LDA STACK+2,X
-  0x85 :i8 0x03 :i8             \\   STA $03
-  0xBD :i8 3 :as                \\   LDA STACK+3,X
-  0xA8 :i8                      \\   TAY
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0x03 :i8             \\   LDX $03
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x20 :i8 0xBD :i8 0xFF :i8    \\   JSR $FFBD
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-end \\ 9e10
-
-code x16 __x16sys_open ( -> :i )
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0x20 :i8 0xC0 :i8 0xFF :i8    \\   JSR $FFC0
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x90 :i8 0x02 :i8             \\   BCC ok
-  0xA9 :i8 0xFF :i8             \\   LDA #$FF
-                                \\ ok:
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ 6557
-
-code x16 __x16sys_chkin ( lfn :i -> :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0x02 :i8             \\   LDX $02
-  0x20 :i8 0xC6 :i8 0xFF :i8    \\   JSR $FFC6
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xB0 :i8 0x09 :i8             \\   BCS err
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-  0x60 :i8                      \\   RTS
-                                \\ err:
-  0xA9 :i8 0xFF :i8             \\   LDA #$FF
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ 69ca
+require "x16/kernal.ir4"
 
 var __x16sys_tok :bytes 64
 var __x16sys_cwd :bytes 128
@@ -118,34 +13,34 @@ fn syscwd ( buf :a max :i -> :i )
   36 __x16sys_tok i8!
   61 __x16sys_tok 1 a+ i8!
   67 __x16sys_tok 2 a+ i8!
-  14 8 0 __x16sys_setlfs
-  __x16sys_tok 3 __x16sys_setnam
-  __x16sys_open 0 <> if -1 return then
-  14 __x16sys_chkin 0 <> if
-    __x16sys_clrchn
-    14 __x16sys_close
+  14 8 0 kernal_setlfs
+  __x16sys_tok 3 kernal_setnam
+  kernal_open 0 <> if -1 return then
+  14 kernal_chkin 0 <> if
+    kernal_clrchn
+    14 kernal_close
     -1 return
   then
-  __x16sys_chrin drop
-  __x16sys_chrin drop
+  kernal_chrin drop
+  kernal_chrin drop
   0 -> var line :i
   begin
-    __x16sys_chrin -> var lo :i
-    __x16sys_readst 131 and 0 <> if
+    kernal_chrin -> var lo :i
+    kernal_readst 131 and 0 <> if
       0
     else
-      __x16sys_chrin -> var hi :i
+      kernal_chrin -> var hi :i
       lo 0 = hi 0 = and if
         0
       else
-        __x16sys_chrin drop
-        __x16sys_chrin drop
+        kernal_chrin drop
+        kernal_chrin drop
         0 -> var n :i
         0 -> var st :i
         0 -> var is_hdr :i
         begin
-          __x16sys_chrin -> var c :i
-          __x16sys_readst 195 and 0 <> c 0 = or -> var eol :i
+          kernal_chrin -> var c :i
+          kernal_readst 195 and 0 <> c 0 = or -> var eol :i
           c 0 <> if
             st 0 = if
               c 18 = if 1 -> is_hdr then
@@ -179,8 +74,8 @@ fn syscwd ( buf :a max :i -> :i )
       then
     then
   while repeat
-  __x16sys_clrchn
-  14 __x16sys_close
+  kernal_clrchn
+  14 kernal_close
   p 128 = if
     127 -> p
     47 __x16sys_cwd p a+ i8!
@@ -193,7 +88,7 @@ fn syscwd ( buf :a max :i -> :i )
 end
 
 fn sysmillis ( -> :i32 )
-  __x16sys_rdtim32 50 i>i32 i32* 3 i>i32 i32/
+  kernal_rdtim32 50 i>i32 i32* 3 i>i32 i32/
 end
 
 fn __syssleep ( ms :i )

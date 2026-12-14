@@ -1,7 +1,8 @@
 \ lib/x16/stdio.ir4 - Commander X16 KERNAL console I/O (`$FFD2` / `$FFE4` / `$FFF0`)
 
+require "x16/kernal.ir4"
+
 extern rawemit 0xFFD2 ( A :i )
-extern __x16_getin 0xFFE4 ( -> A :i )
 
 var __x16_keybuf :i
 var __x16_m_on :i
@@ -63,7 +64,7 @@ end
 fn keyavail ( -> :i )
   __x16_keybuf 0 <> if 1 return then
   __x16_m_key 0 <> if 1 return then
-  __x16_getin -> __x16_keybuf
+  kernal_getin -> __x16_keybuf
   __x16_keybuf 0 <> if 1 return then
   __x16_poll_mouse
 end
@@ -76,7 +77,7 @@ fn rawkey ( -> :i )
     c return
   then
   begin
-    __x16_getin -> c
+    kernal_getin -> c
     c 0 =
   while repeat
   c

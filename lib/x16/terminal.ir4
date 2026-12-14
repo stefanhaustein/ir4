@@ -1,72 +1,19 @@
 \ lib/x16/terminal.ir4 - Commander X16 KERNAL text screen & cursor control
 
 require "stdio.ir4"
+require "x16/kernal.ir4"
 
-\ Query KERNAL screen size via SCREEN ($FFED: X=cols, Y=rows)
-code x16 __x16_screen ( -> :i )
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0x20 :i8 0xED :i8 0xFF :i8    \\   JSR $FFED
-  0x8A :i8                      \\   TXA
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x98 :i8                      \\   TYA
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ 2358
-
-\ Set KERNAL cursor via PLOT ($FFF0, C=0: X=row, Y=col).
-code x16 __x16_plot ( x :i y :i )
-  0xBD :i8 0 :as                \\   LDA STACK+0,X
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0xBD :i8 2 :as                \\   LDA STACK+2,X
-  0xA8 :i8                      \\   TAY
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0xE8 :i8                      \\   INX
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA6 :i8 0x02 :i8             \\   LDX $02
-  0x18 :i8                      \\   CLC
-  0x20 :i8 0xF0 :i8 0xFF :i8    \\   JSR $FFF0
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-end \\ a99f
-
-\ Read KERNAL cursor via PLOT ($FFF0, C=1 -> X=row, Y=col -> (col<<8)|row).
-code x16 __x16_plot_get ( -> :i )
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0x38 :i8                      \\   SEC
-  0x20 :i8 0xF0 :i8 0xFF :i8    \\   JSR $FFF0
-  0x8A :i8                      \\   TXA
-  0x85 :i8 0x02 :i8             \\   STA $02
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0x98 :i8                      \\   TYA
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ ced0
-
-fn termwidth ( -> :i ) __x16_screen 255 and end
-fn termheight ( -> :i ) __x16_screen 8 u>> 255 and end
-fn termx ( -> :i ) __x16_plot_get 8 u>> 255 and end
-fn termy ( -> :i ) __x16_plot_get 255 and end
+fn termwidth ( -> :i ) kernal_screen 255 and end
+fn termheight ( -> :i ) kernal_screen 8 u>> 255 and end
+fn termx ( -> :i ) kernal_plot_get 8 u>> 255 and end
+fn termy ( -> :i ) kernal_plot_get 255 and end
 
 fn termclear ( ) 147 rawemit end
 
 fn termgoto ( x :i y :i )
   x 0 < if 0 -> x then
   y 0 < if 0 -> y then
-  x y __x16_plot
+  x y kernal_plot
 end
 
 fn __x16_clr_span ( x :i y :i to_end :i )

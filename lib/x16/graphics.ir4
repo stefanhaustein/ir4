@@ -1,6 +1,7 @@
 \ x16/graphics.ir4 - Commander X16 VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
 
 require "stdio.ir4"
+require "x16/kernal.ir4"
 
 data __x16_modes
   128 :i16 320 :i16 240 :i16 8 :i16
@@ -26,8 +27,6 @@ code x16 __x16_mode_txt ( )
   0x18 :i8                      \\   CLC
   0x4C :i8 0x5F :i8 0xFF :i8    \\   JMP $FF5F           ; SCREEN_MODE (tail call)
 end \\ 86e3
-
-extern __x16_set_charset 0xFF62 ( A :i )
 
 fn gfxmodes ( -> :a :i )
   __x16_modes 2
@@ -62,7 +61,7 @@ end
 fn gfxmode ( mode :i )
   15 -> __x16_col
   __x16_mode_gfx
-  1 __x16_set_charset
+  1 kernal_set_charset
   __x16_init_pal
   mode 1 = if
     160 -> __x16_w
@@ -80,18 +79,16 @@ fn gfxdone ( )
   0 0x9F25 i>a i8!
   0x9F29 i>a u8@ 0xBF and 0x9F29 i>a i8!
   __x16_mode_txt
-  getcharset charset_text = if 1 else 2 then __x16_set_charset
+  getcharset charset_text = if 1 else 2 then kernal_set_charset
 end
 
-extern __x16_rdtim 0xFFDE ( -> A :i )
-
 fn __gfxvsync ( )
-  __x16_rdtim -> var t :i
-  begin __x16_rdtim t = while repeat
+  kernal_rdtim -> var t :i
+  begin kernal_rdtim t = while repeat
 end
 
 fn gfxticks ( -> :i )
-  __x16_rdtim
+  kernal_rdtim
 end
 
 \ Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
