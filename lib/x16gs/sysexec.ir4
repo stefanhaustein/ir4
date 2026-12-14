@@ -1,6 +1,7 @@
 \ lib/x16gs/sysexec.ir4 - Commander X16GS resident Bank $F0 child execution
 
 require "system.ir4"
+require "x16gs/kernal.ir4"
 
 code x16gs __x16gs_pbr ( -> :i )
   0xE2 :i8 0x20 :i8             \\   SEP #$20
@@ -12,76 +13,6 @@ code x16gs __x16gs_pbr ( -> :i )
   0x29 :i8 0xFF :i8 0x00 :i8    \\   AND #$00FF
   0x85 :i8 0x84 :i8             \\   STA RET
 end \\ 9419
-
-code x16gs __x16gs_sys_kxyc ( a_in :i x_in :i y_in :i addr :i -> :i )
-  0xA5 :i8 0x90 :i8                    \\   LDA addr
-  0x8F :i8 0x54 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000454
-  0xA5 :i8 0x8C :i8                    \\   LDA y_in
-  0x85 :i8 0x20 :i8                    \\   STA $20
-  0xA5 :i8 0x88 :i8                    \\   LDA x_in
-  0x85 :i8 0x22 :i8                    \\   STA $22
-  0xA5 :i8 0x84 :i8                    \\   LDA a_in
-  0x85 :i8 0x28 :i8                    \\   STA $28
-  0x86 :i8 0x1E :i8                    \\   STX $1E
-  0x3B :i8                             \\   TSC
-  0x85 :i8 0x1C :i8                    \\   STA $1C
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0xA9 :i8 0x38 :i8                    \\   LDA #$38
-  0x8F :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000450
-  0xA9 :i8 0xFB :i8                    \\   LDA #$FB
-  0x8F :i8 0x51 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000451
-  0xA9 :i8 0x58 :i8                    \\   LDA #$58
-  0x8F :i8 0x52 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000452
-  0xA9 :i8 0x20 :i8                    \\   LDA #$20
-  0x8F :i8 0x53 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000453
-  0xA9 :i8 0x78 :i8                    \\   LDA #$78
-  0x8F :i8 0x56 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000456
-  0xA9 :i8 0xA9 :i8                    \\   LDA #$A9
-  0x8F :i8 0x57 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000457
-  0xA9 :i8 0x00 :i8                    \\   LDA #$00
-  0x8F :i8 0x58 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000458
-  0xA9 :i8 0x2A :i8                    \\   LDA #$2A
-  0x8F :i8 0x59 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000459
-  0xA9 :i8 0x18 :i8                    \\   LDA #$18
-  0x8F :i8 0x5A :i8 0x04 :i8 0x00 :i8  \\   STA f:$00045A
-  0xA9 :i8 0xFB :i8                    \\   LDA #$FB
-  0x8F :i8 0x5B :i8 0x04 :i8 0x00 :i8  \\   STA f:$00045B
-  0xA9 :i8 0x6B :i8                    \\   LDA #$6B
-  0x8F :i8 0x5C :i8 0x04 :i8 0x00 :i8  \\   STA f:$00045C
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
-  0x5B :i8                             \\   TCD
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0x8B :i8                             \\   PHB
-  0x68 :i8                             \\   PLA
-  0x8F :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   STA f:$00042A
-  0xA9 :i8 0x00 :i8                    \\   LDA #$00
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA2 :i8 0xDF :i8 0x01 :i8           \\   LDX #$01DF
-  0x9A :i8                             \\   TXS
-  0xE2 :i8 0x30 :i8                    \\   SEP #$30
-  0xAD :i8 0x28 :i8 0x04 :i8           \\   LDA $0428
-  0xAE :i8 0x22 :i8 0x04 :i8           \\   LDX $0422
-  0xAC :i8 0x20 :i8 0x04 :i8           \\   LDY $0420
-  0x22 :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   JSL $000450
-  0xC2 :i8 0x30 :i8                    \\   REP #$30
-  0xA8 :i8                             \\   TAY
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0xAF :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   LDA f:$00042A
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA9 :i8 0x00 :i8 0x04 :i8           \\   LDA #$0400
-  0x5B :i8                             \\   TCD
-  0xA6 :i8 0x1E :i8                    \\   LDX $1E
-  0xA5 :i8 0x1C :i8                    \\   LDA $1C
-  0x1B :i8                             \\   TCS
-  0x98 :i8                             \\   TYA
-  0x29 :i8 0x01 :i8 0x00 :i8           \\   AND #$0001
-  0x85 :i8 0x84 :i8                    \\   STA RET
-end \\ 6f2a
 
 code x16gs __x16gs_run080d ( -> :i )
   0x8A :i8                             \\   TXA
@@ -229,10 +160,10 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   repeat
 
   __x16gs_stub_save 0x0801 i>a __x16gs_copy224
-  0 0 0 0xFFCC __x16gs_sys_kxyc drop
-  1 8 0 0xFFBA __x16gs_sys_kxyc drop
-  plen 0x00 0x07 0xFFBD __x16gs_sys_kxyc drop
-  0 0x01 0x08 0xFFD5 __x16gs_sys_kxyc 0 <> if
+  kernal_clrchn
+  1 8 0 kernal_setlfs
+  plen 0x00 0x07 0xFFBD kernal_call_xyc drop
+  0 0x01 0x08 0xFFD5 kernal_call_xyc 0 <> if
     0x0801 i>a __x16gs_stub_save __x16gs_copy224
     0 dst i8!
     -1 return
@@ -241,7 +172,7 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   0x08C4 i>a u8@ 0xA9 = 0x08C5 i>a u8@ 0x8F = and if 0x60 0x08C4 i>a i8! then
   __x16gs_run080d -> var rc :i
   0x0801 i>a __x16gs_stub_save __x16gs_copy224
-  15 0 0 0xFFC3 __x16gs_sys_kxyc drop
+  15 kernal_close
   0 dst i8!
   rc
 end

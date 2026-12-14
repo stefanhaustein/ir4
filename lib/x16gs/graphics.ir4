@@ -1,6 +1,7 @@
 \ x16gs/graphics.ir4 - Commander X16GS VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
 
 require "stdio.ir4"
+require "x16gs/kernal.ir4"
 
 const __VERA_ADDR_L 0x9F20 :a
 const __VERA_ADDR_M 0x9F21 :a
@@ -57,8 +58,8 @@ end
 
 fn gfxmode ( mode :i )
   15 -> __x16gs_col
-  0x80 0xFF5F __x16gs_kernal drop
-  1 0xFF62 __x16gs_kernal drop
+  0x80 kernal_screen_mode
+  1 kernal_set_charset
   __x16gs_init_pal
   mode 1 = if
     160 -> __x16gs_w
@@ -75,17 +76,17 @@ end
 fn gfxdone ( )
   0 __VERA_CTRL i8!
   __VERA_VIDEO u8@ 0xBF and __VERA_VIDEO i8!
-  0x00 0xFF5F __x16gs_kernal drop
-  getcharset charset_text = if 1 else 2 then 0xFF62 __x16gs_kernal drop
+  0x00 kernal_screen_mode
+  getcharset charset_text = if 1 else 2 then kernal_set_charset
 end
 
 fn __gfxvsync ( )
-  0 0xFFDE __x16gs_kernal -> var t :i
-  begin 0 0xFFDE __x16gs_kernal t = while repeat
+  kernal_rdtim -> var t :i
+  begin kernal_rdtim t = while repeat
 end
 
 fn gfxticks ( -> :i )
-  0 0xFFDE __x16gs_kernal
+  kernal_rdtim
 end
 
 \ Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)

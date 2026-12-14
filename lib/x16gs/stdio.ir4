@@ -1,69 +1,9 @@
 \ lib/x16gs/stdio.ir4 - Commander X16GS KERNAL console I/O ($FFD2 / $FFE4)
 
-\ Write 10-byte Bank-0 KERNAL trampoline in Golden RAM at $00:0450..$00:0459
-\ (entered via JSL in E=0 so SEC;XCE / CLC;XCE execute with PB = $00;
-\  D = $0400 uses $0400..$043F; $0440..$0441 holds entry S; DBR = $07):
-\   SEC; XCE; CLI; JSR <addr>; SEI; CLC; XCE; RTL
-\ Call with ( a_in :i addr :i -> a_out :i ).
-code x16gs __x16gs_kernal ( a_in :i addr :i -> :i )
-  0xA5 :i8 0x88 :i8                    \\   LDA addr
-  0x8F :i8 0x54 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000454
-  0xA5 :i8 0x84 :i8                    \\   LDA a_in
-  0xA8 :i8                             \\   TAY                 ; hold a_in in Y across trampoline setup
-  0x86 :i8 0x1E :i8                    \\   STX $1E             ; save data stack X at $041E
-  0x3B :i8                             \\   TSC
-  0x85 :i8 0x1C :i8                    \\   STA $1C             ; save native S at $041C
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0xA9 :i8 0x38 :i8                    \\   LDA #$38            ; SEC
-  0x8F :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000450
-  0xA9 :i8 0xFB :i8                    \\   LDA #$FB            ; XCE
-  0x8F :i8 0x51 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000451
-  0xA9 :i8 0x58 :i8                    \\   LDA #$58            ; CLI
-  0x8F :i8 0x52 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000452
-  0xA9 :i8 0x20 :i8                    \\   LDA #$20            ; JSR
-  0x8F :i8 0x53 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000453
-  0xA9 :i8 0x78 :i8                    \\   LDA #$78            ; SEI
-  0x8F :i8 0x56 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000456
-  0xA9 :i8 0x18 :i8                    \\   LDA #$18            ; CLC
-  0x8F :i8 0x57 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000457
-  0xA9 :i8 0xFB :i8                    \\   LDA #$FB            ; XCE
-  0x8F :i8 0x58 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000458
-  0xA9 :i8 0x6B :i8                    \\   LDA #$6B            ; RTL
-  0x8F :i8 0x59 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000459
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
-  0x5B :i8                             \\   TCD                 ; D = $0000
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0x8B :i8                             \\   PHB
-  0x68 :i8                             \\   PLA
-  0x8F :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9 :i8 0x00 :i8                    \\   LDA #$00
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB                 ; DBR = $00
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA2 :i8 0xDF :i8 0x01 :i8           \\   LDX #$01DF
-  0x9A :i8                             \\   TXS
-  0x98 :i8                             \\   TYA                 ; a_in -> A
-  0x22 :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   JSL $000450         ; switches E=1 & back in Bank $00
-  0xC2 :i8 0x30 :i8                    \\   REP #$30
-  0xA8 :i8                             \\   TAY                 ; save 8-bit A result
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0xAF :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA9 :i8 0x00 :i8 0x04 :i8           \\   LDA #$0400
-  0x5B :i8                             \\   TCD                 ; D = $0400
-  0xA6 :i8 0x1E :i8                    \\   LDX $1E             ; restore data stack X
-  0xA5 :i8 0x1C :i8                    \\   LDA $1C             ; restore native S
-  0x1B :i8                             \\   TCS
-  0x98 :i8                             \\   TYA
-  0x29 :i8 0xFF :i8 0x00 :i8           \\   AND #$00FF
-  0x85 :i8 0x84 :i8                    \\   STA RET
-end \\ 895b
+require "x16gs/kernal.ir4"
 
 fn rawemit ( c :i )
-  c 0xFFD2 __x16gs_kernal drop
+  c kernal_chrout
 end
 
 var __x16gs_keybuf :i
@@ -79,70 +19,11 @@ var __x16_m_x :i
 var __x16_m_y :i
 var __x16_m_btn :i
 
-\ Call Bank-0 KERNAL MOUSE_GET ($FF6B, X = $02 -> ZP $02..$05 = x,y; A = buttons).
-code x16gs __x16gs_mouse_get ( -> :i :i :i )
-  0x86 :i8 0x1E :i8                    \\   STX $1E             ; save data stack X
-  0x3B :i8                             \\   TSC
-  0x85 :i8 0x1C :i8                    \\   STA $1C             ; save native S
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0xA9 :i8 0x38 :i8                    \\   LDA #$38            ; SEC
-  0x8F :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000450
-  0xA9 :i8 0xFB :i8                    \\   LDA #$FB            ; XCE
-  0x8F :i8 0x51 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000451
-  0xA9 :i8 0x58 :i8                    \\   LDA #$58            ; CLI
-  0x8F :i8 0x52 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000452
-  0xA9 :i8 0x20 :i8                    \\   LDA #$20            ; JSR
-  0x8F :i8 0x53 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000453
-  0xA9 :i8 0x6B :i8                    \\   LDA #$6B            ; $FF6B lo
-  0x8F :i8 0x54 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000454
-  0xA9 :i8 0xFF :i8                    \\   LDA #$FF            ; $FF6B hi
-  0x8F :i8 0x55 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000455
-  0xA9 :i8 0x78 :i8                    \\   LDA #$78            ; SEI
-  0x8F :i8 0x56 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000456
-  0xA9 :i8 0x18 :i8                    \\   LDA #$18            ; CLC
-  0x8F :i8 0x57 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000457
-  0xA9 :i8 0xFB :i8                    \\   LDA #$FB            ; XCE
-  0x8F :i8 0x58 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000458
-  0xA9 :i8 0x6B :i8                    \\   LDA #$6B            ; RTL
-  0x8F :i8 0x59 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000459
-  0x8B :i8                             \\   PHB
-  0x68 :i8                             \\   PLA
-  0x8F :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9 :i8 0x00 :i8                    \\   LDA #$00
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB                 ; DBR = $00
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
-  0x5B :i8                             \\   TCD                 ; D = $0000
-  0xA2 :i8 0xDF :i8 0x01 :i8           \\   LDX #$01DF
-  0x9A :i8                             \\   TXS
-  0xE2 :i8 0x30 :i8                    \\   SEP #$30            ; 8-bit A, X, Y
-  0xA2 :i8 0x02 :i8                    \\   LDX #$02            ; ZP $02..$05
-  0x22 :i8 0x50 :i8 0x04 :i8 0x00 :i8  \\   JSL $000450
-  0x8F :i8 0x20 :i8 0x04 :i8 0x00 :i8  \\   STA f:$000420       ; save button mask
-  0xAF :i8 0x2A :i8 0x04 :i8 0x00 :i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB
-  0xC2 :i8 0x30 :i8                    \\   REP #$30
-  0xA9 :i8 0x00 :i8 0x04 :i8           \\   LDA #$0400
-  0x5B :i8                             \\   TCD                 ; D = $0400
-  0xA6 :i8 0x1E :i8                    \\   LDX $1E             ; restore data stack X
-  0xA5 :i8 0x1C :i8                    \\   LDA $1C             ; restore native S
-  0x1B :i8                             \\   TCS
-  0xAF :i8 0x02 :i8 0x00 :i8 0x00 :i8  \\   LDA f:$000002       ; X
-  0x85 :i8 0x84 :i8                    \\   STA $84
-  0xAF :i8 0x04 :i8 0x00 :i8 0x00 :i8  \\   LDA f:$000004       ; Y
-  0x85 :i8 0x88 :i8                    \\   STA $88
-  0xA5 :i8 0x20 :i8                    \\   LDA $20
-  0x29 :i8 0xFF :i8 0x00 :i8           \\   AND #$00FF
-  0x85 :i8 0x8C :i8                    \\   STA $8C             ; btn
-end \\ 1485
-
 fn __x16_poll_mouse ( -> :i )
   __x16_m_key 0 <> if 1 return then
   __x16_m_on 0 = if 0 return then
-  0 0xFF71 __x16gs_kernal drop
-  __x16gs_mouse_get -> var btn :i -> var y :i -> var x :i
+  kernal_mouse_scan
+  kernal_mouse_get -> var btn :i -> var y :i -> var x :i
   x -> __x16_m_x
   y -> __x16_m_y
   btn -> __x16_m_btn
@@ -159,14 +40,10 @@ fn __x16_poll_mouse ( -> :i )
   0
 end
 
-fn __x16gs_getin ( -> :i )
-  0 0xFFE4 __x16gs_kernal
-end
-
 fn keyavail ( -> :i )
   __x16gs_keybuf 0 <> if 1 return then
   __x16_m_key 0 <> if 1 return then
-  __x16gs_getin -> __x16gs_keybuf
+  kernal_getin -> __x16gs_keybuf
   __x16gs_keybuf 0 <> if 1 return then
   __x16_poll_mouse 0 <> if 1 return then
   __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
@@ -181,7 +58,7 @@ end
 fn __x16gs_wai ( )
   0xCB 0x045E i>a i8!
   0x60 0x045F i>a i8!
-  0 0x045E __x16gs_kernal drop
+  0 0x045E kernal_call drop
 end
 
 fn rawkey ( -> :i )
@@ -192,7 +69,7 @@ fn rawkey ( -> :i )
     c return
   then
   begin
-    __x16gs_getin -> c
+    kernal_getin -> c
     c 0 =
   while
     __x16gs_wai
