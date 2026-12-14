@@ -1,138 +1,85 @@
 \ dolce_sys.ir4 - Exec, DOS, Intuition, Graphics, and console.device LVO bridge for Amiga dolce
 
 require "system.ir4"
-
-\ Exec LVOs (A6 = SysBase at 4)
-extern __exec_openlib    0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
-extern __exec_closelib   0xFE62 ( A6 :a A1 :a )
-extern __exec_allocmem   0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
-extern __exec_freemem    0xFF2E ( A6 :a A1 :a D0 :i )
-extern __exec_findtask   0xFEDA ( A6 :a A1 :a -> D0 :a )
-extern __exec_allocsig   0xFEB6 ( A6 :a D0 :i -> D0 :i )
-extern __exec_freesig    0xFEB0 ( A6 :a D0 :i )
-extern __exec_signal     0xFEBC ( A6 :a A1 :a D0 :i )
-extern __exec_wait       0xFEC2 ( A6 :a D0 :i -> D0 :i )
-extern __exec_getmsg     0xFE8C ( A6 :a A0 :a -> D0 :a )
-extern __exec_putmsg     0xFE92 ( A6 :a A0 :a A1 :a )
-extern __exec_replymsg   0xFE86 ( A6 :a A1 :a )
-extern __exec_opendev    0xFE44 ( A6 :a A0 :a D0 :i A1 :a D1 :i -> D0 :i )
-extern __exec_closedev   0xFE3E ( A6 :a A1 :a )
-extern __exec_doio       0xFE38 ( A6 :a A1 :a -> D0 :i )
-extern __exec_sendio     0xFE32 ( A6 :a A1 :a )
-extern __exec_abortio    0xFE20 ( A6 :a A1 :a )
-extern __exec_waitio     0xFE26 ( A6 :a A1 :a -> D0 :i )
-extern __exec_cacheclearu 0xFD84 ( A6 :a )
-extern __exec_rawkeyconv 0xFFD0 ( A6 :a A0 :a A1 :a D1 :i A2 :a -> D0 :i )
-
-\ Intuition LVOs
-extern __int_openwin     0xFF34 ( A6 :a A0 :a -> D0 :a )
-extern __int_closewin    0xFFB8 ( A6 :a A0 :a )
-extern __int_setmenu     0xFEF8 ( A6 :a A0 :a A1 :a -> D0 :i )
-extern __int_clrmenu     0xFFCA ( A6 :a A0 :a )
-extern __int_sizewin     0xFEE0 ( A6 :a A0 :a D0 :i D1 :i )
-extern __int_wintofront  0xFEC8 ( A6 :a A0 :a )
-extern __int_activatewin 0xFE3E ( A6 :a A0 :a )
-extern __int_setwintitles 0xFEEC ( A6 :a A0 :a A1 :a A2 :a )
-extern __int_addgadget    0xFFD6 ( A6 :a A0 :a A1 :a D0 :i -> D0 :i )
-extern __int_removegad    0xFF1C ( A6 :a A0 :a A1 :a -> D0 :i )
-extern __int_refreshgads  0xFF22 ( A6 :a A0 :a A1 :a A2 :a )
-extern __int_refreshframe 0xFE38 ( A6 :a A0 :a )
-
-\ Graphics LVOs
-extern __gfx_text        0xFFC4 ( A6 :a A1 :a A0 :a D0 :i )
-extern __gfx_move        0xFF10 ( A6 :a A1 :a D0 :i D1 :i )
-extern __gfx_rectfill    0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
-extern __gfx_setapen     0xFEAA ( A6 :a A1 :a D0 :i )
-extern __gfx_setbpen     0xFEA4 ( A6 :a A1 :a D0 :i )
-extern __gfx_setdrmd     0xFE9E ( A6 :a A1 :a D0 :i )
-extern __gfx_readpixel   0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
-extern __gfx_scrollraster 0xFE74 ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i D4 :i D5 :i )
-
-\ DOS LVOs
-extern __dos_open          0xFFE2 ( A6 :a D1 :a D2 :i -> D0 :i )
-extern __dos_close         0xFFDC ( A6 :a D1 :i -> D0 :i )
-extern __dos_systemtags    0xFDA2 ( A6 :a D1 :a D2 :a -> D0 :i )
-extern __dos_allocdosobj   0xFF1C ( A6 :a D1 :i D2 :a -> D0 :a )
-extern __dos_freedosobj    0xFF16 ( A6 :a D1 :i D2 :a )
-extern __dos_createnewproc 0xFE0E ( A6 :a D1 :a -> D0 :a )
-extern __dos_duplock       0xFFA0 ( A6 :a D1 :i -> D0 :i )
-extern __dos_unlock        0xFFA6 ( A6 :a D1 :i )
-extern __dos_currentdir    0xFF82 ( A6 :a D1 :i -> D0 :i )
+require "amiga/exec.ir4"
+require "amiga/dos.ir4"
+require "amiga/intuition.ir4"
+require "amiga/gfx.ir4"
 
 fn ami_openlib ( name :a ver :i -> :a )
-  4 i>a a@ name ver __exec_openlib
+  name ver exec_openlib
 end
 
 fn ami_closelib ( lib :a )
-  4 i>a a@ lib __exec_closelib
+  lib exec_closelib
 end
 
 fn ami_allocmem ( bytes :i flags :i -> :a )
-  4 i>a a@ bytes flags __exec_allocmem
+  bytes flags exec_allocmem
 end
 
 fn ami_freemem ( ptr :a bytes :i )
-  4 i>a a@ ptr bytes __exec_freemem
+  ptr bytes exec_freemem
 end
 
 fn ami_findtask ( name :a -> :a )
-  4 i>a a@ name __exec_findtask
+  name exec_findtask
 end
 
 fn ami_allocsig ( sig :i -> :i )
-  4 i>a a@ sig __exec_allocsig
+  sig exec_allocsig
 end
 
 fn ami_freesig ( sig :i )
-  4 i>a a@ sig __exec_freesig
+  sig exec_freesig
 end
 
 fn ami_signal ( task :a sigs :i )
-  4 i>a a@ task sigs __exec_signal
+  task sigs exec_signal
 end
 
 fn ami_wait ( mask :i -> :i )
-  4 i>a a@ mask __exec_wait
+  mask exec_wait
 end
 
 fn ami_getmsg ( port :a -> :a )
-  4 i>a a@ port __exec_getmsg
+  port exec_getmsg
 end
 
 fn ami_putmsg ( port :a msg :a )
-  4 i>a a@ port msg __exec_putmsg
+  port msg exec_putmsg
 end
 
 fn ami_replymsg ( msg :a )
-  4 i>a a@ msg __exec_replymsg
+  msg exec_replymsg
 end
 
 fn ami_opendev ( name :a unit :i ior :a flags :i -> :i )
-  4 i>a a@ name unit ior flags __exec_opendev
+  name unit ior flags exec_opendev
 end
 
 fn ami_closedev ( ior :a )
-  4 i>a a@ ior __exec_closedev
+  ior exec_closedev
 end
 
 fn ami_doio ( ior :a -> :i )
-  4 i>a a@ ior __exec_doio
+  ior exec_doio
 end
 
 fn ami_sendio ( ior :a )
-  4 i>a a@ ior __exec_sendio
+  ior exec_sendio
 end
 
 fn ami_abortio ( ior :a )
-  4 i>a a@ ior __exec_abortio
+  ior exec_abortio
 end
 
 fn ami_waitio ( ior :a -> :i )
-  4 i>a a@ ior __exec_waitio
+  ior exec_waitio
 end
 
 fn ami_rawkeyconvert ( con_dev :a ie :a buf :a len :i keymap :a -> :i )
-  con_dev ie buf len keymap __exec_rawkeyconv
+  con_dev ie buf len keymap exec_rawkeyconv
 end
 
 fn ami_openwindow ( intbase :a nw :a -> :a )
@@ -220,7 +167,7 @@ fn ami_gfx_scrollraster ( gfxbase :a rp :a dx :i dy :i xmin :i ymin :i xmax :i y
 end
 
 fn ami_dos_open ( dosbase :a name :a mode :i -> :i )
-  dosbase name mode __dos_open
+  dosbase name a>i mode __dos_open
 end
 
 fn ami_dos_close ( dosbase :a fh :i -> :i )
@@ -228,7 +175,7 @@ fn ami_dos_close ( dosbase :a fh :i -> :i )
 end
 
 fn ami_systemtags ( dosbase :a cmd :a tags :a -> :i )
-  dosbase cmd tags __dos_systemtags
+  dosbase cmd a>i tags a>i __dos_systemtags
 end
 
 fn ami_allocdosobj ( dosbase :a type :i tags :a -> :a )
@@ -240,7 +187,7 @@ fn ami_freedosobj ( dosbase :a type :i ptr :a )
 end
 
 fn ami_cacheclearu ( )
-  4 i>a a@ __exec_cacheclearu
+  exec_cacheclearu
 end
 
 fn ami_createnewproc ( dosbase :a tags :a -> :a )

@@ -2,21 +2,6 @@
 
 require "system.ir4"
 
-extern __ami_openlib       0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
-extern __ami_closelib      0xFE62 ( A6 :a A1 :a )
-extern __ami_output        0xFFC4 ( A6 :a -> D0 :a )
-extern __ami_input         0xFFCA ( A6 :a -> D0 :a )
-extern __ami_write         0xFFD0 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
-extern __ami_read          0xFFD6 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
-extern __ami_waitchar      0xFF34 ( A6 :a D1 :i D2 :i -> D0 :i )
-extern __ami_isinteractive 0xFF28 ( A6 :a D1 :i -> D0 :i )
-extern __ami_setmode       0xFE56 ( A6 :a D1 :i D2 :i -> D0 :i )
-
-data __ami_dos_name
-  "dos.library" 0 :i8
-end
-
-var __ami_dos_base :a
 var __ami_ch_buf :i
 var __ami_raw_in :i
 var __ami_q_buf :bytes 32
@@ -39,27 +24,18 @@ init
   0 -> __ami_m_on
 end
 
-fn __ami_ensure_dos ( -> :a )
-  __ami_dos_base 0 i>a a= if
-    4 i>a a@ __ami_dos_name 0 __ami_openlib -> __ami_dos_base
-  then
-  __ami_dos_base
-end
-
 fn __ami_ensure_raw ( -> :a )
-  var dos :a
   var fh :a
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if 0 i>a return then
-  dos __ami_input -> fh
+  dos_base 0 i>a a= if 0 i>a return then
+  dos_input -> fh
   fh 0 i>a a= if 0 i>a return then
   __ami_raw_in 0 = if
-    dos fh a>i __ami_isinteractive 0 = if 0 i>a return then
-    dos fh a>i 1 __ami_setmode drop
+    fh a>i dos_isinteractive 0 = if 0 i>a return then
+    fh a>i 1 dos_setmode drop
     1 -> __ami_raw_in
     \ Drain any stale bytes buffered before entering RAW mode
-    begin dos fh a>i 0 __ami_waitchar 0 <> while
-      dos fh a>i & __ami_ch_buf a>i 1 __ami_read drop
+    begin fh a>i 0 dos_waitforchar 0 <> while
+      fh a>i & __ami_ch_buf 1 dos_read drop
     repeat
   then
   fh
@@ -83,14 +59,12 @@ fn __ami_q_pop ( -> :i )
 end
 
 fn __ami_flush_out ( )
-  var dos :a
   var fh :a
   __ami_out_len 0 <= if return then
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if 0 -> __ami_out_len return then
-  dos __ami_output -> fh
+  dos_base 0 i>a a= if 0 -> __ami_out_len return then
+  dos_output -> fh
   fh 0 i>a a= if 0 -> __ami_out_len return then
-  dos fh a>i __ami_out_buf a>i __ami_out_len __ami_write drop
+  fh a>i __ami_out_buf __ami_out_len dos_write drop
   0 -> __ami_out_len
   __ami_check_break
 end
@@ -100,8 +74,8 @@ fn __ami_read_raw_timeout ( us :i -> :i )
   __ami_flush_out
   __ami_ensure_raw -> fh
   fh 0 i>a a= if -1 return then
-  __ami_dos_base fh a>i us __ami_waitchar 0 = if -1 return then
-  __ami_dos_base fh a>i & __ami_ch_buf a>i 1 __ami_read -> var got :i
+  fh a>i us dos_waitforchar 0 = if -1 return then
+  fh a>i & __ami_ch_buf 1 dos_read -> var got :i
   __ami_check_break
   got 1 <> if -1 return then
   & __ami_ch_buf u8@
@@ -109,9 +83,9 @@ end
 
 fn __ami_stdio_sync_cb ( )
   __ami_flush_out
-  __ami_dos_base 0 i>a a<> if
+  __dos_lib_base 0 i>a a<> if
     __ami_raw_in 0 <> if
-      __ami_dos_base dup __ami_input a>i 0 __ami_setmode drop
+      dos_input a>i 0 dos_setmode drop
     then
   then
   0 -> __ami_raw_in
@@ -125,26 +99,22 @@ end
 
 cleanup
   __ami_flush_out
-  __ami_dos_base 0 i>a a<> if
+  __dos_lib_base 0 i>a a<> if
     __ami_raw_in 0 <> if
-      __ami_dos_base dup __ami_input a>i 0 __ami_setmode drop
+      dos_input a>i 0 dos_setmode drop
       0 -> __ami_raw_in
     then
-    4 i>a a@ __ami_dos_base __ami_closelib
-    0 i>a -> __ami_dos_base
   then
 end
 
 fn rawemit ( c :i )
-  var dos :a
   var fh :a
   __ami_flush_out
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if return then
-  dos __ami_output -> fh
+  dos_base 0 i>a a= if return then
+  dos_output -> fh
   fh 0 i>a a= if return then
   c & __ami_ch_buf i8!
-  dos fh a>i & __ami_ch_buf a>i 1 __ami_write drop
+  fh a>i & __ami_ch_buf 1 dos_write drop
 end
 
 fn __emit ( c :i )
@@ -207,7 +177,7 @@ fn keyavail ( -> :i )
   then
   __ami_ensure_raw -> fh
   fh 0 i>a a= if 0 return then
-  __ami_dos_base fh a>i 100 __ami_waitchar 0 <> if 1 else 0 then
+  fh a>i 100 dos_waitforchar 0 <> if 1 else 0 then
 end
 
 fn rawkey ( -> :i )
@@ -219,14 +189,13 @@ fn rawkey ( -> :i )
   __ami_q_pop -> c
   c 0 <> if c return then
   __ami_ensure_raw drop
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if 0 return then
-  dos __ami_input -> fh
+  dos_base 0 i>a a= if 0 return then
+  dos_input -> fh
   fh 0 i>a a= if 0 return then
-  dos fh a>i __ami_isinteractive 0 <> if
-    begin dos fh a>i 100000 __ami_waitchar 0 = while repeat
+  fh a>i dos_isinteractive 0 <> if
+    begin fh a>i 100000 dos_waitforchar 0 = while repeat
   then
-  dos fh a>i & __ami_ch_buf a>i 1 __ami_read 1 <> if 0 return then
+  fh a>i & __ami_ch_buf 1 dos_read 1 <> if 0 return then
   __ami_check_break
   & __ami_ch_buf u8@
 end

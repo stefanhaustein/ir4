@@ -1,25 +1,12 @@
 \ AmigaOS system, CLI arguments, environment, CWD, clock, and exit cleanup
 
 require "i32.ir4"
-
-extern __ami_sys_openlib   0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
-extern __ami_sys_closelib  0xFE62 ( A6 :a A1 :a )
-extern __ami_datestamp     0xFF40 ( A6 :a D1 :i -> D0 :i )
-extern __ami_delay         0xFF3A ( A6 :a D1 :i )
-extern __ami_getcwdname    0xFDCC ( A6 :a D1 :i D2 :i -> D0 :i )
-extern __ami_getprogname   0xFDC0 ( A6 :a D1 :i D2 :i -> D0 :i )
-extern __ami_getvar        0xFC76 ( A6 :a D1 :i D2 :i D3 :i D4 :i -> D0 :i )
-extern __ami_setsignal     0xFECE ( A6 :a D0 :i D1 :i -> D0 :i )
-
-data __ami_sys_dos_name
-  "dos.library" 0 :i8
-end
+require "amiga/dos.ir4"
 
 data __ami_fallback_prog
   "amiga" 0 :i8
 end
 
-var __ami_sys_dos :a
 var __ami_ds_buf  :bytes 12
 var __ami_str_buf :bytes 256
 var __ami_base_days :i
@@ -35,20 +22,6 @@ fn __ami_exit_stub ( code :i )
   var tmp :i
   code -> tmp
   tmp drop
-end
-
-fn __ami_ensure_sys_dos ( -> :a )
-  __ami_sys_dos 0 i>a a= if
-    4 i>a a@ __ami_sys_dos_name 0 __ami_sys_openlib -> __ami_sys_dos
-  then
-  __ami_sys_dos
-end
-
-cleanup
-  __ami_sys_dos 0 i>a a<> if
-    4 i>a a@ __ami_sys_dos __ami_sys_closelib
-    0 i>a -> __ami_sys_dos
-  then
 end
 
 \ Scan AmigaDOS CLI arg string at (4(A5), 0(A5)).
@@ -132,10 +105,10 @@ fn sysargv ( idx :i buf :a max :i -> :i )
   sysargc -> argc
   idx argc >= if -1 return then
   idx 0 = if
-    __ami_ensure_sys_dos -> dos
+    dos_base -> dos
     dos 0 i>a a<> if
       dos 20 a+ u16@ 36 >= if
-        dos __ami_str_buf a>i 256 __ami_getprogname 0 <> if
+        __ami_str_buf 256 dos_getprogname 0 <> if
           0 -> n
           begin n 255 < __ami_str_buf n a+ u8@ 0 <> and while
             1 +-> n
@@ -170,7 +143,7 @@ fn sysenv ( name :a nlen :i buf :a max :i -> :i )
   var i :i
   var res :i
   nlen 0 < nlen 255 > or max 0 < or if -1 return then
-  __ami_ensure_sys_dos -> dos
+  dos_base -> dos
   dos 0 i>a a= if -1 return then
   \ GetVar requires dos.library v36+ (lib_Version at offset 20)
   dos 20 a+ u16@ 36 < if -1 return then
@@ -180,7 +153,7 @@ fn sysenv ( name :a nlen :i buf :a max :i -> :i )
     1 +-> i
   repeat
   0 __ami_str_buf nlen a+ i8!
-  dos __ami_str_buf a>i buf a>i max 0x200 __ami_getvar -> res
+  __ami_str_buf buf max 0x200 dos_getvar -> res
   res 0 < if -1 return then
   res max > if max else res then
 end
@@ -190,10 +163,10 @@ fn syscwd ( buf :a max :i -> :i )
   var n :i
   var i :i
   max 0 < if -1 return then
-  __ami_ensure_sys_dos -> dos
+  dos_base -> dos
   dos 0 i>a a= if -1 return then
   dos 20 a+ u16@ 36 < if -1 return then
-  dos __ami_str_buf a>i 256 __ami_getcwdname 0 = if -1 return then
+  __ami_str_buf 256 dos_getcwdname 0 = if -1 return then
   0 -> n
   begin n 255 < __ami_str_buf n a+ u8@ 0 <> and while
     1 +-> n
@@ -209,13 +182,11 @@ fn syscwd ( buf :a max :i -> :i )
 end
 
 fn sysmillis ( -> :i32 )
-  var dos :a
   var days :i
   var mins :i32
   var ticks :i32
-  __ami_ensure_sys_dos -> dos
-  dos 0 i>a a= if 0 i>i32 return then
-  dos __ami_ds_buf a>i __ami_datestamp drop
+  dos_base 0 i>a a= if 0 i>i32 return then
+  __ami_ds_buf dos_datestamp drop
   __ami_ds_buf @ -> days
   __ami_has_base 0 = if
     days -> __ami_base_days
@@ -229,15 +200,13 @@ fn sysmillis ( -> :i32 )
 end
 
 fn __syssleep ( ms :i )
-  var dos :a
   var ticks :i
   ms 0 <= if return then
-  __ami_ensure_sys_dos -> dos
-  dos 0 i>a a= if return then
+  dos_base 0 i>a a= if return then
   ms 19 + 20 / -> ticks
   ticks 1 < if 1 -> ticks then
-  dos ticks __ami_delay
-  4 i>a a@ 0 0x1000 __ami_setsignal 0x1000 and 0 <> if
+  ticks dos_delay
+  0 SIGBREAKF_CTRL_C exec_setsignal SIGBREAKF_CTRL_C and 0 <> if
     130 __cleanup __ami_exit_stub
   then
 end
@@ -248,7 +217,7 @@ fn sysexit ( code :i )
 end
 
 fn __ami_check_break ( )
-  4 i>a a@ 0 0x1000 __ami_setsignal 0x1000 and 0 <> if
+  0 SIGBREAKF_CTRL_C exec_setsignal SIGBREAKF_CTRL_C and 0 <> if
     130 sysexit
   then
 end

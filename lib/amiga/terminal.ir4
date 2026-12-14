@@ -18,7 +18,7 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
   0 -> __ami_csi_cnt
   __ami_ensure_raw -> fh
   fh 0 i>a a= if 0 return then
-  __ami_dos_base dup __ami_output a>i __ami_isinteractive 0 = if 0 return then
+  dos_output a>i dos_isinteractive 0 = if 0 return then
 
   27 emit 91 emit arg_ch emit cmd_ch emit
   __ami_flush_out
@@ -103,20 +103,18 @@ end
 
 \ Return Intuition Window pointer for CON: via ACTION_DISK_INFO (25), or 0 if unavailable.
 fn __ami_con_window ( -> :a )
-  var dos :a
   var fh :a
   var port :i
   var id :a
-  __ami_ensure_dos -> dos
-  dos 0 i>a a= if 0 i>a return then
-  dos __ami_output -> fh
+  dos_base 0 i>a a= if 0 i>a return then
+  dos_output -> fh
   fh 0 i>a a= if 0 i>a return then
-  dos fh a>i __ami_isinteractive 0 = if 0 i>a return then
+  fh a>i dos_isinteractive 0 = if 0 i>a return then
   fh a>i 2 << i>a 8 a+ @ -> port
   port 0 = if 0 i>a return then
   __ami_id_raw a>i 3 + -4 and i>a -> id
   0 id 28 a+ !
-  dos port 25 id a>i 2 u>> __ami_dopkt 0 = if 0 i>a return then
+  dos_base port 25 id a>i 2 u>> __ami_dopkt 0 = if 0 i>a return then
   id 28 a+ @ i>a
 end
 
@@ -162,9 +160,8 @@ fn termheight ( -> :i )
 end
 
 fn __ami_out_interactive ( -> :i )
-  __ami_ensure_dos -> var dos :a
-  dos 0 i>a a= if 0 return then
-  dos dup __ami_output a>i __ami_isinteractive
+  dos_base 0 i>a a= if 0 return then
+  dos_output a>i dos_isinteractive
 end
 
 fn termx ( -> :i )

@@ -1,0 +1,84 @@
+\ lib/amiga/gfx.ir4 - AmigaOS graphics.library bindings
+
+require "amiga/exec.ir4"
+
+extern __gfx_initbitmap     0xFE7A ( A6 :a A0 :a D0 :i D1 :i D2 :i )
+extern __gfx_initrastport   0xFF3A ( A6 :a A1 :a )
+extern __gfx_loadview       0xFF22 ( A6 :a A1 :a )
+extern __gfx_waittof        0xFEF2 ( A6 :a )
+extern __gfx_text           0xFFC4 ( A6 :a A1 :a A0 :a D0 :i )
+extern __gfx_move           0xFF10 ( A6 :a A1 :a D0 :i D1 :i )
+extern __gfx_rectfill       0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
+extern __gfx_setapen        0xFEAA ( A6 :a A1 :a D0 :i )
+extern __gfx_setbpen        0xFEA4 ( A6 :a A1 :a D0 :i )
+extern __gfx_setdrmd        0xFE9E ( A6 :a A1 :a D0 :i )
+extern __gfx_readpixel      0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
+extern __gfx_scrollraster   0xFE74 ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i D4 :i D5 :i )
+
+data __gfx_lib_name
+  "graphics.library" 0 :i8
+end
+
+var __gfx_lib_base :a
+
+fn gfx_base ( -> :a )
+  __gfx_lib_base 0 i>a a= if
+    __gfx_lib_name 0 exec_openlib -> __gfx_lib_base
+  then
+  __gfx_lib_base
+end
+
+cleanup
+  __gfx_lib_base 0 i>a a<> if
+    __gfx_lib_base exec_closelib
+    0 i>a -> __gfx_lib_base
+  then
+end
+
+fn gfx_initbitmap ( bm :a depth :i w :i h :i )
+  gfx_base bm depth w h __gfx_initbitmap
+end
+
+fn gfx_initrastport ( rp :a )
+  gfx_base rp __gfx_initrastport
+end
+
+fn gfx_loadview ( view :a )
+  gfx_base view __gfx_loadview
+end
+
+fn gfx_waittof ( )
+  gfx_base __gfx_waittof
+end
+
+fn gfx_text ( rp :a s :a count :i )
+  gfx_base rp s count __gfx_text
+end
+
+fn gfx_move ( rp :a x :i y :i )
+  gfx_base rp x y __gfx_move
+end
+
+fn gfx_rectfill ( rp :a x1 :i y1 :i x2 :i y2 :i )
+  gfx_base rp x1 y1 x2 y2 __gfx_rectfill
+end
+
+fn gfx_setapen ( rp :a pen :i )
+  gfx_base rp pen __gfx_setapen
+end
+
+fn gfx_setbpen ( rp :a pen :i )
+  gfx_base rp pen __gfx_setbpen
+end
+
+fn gfx_setdrmd ( rp :a mode :i )
+  gfx_base rp mode __gfx_setdrmd
+end
+
+fn gfx_readpixel ( rp :a x :i y :i -> :i )
+  gfx_base rp x y __gfx_readpixel
+end
+
+fn gfx_scrollraster ( rp :a dx :i dy :i xmin :i ymin :i xmax :i ymax :i )
+  gfx_base rp dx dy xmin ymin xmax ymax __gfx_scrollraster
+end

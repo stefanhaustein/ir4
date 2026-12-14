@@ -1,9 +1,7 @@
 \ lib/amiga/sound.ir4 - Amiga Paula 4-channel sound effects ($DFF0A0..$DFF0DF)
 
 require "system.ir4"
-
-extern __ami_snd_allocmem 0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
-extern __ami_snd_freemem  0xFF2E ( A6 :a A1 :a D0 :i )
+require "amiga/exec.ir4"
 
 \ 88-byte Chip RAM waveform buffer:
 \   0..7:   Pulse/square (4 words)
@@ -25,7 +23,7 @@ var __ami_sfx_active :i
 
 fn __ami_snd_ensure ( -> :i )
   __ami_snd_buf 0 i>a a<> if 1 return then
-  4 i>a a@ 88 0x10002 __ami_snd_allocmem -> __ami_snd_buf
+  88 MEMF_CHIP MEMF_CLEAR or exec_allocmem -> __ami_snd_buf
   __ami_snd_buf 0 i>a a= if 0 return then
   0 -> var i :i
   begin i 24 < while
@@ -111,7 +109,7 @@ cleanup
   2 sfxstop
   3 sfxstop
   __ami_snd_buf 0 i>a a<> if
-    4 i>a a@ __ami_snd_buf 88 __ami_snd_freemem
+    __ami_snd_buf 88 exec_freemem
     0 i>a -> __ami_snd_buf
   then
 end

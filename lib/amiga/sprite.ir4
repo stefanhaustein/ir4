@@ -2,9 +2,6 @@
 
 require "graphics.ir4"
 
-extern __ami_s_allocmem 0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
-extern __ami_s_freemem  0xFF2E ( A6 :a A1 :a D0 :i )
-
 const sprcount    8 :i
 const sprimgcount 64 :i
 const sprdepth    2 :i
@@ -38,7 +35,7 @@ end
 fn __ami_ensure_spr_buf ( id :i -> :a )
   __ami_spr_buf id 2 << a+ a@ -> var buf :a
   buf 0 i>a a= if
-    4 i>a a@ __ami_spr_buf_sz 0x00010002 __ami_s_allocmem -> buf
+    __ami_spr_buf_sz MEMF_CHIP MEMF_CLEAR or exec_allocmem -> buf
     buf __ami_spr_buf id 2 << a+ a!
   then
   buf
@@ -107,7 +104,7 @@ end
 fn __ami_free_img ( img :i )
   __ami_img_ptr img 2 << a+ a@ -> var p :a
   p 0 i>a a<> if
-    4 i>a a@ p __ami_img_h img 2 << a+ @ 2 << __ami_s_freemem
+    p __ami_img_h img 2 << a+ @ 2 << exec_freemem
     0 i>a __ami_img_ptr img 2 << a+ a!
     0 __ami_img_h img 2 << a+ !
   then
@@ -118,7 +115,7 @@ fn __ami_spr_cleanup ( )
   begin i 8 < while
     __ami_spr_buf i 2 << a+ a@ -> var buf :a
     buf 0 i>a a<> if
-      4 i>a a@ buf __ami_spr_buf_sz __ami_s_freemem
+      buf __ami_spr_buf_sz exec_freemem
       0 i>a __ami_spr_buf i 2 << a+ a!
     then
     1 +-> i
@@ -141,7 +138,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
 
   img __ami_free_img
   h 2 << -> var sz :i
-  4 i>a a@ sz 0x00010000 __ami_s_allocmem -> var buf :a
+  sz MEMF_CLEAR exec_allocmem -> var buf :a
   buf 0 i>a a= if 0 return then
 
   buf __ami_img_ptr img 2 << a+ a!

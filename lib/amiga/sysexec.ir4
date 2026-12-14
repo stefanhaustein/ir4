@@ -1,19 +1,14 @@
 \ lib/amiga/sysexec.ir4 - AmigaOS dos.library synchronous child execution
 
 require "system.ir4"
-
-extern __ami_systemtags  0xFDA2 ( A6 :a D1 :i D2 :i -> D0 :i )
-extern __ami_exec_output 0xFFC4 ( A6 :a -> D0 :i )
-extern __ami_exec_flush  0xFE98 ( A6 :a D1 :i -> D0 :i )
+require "amiga/dos.ir4"
 
 fn sysexec ( prog :a plen :i args :a alen :i -> :i )
-  var dos :a
   var out :i
   var n :i
   var i :i
   plen 0 <= if -1 return then
-  __ami_ensure_sys_dos -> dos
-  dos 0 i>a a= if -1 return then
+  dos_base 0 i>a a= if -1 return then
   0 -> n
   0 -> i
   begin i plen < n 254 < and while
@@ -33,9 +28,9 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   then
   0 __ami_str_buf n a+ i8!
   __ami_stdio_sync_exec
-  dos __ami_exec_output -> out
-  out 0 <> if dos out __ami_exec_flush drop then
-  dos __ami_str_buf a>i 0 __ami_systemtags -> var rc :i
+  dos_output a>i -> out
+  out 0 <> if out dos_flush drop then
+  __ami_str_buf 0 i>a dos_systemtags -> var rc :i
   __ami_stdio_sync_exec
   rc
 end

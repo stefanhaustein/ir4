@@ -2,22 +2,8 @@
 
 require "system.ir4"
 require "memory.ir4"
-
-extern __ami_g_openlib      0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
-extern __ami_g_closelib     0xFE62 ( A6 :a A1 :a )
-extern __ami_g_allocmem     0xFF3A ( A6 :a D0 :i D1 :i -> D0 :a )
-extern __ami_g_freemem      0xFF2E ( A6 :a A1 :a D0 :i )
-extern __ami_initbitmap     0xFE7A ( A6 :a A0 :a D0 :i D1 :i D2 :i )
-extern __ami_initrastport   0xFF3A ( A6 :a A1 :a )
-extern __ami_loadview       0xFF22 ( A6 :a A1 :a )
-extern __ami_rethinkdisplay 0xFE7A ( A6 :a )
-extern __ami_setapen        0xFEAA ( A6 :a A1 :a D0 :i )
-extern __ami_readpixel      0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
-extern __ami_rectfill       0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
-extern __ami_waittof        0xFEF2 ( A6 :a )
-
-data __ami_gfx_name   "graphics.library" 0 :i8 end
-data __ami_intui_gname "intuition.library" 0 :i8 end
+require "amiga/gfx.ir4"
+require "amiga/intuition.ir4"
 
 data __ami_gfx_modes
   0 :i16 320 :i16 200 :i16 4 :i16
@@ -52,8 +38,6 @@ end
 \   260..263: CEND (0xFFFF, 0xFFFE)
 const __ami_cop_sz 264 :i
 
-var __ami_gfx_base   :a
-var __ami_intui_gbase :a
 var __ami_saved_view :a
 var __ami_has_view   :i
 var __ami_cop        :a
@@ -69,13 +53,7 @@ var __ami_gd         :i
 var __ami_gcol       :i
 
 fn __ami_gfx_ensure_libs ( -> :i )
-  __ami_gfx_base 0 i>a a= if
-    4 i>a a@ __ami_gfx_name 0 __ami_g_openlib -> __ami_gfx_base
-  then
-  __ami_intui_gbase 0 i>a a= if
-    4 i>a a@ __ami_intui_gname 0 __ami_g_openlib -> __ami_intui_gbase
-  then
-  __ami_gfx_base 0 i>a a<>
+  gfx_base 0 i>a a<>
 end
 
 fn __ami_cop_set_ptr ( off :i addr :a )
@@ -125,8 +103,8 @@ fn gfxdepth ( -> :i ) __ami_gd end
 
 fn __gfxvsync ( )
   __ami_check_break
-  __ami_gfx_base 0 i>a a<> if
-    __ami_gfx_base __ami_waittof
+  gfx_base 0 i>a a<> if
+    gfx_waittof
   then
 end
 
@@ -137,47 +115,39 @@ end
 fn gfxdone ( )
   __ami_has_view 0 <> if
     0x0020 0xDFF096 i>a i16!
-    __ami_gfx_base 0 i>a a<> if
-      __ami_gfx_base __ami_saved_view __ami_loadview
-      __ami_gfx_base __ami_waittof
+    gfx_base 0 i>a a<> if
+      __ami_saved_view gfx_loadview
+      gfx_waittof
     then
-    __ami_intui_gbase 0 i>a a<> if
-      __ami_intui_gbase __ami_rethinkdisplay
+    int_base 0 i>a a<> if
+      int_rethinkdisplay
     then
-    __ami_gfx_base 0 i>a a<> if
-      __ami_gfx_base 38 a+ a@ -> var sys_cop :a
+    gfx_base 0 i>a a<> if
+      gfx_base 38 a+ a@ -> var sys_cop :a
       sys_cop 0 i>a a<> if
         sys_cop 0xDFF080 i>a a!
         0 0xDFF088 i>a i16!
       then
       0x8020 0xDFF096 i>a i16!
-      __ami_gfx_base __ami_waittof
+      gfx_waittof
     then
     0 -> __ami_has_view
     0 i>a -> __ami_saved_view
   then
   __ami_cop 0 i>a a<> if
-    4 i>a a@ __ami_cop __ami_cop_sz __ami_g_freemem
+    __ami_cop __ami_cop_sz exec_freemem
     0 i>a -> __ami_cop
   then
   __ami_cop_blank 0 i>a a<> if
-    4 i>a a@ __ami_cop_blank 8 __ami_g_freemem
+    __ami_cop_blank 8 exec_freemem
     0 i>a -> __ami_cop_blank
   then
   __ami_planes 0 i>a a<> if
-    4 i>a a@ __ami_planes __ami_planes_sz __ami_g_freemem
+    __ami_planes __ami_planes_sz exec_freemem
     0 i>a -> __ami_planes
     0 -> __ami_planes_sz
   then
   0 i>a -> __ami_rp
-  __ami_gfx_base 0 i>a a<> if
-    4 i>a a@ __ami_gfx_base __ami_g_closelib
-    0 i>a -> __ami_gfx_base
-  then
-  __ami_intui_gbase 0 i>a a<> if
-    4 i>a a@ __ami_intui_gbase __ami_g_closelib
-    0 i>a -> __ami_intui_gbase
-  then
   0 -> __ami_gw
   0 -> __ami_gh
   0 -> __ami_gd
@@ -269,18 +239,18 @@ fn gfxmode ( mode :i )
 
   w 3 >> h * -> var plane_sz :i
   plane_sz depth * -> var total_sz :i
-  4 i>a a@ total_sz 0x00010002 __ami_g_allocmem -> __ami_planes
+  total_sz MEMF_CHIP MEMF_CLEAR or exec_allocmem -> __ami_planes
   __ami_planes 0 i>a a= if return then
   total_sz -> __ami_planes_sz
 
-  4 i>a a@ __ami_cop_sz 0x00010002 __ami_g_allocmem -> __ami_cop
-  4 i>a a@ 8 0x00010002 __ami_g_allocmem -> __ami_cop_blank
+  __ami_cop_sz MEMF_CHIP MEMF_CLEAR or exec_allocmem -> __ami_cop
+  8 MEMF_CHIP MEMF_CLEAR or exec_allocmem -> __ami_cop_blank
   __ami_cop 0 i>a a= __ami_cop_blank 0 i>a a= or if
     gfxdone
     return
   then
 
-  __ami_gfx_base __ami_bm depth w h __ami_initbitmap
+  __ami_bm depth w h gfx_initbitmap
   0 -> var p :i
   begin p depth < while
     __ami_planes p plane_sz * a+ __ami_bm 8 p 2 << + a+ a!
@@ -288,10 +258,10 @@ fn gfxmode ( mode :i )
   repeat
 
   __ami_rp_buf -> __ami_rp
-  __ami_gfx_base __ami_rp __ami_initrastport
+  __ami_rp gfx_initrastport
   __ami_bm __ami_rp 4 a+ a!
   __ami_rp 52 a+ a@ 0 i>a a= if
-    __ami_gfx_base 158 a+ a@ __ami_rp 52 a+ a!
+    gfx_base 158 a+ a@ __ami_rp 52 a+ a!
   then
 
   w h plane_sz __ami_build_copper
@@ -300,18 +270,18 @@ fn gfxmode ( mode :i )
   depth -> __ami_gd
   __ami_init_palette
 
-  __ami_gfx_base 34 a+ a@ -> __ami_saved_view
+  gfx_base 34 a+ a@ -> __ami_saved_view
   1 -> __ami_has_view
-  __ami_gfx_base 0 i>a __ami_loadview
-  __ami_gfx_base __ami_waittof
-  __ami_gfx_base __ami_waittof
+  0 i>a gfx_loadview
+  gfx_waittof
+  gfx_waittof
 
   __ami_cop 0xDFF080 i>a a!
   0 0xDFF088 i>a i16!
   0x83E0 0xDFF096 i>a i16!
 
   15 -> __ami_gcol
-  __ami_gfx_base __ami_rp __ami_gcol __ami_setapen
+  __ami_rp __ami_gcol gfx_setapen
 end
 
 fn __ami_cube6 ( v :i -> :i )
@@ -341,7 +311,7 @@ end
 fn gfxcolor ( c :i )
   c 15 and -> __ami_gcol
   __ami_rp 0 i>a a<> if
-    __ami_gfx_base __ami_rp __ami_gcol __ami_setapen
+    __ami_rp __ami_gcol gfx_setapen
   then
 end
 
@@ -431,7 +401,7 @@ fn gfxvline ( x :i y :i h :i )
   y 0 < if 0 -> y then
   y2 __ami_gh >= if __ami_gh 1 - -> y2 then
   y y2 > if return then
-  __ami_gfx_base __ami_rp x y x y2 __ami_rectfill
+  __ami_rp x y x y2 gfx_rectfill
 end
 
 fn gfxclear ( )
