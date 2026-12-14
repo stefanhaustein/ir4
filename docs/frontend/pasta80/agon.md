@@ -18,7 +18,7 @@ Run the resulting hello.bin in fab-agon-emulator or on Agon hardware to confirm 
 
 - [agondev](https://github.com/pcawte/agondev) (with `agondev-config` in PATH or `~/opt/agondev/bin`) — needed to cross-compile ir4c for Agon.
 
-## 3. Build the On-Agon Toolchain
+## Build the On-Agon Toolchain
 
 From the IR4th repository root:
 

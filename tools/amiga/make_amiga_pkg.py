@@ -128,20 +128,24 @@ def main():
     for d in (bin_dir, dst_lib_ami, dst_rtl, dst_ex):
         os.makedirs(d, exist_ok=True)
 
-    shutil.copy2(os.path.join(root, "build", "amiga", "ir4c"), os.path.join(bin_dir, "ir4c"))
-    shutil.copy2(os.path.join(root, "build", "amiga", "dolce"), os.path.join(bin_dir, "dolce"))
+    amiga_build = os.path.join(root, "build", "amiga")
+    shutil.copy2(os.path.join(amiga_build, "ir4c"), os.path.join(bin_dir, "ir4c"))
+    shutil.copy2(os.path.join(amiga_build, "dolce"), os.path.join(bin_dir, "dolce"))
 
     for name, src, cwd in (
         ("pano", os.path.join(pasta_dir, "ide", "pano.pas"), root),
         ("pasta80", os.path.join(pasta_dir, "pasta80.pas"), pasta_dir),
+        ("selftest", os.path.join(pasta_dir, "selftest.pas"), root),
     ):
         run_cmd([pasta80_host, "--release", src], cwd=cwd)
         ir4_path = os.path.splitext(src)[0] + ".i4g"
+        built_bin = os.path.join(amiga_build, name)
         run_cmd(
-            [ir4c_host, "-t", "amiga", "-I", rtl_dir, ir4_path, "-o", os.path.join(bin_dir, name)],
+            [ir4c_host, "-t", "amiga", "-I", rtl_dir, ir4_path, "-o", built_bin],
             cwd=root,
         )
         os.remove(ir4_path)
+        shutil.copy2(built_bin, os.path.join(bin_dir, name))
 
     for f in os.listdir(lib_dir):
         if f.endswith(".ir4"):
@@ -226,10 +230,13 @@ def main():
         shutil.copytree(out_dir, hd_dir)
         c_dir = os.path.join(hd_dir, "C")
         os.makedirs(c_dir, exist_ok=True)
-        for tool in ("dolce", "ir4c", "pano", "pasta80"):
+        for tool in ("dolce", "ir4c", "pano", "pasta80", "selftest"):
             src_tool = os.path.join(out_dir, "bin", tool)
             if os.path.isfile(src_tool):
                 shutil.copy2(src_tool, os.path.join(c_dir, tool))
+        tests_src = os.path.join(pasta_dir, "tests")
+        if os.path.isdir(tests_src):
+            shutil.copytree(tests_src, os.path.join(hd_dir, "pasta84", "tests"))
         s_dir = os.path.join(hd_dir, "S")
         os.makedirs(s_dir, exist_ok=True)
         with open(os.path.join(s_dir, "Startup-Sequence"), "w", encoding="ascii") as f:
