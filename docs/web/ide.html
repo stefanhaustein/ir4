@@ -7,7 +7,7 @@
 </head>
 <body>
   <h2>PASTA/80 Web IDE (dolce / pano)</h2>
-  <p>Shortcuts: <code>Ctrl+B</code> Build, <code>Ctrl+R</code> Run, <code>Esc</code> Menu, <code>Ctrl+X</code> Exit.
+  <p>Shortcuts: <code>Ctrl+B</code> Build, <code>Ctrl+R</code> Run, <code>Esc</code> Menu.
   Click the screen to focus keyboard input.</p>
 
   <div style="display:flex;justify-content:center;">
@@ -52,7 +52,7 @@
       height: 240,
       scale: 2,
       vfs: vfs,
-      args: ["/bin/dolce.bc", "/fibo.pas"]
+      args: ["/bin/dolce.bc", "/examples/boing.pas"]
     });
     var dolceBytes = vfs.entries[vfs.normPath("/bin/dolce.bc")].data;
     var vm = IR4VM.createIr4VM(dolceBytes, host, 1048576);
