@@ -71,12 +71,14 @@ static StackType saved_get_type(const SavedStack *ss, size_t idx) {
 static SavedStack *s_saved = NULL;
 static size_t s_saved_cap = 0;
 static u16 *s_br_tgt = NULL;
+static i16 *s_loop_delta = NULL;
 static size_t *s_ir_addr = NULL;
 static size_t s_ir_cap = 0;
 static u8 *s_loc_addr_taken = NULL;
 static u8 *s_loc_is_reg = NULL;
 static u8 *s_loc_reg = NULL;
 static i32 *s_loc_off = NULL;
+static u32 *s_loc_weight = NULL;
 static size_t s_loc_cap = 0;
 
 static void ensure_ir_scratch(size_t need) {
@@ -85,10 +87,12 @@ static void ensure_ir_scratch(size_t need) {
         if (ncap < 64)
             ncap = 64;
         free(s_br_tgt);
+        free(s_loop_delta);
         free(s_ir_addr);
         s_br_tgt = (u16 *)malloc(ncap * sizeof(u16));
+        s_loop_delta = (i16 *)malloc(ncap * sizeof(i16));
         s_ir_addr = (size_t *)malloc(ncap * sizeof(size_t));
-        if (!s_br_tgt || !s_ir_addr)
+        if (!s_br_tgt || !s_loop_delta || !s_ir_addr)
             ir4_die("out of memory in reg_lower");
         s_ir_cap = ncap;
     }
@@ -118,11 +122,13 @@ static void ensure_loc_scratch(size_t need) {
         free(s_loc_is_reg);
         free(s_loc_reg);
         free(s_loc_off);
+        free(s_loc_weight);
         s_loc_addr_taken = (u8 *)malloc(ncap);
         s_loc_is_reg = (u8 *)malloc(ncap);
         s_loc_reg = (u8 *)malloc(ncap);
         s_loc_off = (i32 *)malloc(ncap * sizeof(i32));
-        if (!s_loc_addr_taken || !s_loc_is_reg || !s_loc_reg || !s_loc_off)
+        s_loc_weight = (u32 *)malloc(ncap * sizeof(u32));
+        if (!s_loc_addr_taken || !s_loc_is_reg || !s_loc_reg || !s_loc_off || !s_loc_weight)
             ir4_die("out of memory in reg_lower");
         s_loc_cap = ncap;
     }
@@ -446,8 +452,8 @@ static void save_branch_state(SavedStack *saved, const u16 *br_tgt_map, size_t t
 
 static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                        const FnSigVec *fn_sigs, const SizeVec *jtab_targets,
-                       u8 *loc_addr_taken, size_t *out_max_depth, size_t *out_spill_depth,
-                       size_t *out_tgt_cnt) {
+                       u8 *loc_addr_taken, u32 *loc_weight, size_t *out_max_depth,
+                       size_t *out_spill_depth, size_t *out_tgt_cnt) {
     size_t i;
     size_t depth = 0, spill_depth = 0;
     size_t max_depth = sig->out_cnt;
@@ -456,10 +462,13 @@ static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
     StackType types[MAX_VSTACK];
     SavedStack *saved;
     u16 *br_tgt = s_br_tgt;
+    i16 *loop_delta = s_loop_delta;
+    int loop_depth = 0;
     int dead = 0;
     const IrInstr *ins;
 
     memset(br_tgt, 0, (w->ir_len + 1) * sizeof(u16));
+    memset(loop_delta, 0, (w->ir_len + 1) * sizeof(i16));
 
     for (i = 0; i < RB_COUNT; i++) {
         if (rbe->banks[i].enabled && rbe->banks[i].num_stk_regs < min_stk_regs)
@@ -471,6 +480,10 @@ static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
     for (i = 0, ins = FN_IR_PTR(w); i < w->ir_len; i++, ins++) {
         if (ins->kind == IR_LOCAL_OP && ins->u.loc.op == LOCAL_ADDR)
             loc_addr_taken[ins->u.loc.slot] = 1;
+        if (ins->kind == IR_BR_BACK && (size_t)ins->u.br.target <= i) {
+            loop_delta[ins->u.br.target]++;
+            loop_delta[i + 1]--;
+        }
         if ((ins->kind == IR_BR_FWD || ins->kind == IR_BR_BACK) &&
             (size_t)ins->u.br.target <= w->ir_len)
             br_tgt[ins->u.br.target] = 1;
@@ -499,6 +512,7 @@ static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
 
     for (i = 0, ins = FN_IR_PTR(w); i <= w->ir_len; i++, ins++) {
         u16 tid = br_tgt[i];
+        loop_depth += (int)loop_delta[i];
         if (tid && saved[tid - 1].valid) {
             size_t k;
             const SavedStack *ss = &saved[tid - 1];
@@ -541,6 +555,15 @@ static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
                 types[depth++] = TY_I32;
                 break;
             case IR_LOCAL_OP:
+                if (ins->u.loc.op == LOCAL_GET || ins->u.loc.op == LOCAL_SET) {
+                    int sh = loop_depth > 0 ? (loop_depth > 4 ? 12 : loop_depth * 3) : 0;
+                    u32 w_add = (u32)1 << sh;
+                    size_t slot = ins->u.loc.slot;
+                    if (loc_weight[slot] <= 0xFFFFFFFFU - w_add)
+                        loc_weight[slot] += w_add;
+                    else
+                        loc_weight[slot] = 0xFFFFFFFFU;
+                }
                 if (ins->u.loc.op == LOCAL_GET) {
                     check_vstack_push(depth);
                     types[depth++] = ins->u.loc.type;
@@ -961,6 +984,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     u8 *loc_is_reg;
     u8 *loc_reg;
     i32 *loc_off;
+    u32 *loc_weight;
     u16 *br_tgt_map;
     size_t tgt_cnt = 0;
     i32 local_bytes = 0;
@@ -980,11 +1004,13 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     loc_is_reg = s_loc_is_reg;
     loc_reg = s_loc_reg;
     loc_off = s_loc_off;
+    loc_weight = s_loc_weight;
     if (w->loc_len > 0) {
         memset(loc_addr_taken, 0, w->loc_len);
         memset(loc_is_reg, 0, w->loc_len);
         memset(loc_reg, 0, w->loc_len);
         memset(loc_off, 0, w->loc_len * sizeof(i32));
+        memset(loc_weight, 0, w->loc_len * sizeof(u32));
     }
     pending.data = NULL;
     pending.len = 0;
@@ -993,8 +1019,8 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     pending_jtab.len = 0;
     pending_jtab.cap = 0;
 
-    br_tgt_map = prescan_fn(rbe, sig, w, fn_sigs, jtab_targets, loc_addr_taken, &max_depth,
-                            &spill_depth, &tgt_cnt);
+    br_tgt_map = prescan_fn(rbe, sig, w, fn_sigs, jtab_targets, loc_addr_taken, loc_weight,
+                            &max_depth, &spill_depth, &tgt_cnt);
 
     saved = s_saved;
     ir_addr = s_ir_addr;
@@ -1002,14 +1028,36 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
     for (i = 0; i < tgt_cnt; i++)
         saved[i].valid = 0;
 
+    if (ir4_has_opt(IR4_OPT_LOC_REGS)) {
+        size_t bi;
+        for (bi = 0; bi < RB_COUNT; bi++) {
+            const RegBank *bk = &rbe->banks[bi];
+            if (!bk->enabled)
+                continue;
+            while (used_loc_regs[bi] < bk->num_loc_regs) {
+                size_t best = (size_t)-1;
+                u32 best_w = 0;
+                size_t j;
+                for (j = 0; j < w->loc_len; j++) {
+                    if (loc_is_reg[j] || FN_LOCALS_PTR(w)[j].size > 0 || loc_addr_taken[j])
+                        continue;
+                    if (bank_for(rbe, FN_LOCALS_PTR(w)[j].type) != bk)
+                        continue;
+                    if (best == (size_t)-1 || loc_weight[j] > best_w) {
+                        best_w = loc_weight[j];
+                        best = j;
+                    }
+                }
+                if (best == (size_t)-1)
+                    break;
+                loc_is_reg[best] = 1;
+                loc_reg[best] = bk->loc_regs[used_loc_regs[bi]++];
+            }
+        }
+    }
+
     for (i = 0; i < w->loc_len; i++) {
-        const RegBank *bk = bank_for(rbe, FN_LOCALS_PTR(w)[i].type);
-        size_t bi = (size_t)(bk - rbe->banks);
-        if (ir4_has_opt(IR4_OPT_LOC_REGS) && FN_LOCALS_PTR(w)[i].size == 0 && !loc_addr_taken[i] &&
-            used_loc_regs[bi] < bk->num_loc_regs) {
-            loc_is_reg[i] = 1;
-            loc_reg[i] = bk->loc_regs[used_loc_regs[bi]++];
-        } else {
+        if (!loc_is_reg[i]) {
             i32 sz = (FN_LOCALS_PTR(w)[i].size > 0)
                          ? (i32)((FN_LOCALS_PTR(w)[i].size + (size_t)(rbe->word_bytes - 1)) &
                                  ~(size_t)(rbe->word_bytes - 1))

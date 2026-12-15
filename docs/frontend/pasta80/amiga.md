@@ -74,15 +74,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25    89.0s    69.9s     4.7s   163.6s
-    heap       26       26        0     7.9s    10.0s     6.8s    24.7s
-   files      194      194        0    35.1s    31.0s    14.5s    80.6s
-    more       49       45        4    11.9s     8.3s     0.8s    21.0s
-  params        6        5        1     3.6s     6.5s     0.5s    10.6s
-   sound        4        4        0     3.3s     8.3s     5.0s    16.6s
-overlays       32       32        0    10.3s    10.1s     0.5s    20.9s
+    core     1572     1547       25    88.3s    70.5s     4.7s   163.5s
+    heap       26       26        0     7.9s    10.1s     6.1s    24.1s
+   files      194      194        0    35.3s    31.5s    14.0s    80.8s
+    more       49       45        4    11.8s     8.0s     0.8s    20.6s
+  params        6        5        1     3.6s     6.5s     0.4s    10.5s
+   sound        4        4        0     3.5s     9.2s     5.1s    17.8s
+overlays       32       32        0    10.2s     9.5s     0.5s    20.2s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1853       30   161.1s   144.1s    32.8s   338.0s
+   Total     1883     1853       30   160.6s   145.3s    31.6s   337.5s
 ```
 
 (`core` passes 1547/1572; `heap`, `files`, `sound`, and `overlays` pass 100%, `more` has 4 assertion mismatches, and `params` fails 1 assertion at line 29.)
@@ -97,3 +97,4 @@ overlays       32       32        0    10.3s    10.1s     0.5s    20.9s
 | 2026-12-12 |   247.3s | 170.0s |  45.8s |  463.1s | Optimizations and big `ir4c` speedup (`ir4c`: 214.6s -> 170.0s, `core` `ir4c` 86.8s; `selftest`: 25740 B; 1853/1883 passed) |
 | 2026-12-14 |   169.6s | 153.2s |  82.7s |  405.5s | Cold-started `DOLCE.CHN` / `DOLCE.RES` chain-loader (`sysmillis` timer; `core` `>NIL:` 1.7s wall vs 38.2s `sysmillis` under `dolce` printing/scrolling, `overlays` `ir4c` 23.0s standalone on cold `.i4o` cache; 1853/1883 passed) |
 | 2026-12-14 |   161.1s | 144.1s |  32.8s |  338.0s | Added `dolce --quiet` (skips console output during `R` chain steps); full cold-started run in 52.6s host wall-clock; `Run` 82.7s -> 32.8s (`core` 38.2s -> 4.7s); 1853/1883 passed |
+| 2026-12-15 |   160.6s | 145.3s |  31.6s |  337.5s | Register allocation improvements (`dolce --quiet --selftest`, cold-started, 52.0s host wall-clock; 1853/1883 passed) |
