@@ -70,12 +70,18 @@ static void print_usage(void) {
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] [--run] <input.ir4> [-- <args...>]\n");
 }
 
+static void die_path_err(const char *prefix, const char *path) {
+    char buf[300];
+    sprintf(buf, "%s %.240s", prefix, path ? path : "");
+    ir4_die(buf);
+}
+
 #ifdef IR4_HOST_X16GS
 int main(void) {
     int argc = 1;
     char *argv_buf[2];
     char **argv = argv_buf;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
 extern int sysargc(void);
 extern int sysargv(int idx, char *buf, int max);
 
@@ -155,7 +161,7 @@ int main(int argc, char **argv) {
 #ifdef IR4_HOST_X16GS
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
     argc = path_collect_sysargv(argc, sysargv, ami_argv, 32, ami_argbuf, (int)sizeof(ami_argbuf));
 #endif
     path_set_exe(argc > 0 ? argv[0] : NULL);
@@ -422,21 +428,16 @@ int main(int argc, char **argv) {
 
     in_fp = fopen(in_path, "r");
     if (!in_fp) {
-        char buf[300];
-        sprintf(buf, "cannot open input %.240s", in_path);
-        ir4_write_errfile(buf);
-        fprintf(stderr, "ir4c: cannot open input %s\n", in_path);
-        return 1;
+        die_path_err("cannot open input", in_path);
     }
 
     cb_reset(base, be->big_endian);
     if (!(plat && plat->write)) {
         out_fp = fopen(out_path, "w+b");
         if (!out_fp) {
-            fprintf(stderr, "ir4c: cannot open output %s\n", out_path);
             if (in_fp != stdin)
                 fclose(in_fp);
-            return 1;
+            die_path_err("cannot open output", out_path);
         }
         cb_set_spill_file(out_fp);
     }
@@ -488,10 +489,7 @@ int main(int argc, char **argv) {
     if (!out_fp) {
         out_fp = fopen(out_path, "wb");
         if (!out_fp) {
-            ir4_status_clear();
-            fprintf(stderr, "ir4c: cannot open output %s\n", out_path);
-            cb_cleanup();
-            return 1;
+            die_path_err("cannot open output", out_path);
         }
     }
 
@@ -503,10 +501,8 @@ int main(int argc, char **argv) {
         cpm_ovl_set_out_path(out_path);
 #endif
         if (!plat->write(out_fp, base)) {
-            ir4_status_clear();
-            fprintf(stderr, "ir4c: write failed: %s\n", out_path);
             fclose(out_fp);
-            return 1;
+            die_path_err("write failed:", out_path);
         }
     } else {
         int pad_align = 1;
@@ -514,18 +510,13 @@ int main(int argc, char **argv) {
         pad_align = (be != &be_arm64);
 #endif
         if (!cb_write_raw(out_fp, pad_align)) {
-            ir4_status_clear();
-            fprintf(stderr, "ir4c: write failed: %s\n", out_path);
             fclose(out_fp);
-            return 1;
+            die_path_err("write failed:", out_path);
         }
     }
     if (fflush(out_fp) != 0) {
-        ir4_status_clear();
-        fprintf(stderr, "ir4c: write failed: %s\n", out_path);
         fclose(out_fp);
-        cb_cleanup();
-        return 1;
+        die_path_err("write failed:", out_path);
     }
     ir4_status_clear();
 

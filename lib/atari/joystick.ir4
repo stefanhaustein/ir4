@@ -1,0 +1,73 @@
+\ lib/atari/joystick.ir4 - Atari ST/TT/Falcon IKBD joystick support (XBIOS Kbdvbase + Ikbdws)
+\ Port 0 = Atari joystick 1 ($FF, dedicated joystick port)
+\ Port 1 = Atari joystick 0 ($FE, shared mouse port)
+
+require "atari/tos.ir4"
+
+var __tos_joy_init :i
+var __tos_old_jvec :a
+var __tos_kbdv     :a
+
+\ 68000 KBDVECS.joyvec handler (A0 = IKBD packet pointer):
+\ Handles $FE <j0>, $FF <j1>, and $FD <j0> <j1>.
+\ 2-byte state at +58: joy0 (+58), joy1 (+59).
+data __tos_jvec
+  0x2F :i8 0x00 :i8                                         \ move.l d0,-(sp)
+  0x2F :i8 0x09 :i8                                         \ move.l a1,-(sp)
+  0x43 :i8 0xFA :i8 0x00 :i8 0x34 :i8                       \ lea    state(pc),a1 (0x3A - 0x06 = 0x34)
+  0x10 :i8 0x10 :i8                                         \ move.b (a0),d0
+  0x0C :i8 0x00 :i8 0x00 :i8 0xFE :i8                       \ cmpi.b #$FE,d0
+  0x66 :i8 0x06 :i8                                         \ bne.s  +6 (0x16)
+  0x12 :i8 0xA8 :i8 0x00 :i8 0x01 :i8                       \ move.b 1(a0),(a1)
+  0x60 :i8 0x1E :i8                                         \ bra.s  done (0x34)
+  0x0C :i8 0x00 :i8 0x00 :i8 0xFF :i8                       \ cmpi.b #$FF,d0
+  0x66 :i8 0x08 :i8                                         \ bne.s  +8 (0x24)
+  0x13 :i8 0x68 :i8 0x00 :i8 0x01 :i8 0x00 :i8 0x01 :i8     \ move.b 1(a0),1(a1)
+  0x60 :i8 0x10 :i8                                         \ bra.s  done (0x34)
+  0x0C :i8 0x00 :i8 0x00 :i8 0xFD :i8                       \ cmpi.b #$FD,d0
+  0x66 :i8 0x0A :i8                                         \ bne.s  done (0x34)
+  0x12 :i8 0xA8 :i8 0x00 :i8 0x01 :i8                       \ move.b 1(a0),(a1)
+  0x13 :i8 0x68 :i8 0x00 :i8 0x02 :i8 0x00 :i8 0x01 :i8     \ move.b 2(a0),1(a1)
+  0x22 :i8 0x5F :i8                                         \ move.l (sp)+,a1
+  0x20 :i8 0x1F :i8                                         \ move.l (sp)+,d0
+  0x4E :i8 0x75 :i8                                         \ rts
+  0 :i8 0 :i8                                               \ joy0 (+58), joy1 (+59)
+end
+
+data __tos_ikbd_cmd
+  0 :i8 0 :i8
+end
+
+fn __tos_joy_setup ( )
+  __tos_joy_init 0 <> if return then
+  34 tos_xbios0 i>a -> __tos_kbdv
+  __tos_kbdv 24 a+ a@ -> __tos_old_jvec
+  __tos_jvec __tos_kbdv 24 a+ a!
+  0x14 __tos_ikbd_cmd i8!
+  25 0 __tos_ikbd_cmd a>i tos_xbios1w1l drop
+  1 -> __tos_joy_init
+end
+
+cleanup
+  __tos_joy_init 0 <> if
+    0x15 __tos_ikbd_cmd i8!
+    25 0 __tos_ikbd_cmd a>i tos_xbios1w1l drop
+    __tos_old_jvec __tos_kbdv 24 a+ a!
+    0 -> __tos_joy_init
+  then
+end
+
+fn joycount ( -> :i ) 2 end
+
+fn joystate ( port :i -> :i )
+  port 0 < port 1 > or if 0 return then
+  __tos_joy_setup
+  \ Port 0 -> Atari joy1 (+59), Port 1 -> Atari joy0 (+58)
+  0 -> var raw :i
+  port 0 = if
+    __tos_jvec 59 a+ u8@ -> raw
+  else
+    __tos_jvec 58 a+ u8@ -> raw
+  then
+  raw 15 and raw 3 >> 16 and or
+end

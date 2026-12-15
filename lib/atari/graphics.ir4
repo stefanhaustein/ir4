@@ -2,7 +2,7 @@
 
 require "memory.ir4"
 require "atari/tos.ir4"
-require "atari/system.ir4"
+require "system.ir4"
 
 \ Mode table: (mode, width, height, depth)
 \   0: ST Low  320x200x4bpp
@@ -50,6 +50,7 @@ fn gfxdepth  ( -> :i ) __tos_gd end
 
 fn __gfxvsync ( )
   37 tos_xbios0 drop
+  syspoll
 end
 
 fn gfxticks ( -> :i )
@@ -75,6 +76,7 @@ end
 fn gfxdone ( )
   var i :i
   __tos_g_init 0 = if return then
+  __tos_mouse_hide
   0 -> i
   begin i 16 < while
     7 i __tos_orig_pal i 1 << a+ u16@ tos_xbios2w drop
@@ -110,6 +112,7 @@ end
 
 fn gfxmode ( mode :i )
   var rez :i
+  __tos_mouse_hide
   __tos_save_state
   __tos_orig_rez 2 = if
     2 -> rez
@@ -214,6 +217,7 @@ fn gfxpx ( x :i y :i )
   var pa :a
   var w :i
   x 0 < x __tos_gw >= or y 0 < y __tos_gh >= or or if return then
+  __tos_mouse_hide
   y __tos_rowb * x 4 >> __tos_grpb * + -> off
   1 15 x 15 and - << -> bit
   0 -> p
@@ -290,6 +294,7 @@ fn gfxhline ( x :i y :i w :i )
     __tos_gw x - -> w
   then
   w 0 <= if return then
+  __tos_mouse_hide
   x w + 1 - -> x1
   x 4 >> -> g0
   x1 4 >> -> g1
@@ -316,6 +321,7 @@ fn gfxhline ( x :i y :i w :i )
 end
 
 fn gfxclear ( )
+  __tos_mouse_hide
   __tos_fb 32000 0 memfill
 end
 
@@ -333,6 +339,7 @@ fn gfxtext ( x :i y :i s :a len :i )
   var bits :i
   var col :i
   __tos_font8 0 i>a a= if return then
+  __tos_mouse_hide
   len 0 <= if return then
   __tos_font8 36 a+ u16@ -> lo
   __tos_font8 38 a+ u16@ -> hi

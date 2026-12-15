@@ -1,0 +1,34 @@
+\ Atari ST GEMDOS synchronous child execution (Pexec $4B)
+
+require "memory.ir4"
+require "atari/tos.ir4"
+
+var __tos_exec_prog :bytes 128
+var __tos_exec_cmd  :bytes 128
+
+fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  var i :i
+  var ch :i
+  plen 0 <= if -1 return then
+  plen 127 > if 127 -> plen then
+  0 -> i
+  begin i plen < while
+    prog i a+ u8@ -> ch
+    ch 47 = if 92 -> ch then
+    ch __tos_exec_prog i a+ i8!
+    1 +-> i
+  repeat
+  0 __tos_exec_prog plen a+ i8!
+
+  alen 0 < if 0 -> alen then
+  alen 124 > if 124 -> alen then
+  alen __tos_exec_cmd i8!
+  0 -> i
+  begin i alen < while
+    args i a+ u8@ __tos_exec_cmd 1 i + a+ i8!
+    1 +-> i
+  repeat
+  0 __tos_exec_cmd 1 alen + a+ i8!
+
+  0x4B 0 __tos_exec_prog a>i __tos_exec_cmd a>i 0 tos_gemdos1w1l1l1l
+end

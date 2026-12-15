@@ -34,15 +34,15 @@ static void atari_begin(size_t base) {
     /* MOVE.L A0, (A5)    ; save Basepage */
     cb_emit_be16(0x2A88U);
 
-    /* D0 = p_tlen + p_dlen + p_blen + 0x4100 (256B basepage + 16KB stack) */
+    /* D0 = p_tlen + p_dlen + p_blen + 0x10100 (256B basepage + 64KB stack) */
     cb_emit_be16(0x2028U); /* MOVE.L 12(A0), D0 */
     cb_emit_be16(0x000CU);
     cb_emit_be16(0xD0A8U); /* ADD.L 20(A0), D0 */
     cb_emit_be16(0x0014U);
     cb_emit_be16(0xD0A8U); /* ADD.L 28(A0), D0 */
     cb_emit_be16(0x001CU);
-    cb_emit_be16(0x0680U); /* ADDI.L #$4100, D0 */
-    cb_emit_be32(0x00004100UL);
+    cb_emit_be16(0x0680U); /* ADDI.L #$10100, D0 */
+    cb_emit_be32(0x00010100UL);
 
     /* LEA 0(A0, D0.L), A7 ; new stack top */
     cb_emit_be16(0x4FF0U);

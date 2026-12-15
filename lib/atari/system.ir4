@@ -161,3 +161,11 @@ end
 fn __heap_end ( -> :a )
   __heap_start
 end
+
+data __tos_bin_ext ".tos" end
+fn sysbinext ( buf :a max :i -> :i )
+  max 0 <= if 0 return then
+  4 max > if max else 4 then -> var n :i
+  buf __tos_bin_ext n memcpy
+  n
+end

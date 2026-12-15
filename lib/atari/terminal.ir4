@@ -3,12 +3,118 @@
 require "stdio.ir4"
 require "atari/tos.ir4"
 
+\ Line-A $A000 -> D0 = (V_CEL_MX+1 << 16) | (V_CEL_MY+1)
+data __tos_linea_dims
+  0xA0 :i8 0x00 :i8
+  0x30 :i8 0x28 :i8 0xFF :i8 0xD4 :i8
+  0x52 :i8 0x40 :i8
+  0x48 :i8 0x40 :i8
+  0x30 :i8 0x28 :i8 0xFF :i8 0xD6 :i8
+  0x52 :i8 0x40 :i8
+  0x4E :i8 0x75 :i8
+end
+
+\ Line-A $A000 -> D0 = V_CUR_XY ((x << 16) | y)
+data __tos_linea_cur
+  0xA0 :i8 0x00 :i8
+  0x20 :i8 0x28 :i8 0xFF :i8 0xE4 :i8
+  0x4E :i8 0x75 :i8
+end
+
+\ Line-A $A000 -> D0 = V_PLANES (0(A0): 1=2col, 2=4col, 4+=16col)
+data __tos_linea_planes
+  0xA0 :i8 0x00 :i8
+  0x30 :i8 0x10 :i8
+  0x48 :i8 0xC0 :i8
+  0x4E :i8 0x75 :i8
+end
+
+data __tos_ansi4
+  3 :i8 1 :i8 2 :i8 2 :i8 1 :i8 1 :i8 2 :i8 0 :i8
+  3 :i8 1 :i8 2 :i8 2 :i8 1 :i8 1 :i8 2 :i8 0 :i8
+end
+
+data __tos_ansi4_alt
+  0 :i8 3 :i8 3 :i8 0 :i8 3 :i8 3 :i8 0 :i8 3 :i8
+  0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 3 :i8
+end
+
+var __tos_planes_cache :i
+var __tos_req_fg :i
+var __tos_req_bg :i
+var __tos_act_fg :i
+var __tos_act_bg :i
+
+init
+  7 -> __tos_req_fg
+  0 -> __tos_req_bg
+  0 -> __tos_act_fg
+  15 -> __tos_act_bg
+end
+
+fn __tos_planes ( -> :i )
+  __tos_planes_cache 0 = if
+    38 __tos_linea_planes a>i tos_xbios1l -> __tos_planes_cache
+  then
+  __tos_planes_cache
+end
+
+fn __tos_map_best ( c :i -> :i )
+  var pl :i
+  c 15 and -> c
+  __tos_planes -> pl
+  pl 1 <= if
+    0x0137 c >> 1 and return
+  then
+  pl 2 = if
+    __tos_ansi4 c a+ u8@ return
+  then
+  c 0 = if 15 return then
+  c 15 = if 0 return then
+  c
+end
+
+fn __tos_map_alt ( c :i bg :i -> :i )
+  var pl :i
+  c 15 and -> c
+  __tos_planes -> pl
+  pl 1 <= if
+    1 bg - return
+  then
+  pl 2 = if
+    __tos_ansi4_alt c a+ u8@ return
+  then
+  bg 0 = if 15 else 0 then
+end
+
+fn __tos_emit_fg ( )
+  var hw :i
+  __tos_req_fg __tos_req_bg = if
+    __tos_act_bg -> hw
+  else
+    __tos_req_fg __tos_map_best -> hw
+    hw __tos_act_bg = if
+      __tos_req_fg __tos_act_bg __tos_map_alt -> hw
+    then
+  then
+  hw -> __tos_act_fg
+  27 rawemit 98 rawemit hw rawemit
+end
+
 fn termwidth ( -> :i )
-  4 tos_xbios0 0 = if 40 else 80 then
+  38 __tos_linea_dims a>i tos_xbios1l 16 >> 65535 and
 end
 
 fn termheight ( -> :i )
-  25
+  38 __tos_linea_dims a>i tos_xbios1l 65535 and
+end
+
+fn termx ( -> :i )
+  38 __tos_linea_cur a>i tos_xbios1l 16 >> 65535 and
+end
+
+fn termy ( -> :i )
+  38 __tos_linea_cur a>i tos_xbios1l 65535 and
 end
 
 fn termclear ( )
@@ -35,14 +141,22 @@ fn termcursor ( visible :i )
 end
 
 fn termfg ( c :i )
-  27 rawemit 98 rawemit c 15 and rawemit
+  c 15 and -> __tos_req_fg
+  __tos_emit_fg
 end
 
 fn termbg ( c :i )
-  27 rawemit 99 rawemit c 15 and rawemit
+  var hw :i
+  c 15 and -> __tos_req_bg
+  __tos_req_bg __tos_map_best -> hw
+  hw -> __tos_act_bg
+  27 rawemit 99 rawemit hw rawemit
+  __tos_act_fg hw = __tos_req_fg __tos_req_bg <> and if
+    __tos_emit_fg
+  then
 end
 
 fn termreset ( )
   0 termbg
-  15 termfg
+  7 termfg
 end

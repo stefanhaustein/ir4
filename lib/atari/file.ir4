@@ -5,12 +5,25 @@ require "atari/tos.ir4"
 
 var __tos_path_buf :bytes 256
 var __tos_path_b2  :bytes 256
+var __tos_dir_dta  :bytes 48
+var __tos_stat_dta :bytes 48
+var __tos_dir_open :i
+var __tos_dir_have :i
+var __tos_dir_eof  :i
 
 fn __tos_cstr ( s :a len :i dst :a -> :a )
   var n :i
+  var i :i
+  var ch :i
   len -> n
   n 255 > if 255 -> n then
-  n 0 > if dst s n memcpy then
+  0 -> i
+  begin i n < while
+    s i a+ u8@ -> ch
+    ch 47 = if 92 -> ch then
+    ch dst i a+ i8!
+    1 +-> i
+  repeat
   0 dst n a+ i8!
   dst
 end
@@ -55,8 +68,12 @@ fn fsseek ( fd :i pos :i32 -> :i )
   0x42 pos i32>i fd 0 tos_gemdos1l1w1w 0 < if -1 else 0 then
 end
 
-fn fstell ( fd :i -> :i32 )
+fn fspos ( fd :i -> :i32 )
   0x42 0 fd 1 tos_gemdos1l1w1w i>i32
+end
+
+fn fsflush ( fd :i -> :i )
+  fd 0 < if -1 else 0 then
 end
 
 fn fssize ( fd :i -> :i32 )
@@ -85,6 +102,10 @@ fn fsmkdir ( path :a len :i -> :i )
   0x39 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
 end
 
+fn fsrmdir ( path :a len :i -> :i )
+  0x3A path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+end
+
 fn fschdir ( path :a len :i -> :i )
   0x3B path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
 end
@@ -106,4 +127,125 @@ fn fscwd ( buf :a max :i -> :i )
   n 0 > if buf __tos_path_buf n memcpy then
   n max < if 0 buf n a+ i8! then
   n
+end
+
+fn __tos_dta_size ( dta :a -> :i32 )
+  dta 26 a+ u16@ i>i32 16 i32<< dta 28 a+ u16@ i>i32 i32or
+end
+
+fn __tos_is_dot_entry ( name :a len :i -> :i )
+  len 1 = if
+    name u8@ 46 = if 1 return then
+  then
+  len 2 = if
+    name u8@ 46 = name 1 a+ u8@ 46 = and if 1 return then
+  then
+  0
+end
+
+fn fsdiropen ( path :a len :i -> :i )
+  var n :i
+  var last :i
+  var r :i
+  __tos_dir_open 0 <> if -1 return then
+  path len __tos_path_buf __tos_cstr drop
+  __tos_path_buf __tos_cstrlen -> n
+  n 0 = if
+    0 -> n
+  else n 1 = __tos_path_buf u8@ 46 = and if
+    0 -> n
+  else
+    __tos_path_buf n 1 - a+ u8@ -> last
+    last 92 <> last 58 <> and if
+      n 250 < if
+        92 __tos_path_buf n a+ i8!
+        1 +-> n
+      then
+    then
+  then then
+  42 __tos_path_buf n a+ i8!
+  46 __tos_path_buf n 1 + a+ i8!
+  42 __tos_path_buf n 2 + a+ i8!
+  0  __tos_path_buf n 3 + a+ i8!
+  0x1A __tos_dir_dta a>i tos_gemdos1l drop
+  0x4E __tos_path_buf a>i 0x10 tos_gemdos1l1w -> r
+  r 0 = if
+    1 -> __tos_dir_open
+    1 -> __tos_dir_have
+    0 -> __tos_dir_eof
+    0 return
+  then
+  r -33 = r -49 = or if
+    1 -> __tos_dir_open
+    0 -> __tos_dir_have
+    1 -> __tos_dir_eof
+    0 return
+  then
+  -1
+end
+
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+  var r :i
+  var n :i
+  var attr :i
+  var flags :i
+  var sz :i32
+  dd 0 <> __tos_dir_open 0 = or if -1 0 0 i>i32 return then
+  begin
+    __tos_dir_eof 0 <> if 0 0 0 i>i32 return then
+    __tos_dir_have 0 <> if
+      0 -> __tos_dir_have
+    else
+      0x1A __tos_dir_dta a>i tos_gemdos1l drop
+      0x4F tos_gemdos0 -> r
+      r 0 <> if
+        1 -> __tos_dir_eof
+        0 0 0 i>i32 return
+      then
+    then
+    __tos_dir_dta 30 a+ __tos_cstrlen -> n
+    __tos_dir_dta 30 a+ n __tos_is_dot_entry 0 = if
+      n max > if -1 0 0 i>i32 return then
+      n 0 > if buf __tos_dir_dta 30 a+ n memcpy then
+      n max < if 0 buf n a+ i8! then
+      __tos_dir_dta 21 a+ u8@ -> attr
+      attr 0x10 and 0 <> if
+        1 -> flags
+        0 i>i32 -> sz
+      else
+        0 -> flags
+        __tos_dir_dta __tos_dta_size -> sz
+      then
+      n flags sz return
+    then
+  1 while repeat
+  0 0 0 i>i32
+end
+
+fn fsdirclose ( dd :i -> :i )
+  dd 0 <> __tos_dir_open 0 = or if -1 return then
+  0 -> __tos_dir_open
+  0 -> __tos_dir_have
+  0 -> __tos_dir_eof
+  0
+end
+
+fn fsstat ( path :a len :i -> :i32 :i32 )
+  var r :i
+  var attr :i
+  var sz :i32
+  var mtime :i32
+  path len __tos_path_buf __tos_cstr drop
+  0x1A __tos_stat_dta a>i tos_gemdos1l drop
+  0x4E __tos_path_buf a>i 0x17 tos_gemdos1l1w -> r
+  r 0 <> if -1 i>i32 0 i>i32 return then
+  __tos_stat_dta 21 a+ u8@ -> attr
+  attr 0x10 and 0 <> if
+    0 i>i32 -> sz
+  else
+    __tos_stat_dta __tos_dta_size -> sz
+  then
+  __tos_stat_dta 24 a+ u16@ i>i32 16 i32<<
+  __tos_stat_dta 22 a+ u16@ i>i32 i32or -> mtime
+  sz mtime
 end

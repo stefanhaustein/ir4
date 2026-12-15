@@ -1,18 +1,24 @@
-\ Atari ST GEMDOS dynamic heap (Malloc / Mfree) for IR4th
+\ Atari ST GEMDOS arena sub-allocator (chunked Malloc / Mfree) for IR4th
 
 require "i32.ir4"
 require "memory.ir4"
 require "atari/tos.ir4"
 
-var __tos_heap_head :a
+var __tos_chunks :a
+var __tos_cur    :a
+var __tos_end    :a
+var __tos_free   :a
 
 fn heapreset ( )
   var cur :a
   var nxt :a
-  __tos_heap_head -> cur
-  0 i>a -> __tos_heap_head
+  __tos_chunks -> cur
+  0 i>a -> __tos_chunks
+  0 i>a -> __tos_cur
+  0 i>a -> __tos_end
+  0 i>a -> __tos_free
   begin cur 0 i>a a<> while
-    cur 8 a+ a@ -> nxt
+    cur a@ -> nxt
     0x49 cur a>i tos_gemdos1l drop
     nxt -> cur
   repeat
@@ -23,65 +29,162 @@ cleanup
 end
 
 fn heaptail ( -> :i32 )
-  0x48 -1 tos_gemdos1l i>i32
+  var gem_avail :i32
+  var bump_avail :i32
+  0x48 -1 tos_gemdos1l i>i32 -> gem_avail
+  __tos_end __tos_cur a> if
+    __tos_end __tos_cur adiff32 -> bump_avail
+  else
+    0 i>i32 -> bump_avail
+  then
+  gem_avail bump_avail i32+
+end
+
+fn __tos_heap_need ( bytes :i32 -> :i32 )
+  bytes 8 i>i32 i32< if 8 i>i32 -> bytes then
+  bytes 7 i>i32 i32+ -8 i>i32 i32and 8 i>i32 i32+
+end
+
+fn __tos_free_insert ( blk :a )
+  var pprev :a
+  var prev :a
+  var cur :a
+  var bsz :i32
+  var psz :i32
+  var csz :i32
+  var nxt :a
+  0 i>a -> pprev
+  0 i>a -> prev
+  __tos_free -> cur
+  begin
+    cur 0 i>a a<> if cur blk a< else 0 then
+  while
+    prev -> pprev
+    cur -> prev
+    cur 8 a+ a@ -> cur
+  repeat
+  blk i32@ -> bsz
+  cur 0 i>a a<> if
+    blk bsz a32+ cur a= if
+      cur i32@ -> csz
+      cur 8 a+ a@ -> nxt
+      bsz csz i32+ blk i32!
+      nxt blk 8 a+ a!
+    else
+      cur blk 8 a+ a!
+    then
+  else
+    0 i>a blk 8 a+ a!
+  then
+  prev 0 i>a a<> if
+    prev i32@ -> psz
+    prev psz a32+ blk a= if
+      blk i32@ -> bsz
+      blk 8 a+ a@ -> nxt
+      psz bsz i32+ prev i32!
+      nxt prev 8 a+ a!
+      prev -> blk
+    else
+      blk prev 8 a+ a!
+    then
+  else
+    blk -> __tos_free
+  then
+  pprev drop
 end
 
 fn heapalloc ( bytes :i32 -> :a )
   var need :i32
-  var blk :a
-  bytes 8 i>i32 i32< if 8 i>i32 -> bytes then
-  bytes 7 i>i32 i32+ -8 i>i32 i32and 16 i>i32 i32+ -> need
-  0x48 need i32>i tos_gemdos1l i>a -> blk
-  blk 0 i>a a= if 0 i>a return then
-  need blk i32!
-  0 i>a blk 4 a+ a!
-  __tos_heap_head blk 8 a+ a!
-  __tos_heap_head 0 i>a a<> if
-    blk __tos_heap_head 4 a+ a!
+  var prev :a
+  var cur :a
+  var bsz :i32
+  var nxt :a
+  var rem :i32
+  var split :a
+  var tail :i32
+  var cneed :i32
+  var want :i32
+  var avail :i32
+  var chk :a
+
+  bytes __tos_heap_need -> need
+  0 i>a -> prev
+  __tos_free -> cur
+  begin cur 0 i>a a<> while
+    cur i32@ -> bsz
+    bsz need i32>= if
+      cur 8 a+ a@ -> nxt
+      bsz need i32- -> rem
+      rem 16 i>i32 i32>= if
+        cur need a32+ -> split
+        rem split i32!
+        nxt split 8 a+ a!
+        need cur i32!
+        split -> nxt
+      then
+      prev 0 i>a a= if nxt -> __tos_free else nxt prev 8 a+ a! then
+      cur 8 a+ return
+    then
+    cur -> prev
+    cur 8 a+ a@ -> cur
+  repeat
+
+  __tos_end __tos_cur a> if
+    __tos_end __tos_cur adiff32 -> tail
+  else
+    0 i>i32 -> tail
   then
-  blk -> __tos_heap_head
-  blk 16 a+
+  tail need i32< if
+    tail 16 i>i32 i32>= if
+      tail __tos_cur i32!
+      __tos_cur __tos_free_insert
+      0 i>a -> __tos_cur
+      0 i>a -> __tos_end
+    then
+    need 8 i>i32 i32+ -> cneed
+    262144 i>i32 -> want
+    cneed want i32> if cneed -> want then
+    0x48 -1 tos_gemdos1l i>i32 -> avail
+    avail cneed i32< if 0 i>a return then
+    avail want i32< if avail -> want then
+    0x48 want i32>i tos_gemdos1l i>a -> chk
+    chk 0 i>a a= if 0 i>a return then
+    __tos_chunks chk a!
+    want chk 4 a+ i32!
+    chk -> __tos_chunks
+    chk 8 a+ -> __tos_cur
+    chk want a32+ -> __tos_end
+  then
+
+  __tos_cur -> cur
+  need cur i32!
+  cur need a32+ -> __tos_cur
+  cur 8 a+
 end
 
 fn heapfree ( p :a )
-  var blk :a
-  var prev :a
-  var nxt :a
   p 0 i>a a= if return then
-  p 16 a- -> blk
-  blk 4 a+ a@ -> prev
-  blk 8 a+ a@ -> nxt
-  prev 0 i>a a= if
-    nxt -> __tos_heap_head
-  else
-    nxt prev 8 a+ a!
-  then
-  nxt 0 i>a a<> if
-    prev nxt 4 a+ a!
-  then
-  0x49 blk a>i tos_gemdos1l drop
+  p 8 a- __tos_free_insert
 end
 
 fn heaprealloc ( p :a bytes :i32 -> :a )
   var blk :a
   var bsz :i32
   var need :i32
-  var req :i32
   var np :a
   p 0 i>a a= if bytes heapalloc return then
   bytes 0 i>i32 i32<= if p heapfree 0 i>a return then
-  p 16 a- -> blk
+  p 8 a- -> blk
   blk i32@ -> bsz
-  bytes 8 i>i32 i32< if 8 i>i32 -> req else bytes -> req then
-  req 7 i>i32 i32+ -8 i>i32 i32and 16 i>i32 i32+ -> need
+  bytes __tos_heap_need -> need
   need bsz i32<= if p return then
   bytes heapalloc -> np
   np 0 i>a a= if 0 i>a return then
-  np p bsz 16 i>i32 i32- i32>i memcpy
+  np p bsz 8 i>i32 i32- i32>i memcpy
   p heapfree
   np
 end
 
 fn heapinfo ( -> :i32 :i32 )
-  0x48 -1 tos_gemdos1l i>i32 dup
+  heaptail dup
 end

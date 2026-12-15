@@ -1,0 +1,190 @@
+\ Atari ST/TT/Falcon IKBD mouse support via XBIOS Initmous (0)
+
+require "stdio.ir4"
+require "atari/tos.ir4"
+require "system.ir4"
+
+data __tos_mparam
+  0 :i8 0 :i8 1 :i8 1 :i8
+end
+
+\ Line-A $A000 -> D0 = (V_RES_X << 16) | V_RES_Y (-12(A0), -4(A0))
+data __tos_linea_res
+  0xA0 :i8 0x00 :i8
+  0x30 :i8 0x28 :i8 0xFF :i8 0xF4 :i8
+  0x48 :i8 0x40 :i8
+  0x30 :i8 0x28 :i8 0xFF :i8 0xFC :i8
+  0x4E :i8 0x75 :i8
+end
+
+\ Line-A $A000 -> D0 = (V_CEL_MX+1 << 16) | (V_CEL_MY+1)
+data __tos_linea_cells
+  0xA0 :i8 0x00 :i8
+  0x30 :i8 0x28 :i8 0xFF :i8 0xD4 :i8
+  0x52 :i8 0x40 :i8
+  0x48 :i8 0x40 :i8
+  0x30 :i8 0x28 :i8 0xFF :i8 0xD6 :i8
+  0x52 :i8 0x40 :i8
+  0x4E :i8 0x75 :i8
+end
+
+var __tos_m_max_x   :i
+var __tos_m_max_y   :i
+var __tos_m_cols    :i
+var __tos_m_rows    :i
+var __tos_m_vis     :i
+var __tos_m_drawn_x :i
+var __tos_m_drawn_y :i
+var __tos_m_sadb    :bytes 528
+
+\ Line-A $A00D Sprite Definition Block (16x16 arrow, hotspot 0,0, VDI format 1, bg=0, fg=1)
+data __tos_m_sdb
+  0 :i16 0 :i16 1 :i16 0 :i16 1 :i16
+  0xC000 :i16 0x0000 :i16
+  0xE000 :i16 0x4000 :i16
+  0xF000 :i16 0x6000 :i16
+  0xF800 :i16 0x7000 :i16
+  0xFC00 :i16 0x7800 :i16
+  0xFE00 :i16 0x7C00 :i16
+  0xFF00 :i16 0x7E00 :i16
+  0xFF80 :i16 0x7F00 :i16
+  0xFFC0 :i16 0x7F80 :i16
+  0xFFE0 :i16 0x7C00 :i16
+  0xFE00 :i16 0x6C00 :i16
+  0xEF00 :i16 0x4600 :i16
+  0xCF00 :i16 0x0600 :i16
+  0x0780 :i16 0x0300 :i16
+  0x0780 :i16 0x0300 :i16
+  0x0380 :i16 0x0000 :i16
+end
+
+\ Line-A $A00D Draw Sprite: params at +30 (x:i16, y:i16, sdb:a, sadb:a)
+data __tos_linea_draw_spr
+  0x48 :i8 0xE7 :i8 0x3F :i8 0x3E :i8
+  0x43 :i8 0xFA :i8 0x00 :i8 0x18 :i8
+  0x30 :i8 0x11 :i8
+  0x32 :i8 0x29 :i8 0x00 :i8 0x02 :i8
+  0x20 :i8 0x69 :i8 0x00 :i8 0x04 :i8
+  0x24 :i8 0x69 :i8 0x00 :i8 0x08 :i8
+  0xA0 :i8 0x0D :i8
+  0x4C :i8 0xDF :i8 0x7C :i8 0xFC :i8
+  0x4E :i8 0x75 :i8
+  0 :i16 0 :i16 0 :i32 0 :i32
+end
+
+\ Line-A $A00C Undraw Sprite: param at +16 (sadb:a)
+data __tos_linea_undraw_spr
+  0x48 :i8 0xE7 :i8 0x3F :i8 0x3E :i8
+  0x24 :i8 0x7A :i8 0x00 :i8 0x0A :i8
+  0xA0 :i8 0x0C :i8
+  0x4C :i8 0xDF :i8 0x7C :i8 0xFC :i8
+  0x4E :i8 0x75 :i8
+  0 :i32
+end
+
+fn __tos_m_draw_at ( x :i y :i )
+  x __tos_linea_draw_spr 30 a+ i16!
+  y __tos_linea_draw_spr 32 a+ i16!
+  38 __tos_linea_draw_spr a>i tos_xbios1l drop
+  x -> __tos_m_drawn_x
+  y -> __tos_m_drawn_y
+  1 -> __tos_m_vis
+end
+
+fn __tos_m_undraw ( )
+  __tos_m_vis 0 = if return then
+  0 -> __tos_m_vis
+  38 __tos_linea_undraw_spr a>i tos_xbios1l drop
+end
+
+fn __tos_m_poll_cb ( )
+  __tos_m_on 0 = if return then
+  __tos_mvec 80 a+ u16@ -> var x :i
+  __tos_mvec 82 a+ u16@ -> var y :i
+  __tos_m_vis 0 = if
+    x y __tos_m_draw_at
+    return
+  then
+  x __tos_m_drawn_x <> y __tos_m_drawn_y <> or if
+    __tos_m_undraw
+    x y __tos_m_draw_at
+  then
+end
+
+fn mousecount ( -> :i ) 1 end
+
+fn mouseenable ( on :i )
+  var res :i
+  var cells :i
+  on 0 <> if
+    __tos_m_on 0 = if
+      38 __tos_linea_res a>i tos_xbios1l -> res
+      res 16 >> 65535 and -> __tos_m_max_x
+      res 65535 and -> __tos_m_max_y
+      __tos_m_max_x 1 < if 640 -> __tos_m_max_x then
+      __tos_m_max_y 1 < if 400 -> __tos_m_max_y then
+      38 __tos_linea_cells a>i tos_xbios1l -> cells
+      cells 16 >> 65535 and -> __tos_m_cols
+      cells 65535 and -> __tos_m_rows
+      __tos_m_cols 1 < if 80 -> __tos_m_cols then
+      __tos_m_rows 1 < if 25 -> __tos_m_rows then
+      __tos_m_max_x 1 >> __tos_mvec 80 a+ i16!
+      __tos_m_max_y 1 >> __tos_mvec 82 a+ i16!
+      0 __tos_mvec 84 a+ i16!
+      __tos_m_max_x __tos_mvec 86 a+ i16!
+      __tos_m_max_y __tos_mvec 88 a+ i16!
+      0 -> __tos_m_prev_btn
+      0 -> __tos_m_btn
+      0 -> __tos_m_key
+      0 -> __tos_m_vis
+      __tos_m_sdb __tos_linea_draw_spr 34 a+ a!
+      __tos_m_sadb __tos_linea_draw_spr 38 a+ a!
+      __tos_m_sadb __tos_linea_undraw_spr 16 a+ a!
+      & __tos_m_undraw -> __tos_m_hide_cb
+      & __tos_m_poll_cb sysaddpoll
+      0 1 __tos_mparam a>i __tos_mvec a>i tos_xbios1w2l drop
+      1 -> __tos_m_on
+      __tos_m_max_x 1 >> __tos_m_max_y 1 >> __tos_m_draw_at
+    then
+  else
+    __tos_m_on 0 <> if
+      __tos_m_undraw
+      & __tos_m_poll_cb sysrempoll
+      0 i>a -> __tos_m_hide_cb
+      0 0 0 0 tos_xbios1w2l drop
+      0 -> __tos_m_on
+      0 -> __tos_m_prev_btn
+      0 -> __tos_m_btn
+      0 -> __tos_m_key
+    then
+  then
+end
+
+cleanup
+  0 mouseenable
+end
+
+fn mousex ( -> :i )
+  __tos_m_on 0 = if -1 return then
+  __tos_m_x
+end
+
+fn mousey ( -> :i )
+  __tos_m_on 0 = if -1 return then
+  __tos_m_y
+end
+
+fn mousecol ( -> :i )
+  __tos_m_on 0 = if -1 return then
+  __tos_m_x __tos_m_cols * __tos_m_max_x /
+end
+
+fn mouserow ( -> :i )
+  __tos_m_on 0 = if -1 return then
+  __tos_m_y __tos_m_rows * __tos_m_max_y /
+end
+
+fn mousebtn ( -> :i )
+  __tos_m_on 0 = if 0 return then
+  __tos_m_btn
+end
