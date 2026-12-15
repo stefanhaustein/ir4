@@ -96,5 +96,5 @@ overlays       32       32        0    10.2s     9.5s     0.5s    20.2s
 | 2026-12-12 |   269.2s | 248.8s |  47.2s |  565.2s | `core` now fits in 2 MB Chip RAM (`ir4c` + run complete: 1547/1572 passed) |
 | 2026-12-12 |   247.3s | 170.0s |  45.8s |  463.1s | Optimizations and big `ir4c` speedup (`ir4c`: 214.6s -> 170.0s, `core` `ir4c` 86.8s; `selftest`: 25740 B; 1853/1883 passed) |
 | 2026-12-14 |   169.6s | 153.2s |  82.7s |  405.5s | Cold-started `DOLCE.CHN` / `DOLCE.RES` chain-loader (`sysmillis` timer; `core` `>NIL:` 1.7s wall vs 38.2s `sysmillis` under `dolce` printing/scrolling, `overlays` `ir4c` 23.0s standalone on cold `.i4o` cache; 1853/1883 passed) |
-| 2026-12-14 |   161.1s | 144.1s |  32.8s |  338.0s | Added `dolce --quiet` (skips console output during `R` chain steps); full cold-started run in 52.6s host wall-clock; `Run` 82.7s -> 32.8s (`core` 38.2s -> 4.7s); 1853/1883 passed |
-| 2026-12-15 |   160.6s | 145.3s |  31.6s |  337.5s | Register allocation improvements (`dolce --quiet --selftest`, cold-started, 52.0s host wall-clock; 1853/1883 passed) |
+| 2026-12-14 |   161.1s | 144.1s |  32.8s |  338.0s | Added `dolce --quiet` (skips console output during `R` chain steps) |
+| 2026-12-15 |   160.6s | 145.3s |  31.6s |  337.5s | Register allocation improvements |
