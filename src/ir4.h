@@ -56,6 +56,7 @@ typedef signed long i32;
 #define IR4_TARGET_ELF      1
 #define IR4_TARGET_VIRT_M68K 1
 #define IR4_TARGET_AMIGA     1
+#define IR4_TARGET_ATARI     1
 #endif
 
 #if (IR4_TARGET_CPM || IR4_TARGET_ZX81 || IR4_TARGET_SPECTRUM || IR4_TARGET_ZXNEXT) && !IR4_TARGET_Z80
@@ -75,6 +76,9 @@ typedef signed long i32;
 #endif
 #if IR4_TARGET_ELF && !IR4_TARGET_RV32
 #define IR4_TARGET_RV32 1
+#endif
+#if (IR4_TARGET_VIRT_M68K || IR4_TARGET_AMIGA || IR4_TARGET_ATARI) && !IR4_TARGET_M68K
+#define IR4_TARGET_M68K 1
 #endif
 
 /* Stack types (v0.3) */
@@ -388,6 +392,7 @@ extern const Platform plat_rv32_virt;
 extern const Platform plat_rv32_obj;
 extern const Platform plat_m68k_virt;
 extern const Platform plat_m68k_amiga;
+extern const Platform plat_m68k_atari;
 
 void be_6502_set_zp(u8 zp);
 void be_6502_set_default_zp(u8 zp);

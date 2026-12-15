@@ -1,0 +1,21 @@
+\ Atari ST YM2149 PSG sound for IR4th
+
+require "atari/tos.ir4"
+
+fn __tos_psg ( reg :i val :i )
+  28 val reg 128 or tos_xbios2w drop
+end
+
+fn sound_tone ( ch :i period :i vol :i )
+  ch 0 < ch 2 > or if return then
+  ch 2 * period 255 and __tos_psg
+  ch 2 * 1 + period 8 >> 15 and __tos_psg
+  8 ch + vol 15 and __tos_psg
+  7 0xF8 __tos_psg
+end
+
+fn sound_off ( )
+  8 0 __tos_psg
+  9 0 __tos_psg
+  10 0 __tos_psg
+end

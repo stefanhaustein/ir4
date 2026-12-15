@@ -1,0 +1,109 @@
+\ Atari ST GEMDOS sequential file I/O for IR4th
+
+require "memory.ir4"
+require "atari/tos.ir4"
+
+var __tos_path_buf :bytes 256
+var __tos_path_b2  :bytes 256
+
+fn __tos_cstr ( s :a len :i dst :a -> :a )
+  var n :i
+  len -> n
+  n 255 > if 255 -> n then
+  n 0 > if dst s n memcpy then
+  0 dst n a+ i8!
+  dst
+end
+
+fn fsopen ( path :a len :i mode :i -> :i )
+  var p :a
+  var fd :i
+  path len __tos_path_buf __tos_cstr -> p
+  mode 0 = if
+    0x3D p a>i 0 tos_gemdos1l1w return
+  then
+  mode 1 = if
+    0x3C p a>i 0 tos_gemdos1l1w return
+  then
+  mode 2 = if
+    0x3D p a>i 2 tos_gemdos1l1w -> fd
+    fd 0 < if
+      0x3C p a>i 0 tos_gemdos1l1w return
+    then
+    0x42 0 fd 2 tos_gemdos1l1w1w drop
+    fd return
+  then
+  mode 3 = if
+    0x3D p a>i 2 tos_gemdos1l1w return
+  then
+  -1
+end
+
+fn fsclose ( fd :i -> :i )
+  0x3E fd tos_gemdos1w
+end
+
+fn fsread ( fd :i buf :a len :i -> :i )
+  0x3F fd len buf a>i tos_gemdos1w1l1l
+end
+
+fn fswrite ( fd :i buf :a len :i -> :i )
+  0x40 fd len buf a>i tos_gemdos1w1l1l
+end
+
+fn fsseek ( fd :i pos :i32 -> :i )
+  0x42 pos i32>i fd 0 tos_gemdos1l1w1w 0 < if -1 else 0 then
+end
+
+fn fstell ( fd :i -> :i32 )
+  0x42 0 fd 1 tos_gemdos1l1w1w i>i32
+end
+
+fn fssize ( fd :i -> :i32 )
+  var cur :i
+  var sz :i
+  0x42 0 fd 1 tos_gemdos1l1w1w -> cur
+  cur 0 < if -1 i>i32 return then
+  0x42 0 fd 2 tos_gemdos1l1w1w -> sz
+  0x42 cur fd 0 tos_gemdos1l1w1w drop
+  sz i>i32
+end
+
+fn fsdelete ( path :a len :i -> :i )
+  0x41 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+end
+
+fn fsrename ( oldp :a olen :i newp :a nlen :i -> :i )
+  var op :a
+  var np :a
+  oldp olen __tos_path_buf __tos_cstr -> op
+  newp nlen __tos_path_b2 __tos_cstr -> np
+  0x56 0 op a>i np a>i tos_gemdos1w1l1l
+end
+
+fn fsmkdir ( path :a len :i -> :i )
+  0x39 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+end
+
+fn fschdir ( path :a len :i -> :i )
+  0x3B path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+end
+
+fn fscwd ( buf :a max :i -> :i )
+  var drv :i
+  var r :i
+  var n :i
+  0x19 tos_gemdos0 -> drv
+  0x47 __tos_path_buf a>i drv 1 + tos_gemdos1l1w -> r
+  r 0 < if -1 return then
+  __tos_path_buf __tos_cstrlen -> n
+  n 0 = if
+    47 __tos_path_buf i8!
+    0 __tos_path_buf 1 a+ i8!
+    1 -> n
+  then
+  n max > if max -> n then
+  n 0 > if buf __tos_path_buf n memcpy then
+  n max < if 0 buf n a+ i8! then
+  n
+end

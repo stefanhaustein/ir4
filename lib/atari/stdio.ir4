@@ -1,0 +1,22 @@
+\ Atari ST TOS console stdio for IR4th
+
+require "atari/tos.ir4"
+
+fn rawemit ( c :i )
+  c 10 = if
+    3 2 13 tos_bios2w drop
+  then
+  3 2 c tos_bios2w drop
+end
+
+fn key? ( -> :i )
+  1 2 tos_bios1w 0 <> if -1 else 0 then
+end
+
+fn key ( -> :i )
+  2 2 tos_bios1w 255 and
+end
+
+fn rawkey ( -> :i )
+  key
+end

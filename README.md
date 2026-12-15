@@ -104,6 +104,7 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
   - [agon](docs/target/agon/README.md) (-t agon) — Agon Light / Console8 24-bit ADL MOS executables
 - **[m68k](docs/target/m68k/README.md)** (-t m68k) — Motorola 68000 (32-bit big-endian)
   - [amiga](docs/target/amiga/README.md) (-t amiga) — AmigaOS HUNK executables
+  - atari (-t atari) — Atari ST GEMDOS `.tos` executables
 - **RISC-V RV32IM** (-t rv32)
   - obj (-t obj) — relocatable ELF32 object files (linking extern symbols and libgcc soft-float)
   - virt (-t virt) — standalone QEMU virt ELF32
@@ -157,6 +158,8 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 |---|---|---|
 | **Amiga** | | |
 | <img src="docs/img/sysinfo_amiga.png" alt="Amiga sysinfo" width="260"> | <img src="docs/img/julia_amiga.png" alt="Amiga Julia" width="260"> | <img src="docs/img/testcard_amiga.png" alt="Amiga testcard" width="260"> |
+| **Atari ST** | | |
+| <img src="docs/img/sysinfo_atari.png" alt="Atari ST sysinfo" width="260"> | <img src="docs/img/julia_atari.png" alt="Atari ST Julia" width="260"> | <img src="docs/img/testcard_atari.png" alt="Atari ST testcard" width="260"> |
 | **Agon** | | |
 | <img src="docs/img/sysinfo_agon.png" alt="Agon sysinfo" width="260"> | <img src="docs/img/julia_agon.png" alt="Agon Julia" width="260"> | <img src="docs/img/testcard_agon.png" alt="Agon testcard" width="260"> |
 | **Commander X16** | | |

@@ -1,0 +1,163 @@
+\ Atari ST system, CLI arguments, environment, clock, and exit
+
+require "i32.ir4"
+require "memory.ir4"
+require "atari/tos.ir4"
+
+data __tos_fallback_prog
+  "atari" 0 :i8
+end
+
+\ MOVE.L $04BA.L, D0; RTS (read _hz_200 200Hz counter in supervisor mode)
+data __tos_rd_hz200
+  0x20 :i8 0x39 :i8 0x00 :i8 0x00 :i8 0x04 :i8 0xBA :i8 0x4E :i8 0x75 :i8
+end
+
+var __tos_base_hz200 :i
+var __tos_has_hz200  :i
+var __tos_arg_buf    :bytes 256
+
+fn __tos_scan_cli ( want :i buf :a max :i -> :i )
+  var base :a
+  var bp :a
+  var clen :i
+  var cmd :a
+  var i :i
+  var cnt :i
+  var n :i
+  var ch :i
+  var q :i
+  __tos_get_a5 -> base
+  base a@ -> bp
+  bp 0x80 a+ u8@ -> clen
+  bp 0x81 a+ -> cmd
+  clen 127 > if 127 -> clen then
+  1 -> cnt
+  0 -> i
+  begin
+    begin i clen < if cmd i a+ u8@ 32 <= else 0 then while 1 +-> i repeat
+    i clen < if
+      0 -> q
+      cmd i a+ u8@ 34 = if 1 -> q 1 +-> i then
+      want cnt = if
+        max 0 < if -1 return then
+        0 -> n
+        begin
+          i clen < if
+            cmd i a+ u8@ -> ch
+            q 0 <> if
+              ch 34 = if 1 +-> i 0 else 1 then
+            else
+              ch 32 >
+            then
+          else
+            0
+          then
+        while
+          n max < if
+            ch buf n a+ i8!
+            1 +-> n
+          then
+          1 +-> i
+        repeat
+        n max < if 0 buf n a+ i8! then
+        n return
+      then
+      begin
+        i clen < if
+          cmd i a+ u8@ -> ch
+          q 0 <> if
+            ch 34 = if 1 +-> i 0 else 1 then
+          else
+            ch 32 >
+          then
+        else
+          0
+        then
+      while
+        1 +-> i
+      repeat
+      1 +-> cnt
+    then
+  i clen < while repeat
+  want 0 = if cnt else -1 then
+end
+
+fn sysargc ( -> :i )
+  0 0 i>a 0 __tos_scan_cli
+end
+
+fn sysargv ( idx :i buf :a max :i -> :i )
+  var n :i
+  idx 0 = if
+    max 0 < if -1 return then
+    __tos_fallback_prog __tos_cstrlen -> n
+    n max > if max -> n then
+    n 0 > if buf __tos_fallback_prog n memcpy then
+    n max < if 0 buf n a+ i8! then
+    n return
+  then
+  idx buf max __tos_scan_cli
+end
+
+fn sysenv ( name :a nlen :i buf :a max :i -> :i )
+  var base :a
+  var bp :a
+  var env :a
+  var k :i
+  var vlen :i
+  __tos_get_a5 -> base
+  base a@ -> bp
+  bp 0x2C a+ a@ -> env
+  env 0 i>a a= if -1 return then
+  begin env u8@ 0 <> while
+    0 -> k
+    begin k nlen < if env k a+ u8@ name k a+ u8@ = else 0 then while
+      1 +-> k
+    repeat
+    k nlen = if
+      env nlen a+ u8@ 61 = if
+        env nlen 1 + a+ -> env
+        env __tos_cstrlen -> vlen
+        max 0 < if -1 return then
+        vlen max > if max -> vlen then
+        vlen 0 > if buf env vlen memcpy then
+        vlen max < if 0 buf vlen a+ i8! then
+        vlen return
+      then
+    then
+    env env __tos_cstrlen 1 + a+ -> env
+  repeat
+  -1
+end
+
+fn __tos_hz200 ( -> :i )
+  38 __tos_rd_hz200 a>i tos_xbios1l
+end
+
+fn sysmillis ( -> :i32 )
+  var cur :i
+  __tos_hz200 -> cur
+  __tos_has_hz200 0 = if
+    cur -> __tos_base_hz200
+    1 -> __tos_has_hz200
+  then
+  cur __tos_base_hz200 - 5 * i>i32
+end
+
+fn __syssleep ( ms :i )
+  var start :i32
+  var target :i32
+  ms 0 <= if return then
+  sysmillis -> start
+  start ms i>i32 i32+ -> target
+  begin sysmillis target i32< while repeat
+end
+
+fn sysexit ( code :i )
+  0x4C code tos_gemdos1w drop
+end
+
+fn __heap_end ( -> :a )
+  __heap_start
+end

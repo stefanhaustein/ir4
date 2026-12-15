@@ -1,0 +1,48 @@
+\ Atari ST VT52 terminal control for IR4th
+
+require "stdio.ir4"
+require "atari/tos.ir4"
+
+fn termwidth ( -> :i )
+  4 tos_xbios0 0 = if 40 else 80 then
+end
+
+fn termheight ( -> :i )
+  25
+end
+
+fn termclear ( )
+  27 rawemit 69 rawemit
+end
+
+fn termcleareol ( )
+  27 rawemit 75 rawemit
+end
+
+fn termcleareos ( )
+  27 rawemit 74 rawemit
+end
+
+fn termgoto ( x :i y :i )
+  27 rawemit 89 rawemit
+  y 32 + rawemit
+  x 32 + rawemit
+end
+
+fn termcursor ( visible :i )
+  27 rawemit
+  visible 0 <> if 101 else 102 then rawemit
+end
+
+fn termfg ( c :i )
+  27 rawemit 98 rawemit c 15 and rawemit
+end
+
+fn termbg ( c :i )
+  27 rawemit 99 rawemit c 15 and rawemit
+end
+
+fn termreset ( )
+  0 termbg
+  15 termfg
+end

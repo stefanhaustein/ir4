@@ -6,7 +6,7 @@ TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
           src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
-          src/platform/jit.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/bc.c
+          src/platform/jit.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
 AGON_EMU ?= $(HOME)/opt/fab-agon-emulator/fab-agon-emulator
@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg web clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg web clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -62,6 +62,7 @@ $(BUILD)/platform/jit.o: src/codebuf.h src/frontend.h
 $(BUILD)/platform/elf.o: src/codebuf.h src/frontend.h src/backend/rv32.h
 $(BUILD)/platform/virt_m68k.o: src/codebuf.h src/frontend.h src/backend/m68k.h
 $(BUILD)/platform/amiga.o: src/codebuf.h src/frontend.h src/backend/m68k.h
+$(BUILD)/platform/atari.o: src/codebuf.h src/frontend.h src/backend/m68k.h
 
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(TARGET) -lm
@@ -139,6 +140,7 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	$(MAKE) test-i4o
 	$(MAKE) test-m68k
 	$(MAKE) test-amiga
+	$(MAKE) test-atari
 	$(MAKE) test-err
 	$(MAKE) test-examples
 
@@ -424,6 +426,17 @@ test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.i
 	./$(TARGET) -t amiga -o $(BUILD)/sprite_amiga tests/test_sprite.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/sound_amiga tests/test_sound.ir4
 	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga $(BUILD)/graphics_amiga $(BUILD)/sprite_amiga $(BUILD)/sound_amiga
+
+test-atari: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_sound.ir4
+	./$(TARGET) -t atari -o $(BUILD)/hello_atari.tos examples/hello.ir4
+	./$(TARGET) -t atari -o $(BUILD)/fnptr_atari.tos tests/test_fnptr.ir4
+	./$(TARGET) -t atari -o $(BUILD)/float_atari.tos tests/test_float.ir4
+	./$(TARGET) -t atari -o $(BUILD)/stdio_atari.tos tests/test_stdio.ir4
+	./$(TARGET) -t atari -o $(BUILD)/terminal_atari.tos tests/test_terminal.ir4
+	./$(TARGET) -t atari -o $(BUILD)/system_atari.tos tests/test_system.ir4
+	./$(TARGET) -t atari -o $(BUILD)/file_atari.tos tests/test_file.ir4
+	./$(TARGET) -t atari -o $(BUILD)/sound_atari.tos tests/test_sound.ir4
+	@python3 tools/m68k/check_tos.py $(BUILD)/hello_atari.tos $(BUILD)/fnptr_atari.tos $(BUILD)/float_atari.tos $(BUILD)/stdio_atari.tos $(BUILD)/terminal_atari.tos $(BUILD)/system_atari.tos $(BUILD)/file_atari.tos $(BUILD)/sound_atari.tos
 
 test-amiga-emu: test-amiga
 	@if command -v fs-uae >/dev/null 2>&1; then \
