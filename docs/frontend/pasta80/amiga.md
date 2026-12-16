@@ -15,6 +15,16 @@ Unpack the drawer onto your Amiga drive and double-click `Start_IDE` from Workbe
 - **PASTA/80 and Pascal programs require an A1200 (68EC020 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (A500), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (Guru Meditation). The 68EC020 in the Amiga 1200 supports unaligned accesses natively.
 - C/IR4 programs compiled with `ir4c -t amiga` (including `build/amiga/ir4c` itself) follow C alignment and run on both A500 (68000) and A1200.
 
+## Basic Setup
+
+Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for Amiga with hello.pas:
+
+```sh
+./pasta84/pasta84.sh -t amiga pasta84/examples/hello.pas
+```
+
+Run the resulting `hello` executable in `fs-uae` (`--amiga_model=A1200`) or on Amiga hardware to confirm your Amiga target setup works.
+
 ## Build the On-Amiga Toolchain
 
 From the IR4th repository root:

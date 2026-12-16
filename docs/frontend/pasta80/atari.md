@@ -7,6 +7,16 @@ This guide covers building and running the self-hosted `ir4c`, PASTA/80 Pascal c
 - **PASTA/80 and Pascal programs require an Atari TT or Falcon (68030 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (Atari ST / STE / Mega ST), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (2 bombs). The 68030 in the **Atari TT030** and **Atari Falcon030** supports unaligned accesses natively in hardware and provides sufficient RAM (>= 4 MB) for self-hosted `ir4c` and `pasta80`.
 - C/IR4 programs compiled with `ir4c -t atari` follow C alignment and run on a standard 68000 Atari ST/STE as well.
 
+## Basic Setup
+
+Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for Atari with hello.pas:
+
+```sh
+./pasta84/pasta84.sh -t atari pasta84/examples/hello.pas
+```
+
+Run the resulting `hello.tos` in Hatari (`--machine tt` or `--machine falcon`) or on Atari hardware to confirm your Atari target setup works.
+
 ## Build the On-Atari Toolchain
 
 From the IR4th repository root:
