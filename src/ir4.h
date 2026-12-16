@@ -54,6 +54,7 @@ typedef signed long i32;
 #define IR4_TARGET_X16      1
 #define IR4_TARGET_JIT      1
 #define IR4_TARGET_MACOS    1
+#define IR4_TARGET_LINUX    1
 #define IR4_TARGET_ELF      1
 #define IR4_TARGET_VIRT_M68K 1
 #define IR4_TARGET_AMIGA     1
@@ -72,7 +73,7 @@ typedef signed long i32;
 #if (IR4_TARGET_SIM65816 || IR4_TARGET_X16GS) && !IR4_TARGET_65816
 #define IR4_TARGET_65816 1
 #endif
-#if (IR4_TARGET_JIT || IR4_TARGET_MACOS) && !IR4_TARGET_ARM64
+#if (IR4_TARGET_JIT || IR4_TARGET_MACOS || IR4_TARGET_LINUX) && !IR4_TARGET_ARM64
 #define IR4_TARGET_ARM64 1
 #endif
 #if IR4_TARGET_ELF && !IR4_TARGET_RV32
@@ -390,6 +391,7 @@ extern const Platform plat_6502_x16;
 extern const Platform plat_6502_x16_cart;
 extern const Platform plat_arm64_jit;
 extern const Platform plat_arm64_macos;
+extern const Platform plat_arm64_linux;
 extern const Platform plat_rv32_virt;
 extern const Platform plat_rv32_obj;
 extern const Platform plat_m68k_virt;
