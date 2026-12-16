@@ -1074,7 +1074,8 @@
     var TERM_CELL_H = 16;
     var initW = opts.width || 320;
     var initH = opts.height || 240;
-    var scale = opts.scale || 2;
+    var autoFit = (opts.fitWindow === true) || (opts.scale === "auto");
+    var scale = autoFit ? 1 : (opts.scale || 2);
     var w = initW;
     var h = initH;
     var depth = 24;
@@ -1087,10 +1088,16 @@
     var keysDown = {};
     var resumeFn = null;
     var resumeToken = 0;
-    var dispW = Math.max(160, Math.round(initW * scale));
-    var dispH = Math.max(160, Math.round(initH * scale));
-    var termCols = Math.max(20, Math.floor(dispW / TERM_CELL_W));
-    var termRows = Math.max(10, Math.floor(dispH / TERM_CELL_H));
+    function availSize() {
+      var vw = (window && window.innerWidth) ? window.innerWidth : Math.round(initW * scale);
+      var vh = (window && window.innerHeight) ? window.innerHeight : Math.round(initH * scale);
+      return { vw: vw, vh: vh };
+    }
+    var initAv = availSize();
+    var dispW = autoFit ? initAv.vw : Math.max(160, Math.round(initW * scale));
+    var dispH = autoFit ? initAv.vh : Math.max(160, Math.round(initH * scale));
+    var termCols = Math.min(255, Math.max(20, Math.floor(dispW / TERM_CELL_W)));
+    var termRows = Math.min(255, Math.max(6, Math.floor(dispH / TERM_CELL_H)));
     var termPixelW = termCols * TERM_CELL_W;
     var termPixelH = termRows * TERM_CELL_H;
     var tx = 0, ty = 0, tfg = 7, tbg = 0, tscreenBg = 0, tcursor = 1;
@@ -1117,7 +1124,7 @@
     wrap.tabIndex = 0;
 
     var gfxWrap = document.createElement("div");
-    gfxWrap.style.cssText = "position:absolute;left:0;top:0;transform-origin:top left;display:none;";
+    gfxWrap.style.cssText = "position:absolute;left:0;top:0;transform-origin:top left;display:none;image-rendering:crisp-edges;image-rendering:pixelated;";
 
     var bgCanvas = document.createElement("canvas");
     bgCanvas.width = w;
@@ -1154,18 +1161,85 @@
     wrap.appendChild(gfxWrap);
     wrap.appendChild(termPre);
 
+    function resizeTerm(newCols, newRows) {
+      if (newCols === termCols && newRows === termRows) return false;
+      var oldCols = termCols;
+      var oldRows = termRows;
+      termCols = newCols;
+      termRows = newRows;
+      termPixelW = termCols * TERM_CELL_W;
+      termPixelH = termRows * TERM_CELL_H;
+      var nextBuf = [], nextFg = [], nextBg = [];
+      for (var r = 0; r < newRows; r++) {
+        var row = makeRow(" ", tfg, tbg);
+        if (r < oldRows) {
+          var copyCols = Math.min(oldCols, newCols);
+          for (var c = 0; c < copyCols; c++) {
+            row.ch[c] = termBuf[r][c];
+            row.fg[c] = termFg[r][c];
+            row.bg[c] = termBg[r][c];
+          }
+        }
+        nextBuf.push(row.ch); nextFg.push(row.fg); nextBg.push(row.bg);
+      }
+      termBuf = nextBuf;
+      termFg = nextFg;
+      termBg = nextBg;
+      if (tx >= termCols) tx = termCols - 1;
+      if (ty >= termRows) ty = termRows - 1;
+      termPre.style.width = termPixelW + "px";
+      termPre.style.height = termPixelH + "px";
+      return true;
+    }
+
     function updateLayout() {
+      var av = availSize();
+      if (autoFit) {
+        el.style.display = "block";
+        wrap.style.width = av.vw + "px";
+        wrap.style.height = av.vh + "px";
+        el.style.width = av.vw + "px";
+        el.style.height = av.vh + "px";
+        if (gfxActive) {
+          var s = Math.max(1, Math.floor(Math.min(av.vw / w, av.vh / h)));
+          var gw = w * s;
+          var gh = h * s;
+          gfxWrap.style.width = w + "px";
+          gfxWrap.style.height = h + "px";
+          gfxWrap.style.left = Math.max(0, Math.floor((av.vw - gw) / 2)) + "px";
+          gfxWrap.style.top = Math.max(0, Math.floor((av.vh - gh) / 2)) + "px";
+          gfxWrap.style.transform = "scale(" + s + ")";
+          gfxWrap.style.display = "block";
+          termPre.style.display = "none";
+          termPre.setAttribute("aria-hidden", "true");
+        } else {
+          var nc = Math.min(255, Math.max(20, Math.floor(av.vw / TERM_CELL_W)));
+          var nr = Math.min(255, Math.max(6, Math.floor(av.vh / TERM_CELL_H)));
+          var changed = resizeTerm(nc, nr);
+          termPre.style.left = Math.max(0, Math.floor((av.vw - termPixelW) / 2)) + "px";
+          termPre.style.top = Math.max(0, Math.floor((av.vh - termPixelH) / 2)) + "px";
+          gfxWrap.style.display = "none";
+          termPre.style.display = "block";
+          termPre.removeAttribute("aria-hidden");
+          if (changed) { termDirty = true; if (typeof flushTerm === "function") flushTerm(); }
+        }
+        return;
+      }
       el.style.display = "inline-block";
       if (gfxActive) {
-        var gw = Math.round(w * scale);
-        var gh = Math.round(h * scale);
+        var effScale = scale;
+        if (w * effScale > av.vw) effScale = Math.max(1, Math.floor(av.vw / w));
+        var gw = Math.round(w * effScale);
+        var gh = Math.round(h * effScale);
         wrap.style.width = gw + "px";
         wrap.style.height = gh + "px";
         el.style.width = gw + "px";
         el.style.height = gh + "px";
         gfxWrap.style.width = w + "px";
         gfxWrap.style.height = h + "px";
-        gfxWrap.style.transform = "scale(" + scale + ")";
+        gfxWrap.style.left = "0px";
+        gfxWrap.style.top = "0px";
+        gfxWrap.style.transform = "scale(" + effScale + ")";
         gfxWrap.style.display = "block";
         termPre.style.display = "none";
         termPre.setAttribute("aria-hidden", "true");
@@ -1174,12 +1248,15 @@
         wrap.style.height = termPixelH + "px";
         el.style.width = termPixelW + "px";
         el.style.height = termPixelH + "px";
+        termPre.style.left = "0px";
+        termPre.style.top = "0px";
         gfxWrap.style.display = "none";
         termPre.style.display = "block";
         termPre.removeAttribute("aria-hidden");
       }
     }
     updateLayout();
+    window.addEventListener("resize", updateLayout);
     rootEl.appendChild(wrap);
 
     var TERM_PAL = [
@@ -1728,9 +1805,11 @@
       if (!b64) return;
       var w = parseInt(this.getAttribute("width") || "320", 10);
       var h = parseInt(this.getAttribute("height") || "240", 10);
-      var s = parseFloat(this.getAttribute("scale") || "2");
+      var scaleAttr = this.getAttribute("scale") || "2";
+      var s = (scaleAttr === "auto") ? "auto" : parseFloat(scaleAttr);
+      var fit = (this.getAttribute("fit") === "window") || (s === "auto");
       var mem = parseInt(this.getAttribute("mem") || "1048576", 10);
-      var host = createBrowserHost(this, { width: w, height: h, scale: s });
+      var host = createBrowserHost(this, { width: w, height: h, scale: s, fitWindow: fit });
       var vm = createIr4VM(decodeBase64(b64), host, mem);
       function pump() {
         var st = vm.step(50000);
