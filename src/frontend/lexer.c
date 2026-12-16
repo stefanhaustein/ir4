@@ -323,8 +323,9 @@ int skip_ws_and_comments(void) {
                     int n = 0;
                     if (c3 != EOF && c3 != '\n') {
                         while ((c = cur_src_getc()) != EOF && c != '\n') {
-                            if (n < (int)sizeof(ln))
-                                ln[n++] = (char)c;
+                            if (n >= (int)sizeof(ln))
+                                ir4_die("asm comment exceeds 256 bytes");
+                            ln[n++] = (char)c;
                         }
                         if (c == '\n')
                             bump_line();

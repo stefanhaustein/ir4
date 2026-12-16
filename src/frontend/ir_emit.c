@@ -102,8 +102,13 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
         const CodeReloc *rel = &ir_unit.code_relocs.data[reloc_start + i];
         size_t pc = base_pc + rel->ir_off;
         if (rel->kind == CODE_REL_SELF) {
-            cb_patch_locally16(pc, (u16)(base_addr + rel->addend));
-            cb_add_sec_reloc(2, pc, base_addr + rel->addend);
+            if (be->addr_bytes == 3) {
+                cb_patch_locally24(pc, (u32)(base_addr + rel->addend));
+                cb_add_sec_reloc(3, pc, base_addr + rel->addend);
+            } else {
+                cb_patch_locally16(pc, (u16)(base_addr + rel->addend));
+                cb_add_sec_reloc(2, pc, base_addr + rel->addend);
+            }
         } else if (rel->kind == CODE_REL_STACK) {
 #if IR4_TARGET_6502
             if (be == &be_6502 && be_6502_stack_zp_base() != 0) {
@@ -1336,7 +1341,7 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
                     if (strcmp(be->name, "65816") == 0) {
                         size_t slen = all_units[u].cb.secs[old_sec].len;
                         size_t cstart = cb_cur_addr();
-                        if (slen > 0 && ((cstart >> 16) != ((cstart + slen) >> 16))) {
+                        if (slen > 0 && ((cstart >> 16) != ((cstart + slen - 1U) >> 16))) {
                             size_t pad = 0x10000UL - (cstart & 0xFFFFUL);
                             while (pad-- > 0)
                                 cb_emit8(0);
