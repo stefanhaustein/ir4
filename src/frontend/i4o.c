@@ -1,10 +1,10 @@
 /* i4o.c - .i4o compiled unit object format reader/writer */
 #include "i4o.h"
 
-#if defined(__unix__) || defined(__APPLE__)
-#include <sys/stat.h>
-#elif defined(IR4_TARGET_AGON)
+#if defined(IR4_TARGETED) && IR4_TARGET_AGON
 #include <agon/mos.h>
+#elif defined(__unix__) || defined(__APPLE__)
+#include <sys/stat.h>
 #endif
 
 #define I4O_ENDIAN_TAG 0x01020304UL

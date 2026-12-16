@@ -1127,11 +1127,19 @@ static void read_unit_sec_fwd(const CbUnitCode *uc, u32 sec_id, UnitFwdCallVec *
     }
 }
 
-static void resolve_import_ref(const IrUnit *all_units, u16 u, u32 f, u16 *out_u, u32 *out_f) {
-    const FnSig *s = &all_units[u].fn_sigs.data[f];
+static void resolve_import_ref(const IrUnit *all_units, size_t num_units, u16 u, u32 f,
+                               u16 *out_u, u32 *out_f) {
+    const FnSig *s;
+    if ((size_t)u >= num_units || (size_t)f >= all_units[u].fn_sigs.len)
+        ir4_die("corrupt .i4o function reference");
+    s = &all_units[u].fn_sigs.data[f];
     if (FN_FLAG(s, FN_FL_IMPORT)) {
-        *out_u = s->import_unit;
-        *out_f = s->import_idx;
+        u16 iu = s->import_unit;
+        u32 ifn = s->import_idx;
+        if ((size_t)iu >= num_units || (size_t)ifn >= all_units[iu].fn_sigs.len)
+            ir4_die("corrupt .i4o import reference");
+        *out_u = iu;
+        *out_f = ifn;
     } else {
         *out_u = u;
         *out_f = f;
@@ -1217,6 +1225,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
                     FnSig *ds = &all_units[du].fn_sigs.data[df];
                     if (FN_FLAG(ds, FN_FL_DEFINED) && !FN_FLAG(ds, FN_FL_IMPORT) && ds->name_off &&
                         strcmp(nm, (const char *)(all_units[du].str_pool.data + ds->name_off)) == 0) {
+                        if (cb_is_banked() && ds->bank != s->bank)
+                            ir4_die("cross-unit 'fwd' cannot target a banked function");
                         s->flags |= FN_FL_IMPORT;
                         s->import_unit = (u16)du;
                         s->import_idx = (u32)df;
@@ -1232,6 +1242,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
 
     if (main_idx >= 0) {
         u32 di;
+        if ((size_t)main_idx >= all_units[0].fn_sigs.len)
+            ir4_die("main function index out of bounds");
         alive[0][main_idx] = 1;
         {
             UnitFnRef *r = VEC_ADD(q);
@@ -1246,7 +1258,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             if (is_c) {
                 u16 tu;
                 u32 tf;
-                resolve_import_ref(all_units, cb_get_data_init_reloc_unit(di), (u32)tv, &tu, &tf);
+                resolve_import_ref(all_units, num_units, cb_get_data_init_reloc_unit(di), (u32)tv,
+                                   &tu, &tf);
                 if (!alive[tu][tf]) {
                     UnitFnRef *r = VEC_ADD(q);
                     alive[tu][tf] = 1;
@@ -1298,6 +1311,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         sec = csig->sec_id;
         if (sec == CB_NO_SEC)
             continue;
+        if ((size_t)sec >= cu->cb.secs_len)
+            ir4_die("corrupt .i4o section index");
         sec_alive[cur.unit_id][sec] = 1;
         if (cb_is_banked() && csig->bank > max_bank)
             max_bank = csig->bank;
@@ -1306,7 +1321,7 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             const UnitFwdCall *fc = &sec_fwd.data[c];
             u16 tu;
             u32 tf;
-            resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
+            resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
             if (!alive[tu][tf]) {
                 UnitFnRef *nr = VEC_ADD(q);
                 alive[tu][tf] = 1;
@@ -1397,7 +1412,7 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
                 size_t target_addr;
                 u16 tu;
                 u32 tf;
-                resolve_import_ref(all_units, fc->target_unit, fc->target_fn, &tu, &tf);
+                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
                 target_addr = all_units[tu].fn_sigs.data[tf].addr;
                 if (fc->is_fn_ptr)
                     be->patch_fn(abs_pc, abs_addr, target_addr);
@@ -1450,7 +1465,8 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         if (is_c) {
             u16 tu;
             u32 tf;
-            resolve_import_ref(all_units, cb_get_data_init_reloc_unit(c), (u32)tv, &tu, &tf);
+            resolve_import_ref(all_units, num_units, cb_get_data_init_reloc_unit(c), (u32)tv, &tu,
+                               &tf);
             cb_patch_data_init_reloc(c, all_units[tu].fn_sigs.data[tf].addr);
         }
     }
