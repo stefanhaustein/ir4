@@ -59,3 +59,8 @@ end
 fn __heap_end ( -> :a )
   __heap_start 1048576 a+
 end
+
+fn sysbinext ( buf :a max :i -> :i )
+  buf drop max drop
+  0
+end

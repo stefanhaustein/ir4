@@ -2,7 +2,7 @@
  *
  * Shared contract between the IR4th frontend, code buffer, backends, and
  * platform/output drivers. Each backend implements the Backend vtable; each
- * output mode (--cpm, --sim65, --virt, --obj, --run) implements Platform.
+ * output mode (--cpm, --sim65, --virt, --obj) implements Platform.
  */
 #ifndef IR4_H
 #define IR4_H
@@ -52,7 +52,6 @@ typedef signed long i32;
 #define IR4_TARGET_X16GS    1
 #define IR4_TARGET_C64      1
 #define IR4_TARGET_X16      1
-#define IR4_TARGET_JIT      1
 #define IR4_TARGET_MACOS    1
 #define IR4_TARGET_LINUX    1
 #define IR4_TARGET_ELF      1
@@ -73,7 +72,7 @@ typedef signed long i32;
 #if (IR4_TARGET_SIM65816 || IR4_TARGET_X16GS) && !IR4_TARGET_65816
 #define IR4_TARGET_65816 1
 #endif
-#if (IR4_TARGET_JIT || IR4_TARGET_MACOS || IR4_TARGET_LINUX) && !IR4_TARGET_ARM64
+#if (IR4_TARGET_MACOS || IR4_TARGET_LINUX) && !IR4_TARGET_ARM64
 #define IR4_TARGET_ARM64 1
 #endif
 #if IR4_TARGET_ELF && !IR4_TARGET_RV32
@@ -389,7 +388,6 @@ void x16gs_set_out_path(const char *path);
 extern const Platform plat_6502_c64;
 extern const Platform plat_6502_x16;
 extern const Platform plat_6502_x16_cart;
-extern const Platform plat_arm64_jit;
 extern const Platform plat_arm64_macos;
 extern const Platform plat_arm64_linux;
 extern const Platform plat_rv32_virt;
@@ -416,7 +414,5 @@ void be_z80_set_call_bank(u16 bank);
 void be_z80_set_trampoline(u16 bank_call_addr);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_rv32_set_obj(int obj);
-void ir4_jit_set_args(const char *prog, int argc, char **argv);
-void ir4_jit_set_quiet(int quiet);
 
 #endif /* IR4_H */

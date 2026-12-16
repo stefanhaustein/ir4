@@ -762,11 +762,7 @@ static void a64r_call_extern(const FnSig *sig, const u8 *arg_regs) {
         }
     }
     cb_add_extern_reloc(cb_pc(), FN_NAME(sig));
-    cb_emit32(0xD2800009UL); /* MOVZ X9, #0 */
-    cb_emit32(0xF2A00009UL); /* MOVK X9, #0, LSL #16 */
-    cb_emit32(0xF2C00009UL); /* MOVK X9, #0, LSL #32 */
-    cb_emit32(0xF2E00009UL); /* MOVK X9, #0, LSL #48 */
-    cb_emit32(0xD63F0120UL); /* BLR X9 */
+    cb_emit32(0x94000000UL); /* BL extern (patched by object writer) */
 }
 
 const RegBackend reg_be_arm64 = {

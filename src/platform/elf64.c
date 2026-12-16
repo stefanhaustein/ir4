@@ -267,11 +267,7 @@ static int write_elf64_obj(FILE *ofp) {
                 n_syms++;
             }
 
-            put_le32(text_buf + off + 0, 0x94000000UL);
-            put_le32(text_buf + off + 4, 0xD503201FUL);
-            put_le32(text_buf + off + 8, 0xD503201FUL);
-            put_le32(text_buf + off + 12, 0xD503201FUL);
-            put_le32(text_buf + off + 16, 0xD503201FUL);
+            put_le32(text_buf + off, 0x94000000UL);
 
             if (n_text_rels >= cap_text_rels) {
                 cap_text_rels *= 2U;

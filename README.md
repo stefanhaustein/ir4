@@ -8,7 +8,7 @@ The architecture is structured around three tiers of:
 - **24-bit retro host & toolchain targets (eZ80, W65C816):** Flat 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
 - **32-bit RISC-V:** Flat 32-bit addressing for modern minimalistic hardware.
 
-Furthermore, IR4(th) includes native ARM64 JIT (`--run`) and a built-in bytecode VM (`bc`) for fast host-side development, web demos and verification.
+Furthermore, IR4(th) includes native ARM64 executables (`-t macos`, `-t linux`) and a built-in bytecode VM (`bc`) for fast host-side development, web demos and verification.
 
 IR4(th) programs are compiled via a 2-pass direct machine-code compiler (`ir4c`, written in strict C89) with reachability dead-code elimination.
 
@@ -66,7 +66,7 @@ See [examples/](examples/) for more code examples and [tests/](tests/) for the f
 
 ```sh
 make              # Build build/ir4c (C89)
-make test         # Compile tests for Z80, 6502, ARM64 and run ARM64 JIT tests
+make test         # Compile tests for Z80, 6502, ARM64 and run native host tests
 make test-rv32    # Build QEMU virt ELF32 binaries and run them via qemu-system-riscv32 (if installed)
 make test-6502    # Build sim65 binaries and run them via sim65 (if installed)
 make test-65816   # Build W65C816 binaries and run them in the built-in sim65816 simulator
@@ -83,7 +83,7 @@ make x16gs        # Cross-compile self-hosted build/x16gs/ir4c.prg via LCC (ir4/
 Compile with `ir4c`:
 
 ```sh
-./build/ir4c [-t z80|ez80|6502|65816|arm64|rv32|bc|bc32|cpm|zx81|agon|sim65|sim65816|x16gs|c64|x16|x16-cart|virt|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--run] <input.ir4> [-- <args...>]
+./build/ir4c [-t z80|ez80|6502|65816|arm64|macos|linux|rv32|bc|bc32|cpm|zx81|agon|sim65|sim65816|x16gs|c64|x16|x16-cart|amiga|atari|virt|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--rebuild] [--progress] <input.ir4>
 ```
 
 Pass `-I dir` (repeatable) to add library search directories ahead of the built-in `lib/` directory.
@@ -98,8 +98,8 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
 - **[65816](docs/target/65816/README.md)** (-t 65816) — W65C816 native mode (16-bit word, 24-bit flat address)
   - sim65816 (-t sim65816) — built-in 24-bit W65C816 simulator
   - [x16gs](docs/target/x16gs/README.md) (-t x16gs) — Commander X16GS SuperRAM executables
-- **ARM64** (-t arm64) — AArch64 machine code, with `--run` JIT on macOS Apple Silicon
-- **Bytecode VM & Web** (-t bc, -t bc32, -t web, -t web-js) — 64-bit host stack VM (`-t bc --run`) and 32-bit JavaScript/HTML5 Canvas + WebAudio VM (`-t web`, `-t web-js`, `-t bc32`)
+- **ARM64** (-t arm64, -t macos, -t linux) — AArch64 machine code and native macOS/Linux executables
+- **Bytecode VM & Web** (-t bc, -t bc32, -t web, -t web-js) — 64-bit host stack VM and 32-bit JavaScript/HTML5 Canvas + WebAudio VM (`-t web`, `-t web-js`, `-t bc32`)
 - **[eZ80](docs/target/ez80/README.md)** (-t ez80)
   - [agon](docs/target/agon/README.md) (-t agon) — Agon Light / Console8 24-bit ADL MOS executables
 - **[m68k](docs/target/m68k/README.md)** (-t m68k) — Motorola 68000 (32-bit big-endian)

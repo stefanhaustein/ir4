@@ -40,9 +40,6 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_X16
     &plat_6502_x16, &plat_6502_x16_cart,
 #endif
-#if IR4_TARGET_JIT
-    &plat_arm64_jit,
-#endif
 #if IR4_TARGET_MACOS
     &plat_arm64_macos,
 #endif
@@ -73,7 +70,7 @@ static const Platform *const platforms[] = {
 static void print_usage(void) {
     fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
-                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] [--run] <input.ir4> [-- <args...>]\n");
+                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] <input.ir4>\n");
 }
 
 static void die_path_err(const char *prefix, const char *path) {
@@ -133,8 +130,6 @@ int main(int argc, char **argv) {
     const char *platform = NULL;
     int target_set = 0;
     int base_set = 0;
-    int run_argc = 0;
-    char **run_argv = NULL;
     int quiet = 0;
     int i;
     int j;
@@ -228,8 +223,7 @@ int main(int argc, char **argv) {
             } else {
                 const Platform *matched = NULL;
                 for (j = 0; platforms[j]; j++) {
-                    if (strcmp(platforms[j]->flag, "--run") != 0 &&
-                        strcmp(argv[i], platforms[j]->flag + 2) == 0) {
+                    if (strcmp(argv[i], platforms[j]->flag + 2) == 0) {
                         matched = platforms[j];
                         break;
                     }
@@ -315,42 +309,15 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--auto-compact") == 0) {
             be_6502_set_compact(2);
 #endif
-        } else if (strcmp(argv[i], "--run") == 0) {
-            const Platform *matched = NULL;
-            for (j = 0; platforms[j]; j++) {
-                if (strcmp(platforms[j]->flag, "--run") == 0) {
-                    matched = platforms[j];
-                    break;
-                }
-            }
-            if (!matched) {
-                print_usage();
-                return 1;
-            }
-            if (plat != NULL) {
-                fprintf(stderr, "%s and --run cannot be combined\n", plat->flag);
-                return 1;
-            }
-            plat = matched;
-            if (!platform && plat->req_platform) {
-                platform = plat->req_platform;
-            }
         } else if (strcmp(argv[i], "--rebuild") == 0) {
             ir4_set_rebuild(1);
         } else if (strcmp(argv[i], "--progress") == 0) {
             ir4_set_progress(1);
         } else if (strcmp(argv[i], "--quiet") == 0 || strcmp(argv[i], "-q") == 0) {
             quiet = 1;
-#if IR4_TARGET_JIT
-            ir4_jit_set_quiet(1);
-#endif
         } else if (strcmp(argv[i], "--errfile") == 0 && i + 1 < argc) {
             i++;
             ir4_set_errfile(argv[i]);
-        } else if (strcmp(argv[i], "--") == 0) {
-            run_argc = argc - (i + 1);
-            run_argv = argv + (i + 1);
-            break;
         } else if (argv[i][0] == '-') {
             print_usage();
             return 1;
@@ -371,13 +338,6 @@ int main(int argc, char **argv) {
 #endif
 
     if (plat) {
-#if IR4_TARGET_JIT && IR4_TARGET_BC
-        if (plat == &plat_arm64_jit && target_set && be == &be_bc) {
-            plat = &plat_bc_run;
-            if (!platform && plat->req_platform)
-                platform = plat->req_platform;
-        }
-#endif
         if (!target_set) {
             be = plat->be;
         } else if (be != plat->be) {
@@ -424,13 +384,6 @@ int main(int argc, char **argv) {
         return 1;
 #endif
     }
-
-#if IR4_TARGET_JIT
-    ir4_jit_set_args(in_path, run_argc, run_argv);
-#else
-    (void)run_argc;
-    (void)run_argv;
-#endif
 
     in_fp = fopen(in_path, "r");
     if (!in_fp) {

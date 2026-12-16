@@ -6,7 +6,7 @@ TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
           src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
-          src/platform/jit.c src/platform/macho.c src/platform/elf64.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
+          src/platform/macho.c src/platform/elf64.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
 AGON_EMU ?= $(HOME)/opt/fab-agon-emulator/fab-agon-emulator
@@ -67,73 +67,71 @@ $(BUILD)/platform/atari.o: src/codebuf.h src/frontend.h src/backend/m68k.h
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(TARGET) -lm
 
-define run_jit_check
-	@out=$$($(1)) && printf '%s\n' "$$out" | grep -q "^JIT main() returned: 0$$" || { printf '%s\n' "$$out"; echo "FAIL: $(1)"; exit 1; }
-endef
+HOST_TARGET := $(if $(filter Darwin,$(shell uname -s)),macos,linux)
 
 test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t z80   -o $(BUILD)/fib_z80.bin      tests/test_fib.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/fib_6502.bin     tests/test_fib.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/fib_arm64.bin    --run tests/test_fib.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/fib_host tests/test_fib.ir4 && ./$(BUILD)/fib_host
 	./$(TARGET) -t z80   -o $(BUILD)/core_z80.bin     tests/test_core.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/core_6502.bin    tests/test_core.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/core_arm64.bin   --run tests/test_core.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/core_host tests/test_core.ir4 && ./$(BUILD)/core_host
 	./$(TARGET) -t z80   -o $(BUILD)/muldiv_z80.bin   tests/test_muldiv.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/muldiv_6502.bin  tests/test_muldiv.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/muldiv_arm64.bin --run tests/test_muldiv.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/muldiv_host tests/test_muldiv.ir4 && ./$(BUILD)/muldiv_host
 	./$(TARGET) -t z80   -o $(BUILD)/mem_z80.bin      tests/test_mem.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/mem_6502.bin     tests/test_mem.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/mem_arm64.bin    --run tests/test_mem.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/mem_host tests/test_mem.ir4 && ./$(BUILD)/mem_host
 	./$(TARGET) -t z80   -o $(BUILD)/float_z80.bin     tests/test_float.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/float_6502.bin    tests/test_float.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/float_arm64.bin --run tests/test_float.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/float_host tests/test_float.ir4 && ./$(BUILD)/float_host
 	./$(TARGET) -t z80   -o $(BUILD)/req_z80.bin       tests/test_req.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/req_6502.bin      tests/test_req.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/req_arm64.bin   --run tests/test_req.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/req_host tests/test_req.ir4 && ./$(BUILD)/req_host
 	./$(TARGET) -t z80   -o $(BUILD)/data_z80.bin      tests/test_data.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/data_6502.bin     tests/test_data.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/data_arm64.bin  --run tests/test_data.ir4)
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/ext_arm64.bin   --run tests/test_ext.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/data_host tests/test_data.ir4 && ./$(BUILD)/data_host
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/ext_host tests/test_ext.ir4 && ./$(BUILD)/ext_host
 	./$(TARGET) -t z80   -o $(BUILD)/math_z80.bin     tests/test_math.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/math_6502.bin    tests/test_math.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/math_arm64.bin   --run tests/test_math.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/math_host tests/test_math.ir4 && ./$(BUILD)/math_host
 	./$(TARGET) -t z80   -o $(BUILD)/i32_z80.bin      tests/test_i32.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/i32_6502.bin     tests/test_i32.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/i32_arm64.bin    --run tests/test_i32.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/i32_host tests/test_i32.ir4 && ./$(BUILD)/i32_host
 	./$(TARGET) -t z80   -o $(BUILD)/fnptr_z80.bin    tests/test_fnptr.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/fnptr_6502.bin   tests/test_fnptr.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/fnptr_arm64.bin  --run tests/test_fnptr.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/fnptr_host tests/test_fnptr.ir4 && ./$(BUILD)/fnptr_host
 	./$(TARGET) -t z80   -o $(BUILD)/peephole_z80.bin   tests/test_peephole.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/peephole_6502.bin  tests/test_peephole.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/peephole_arm64.bin --run tests/test_peephole.ir4)
-	$(call run_jit_check,./$(TARGET) -O0 -t arm64 -o $(BUILD)/peephole_o0_arm64.bin --run tests/test_peephole.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/peephole_host tests/test_peephole.ir4 && ./$(BUILD)/peephole_host
+	./$(TARGET) -O0 -t $(HOST_TARGET) -o $(BUILD)/peephole_o0_host tests/test_peephole.ir4 && ./$(BUILD)/peephole_o0_host
 	./$(TARGET) -t cpm   -o $(BUILD)/file_cpm.com     tests/test_file.ir4
-	$(call run_jit_check,cd $(BUILD) && ../$(TARGET) -t arm64 -o file_arm64.bin --run ../tests/test_file.ir4 && rm -f IR4TEST.TMP)
+	cd $(BUILD) && ../$(TARGET) -t $(HOST_TARGET) -o file_host ../tests/test_file.ir4 && ./file_host && rm -f IR4TEST.TMP
 	./$(TARGET) -t c64   -o $(BUILD)/system_c64.prg     tests/test_system.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/system_x16.prg     tests/test_system.ir4
 	./$(TARGET) -t cpm   -o $(BUILD)/system_cpm.com     tests/test_system.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/system_arm64.bin   --run tests/test_system.ir4 -- ALPHA BETA)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/system_host tests/test_system.ir4 && ./$(BUILD)/system_host ALPHA BETA
 	./$(TARGET) -t c64   -o $(BUILD)/rtl_c64.prg        tests/test_rtl.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/rtl_x16.prg        tests/test_rtl.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/rtl_arm64.bin      --run tests/test_rtl.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/rtl_host tests/test_rtl.ir4 && ./$(BUILD)/rtl_host
 	./$(TARGET) -t c64   -o $(BUILD)/stdio_c64.prg      tests/test_stdio.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/stdio_x16.prg      tests/test_stdio.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/stdio_arm64.bin    --run tests/test_stdio.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/stdio_host tests/test_stdio.ir4 && ./$(BUILD)/stdio_host
 	./$(TARGET) -t c64   -o $(BUILD)/terminal_c64.prg   tests/test_terminal.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/terminal_x16.prg   tests/test_terminal.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/terminal_arm64.bin --run tests/test_terminal.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/terminal_host tests/test_terminal.ir4 && ./$(BUILD)/terminal_host
 	./$(TARGET) -t c64   -o $(BUILD)/graphics_c64.prg   tests/test_graphics.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/graphics_x16.prg   tests/test_graphics.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/graphics_arm64.bin --run tests/test_graphics.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/graphics_host tests/test_graphics.ir4 && ./$(BUILD)/graphics_host
 	./$(TARGET) -t c64   -o $(BUILD)/joystick_c64.prg   tests/test_joystick.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/joystick_x16.prg   tests/test_joystick.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/joystick_arm64.bin --run tests/test_joystick.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/joystick_host tests/test_joystick.ir4 && ./$(BUILD)/joystick_host
 	./$(TARGET) -t c64   -o $(BUILD)/sound_c64.prg      tests/test_sound.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/sound_x16.prg      tests/test_sound.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/sound_arm64.bin    --run tests/test_sound.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/sound_host tests/test_sound.ir4 && ./$(BUILD)/sound_host
 	./$(TARGET) -t c64   -o $(BUILD)/sprite_c64.prg     tests/test_sprite.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/sprite_x16.prg     tests/test_sprite.ir4
-	$(call run_jit_check,./$(TARGET) -t arm64 -o $(BUILD)/sprite_arm64.bin   --run tests/test_sprite.ir4)
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/sprite_host tests/test_sprite.ir4 && ./$(BUILD)/sprite_host
 	$(MAKE) test-codebuf
 	$(MAKE) test-reg-lower
 	$(MAKE) test-path
@@ -173,8 +171,8 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top1.bin $(BUILD)/i4o_e2e/top1.ir4 >/dev/null && \
 	printf 'fn decoy_fn ( -> :i ) 99 end\nfn target_fn ( -> :i ) 42 end\n' > $(BUILD)/i4o_e2e/base.ir4 && \
 	./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top2.bin $(BUILD)/i4o_e2e/top2.ir4 >/dev/null && \
-	out=$$(./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top1b.bin --run $(BUILD)/i4o_e2e/top1.ir4 | grep "JIT main()" | awk '{print $$NF}') && \
-	test "$$out" = "0" && \
+	./$(TARGET) -t $(HOST_TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top1b $(BUILD)/i4o_e2e/top1.ir4 >/dev/null && \
+	./$(BUILD)/i4o_e2e/top1b && \
 	echo "OK: test_i4o_e2e" && \
 	rm -rf $(BUILD)/i4o_e2e
 

@@ -151,12 +151,12 @@ require "<filename>"
 Top-level `extern` declares an external platform/OS function:
 
 ```forth
-extern putchar ( c :i -> :i )                  \ ARM64 JIT (dlsym, C ABI)
+extern putchar ( c :i -> :i )                  \ ARM64 (C ABI, macOS/Linux)
 extern bdos 0x0005 ( C :i DE :i -> A :i )      \ Z80 CP/M (fixed addr + registers)
 ```
 
 * Signatures use `( inputs -> outputs )` (or `( inputs )` for void) with at most 1 return value.
-* On ARM64 JIT (`--run`), no address is given; symbols are resolved via `dlsym` and called using the ARM64 C ABI (`X0..X7`, `D0..D7`).
+* On ARM64 (`-t macos`, `-t linux`), no address is given; symbols emit object relocations (`BL` / `ARM64_RELOC_BRANCH26` or `R_AARCH64_CALL26`), are linked by the host `cc`, and are called using the ARM64 C ABI (`X0..X7`, `D0..D7`).
 * On RISC-V RV32 (`--obj`), symbolic `extern` calls emit ELF relocations (`R_RISCV_HI20` / `R_RISCV_LO12_I`) using the `ilp32` C ABI (`a0..a7`); fixed-address `extern` declarations are also supported for bare-metal targets (`--virt`).
 * On 16-bit targets (Z80 / 6502), a fixed 16-bit address is required and parameter/return names specify CPU registers (`A, B, C, D, E, H, L, BC, DE, HL` on Z80; `A, X, Y` on 6502).
 

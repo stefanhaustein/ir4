@@ -12,7 +12,7 @@ The IR4(th) target implementation lives in [src/ir4.c](https://github.com/stefan
    ```
 2. **A host C compiler** (`cc`, Clang, or GCC) to build `rcc` and run the C preprocessor (`cc -E`).
 3. **Target emulators/runtimes** (optional, depending on target):
-   - ARM64 JIT: built into `ir4c` on Apple Silicon macOS (`-t arm64 --run`)
+   - ARM64 native: built into `ir4c` via `-t macos` / `-t linux` (links via host `cc`)
    - 6502/65C02: `sim65` (from cc65), `x64sc` (VICE), or `x16emu`
    - W65C816 / Commander X16GS: built-in `-t sim65816` simulator or `x16emu -gs`
    - eZ80 / Agon Light: `fab-agon-emulator`
@@ -47,12 +47,12 @@ int main(void) {
 }
 ```
 
-Preprocess, compile to IR4(th), and run with the ARM64 JIT:
+Preprocess, compile to IR4(th), and build & run a native macOS (or `-t linux`) binary:
 
 ```sh
 cc -E -P -nostdinc -Ilcc/include/ir4 hello.c -o hello.i
 ./lcc/build/rcc -target=ir4/64 hello.i hello.ir4
-./build/ir4c -t arm64 -I lcc/lib -I lib --run hello.ir4
+./build/ir4c -t macos -I lcc/lib -I lib -o hello hello.ir4 && ./hello
 ```
 
 Generated `.ir4` files automatically `require "c.ir4"` and `require "libc<width>.ir4"`, pulling in the runtime bindings in `lcc/lib/c.ir4` and the C89 library helpers in `lcc/lib/libc.c`.

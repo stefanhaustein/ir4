@@ -86,18 +86,18 @@ If you need a cartridge ROM image instead of a `.prg`, use `-t x16-cart`.
 
 | Target | `ir4c` Flag | Output | Notes |
 | --- | --- | --- | --- |
-| ARM64 JIT (macOS / Linux) | `-t arm64 --run` | Native JIT | Fast host testing without an emulator |
+| ARM64 native (macOS / Linux) | `-t macos`, `-t linux` | Native executable | Fast host testing without an emulator |
 | Agon Light / Console8 | `-t agon` | `.bin` (`0x040000`) | MOS ADL 24-bit executable |
 | CP/M-80 | `-t cpm` | `.com` (`0x0100`) | Run with `tnylpo` or on CP/M hardware |
 | ZX81 | `-t zx81` | `.p` | 32×22 display |
 | Commander X16GS | `-t x16gs` | `.prg` | 24-bit W65C816 |
 | QEMU RISC-V `virt` | `-t virt` | `.elf` | Run with `qemu-system-riscv32` |
-| Bytecode VM | `-t bc --run` | `.ir4b` | Portable bytecode interpreter |
+| Bytecode VM | `-t bc` | `.ir4b` | Portable bytecode |
 
 Example host test run:
 
 ```sh
-./pasta84/pasta84.sh -t arm64 --run pasta84/examples/fibo.pas
+./pasta84/pasta84.sh -t macos -o fibo pasta84/examples/fibo.pas && ./fibo
 ```
 
 To run the full PASTA/80 test suite and print per-target report cards (pass -t x16gs, -t agon, -t arm64, etc., or omit -t for all available targets), run `python3 pasta84/selftest.py`; see [Cross-Target Test Results](test-results.md) for the current matrix.
