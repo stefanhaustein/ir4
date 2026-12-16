@@ -235,6 +235,44 @@ static void assert_units_equal(const IrUnit *a_ir, const IrUnit *b_ir, int check
     CHECK(a_ir->cb.bss_align == b_ir->cb.bss_align);
 }
 
+static I4oStatus test_write_i4o(const char *path, const I4oHeader *hdr, IrUnit *ir,
+                                const I4oSrcStat *src_stats, size_t src_stats_len,
+                                const I4oDep *deps, size_t deps_len, long *code_file_off_out) {
+    I4oWriter w;
+    I4oStatus st;
+    CbUnitCode *cb = &ir->cb;
+    size_t s, r_idx, f_idx, stream_off = 0;
+
+    st = i4o_begin_write(&w, path, hdr, ir, src_stats, src_stats_len, deps, deps_len);
+    if (st != I4O_OK)
+        return st;
+    if (code_file_off_out)
+        *code_file_off_out = w.code_off;
+    for (s = 0; s < cb->secs_len; s++) {
+        u32 rcnt = 0, fcnt = 0;
+        size_t slen = cb->secs[s].len;
+        if (slen > 0)
+            fwrite(cb->code + cb->secs[s].start_pc, 1, slen, w.fp);
+        for (r_idx = 0; r_idx < cb->relocs_len; r_idx++) {
+            if (cb->relocs[r_idx].sec_id == (u32)s) {
+                fwrite(&cb->relocs[r_idx], sizeof(CbReloc), 1, w.fp);
+                rcnt++;
+            }
+        }
+        for (f_idx = 0; f_idx < ir->fwd_calls_len; f_idx++) {
+            if (ir->fwd_calls[f_idx].sec_id == (u32)s) {
+                fwrite(&ir->fwd_calls[f_idx], sizeof(UnitFwdCall), 1, w.fp);
+                fcnt++;
+            }
+        }
+        cb->secs[s].start_pc = stream_off;
+        cb->secs[s].relocs_len = rcnt;
+        cb->secs[s].fwd_len = fcnt;
+        stream_off += slen + (size_t)rcnt * sizeof(CbReloc) + (size_t)fcnt * sizeof(UnitFwdCall);
+    }
+    return i4o_end_write(&w, hdr, ir);
+}
+
 int main(void) {
     const char *obj_path = "build/test_unit.i4o";
     const char *src_path = "build/test_i4o_src.ir4";
@@ -272,11 +310,11 @@ int main(void) {
     dep_in.iface_hash = 0xCAFEBABEUL;
     dep_in.path = (char *)"lib/stdio.ir4";
 
-    /* 1. Write and read back with load_code = 1 */
+    /* 1. Write and read back interface */
     {
         long write_code_off = -1;
-        CHECK(i4o_write(obj_path, &hdr, &ir_w, &st, 1, &dep_in, 1, &write_code_off) == I4O_OK);
-        CHECK(i4o_read(obj_path, &hdr, src_path, 1, 1, &ir_r, &code_off, &self_uid, &deps_out,
+        CHECK(test_write_i4o(obj_path, &hdr, &ir_w, &st, 1, &dep_in, 1, &write_code_off) == I4O_OK);
+        CHECK(i4o_read(obj_path, &hdr, src_path, 1, &ir_r, &code_off, &self_uid, &deps_out,
                        &deps_out_len) == I4O_OK);
         CHECK(code_off > 0 && code_off == write_code_off);
         CHECK(self_uid == 3);
@@ -319,16 +357,16 @@ int main(void) {
         CHECK(i4o_compute_iface_hash(&ir_w) != h0);
         ir_w.consts.data[0].f_val = orig_fval;
     }
-    assert_units_equal(&ir_w, &ir_r, 1);
+    assert_units_equal(&ir_w, &ir_r, 0);
     i4o_free_unit(&ir_r);
 
     /* Root path mismatch must fail with I4O_ERR_STALE */
-    CHECK(i4o_read(obj_path, &hdr, "other/dir.ir4", 1, 0, &ir_r, NULL, NULL, NULL, NULL) ==
+    CHECK(i4o_read(obj_path, &hdr, "other/dir.ir4", 1, &ir_r, NULL, NULL, NULL, NULL) ==
           I4O_ERR_STALE);
 
-    /* 2. Read back with load_code = 0 and verify disk code offset */
+    /* 2. Read back interface and verify on-demand disk sub-blocks */
     code_off = -1;
-    CHECK(i4o_read(obj_path, &hdr, src_path, 1, 0, &ir_r, &code_off, NULL, NULL, NULL) == I4O_OK);
+    CHECK(i4o_read(obj_path, &hdr, src_path, 1, &ir_r, &code_off, NULL, NULL, NULL) == I4O_OK);
     CHECK(ir_r.cb.code == NULL);
     CHECK(ir_r.cb.relocs == NULL);
     CHECK(code_off > 0);
@@ -367,22 +405,22 @@ int main(void) {
     /* 3. Target / platform / base_addr mismatch */
     bad_hdr = hdr;
     bad_hdr.target_name = "z80";
-    CHECK(i4o_read(obj_path, &bad_hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_TARGET);
+    CHECK(i4o_read(obj_path, &bad_hdr, NULL, 0, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_TARGET);
     bad_hdr = hdr;
     bad_hdr.platform_name = "sim65";
-    CHECK(i4o_read(obj_path, &bad_hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_TARGET);
+    CHECK(i4o_read(obj_path, &bad_hdr, NULL, 0, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_TARGET);
     bad_hdr = hdr;
     bad_hdr.base_addr = 0x0100;
-    CHECK(i4o_read(obj_path, &bad_hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_TARGET);
+    CHECK(i4o_read(obj_path, &bad_hdr, NULL, 0, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_TARGET);
 
     /* 4. Stale detection when source changes size */
     fp = fopen(src_path, "wb");
     CHECK(fp != NULL);
     fwrite(": main 1 ;\n ", 1, 12, fp);
     fclose(fp);
-    CHECK(i4o_read(obj_path, &hdr, src_path, 1, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_STALE);
+    CHECK(i4o_read(obj_path, &hdr, src_path, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_STALE);
     /* With check_fresh = 0 (explicit mode), still loads */
-    CHECK(i4o_read(obj_path, &hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_OK);
+    CHECK(i4o_read(obj_path, &hdr, NULL, 0, &ir_r, NULL, NULL, NULL, NULL) == I4O_OK);
     i4o_free_unit(&ir_r);
 
     /* 5. Version mismatch and truncation checks */
@@ -403,7 +441,7 @@ int main(void) {
         CHECK(fp != NULL);
         fwrite(buf, 1, n, fp);
         fclose(fp);
-        CHECK(i4o_read(obj_path, &hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_VERSION);
+        CHECK(i4o_read(obj_path, &hdr, NULL, 0, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_VERSION);
 
         /* Restore build_tag, truncate file */
         buf[4] = orig_b4;
@@ -411,19 +449,24 @@ int main(void) {
         CHECK(fp != NULL);
         fwrite(buf, 1, n - 10, fp);
         fclose(fp);
-        CHECK(i4o_read(obj_path, &hdr, NULL, 0, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_FORMAT);
+        if (i4o_read(obj_path, &hdr, NULL, 0, &ir_r, NULL, NULL, NULL, NULL) == I4O_OK) {
+            ir_r.cb.code_path = (char *)obj_path;
+            CHECK(i4o_load_unit_data(&ir_r.cb) != 0 || i4o_load_unit_secs(&ir_r.cb) != 0);
+            ir_r.cb.code_path = NULL;
+            i4o_free_unit(&ir_r);
+        }
     }
 
     /* 6. Empty unit round-trip */
     i4o_free_unit(&ir_w);
     memset(&ir_w, 0, sizeof(ir_w));
     hdr.code_len = 0;
-    CHECK(i4o_write(obj_path, &hdr, &ir_w, NULL, 0, NULL, 0, NULL) == I4O_OK);
-    CHECK(i4o_read(obj_path, &hdr, NULL, 0, 1, &ir_r, &code_off, NULL, NULL, NULL) == I4O_OK);
-    assert_units_equal(&ir_w, &ir_r, 1);
+    CHECK(test_write_i4o(obj_path, &hdr, &ir_w, NULL, 0, NULL, 0, NULL) == I4O_OK);
+    CHECK(i4o_read(obj_path, &hdr, NULL, 0, &ir_r, &code_off, NULL, NULL, NULL) == I4O_OK);
+    assert_units_equal(&ir_w, &ir_r, 0);
     /* Empty src_stats must fail check_fresh = 1 */
     i4o_free_unit(&ir_r);
-    CHECK(i4o_read(obj_path, &hdr, NULL, 1, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_STALE);
+    CHECK(i4o_read(obj_path, &hdr, NULL, 1, &ir_r, NULL, NULL, NULL, NULL) == I4O_ERR_STALE);
 
     remove(obj_path);
     remove(src_path);

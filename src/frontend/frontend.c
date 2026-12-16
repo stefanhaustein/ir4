@@ -295,8 +295,6 @@ void frontend_add_unit_src_path(const char *path) {
     VEC_PUSH(ir_unit.src_paths, off);
 }
 
-static u32 add_str_from(const char *s) { return ir_unit_add_str(s); }
-
 static int import_fn_sig(u16 src_unit, u32 src_idx) {
     size_t i;
     IrUnit *su;
@@ -326,7 +324,7 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
     imp->flags |= FN_FL_IMPORT;
     imp->import_unit = src_unit;
     imp->import_idx = src_idx;
-    imp->name_off = add_str_from(src_strs + src->name_off);
+    imp->name_off = ir_unit_add_str(src_strs + src->name_off);
     if (src->in_cnt + src->out_cnt > 0) {
         fn_sig_set_types(imp, src_types + src->type_off, src->in_cnt,
                          src_types + src->type_off + src->in_cnt, src->out_cnt);
@@ -337,13 +335,13 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
         size_t k;
         size_t ext_len = su->ext_pool.len;
         u32 out_r = ((size_t)src->ext_off < ext_len) ? su->ext_pool.data[src->ext_off] : 0;
-        u32 out_off = out_r ? add_str_from(src_strs + out_r) : 0;
+        u32 out_off = out_r ? ir_unit_add_str(src_strs + out_r) : 0;
         imp->ext_off = (u32)ir_unit.ext_pool.len;
         VEC_PUSH(ir_unit.ext_pool, out_off);
         for (k = 0; k < src->in_cnt; k++) {
             size_t idx = (size_t)src->ext_off + 1 + k;
             u32 in_r = (idx < ext_len) ? su->ext_pool.data[idx] : 0;
-            u32 r_off = in_r ? add_str_from(src_strs + in_r) : 0;
+            u32 r_off = in_r ? ir_unit_add_str(src_strs + in_r) : 0;
             VEC_PUSH(ir_unit.ext_pool, r_off);
         }
         ir4_ext_pool = ir_unit.ext_pool.data;
@@ -1291,7 +1289,6 @@ typedef struct {
 
 VEC_OF(BytesCopyVec, BytesParamCopy);
 static BytesCopyVec cur_bytes_copies;
-static size_t cur_bytes_cnt_slot = 0;
 
 static void flush_bytes_params(u8 *params_flushed) {
     size_t k;
@@ -1411,7 +1408,6 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
     locals.len = 0;
     cur_outs.len = 0;
     cur_bytes_copies.len = 0;
-    cur_bytes_cnt_slot = 0;
     sig_in_buf.len = 0;
     sig_out_buf.len = 0;
     sig_in_regs.len = 0;
@@ -1560,13 +1556,6 @@ static Bool sigs_match(const FnSig *a, const FnSig *b) {
     return memcmp(FN_TYPES_PTR(a), FN_TYPES_PTR(b), a->in_cnt + a->out_cnt) == 0;
 }
 
-void free_sig_vecs(FnSig *s) {
-    s->in_cnt = 0;
-    s->out_cnt = 0;
-    s->type_off = 0;
-    s->ext_off = 0;
-}
-
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
     size_t idx = ir_unit.fn_sigs.len;
     FnSig sig_init;
@@ -1637,14 +1626,12 @@ static void compile_fn(int is_default, int is_hot) {
         if ((is_default && FN_FLAG(ex, FN_FL_DEFINED) && cur_rank == ex->req_rank) ||
             (FN_FLAG(ex, FN_FL_DEFINED) && cur_rank > ex->req_rank)) {
             /* Already overridden by a more-specific file in this require group. */
-            free_sig_vecs(&fn_sig);
             discard_body = 1;
             memset(&discard_w, 0, sizeof(FnIR));
             w = &discard_w;
         } else {
             int was_defined = FN_FLAG(ex, FN_FL_DEFINED);
             u16 keep_flags = (u16)(ex->flags & FN_FL_ADDR_TAKEN);
-            free_sig_vecs(ex);
             *ex = fn_sig;
             FN_SET_FLAG(ex, (u16)(FN_FL_DEFINED | keep_flags));
             if (!was_defined)
@@ -1681,7 +1668,6 @@ static void compile_fn(int is_default, int is_hot) {
                     ir4_die("duplicate function definition");
             }
             if ((is_default && cur_rank == cs->req_rank) || (cur_rank > cs->req_rank)) {
-                free_sig_vecs(&fn_sig);
                 discard_body = 1;
                 memset(&discard_w, 0, sizeof(FnIR));
                 w = &discard_w;
@@ -1868,7 +1854,6 @@ static void compile_code(int is_hot) {
         if (!sigs_match(&code_sig, ex)) {
             ir4_die("override signature does not match 'default' declaration");
         }
-        free_sig_vecs(ex);
         *ex = code_sig;
         FN_SET_FLAG(ex, FN_FL_DEFINED);
         FN_CLR_FLAG(ex, FN_FL_DEFAULT);
@@ -3137,7 +3122,6 @@ static void parse_toplevel(void) {
                 parse_sig_body(&tmp_sig, NULL, 0);
                 if (!sigs_match(&ir_unit.fn_sigs.data[existing], &tmp_sig))
                     ir4_die("duplicate 'fwd' declaration");
-                free_sig_vecs(&tmp_sig);
                 ir_unit.type_pool.len = tp_mark;
             } else {
                 (void)alloc_fn(&sig, NULL);
@@ -3186,28 +3170,22 @@ static void parse_toplevel(void) {
             if (existing >= 0) {
                 FnSig *ex = &ir_unit.fn_sigs.data[existing];
                 if (FN_FLAG(ex, FN_FL_IMPORT)) {
-                    free_sig_vecs(&ex_sig);
                     ir4_die("duplicate function definition");
                 }
                 if (!FN_FLAG(ex, FN_FL_DEFINED)) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("extern signature does not match 'fwd' declaration");
-                    free_sig_vecs(ex);
                     ex_sig.name_off = ex->name_off;
                     *ex = ex_sig;
                     register_fn_sym(name, (size_t)existing);
                 } else if (cur_grp != 0 && ex->req_group == cur_grp && cur_rank != ex->req_rank) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("override extern signature does not match");
-                    if (cur_rank > ex->req_rank) {
-                        free_sig_vecs(&ex_sig);
-                    } else {
-                        free_sig_vecs(ex);
+                    if (cur_rank <= ex->req_rank) {
                         ex_sig.name_off = ex->name_off;
                         *ex = ex_sig;
                     }
                 } else {
-                    free_sig_vecs(&ex_sig);
                     ir4_die("duplicate function definition");
                 }
             } else {
@@ -3616,7 +3594,7 @@ static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *has
     build_unit_i4o_path(root_path, -1, i4o_path);
     init_i4o_header(&expected, 0, 0);
 
-    if (i4o_read(i4o_path, &expected, root_path, 1, 0, &loaded, &code_off, &saved_uid, &deps,
+    if (i4o_read(i4o_path, &expected, root_path, 1, &loaded, &code_off, &saved_uid, &deps,
                  &ndeps) != I4O_OK ||
         loaded.iface_hash == 0) {
         i4o_free_deps(deps, ndeps);

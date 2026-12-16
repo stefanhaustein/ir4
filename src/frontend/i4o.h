@@ -66,20 +66,13 @@ I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, 
                           size_t deps_len);
 I4oStatus i4o_end_write(I4oWriter *w, const I4oHeader *hdr, const IrUnit *ir);
 
-/* Write IrUnit (interface + interleaved [code_i, relocs_i] + link metadata) to path. */
-I4oStatus i4o_write(const char *path, const I4oHeader *hdr, const IrUnit *ir,
-                    const I4oSrcStat *src_stats, size_t src_stats_len, const I4oDep *deps,
-                    size_t deps_len, long *code_file_off_out);
-
-/* Read a .i4o file into ir (zero-initialized by i4o_read).
+/* Read a .i4o file interface into ir (zero-initialized by i4o_read), recording sub-block offsets.
  * - If expected != NULL, verifies target_name, platform_name, and base_addr.
  * - If expected_root != NULL, verifies src_stats[0].path matches expected_root.
  * - If check_fresh != 0, verifies every recorded source file's (size, mtime) with stat().
- * - If load_code != 0, loads ir->cb.code, relocs, secs, data, and fwd_calls into memory;
- *   otherwise stops after the compile-time interface and records sub-block file offsets.
  * - If deps_out != NULL, returns the saved dependency (saved_uid, path) list (free with i4o_free_deps). */
 I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expected_root,
-                   int check_fresh, int load_code, IrUnit *ir, long *code_file_off_out,
+                   int check_fresh, IrUnit *ir, long *code_file_off_out,
                    u16 *self_uid_out, I4oDep **deps_out, size_t *deps_len_out);
 
 /* Free all allocations inside an IrUnit populated by i4o_read. */

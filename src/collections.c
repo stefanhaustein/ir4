@@ -258,3 +258,15 @@ void intern_drop_table(void) {
     ht_cap = 0;
     ht_len = 0;
 }
+
+u32 ir4_hash_u8(u32 h, u8 b) {
+    return (((h << 5) + h) ^ (u32)b) & 0xFFFFFFFFUL;
+}
+
+u32 ir4_hash_bytes(u32 h, const void *buf, size_t n) {
+    const u8 *p = (const u8 *)buf;
+    const u8 *end = p + n;
+    while (p < end)
+        h = ir4_hash_u8(h, *p++);
+    return h;
+}

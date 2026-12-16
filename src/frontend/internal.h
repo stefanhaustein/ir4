@@ -180,7 +180,6 @@ extern IrUnit ir_unit;
 
 size_t alloc_fn(FnSig **sig_out, FnIR **w_out);
 u32 ir_unit_add_str(const char *s);
-void free_sig_vecs(FnSig *s);
 void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt);
 void register_fn_sym(const char *interned_name, size_t idx);
 void frontend_finish_unit(u16 uid);

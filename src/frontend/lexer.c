@@ -31,10 +31,6 @@ static u32 code_tok_hash = ASM_HASH_INIT;
 
 void ir4_set_asm_check(int enable) { check_asm_hash = enable ? 1 : 0; }
 
-static u32 asm_hash_byte(u32 h, u8 b) {
-    return (((h << 5) + h) ^ (u32)b) & 0xFFFFFFFFUL;
-}
-
 static u32 asm_hash_trimmed_line(u32 h, const char *s, int len) {
     int a = 0;
     int b = len;
@@ -42,10 +38,9 @@ static u32 asm_hash_trimmed_line(u32 h, const char *s, int len) {
         a++;
     while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r'))
         b--;
-    while (a < b) {
-        h = asm_hash_byte(h, (u8)s[a++]);
-    }
-    return asm_hash_byte(h, (u8)'\n');
+    if (b > a)
+        h = ir4_hash_bytes(h, s + a, (size_t)(b - a));
+    return ir4_hash_u8(h, (u8)'\n');
 }
 
 void ir4_add_lib_root(const char *path) {
@@ -447,10 +442,8 @@ void lex_begin_code_asm(void) {
 }
 
 void lex_feed_code_tok(const char *tok) {
-    while (*tok) {
-        code_tok_hash = asm_hash_byte(code_tok_hash, (u8)*tok++);
-    }
-    code_tok_hash = asm_hash_byte(code_tok_hash, (u8)'\n');
+    code_tok_hash = ir4_hash_bytes(code_tok_hash, tok, strlen(tok));
+    code_tok_hash = ir4_hash_u8(code_tok_hash, (u8)'\n');
 }
 
 void lex_finish_code_asm(void) {
@@ -775,13 +768,9 @@ int parse_int(const char *s, i32 *val) {
     } else if (*p == '%') {
         base = 2;
         p++;
-    } else if (*p == '0') {
-        if (p[1] == 'x' || p[1] == 'X') {
-            base = 16;
-            p += 2;
-        } else {
-            base = 8;
-        }
+    } else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        base = 16;
+        p += 2;
     } else if ((unsigned int)((unsigned char)*p - '0') <= 9U) {
         base = 10;
     } else {
