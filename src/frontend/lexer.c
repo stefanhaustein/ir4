@@ -752,16 +752,9 @@ static int parse_u32_digits(const char *p, unsigned int base, u32 *out) {
     return 1;
 }
 
-int parse_int(const char *s, i32 *val) {
-    unsigned int base;
-    int neg = 0;
-    u32 uv;
-    const char *p = s;
+static int parse_u32_prefixed(const char *p, u32 *out) {
+    unsigned int base = 10;
 
-    if (*p == '-' || *p == '+') {
-        neg = (*p == '-');
-        p++;
-    }
     if (*p == '$') {
         base = 16;
         p++;
@@ -771,37 +764,32 @@ int parse_int(const char *s, i32 *val) {
     } else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
         base = 16;
         p += 2;
-    } else if ((unsigned int)((unsigned char)*p - '0') <= 9U) {
-        base = 10;
-    } else {
-        return 0;
     }
+    return parse_u32_digits(p, base, out);
+}
 
-    if (!parse_u32_digits(p, base, &uv))
+int parse_int(const char *s, i32 *val) {
+    int neg = 0;
+    u32 uv;
+
+    if (!s)
+        return 0;
+    if (*s == '-' || *s == '+') {
+        neg = (*s == '-');
+        s++;
+    }
+    if (!parse_u32_prefixed(s, &uv))
         return 0;
     *val = neg ? (i32)(0UL - (unsigned long)uv) : (i32)uv;
     return 1;
 }
 
 int parse_addr(const char *s, u32 *val) {
-    unsigned int base = 10;
-    const char *p = s;
-
-    if (!s || *s == '\0' || *s == '-')
+    if (!s || *s == '-')
         return 0;
-    if (*p == '+')
-        p++;
-    if (*p == '$') {
-        base = 16;
-        p++;
-    } else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
-        base = 16;
-        p += 2;
-    } else if (*p == '%') {
-        base = 2;
-        p++;
-    }
-    return parse_u32_digits(p, base, val);
+    if (*s == '+')
+        s++;
+    return parse_u32_prefixed(s, val);
 }
 
 int parse_float(const char *s, double *val) {

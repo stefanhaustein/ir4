@@ -1881,47 +1881,19 @@ static void compile_code(int is_hot) {
     parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt);
 }
 
-static void compile_init(void) {
+static void compile_lifecycle_fn(const char *prefix, u16 flag, UnitFnRefVec *list) {
     FnSig *sig;
     FnIR *w;
     size_t fidx;
-    char iname[32];
+    char name[32];
 
     fidx = alloc_fn(&sig, &w);
-    sprintf(iname, "__init_%u_%u", (unsigned)active_unit_id, (unsigned)fidx);
-    sig->name_off = ir_unit_add_str(iname);
-    FN_SET_FLAG(sig, FN_FL_DEFINED | FN_FL_INIT);
-    register_fn_sym(intern_str(iname), fidx);
+    sprintf(name, "%s_%u_%u", prefix, (unsigned)active_unit_id, (unsigned)fidx);
+    sig->name_off = ir_unit_add_str(name);
+    FN_SET_FLAG(sig, FN_FL_DEFINED | flag);
+    register_fn_sym(intern_str(name), fidx);
     {
-        UnitFnRef *r = VEC_ADD(all_init_fns);
-        r->unit_id = active_unit_id;
-        r->fn_idx = (u32)fidx;
-    }
-
-    tstack.len = 0;
-    blocks.len = 0;
-    cur_outs.len = 0;
-    free_local_names();
-    locals.len = 0;
-    cur_ir.len = 0;
-    compile_body(&cur_ir);
-    w = &ir_unit.fn_irs.data[fidx];
-    fn_ir_commit(w, &cur_ir, &locals);
-}
-
-static void compile_cleanup(void) {
-    FnSig *sig;
-    FnIR *w;
-    size_t fidx;
-    char cname[32];
-
-    fidx = alloc_fn(&sig, &w);
-    sprintf(cname, "__cleanup_%u_%u", (unsigned)active_unit_id, (unsigned)fidx);
-    sig->name_off = ir_unit_add_str(cname);
-    FN_SET_FLAG(sig, FN_FL_DEFINED | FN_FL_CLEANUP);
-    register_fn_sym(intern_str(cname), fidx);
-    {
-        UnitFnRef *r = VEC_ADD(all_cleanup_fns);
+        UnitFnRef *r = VEC_ADD(*list);
         r->unit_id = active_unit_id;
         r->fn_idx = (u32)fidx;
     }
@@ -3100,9 +3072,9 @@ static void parse_toplevel(void) {
         } else if (strcmp(tok, "code") == 0) {
             compile_code(0);
         } else if (strcmp(tok, "init") == 0) {
-            compile_init();
+            compile_lifecycle_fn("__init", FN_FL_INIT, &all_init_fns);
         } else if (strcmp(tok, "cleanup") == 0) {
-            compile_cleanup();
+            compile_lifecycle_fn("__cleanup", FN_FL_CLEANUP, &all_cleanup_fns);
         } else if (strcmp(tok, "fwd") == 0) {
             FnSig *sig;
             int existing;
