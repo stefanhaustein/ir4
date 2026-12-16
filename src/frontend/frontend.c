@@ -5,11 +5,14 @@
 
 typedef enum { BLOCK_IF = 1, BLOCK_BEGIN = 2 } BlockKind;
 
+VEC_OF(BlkPatchVec, size_t);
+
 typedef struct {
     BlockKind kind;
     size_t patch_else;
     size_t patch_end;
     size_t loop_addr;
+    BlkPatchVec while_patches;
     TypeVec saved_stack;
     TypeVec else_stack;
     Bool has_else;
@@ -201,6 +204,7 @@ static int stack_eq(const TypeVec *a, const TypeVec *b) {
 }
 
 static void free_block(BlockInfo *b) {
+    free(b->while_patches.data);
     free(b->saved_stack.data);
     free(b->else_stack.data);
 }
@@ -1137,7 +1141,26 @@ static int handle_builtin(const char *tok, IrVec *ir) {
                             p1->kind = IR_PUSH_A;
                             p1->u.a = (u32)p1->u.w;
                         } else {
+                            u32 bits = (u32)p1->u.w;
+                            if (be->word_bytes == 2) {
+                                if (builtins[i].op == OP_U2I32) {
+                                    bits &= 0xFFFFUL;
+                                } else if (p1->u.w >= -32768L && p1->u.w <= 65535L) {
+                                    bits &= 0xFFFFUL;
+                                    if (bits & 0x8000UL)
+                                        bits |= 0xFFFF0000UL;
+                                }
+                            } else if (be->word_bytes == 3) {
+                                if (builtins[i].op == OP_U2I32) {
+                                    bits &= 0xFFFFFFUL;
+                                } else if (p1->u.w >= -8388608L && p1->u.w <= 16777215L) {
+                                    bits &= 0xFFFFFFUL;
+                                    if (bits & 0x800000UL)
+                                        bits |= 0xFF000000UL;
+                                }
+                            }
                             p1->kind = IR_PUSH_I32;
+                            p1->u.w = (i32)bits;
                         }
                         return 1;
                     }
@@ -1893,6 +1916,7 @@ static void compile_init(void) {
     tstack.len = 0;
     blocks.len = 0;
     cur_outs.len = 0;
+    free_local_names();
     locals.len = 0;
     cur_ir.len = 0;
     compile_body(&cur_ir);
@@ -1920,6 +1944,7 @@ static void compile_cleanup(void) {
     tstack.len = 0;
     blocks.len = 0;
     cur_outs.len = 0;
+    free_local_names();
     locals.len = 0;
     cur_ir.len = 0;
     compile_body(&cur_ir);
@@ -2142,18 +2167,16 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             emit_push_buf_ir(ir, bs, bunit);
             ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_SWAP;
-            ins->u.stk.t1 = dt;
-            ins->u.stk.t2 = TY_A;
+            ins->u.stk.t1 = TY_A;
+            ins->u.stk.t2 = dt;
             emit_push_buf_ir(ir, bs, bunit);
             ins = emit_build_ir(IR_ALU_OP, ir);
-            ins->u.op = (bs->type == TY_F) ? OP_FETCH :
-                        (bs->type == TY_I32) ? OP_FETCH :
-                        (bs->type == TY_A) ? OP_AFETCH : OP_FETCH;
+            ins->u.op = global_fetch_op(bs->type);
             if (bs->type == TY_A) {
                 ins = emit_build_ir(IR_STACK_OP, ir);
                 ins->u.stk.op = OP_SWAP;
-                ins->u.stk.t1 = TY_W;
-                ins->u.stk.t2 = TY_A;
+                ins->u.stk.t1 = TY_A;
+                ins->u.stk.t2 = TY_W;
             }
             ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = (bs->type == TY_F) ? OP_FADD :
@@ -2161,8 +2184,8 @@ static int handle_var_op(const char *tok, IrVec *ir) {
                         (bs->type == TY_A) ? OP_AADD : OP_ADD;
             ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_SWAP;
-            ins->u.stk.t1 = TY_A;
-            ins->u.stk.t2 = bs->type;
+            ins->u.stk.t1 = bs->type;
+            ins->u.stk.t2 = TY_A;
             ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = global_store_op(bs->type);
         }
@@ -2251,15 +2274,21 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
         }
         if (strcmp(tok, "repeat") == 0) {
             BlockInfo *b;
+            size_t k;
             if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_BEGIN)
                 ir4_die("'repeat' without 'begin'");
             b = &blocks.data[--blocks.len];
-            if (!stack_eq(&tstack, &b->saved_stack))
+            if (!*unreachable && !stack_eq(&tstack, &b->saved_stack))
                 ir4_die("loop body must leave stack even at 'repeat'");
             ins = emit_build_ir(IR_BR_BACK, ir);
             ins->u.br.cond = BR_JMP;
             ins->u.br.target = b->loop_addr;
-            ir->data[b->patch_end].u.br.target = ir->len;
+            for (k = 0; k < b->while_patches.len; k++)
+                ir->data[b->while_patches.data[k]].u.br.target = ir->len;
+            if (b->while_patches.len > 0) {
+                stack_copy(&tstack, &b->saved_stack);
+                *unreachable = 0;
+            }
             free_block(b);
             fold_fence = ir->len;
             return 1;
@@ -2290,6 +2319,8 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
             if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_IF)
                 ir4_die("'else' without 'if'");
             b = &blocks.data[blocks.len - 1];
+            if (b->has_else)
+                ir4_die("duplicate 'else'");
             b->has_else = 1;
             b->if_unreach = *unreachable;
             stack_copy(&b->else_stack, &tstack);
@@ -2351,7 +2382,9 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
                 ir4_die("'while' without 'begin'");
             b = &blocks.data[blocks.len - 1];
             tpop_expect(TY_W);
-            b->patch_end = ir->len;
+            if (!stack_eq(&tstack, &b->saved_stack))
+                ir4_die("unbalanced stack at 'while'");
+            VEC_PUSH(b->while_patches, ir->len);
             ins = emit_build_ir(IR_BR_FWD, ir);
             ins->u.br.cond = BR_JZ;
             return 1;
@@ -3778,8 +3811,7 @@ static int finalize_unit0_entry(void) {
     emit_build_ir(IR_FN_END, &cur_ir);
     fn_ir_commit(&ir_unit.fn_irs.data[ir_unit.cleanup_dispatch_idx], &cur_ir, NULL);
 
-    if (main_idx >= 0 && ir_unit.fn_sigs.data[main_idx].in_cnt == 0 &&
-        (all_init_fns.len > 0 || all_cleanup_fns.len > 0)) {
+    if (main_idx >= 0 && (all_init_fns.len > 0 || all_cleanup_fns.len > 0)) {
         size_t wrap_idx;
         FnSig *wsig;
         FnIR *ww;
@@ -3792,7 +3824,7 @@ static int finalize_unit0_entry(void) {
         register_fn_sym(intern_str("main"), wrap_idx);
         {
             FnSig *msig = &ir_unit.fn_sigs.data[main_idx];
-            fn_sig_set_types(wsig, NULL, 0,
+            fn_sig_set_types(wsig, msig->in_cnt ? FN_TYPES_PTR(msig) : NULL, msig->in_cnt,
                              msig->out_cnt ? (FN_TYPES_PTR(msig) + msig->in_cnt) : NULL,
                              msig->out_cnt);
         }

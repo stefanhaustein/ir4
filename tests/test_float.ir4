@@ -2,6 +2,7 @@
 \ Expected main() return value: 0
 
 var fbuf :bytes 6
+var g_fadd :f
 
 fn assert_true ( cond :i code :i -> :i )
   cond 0 <> if 0 return then
@@ -104,4 +105,9 @@ fn main ( -> :i )
   dup 0 <> if return then drop
 
   -1073741824 i>i32 i32>f f>i32 -1073741824 i>i32 i32= 28 assert_true
+  dup 0 <> if return then drop
+
+  1.5 -> g_fadd
+  1.0 +-> g_fadd
+  g_fadd 2.5 f= 29 assert_true
 end

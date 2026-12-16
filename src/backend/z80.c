@@ -778,12 +778,16 @@ static void z80_stack_op(StackOp op, StackType t1, StackType t2) {
             z80_push(Z80_PUSH_HL);
         } else {
             z80_pop_any(t1);
+            z80_peep_barrier();
             cb_emit8(Z80_EXX);
             z80_pop_any(t2);
+            z80_peep_barrier();
             cb_emit8(Z80_EXX);
             z80_push_any(t1);
+            z80_peep_barrier();
             cb_emit8(Z80_EXX);
             z80_push_any(t2);
+            z80_peep_barrier();
             cb_emit8(Z80_EXX);
         }
         break;

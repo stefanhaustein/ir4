@@ -1,6 +1,14 @@
 \ test_core.ir4 - Core language, control-flow, ALU, comparison, and address tests
 \ Expected main() return value: 0 (all checks pass)
 
+fwd test_no_while ( -> :i )
+var init_loc_out :i
+init
+  var n :i
+  7 -> n
+  n -> init_loc_out
+end
+
 fn assert_eq ( got :i expected :i code :i -> :i )
   got expected = if
     0 return
@@ -290,6 +298,25 @@ fn test_locals_64_64 ( p0 :i p1 :i p2 :i p3 :i p4 :i p5 :i p6 :i p7 :i p8 :i p9 
   l0 l63 + p31 +
 end
 
+fn test_no_while ( -> :i )
+  0 -> var nw :i
+  begin
+    1 +-> nw
+    nw 3 = if nw return then
+  repeat
+  0
+end
+
+fn test_unreach_while ( -> :i )
+  0 -> var k :i
+  begin
+    k 1 < while
+    1 +-> k
+    k 10 = if 99 return then
+  repeat
+  k
+end
+
 fn main ( -> :i )
   test_stack
   dup 0 <> if return then drop
@@ -369,4 +396,19 @@ fn main ( -> :i )
   5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6
   0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 7
   test_locals_64_64 18 71 assert_eq
+  dup 0 <> if return then drop
+
+  \ Multi-while loop, no-while loop, unreachable-in-while, and init local lookup
+  init_loc_out 7 72 assert_eq
+  dup 0 <> if return then drop
+
+  0 -> var mw :i
+  begin mw 3 < while mw 10 < while 1 +-> mw repeat
+  mw 3 73 assert_eq
+  dup 0 <> if return then drop
+
+  test_no_while 3 74 assert_eq
+  dup 0 <> if return then drop
+
+  test_unreach_while 1 75 assert_eq
 end

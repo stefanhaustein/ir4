@@ -8,6 +8,7 @@ data g_val
 end
 
 var g_buf :bytes 8
+var g_i32add :i32
 
 fn check32 ( got :i32 expected :i32 code :i -> :i )
   got expected i32= if
@@ -140,6 +141,15 @@ fn main ( -> :i )
     g_buf 0x10004 i>i32 a32+ g_buf adiff32 0x10004 i>i32 59 check32 dup if return then drop
     -4 i>i32 -> var neg_off :i32
     g_buf 4 a+ neg_off a32+ g_buf a= -1 60 checkw dup if return then drop
+  then
+
+  \ 10. Global :i32 +-> and 16-bit constant folding i>i32 / i>u32
+  100000 i>i32 -> g_i32add
+  20000 i>i32 +-> g_i32add
+  g_i32add 120000 i>i32 61 check32 dup if return then drop
+  size_i 2 = if
+    -1 i>u32 65535 i>u32 62 check32 dup if return then drop
+    0x8000 i>i32 -32768 i>i32 63 check32 dup if return then drop
   then
 
   0

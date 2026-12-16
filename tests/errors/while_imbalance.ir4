@@ -1,0 +1,3 @@
+fn main ( -> :i )
+  begin 5 0 while drop repeat 0
+end
