@@ -111,6 +111,10 @@ To run the full PASTA/80 test suite and print per-target report cards (pass -t x
 
 For `ir4c`, `-O1` (constant folding, immediate lowering, static locals on 8-bit/eZ80, and `PUSH`/`POP` peepholes) is enabled by default; pass `-O0` to disable optimizations if debugging generated code.
 
+## RTL Extensions
+
+For PASTA/84's additional includes (`graph.pas`, `sprites.pas`, `sound.pas`, `sysutils.pas`, `dos.pas`, `mouse.pas`) and cross-target differences beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
+
 ## Self-Hosted Targets
 
 For the shared `dolce`/`pano` IDE workflow see [IDE](ide.md), and for target-specific toolchain builds, staging, and test results see [Agon](agon.md), [X16GS](x16gs.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md).
