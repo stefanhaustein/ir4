@@ -2,15 +2,18 @@
 
 The on-device PASTA/80 IDE combines the `dolce` resident build/run orchestrator with the `pano` full-screen editor (`pasta84/ide/`) to provide a self-hosted Pascal and IR4th edit-compile-run loop directly on target hardware.
 
-For target-specific toolchain builds, disk/SD staging, and memory maps, see [Agon](agon.md), [X16GS](x16gs.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md). For PASTA/84 Pascal RTL additions beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
+For target-specific toolchain builds, disk/SD staging, and memory maps, see [Agon](agon.md), [X16GS](x16gs.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md), or try it directly in the browser via the [Web IDE Demo](../../web/ide.html). For PASTA/84 Pascal RTL additions beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
 
 ## Editor & Build Loop
 
-Launch `dolce <source.pas>` (or `<source.ir4>`) to open the file in `pano`. Inside `pano`:
+Launch `dolce <source.pas>` (or `<source.ir4>`) to open the file in `pano` (nano-style keybindings plus an `Esc` menu bar). Inside `pano`:
 
 - **^B** — Save and compile (Pascal or IR4th, selected by file extension)
 - **^R** — Save, compile, and run the resulting binary
 - **^O** — WriteOut (save file)
+- **^L** — Open file
+- **^W / ^N** — Find / find next
+- **^G** — Go to line
 - **^K / ^U** — Cut / uncut line
 - **^X** — Exit `pano` back to the OS/monitor
 
