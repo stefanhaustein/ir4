@@ -986,7 +986,7 @@
         var p = normPath(len === 0 ? "" : readBytes(vm, addr, len));
         var e = entries[p];
         if (!e) { vm.dv.setInt32(mtimeOut, 0, true); vm.pushI32(-1); return; }
-        var mt = (e.mtime & 0x7FFFFFFF) | 1;
+        var mt = (Math.floor(e.mtime / 1000) & 0x7FFFFFFF) | 1;
         vm.dv.setInt32(mtimeOut, mt, true);
         vm.pushI32(e.dir ? 0 : e.data.length);
       }

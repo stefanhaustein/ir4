@@ -27,18 +27,18 @@
 
     var vfs = IR4VM.createVfs({ storagePrefix: "ir4_ide_v1:" });
     var files = window.IR4_IDE_VFS || {};
-    var now = Date.now();
+    var bundleMtime = window.IR4_IDE_VFS_MTIME || 1;
     Object.keys(files).forEach(function (p) {
       var parts = p.split("/");
       var cur = "";
       for (var i = 1; i < parts.length - 1; i++) {
         cur += "/" + parts[i];
         var np = vfs.normPath(cur);
-        if (!vfs.entries[np]) vfs.entries[np] = { dir: true, data: null, mtime: now, ro: false };
+        if (!vfs.entries[np]) vfs.entries[np] = { dir: true, data: null, mtime: bundleMtime, ro: false };
       }
       var np = vfs.normPath(p);
       if (!vfs.entries[np] || p.indexOf("/bin/") === 0 || p.indexOf("/lib/") === 0 || p.indexOf("/pasta84/") === 0) {
-        vfs.entries[np] = { dir: false, data: decodeB64(files[p]), mtime: now, ro: false };
+        vfs.entries[np] = { dir: false, data: decodeB64(files[p]), mtime: bundleMtime, ro: false };
       }
     });
 
