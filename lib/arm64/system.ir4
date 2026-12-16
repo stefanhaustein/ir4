@@ -2,14 +2,13 @@
 
 require "i32.ir4"
 
-extern __ir4_jit_argc ( -> :i )
-extern __ir4_jit_argv ( idx :i -> :a )
+extern __ir4_rt_argc ( -> :i )
+extern __ir4_rt_argv ( idx :i -> :a )
 extern getenv ( name0 :a -> :a )
-extern clock_gettime ( clk_id :i tp :a -> :i )
+extern __ir4_rt_millis ( -> :i )
 extern usleep ( usec :i -> :i )
 extern exit ( status :i )
 
-var __arm64_tp :bytes 16
 var __arm64_sysbuf :bytes 4096
 
 fn __arm64_copy_z ( cstr :a buf :a max :i -> :i )
@@ -24,11 +23,11 @@ fn __arm64_copy_z ( cstr :a buf :a max :i -> :i )
 end
 
 fn sysargc ( -> :i )
-  __ir4_jit_argc
+  __ir4_rt_argc
 end
 
 fn sysargv ( idx :i buf :a max :i -> :i )
-  idx __ir4_jit_argv buf max __arm64_copy_z
+  idx __ir4_rt_argv buf max __arm64_copy_z
 end
 
 fn sysenv ( name :a nlen :i buf :a max :i -> :i )
@@ -43,8 +42,7 @@ fn sysenv ( name :a nlen :i buf :a max :i -> :i )
 end
 
 fn sysmillis ( -> :i32 )
-  6 __arm64_tp clock_gettime drop
-  __arm64_tp @ 1000 * __arm64_tp 8 a+ @ 1000000 / + i>i32
+  __ir4_rt_millis i>i32
 end
 
 fn __syssleep ( ms :i )

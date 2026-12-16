@@ -2,16 +2,10 @@
 #include "codebuf.h"
 #include "frontend.h"
 
-static const char *jit_prog_name = NULL;
-static int jit_user_argc = 0;
-static char **jit_user_argv = NULL;
-static int jit_quiet = 0;
+#define IR4_JIT_EMBED 1
+#include "../../lib/arm64/rt_posix.c"
 
-void ir4_jit_set_args(const char *prog, int argc, char **argv) {
-    jit_prog_name = prog;
-    jit_user_argc = (argc > 0 && argv) ? argc : 0;
-    jit_user_argv = jit_user_argc ? argv : NULL;
-}
+static int jit_quiet = 0;
 
 void ir4_jit_set_quiet(int quiet) { jit_quiet = quiet ? 1 : 0; }
 
@@ -19,30 +13,7 @@ void ir4_jit_set_quiet(int quiet) { jit_quiet = quiet ? 1 : 0; }
 #include <dlfcn.h>
 #include <libkern/OSCacheControl.h>
 #include <pthread.h>
-#include <sys/ioctl.h>
 #include <sys/mman.h>
-
-static long jit_get_argc(void) { return jit_prog_name ? (long)(1 + jit_user_argc) : 0; }
-
-static const char *jit_get_argv(long idx) {
-    if (idx == 0)
-        return jit_prog_name;
-    if (idx > 0 && idx <= (long)jit_user_argc)
-        return jit_user_argv[idx - 1];
-    return NULL;
-}
-
-static long jit_winsize(long *cols, long *rows) {
-    struct winsize ws;
-    if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) {
-        if (cols)
-            *cols = (long)ws.ws_col;
-        if (rows)
-            *rows = (long)ws.ws_row;
-        return 0;
-    }
-    return -1;
-}
 
 /* Tiny ARM64 C-to-IR4th wrapper emitted at the end of code_buf:
  *   STP X29, X30, [SP, #-16]!
@@ -138,12 +109,22 @@ static void arm64_run_jit(int main_idx) {
                 const char *name = cb_reloc_ext_name(r);
                 void *sym;
                 unsigned long addr;
-                if (strcmp(name, "__ir4_jit_argc") == 0) {
-                    sym = (void *)jit_get_argc;
-                } else if (strcmp(name, "__ir4_jit_argv") == 0) {
-                    sym = (void *)jit_get_argv;
-                } else if (strcmp(name, "__ir4_jit_winsize") == 0) {
-                    sym = (void *)jit_winsize;
+                if (strcmp(name, "__ir4_rt_argc") == 0) {
+                    sym = (void *)__ir4_rt_argc;
+                } else if (strcmp(name, "__ir4_rt_argv") == 0) {
+                    sym = (void *)__ir4_rt_argv;
+                } else if (strcmp(name, "__ir4_rt_winsize") == 0) {
+                    sym = (void *)__ir4_rt_winsize;
+                } else if (strcmp(name, "__ir4_rt_millis") == 0) {
+                    sym = (void *)__ir4_rt_millis;
+                } else if (strcmp(name, "__ir4_rt_rawmode") == 0) {
+                    sym = (void *)__ir4_rt_rawmode;
+                } else if (strcmp(name, "__ir4_rt_keyavail") == 0) {
+                    sym = (void *)__ir4_rt_keyavail;
+                } else if (strcmp(name, "__ir4_rt_stat") == 0) {
+                    sym = (void *)__ir4_rt_stat;
+                } else if (strcmp(name, "__ir4_rt_dirread") == 0) {
+                    sym = (void *)__ir4_rt_dirread;
                 } else {
                     sym = dlsym(RTLD_DEFAULT, name);
                 }
