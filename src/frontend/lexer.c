@@ -616,7 +616,8 @@ void push_require_ex(const char *name, int lib_only) {
     int seen_cnt = 0;
 
     if (name[0] != '/') {
-        if (platform_name != NULL && platform_name[0] != '\0') {
+        if (platform_name != NULL && platform_name[0] != '\0' &&
+            strcmp(platform_name, be->name) != 0) {
             cands[n_cands++] = path_join(platform_name, name);
         }
         cands[n_cands++] = path_join(be->name, name);

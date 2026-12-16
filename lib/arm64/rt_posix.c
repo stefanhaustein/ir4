@@ -151,3 +151,13 @@ int64_t __ir4_rt_dirread(void *dirp, char *name_buf, int64_t max_len, int64_t *o
     }
     return 0;
 }
+
+#ifndef IR4_JIT_EMBED
+extern int64_t __ir4_entry(void);
+
+int main(int argc, char **argv) {
+    rt_argc = argc;
+    rt_argv = argv;
+    return (int)__ir4_entry();
+}
+#endif
