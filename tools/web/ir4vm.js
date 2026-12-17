@@ -1361,13 +1361,30 @@
       return "#" + ("000000" + rgb.toString(16)).slice(-6);
     }
 
+    var keyInput = document.createElement("textarea");
+    keyInput.setAttribute("autocapitalize", "off");
+    keyInput.setAttribute("autocomplete", "off");
+    keyInput.setAttribute("autocorrect", "off");
+    keyInput.setAttribute("spellcheck", "false");
+    keyInput.setAttribute("aria-hidden", "true");
+    keyInput.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;";
+    function focusInput() {
+      try { keyInput.focus({ preventScroll: true }); } catch (err) { try { keyInput.focus(); } catch (e2) {} }
+    }
+    el.addEventListener("focus", focusInput);
+    wrap.addEventListener("mousedown", function () { focusInput(); });
+    wrap.addEventListener("touchstart", function () { focusInput(); }, { passive: true });
+    wrap.addEventListener("touchend", function () { focusInput(); }, { passive: true });
+    wrap.appendChild(keyInput);
+
     window.addEventListener("keydown", function (e) {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.target && e.target !== keyInput && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
       keysDown[e.code] = true;
       var k = 0;
       if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1) {
         var uc = e.key.toUpperCase().charCodeAt(0);
         if (uc >= 65 && uc <= 90) k = uc - 64;
+        else if (uc === 91) k = 27;
       } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
         k = e.key.charCodeAt(0);
       }
@@ -1389,8 +1406,19 @@
       if (k !== 0) {
         keyQueue.push(k);
         e.preventDefault();
+        if (e.target === keyInput) keyInput.value = "";
         if (resumeFn) { resumeToken++; var fn = resumeFn; resumeFn = null; fn(); }
       }
+    });
+    keyInput.addEventListener("input", function () {
+      var v = keyInput.value;
+      if (!v) return;
+      keyInput.value = "";
+      for (var i = 0; i < v.length; i++) {
+        var ch = v.charCodeAt(i);
+        keyQueue.push(ch === 10 ? 13 : ch);
+      }
+      if (resumeFn) { resumeToken++; var fn = resumeFn; resumeFn = null; fn(); }
     });
     window.addEventListener("keyup", function (e) { keysDown[e.code] = false; });
 
@@ -1413,8 +1441,8 @@
       return buttons & 7;
     }
     termPre.addEventListener("mousedown", function (e) {
+      focusInput();
       if (!mouseEnabled || gfxActive) return;
-      wrap.focus();
       updateMousePos(e);
       var nb = domButtonsToMask(e.buttons);
       if (nb !== mouseBtn) {
@@ -1424,6 +1452,35 @@
       }
       e.preventDefault();
     });
+    termPre.addEventListener("touchstart", function (e) {
+      focusInput();
+      if (!mouseEnabled || gfxActive || e.touches.length === 0) return;
+      updateMousePos(e.touches[0]);
+      if (mouseBtn !== 1) {
+        mouseBtn = 1;
+        keyQueue.push(0x6000);
+        wakeInput();
+      }
+      e.preventDefault();
+    }, { passive: false });
+    termPre.addEventListener("touchmove", function (e) {
+      if (!mouseEnabled || gfxActive || e.touches.length === 0) return;
+      updateMousePos(e.touches[0]);
+      e.preventDefault();
+    }, { passive: false });
+    function endTouch(e) {
+      focusInput();
+      if (!mouseEnabled || gfxActive) return;
+      if (e.changedTouches && e.changedTouches.length > 0) updateMousePos(e.changedTouches[0]);
+      if (mouseBtn !== 0) {
+        mouseBtn = 0;
+        keyQueue.push(0x6100);
+        wakeInput();
+      }
+      e.preventDefault();
+    }
+    termPre.addEventListener("touchend", endTouch, { passive: false });
+    termPre.addEventListener("touchcancel", endTouch, { passive: false });
     termPre.addEventListener("contextmenu", function (e) {
       if (mouseEnabled && !gfxActive) e.preventDefault();
     });
