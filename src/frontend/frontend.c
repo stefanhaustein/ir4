@@ -2687,6 +2687,50 @@ static void emit_vals_string(void) {
     }
 }
 
+static void emit_incbin(void) {
+    char path_buf[256];
+    u8 buf[256];
+    size_t len = 0;
+    const char *resolved = NULL;
+    FILE *fp;
+    int c = skip_ws_and_comments();
+
+    if (c != '"')
+        ir4_die("expected quoted path after 'incbin'");
+    for (;;) {
+        c = cur_src_getc();
+        if (c == EOF || c == '\n')
+            ir4_die("unterminated path after 'incbin'");
+        if (c == '"')
+            break;
+        if (len + 1 >= sizeof(path_buf))
+            ir4_die("incbin path too long");
+        path_buf[len++] = (char)c;
+    }
+    path_buf[len] = '\0';
+
+    fp = open_incbin(cur_src.path, path_buf, &resolved);
+    if (!fp) {
+        char err[300];
+        sprintf(err, "cannot open incbin file: %.200s", path_buf);
+        ir4_die(err);
+    }
+    frontend_add_unit_src_path(resolved);
+    for (;;) {
+        size_t n = fread(buf, 1, sizeof(buf), fp);
+        size_t i;
+        for (i = 0; i < n; i++)
+            cb_emit_data_u8(buf[i]);
+        if (n < sizeof(buf))
+            break;
+    }
+    if (ferror(fp)) {
+        fclose(fp);
+        ir4_die("read error in 'incbin'");
+    }
+    fclose(fp);
+}
+
 static void compile_data(void) {
     const char *tok;
     const char *name;
@@ -2733,6 +2777,12 @@ static void compile_data(void) {
                 has_pending = 0;
             }
             (void)cb_align_init_data(be->word_bytes);
+        } else if (strcmp(tok, "incbin") == 0) {
+            if (has_pending) {
+                flush_vals_word(pending);
+                has_pending = 0;
+            }
+            emit_incbin();
         } else if (strcmp(tok, "&") == 0) {
             const char *sym;
             int idx;

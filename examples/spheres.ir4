@@ -29,27 +29,9 @@ data sphere_rgb
     0 :i8 200 :i8   0 :i8   \ green
 end
 
-\ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=body, 3=shadow).
-\ Even columns (0,2,..,14) form a centered 8x16 C64 multicolor sphere; odd columns
-\ refine the 16x16 hires silhouette for Amiga/X16/Agon/Web.
-data sphere_16x16
-  0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8
-  0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8
-  0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8
-  0 :i8 2 :i8 2 :i8 2 :i8 1 :i8 1 :i8 1 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8
-  0 :i8 2 :i8 2 :i8 2 :i8 1 :i8 1 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8
-  2 :i8 2 :i8 2 :i8 2 :i8 1 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8
-  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 2 :i8
-  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 2 :i8 2 :i8
-  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 2 :i8
-  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8
-  2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 2 :i8
-  0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 2 :i8 0 :i8
-  0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 0 :i8
-  0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 0 :i8 0 :i8
-  0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 3 :i8 2 :i8 3 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8
-  0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 2 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8
-end
+\ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=body, 3=shadow)
+\ loaded from an uncompressed 8-bit indexed TGA (18-byte header + 4x4 BGRA palette).
+data sphere_tga incbin "sphere.tga" end
 
 fn rng_next ( -> :i )
   rng_state 25173 * 13849 + -> rng_state
@@ -105,7 +87,7 @@ fn setup_sprites ( )
   max_balls 32 > if 32 -> max_balls then
   0 -> var idx :i
   begin idx 256 < while
-    sphere_16x16 idx a+ u8@ spr_buf idx a+ i8!
+    sphere_tga 34 idx + a+ u8@ spr_buf idx a+ i8!
     1 +-> idx
   repeat
   0 -> var h :i

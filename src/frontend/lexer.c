@@ -695,6 +695,28 @@ const char *read_require_path(void) {
 
 void push_require(const char *name) { push_require_ex(name, 0); }
 
+FILE *open_incbin(const char *rel_from, const char *name, const char **resolved_out) {
+    FILE *fp = NULL;
+    const char *path = NULL;
+    size_t r;
+
+    if (rel_from != NULL && name[0] != '/') {
+        path = path_resolve(rel_from, name);
+        fp = fopen(path, "rb");
+    }
+    if (!fp) {
+        path = intern_str(name);
+        fp = fopen(path, "rb");
+    }
+    for (r = 0; !fp && r < extra_lib_roots.len && name[0] != '/'; r++) {
+        path = path_join(extra_lib_roots.data[r], name);
+        fp = fopen(path, "rb");
+    }
+    if (fp && resolved_out)
+        *resolved_out = path;
+    return fp;
+}
+
 static int parse_u32_digits(const char *p, unsigned int base, u32 *out) {
     u32 uv = 0;
 

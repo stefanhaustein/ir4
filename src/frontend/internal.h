@@ -208,6 +208,7 @@ void lex_begin_code_asm(void);
 void lex_feed_code_tok(const char *tok);
 void lex_finish_code_asm(void);
 void push_require_ex(const char *name, int lib_only);
+FILE *open_incbin(const char *rel_from, const char *name, const char **resolved_out);
 const char *read_require_path(void);
 void push_require(const char *name);
 StackType parse_type_tok(const char *tok);
