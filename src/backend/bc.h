@@ -171,7 +171,6 @@ void bc_patch_call_op(size_t call_pc, size_t target_addr, u8 addr_bytes);
 
 extern const Backend be_bc;
 extern const Backend be_bc32;
-extern const Platform plat_bc_run;
 extern const Platform plat_bc32;
 extern const Platform plat_web;
 extern const Platform plat_web_js;

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Generate C byte array header src/plat_web_vm.h from tools/web/ir4_vm.js."""
+"""Generate C byte array header src/plat_web_vm.h from tools/web/ir4vm.js."""
 import argparse
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--input", default="tools/web/ir4_vm.js")
+    ap.add_argument("--input", default="tools/web/ir4vm.js")
     ap.add_argument("--output", default="src/plat_web_vm.h")
     args = ap.parse_args()
 

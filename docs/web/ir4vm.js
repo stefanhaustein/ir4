@@ -1,4 +1,4 @@
-/* ir4_vm.js - 32-bit IR4th Bytecode VM & Web Runtime */
+/* ir4vm.js - 32-bit IR4th Bytecode VM & Web Runtime */
 (function (root, cliArgs) {
   "use strict";
 

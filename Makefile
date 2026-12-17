@@ -502,14 +502,14 @@ rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
 	python3 tools/sync_asm.py --force $(ASM_IR4_FILES)
 
 rt-web:
-	python3 tools/web/gen_web_vm.py --input tools/web/ir4_vm.js --output src/plat_web_vm.h
+	python3 tools/web/gen_web_vm.py --input tools/web/ir4vm.js --output src/plat_web_vm.h
 
 test-web: $(TARGET) tests/test_*.ir4
 	@js=""; \
 	if command -v node >/dev/null 2>&1; then \
-		js="node tools/web/ir4_vm.js"; \
+		js="node tools/web/ir4vm.js"; \
 	elif [ -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc ]; then \
-		js="/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tools/web/ir4_vm.js --"; \
+		js="/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tools/web/ir4vm.js --"; \
 	fi; \
 	for name in fib core muldiv mem float req data ext math i32 fnptr peephole file system rtl stdio terminal graphics joystick sound sprite; do \
 		./$(TARGET) -t bc32 --platform web -o $(BUILD)/$${name}_web.bin tests/test_$${name}.ir4 >/dev/null || exit 1; \
@@ -523,9 +523,9 @@ test-web: $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t web -o $(BUILD)/julia_web.html examples/julia.ir4
 	./$(TARGET) -t web -o $(BUILD)/spheres_web.html examples/spheres.ir4
 
-docs-web: $(TARGET) tools/web/ir4_vm.js examples/spheres.ir4
+docs-web: $(TARGET) tools/web/ir4vm.js examples/spheres.ir4
 	mkdir -p docs/web
-	cp tools/web/ir4_vm.js docs/web/ir4_vm.js
+	cp tools/web/ir4vm.js docs/web/ir4vm.js
 	./$(TARGET) -t web-js -o docs/web/spheres.js examples/spheres.ir4
 	@if [ -x pasta84/pasta80 ]; then \
 		python3 pasta84/gen_web_demos.py; \

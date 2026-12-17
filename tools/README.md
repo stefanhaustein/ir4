@@ -34,5 +34,5 @@ Regenerate runtime headers and re-verify `.ir4` `code` libraries via `make rt` (
 - `ez80/gen_ez80_rt.py` — AgDev `libagon.a` → `src/backend/ez80_rt.h` (requires `ez80-none-elf-as`/`ld`/`objcopy` + `libagon.a`)
 - `6502/gen_wozfp.py` — `tools/6502/wozfp.asm` → `src/backend/6502_wozfp.h` (requires `ca65` + `ld65`)
 - `rv32/gen_rv32_fp.py` — `tools/rv32/rv32_fp.c` → `src/backend/rv32_fp.h` (requires `riscv64-elf-gcc` / `riscv32` toolchain)
-- `web/gen_web_vm.py` — `tools/web/ir4_vm.js` → `src/plat_web_vm.h`
+- `web/gen_web_vm.py` — `tools/web/ir4vm.js` → `src/plat_web_vm.h`
 - `rt_util.py` — Shared relocation-diffing and C header helpers
