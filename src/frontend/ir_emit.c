@@ -1146,44 +1146,14 @@ static void resolve_import_ref(const IrUnit *all_units, size_t num_units, u16 u,
     }
 }
 
-void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
-    u8 **alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
-    u32 **sec_map = (u32 **)vec_calloc(num_units, sizeof(u32 *));
-    u8 **sec_alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
-    UnitFnRefVec q;
-    UnitFwdCallVec sec_fwd;
-    size_t qh = 0, u, f, c;
-    u16 max_bank = 0, b;
+static void link_data_and_load_secs(IrUnit *all_units, size_t num_units) {
+    size_t u;
 
-    q.data = NULL;
-    q.len = 0;
-    q.cap = 0;
-    sec_fwd.data = NULL;
-    sec_fwd.len = 0;
-    sec_fwd.cap = 0;
-
-    for (u = 0; u < num_units; u++) {
-        size_t nf = all_units[u].fn_sigs.len;
-        size_t ns = all_units[u].cb.secs_len;
-        if (nf > 0)
-            alive[u] = (u8 *)vec_calloc(nf, sizeof(u8));
-        if (ns > 0) {
-            size_t s;
-            sec_map[u] = (u32 *)malloc(ns * sizeof(u32));
-            sec_alive[u] = (u8 *)vec_calloc(ns, sizeof(u8));
-            if (!sec_map[u])
-                ir4_die("out of memory in link_program");
-            for (s = 0; s < ns; s++)
-                sec_map[u][s] = CB_NO_SEC;
-        }
-    }
-
-    ir4_status("Linking sections...");
     ensure_rt_heap_alloc(all_units, num_units);
     ensure_rt_bss_allocs();
     cb_begin_data_link(num_units);
     for (u = 0; u < num_units; u++) {
-        CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
+        CbUnitCode *uc = &all_units[u].cb;
         if (uc->code_path && i4o_load_unit_data(uc) != 0)
             ir4_die("cannot load unit data from .i4o");
         cb_link_unit_init((u16)u, uc);
@@ -1196,7 +1166,7 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     for (u = 0; u < num_units; u++)
         cb_link_unit_bss((u16)u, &all_units[u].cb);
     for (u = 0; u < num_units; u++) {
-        CbUnitCode *uc = (CbUnitCode *)&all_units[u].cb;
+        CbUnitCode *uc = &all_units[u].cb;
         cb_link_unit_init_relocs((u16)u, uc);
         if (uc->code_path) {
             free(uc->data_init_relocs);
@@ -1206,10 +1176,13 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     cb_finalize_data_link();
 
     for (u = 0; u < num_units; u++) {
-        CbUnitCode *uc = &all_units[u].cb;
-        if (i4o_load_unit_secs(uc) != 0)
+        if (i4o_load_unit_secs(&all_units[u].cb) != 0)
             ir4_die("cannot load unit secs from .i4o");
     }
+}
+
+static void resolve_fwd_imports(IrUnit *all_units, size_t num_units) {
+    size_t u, f;
 
     for (u = 0; u < num_units; u++) {
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
@@ -1239,6 +1212,17 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             }
         }
     }
+}
+
+static u16 mark_live_functions(IrUnit *all_units, size_t num_units, int main_idx,
+                               u8 **alive, u8 **sec_alive, UnitFwdCallVec *sec_fwd) {
+    UnitFnRefVec q;
+    size_t qh = 0, u, f, c;
+    u16 max_bank = 0;
+
+    q.data = NULL;
+    q.len = 0;
+    q.cap = 0;
 
     if (main_idx >= 0) {
         u32 di;
@@ -1316,9 +1300,9 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         sec_alive[cur.unit_id][sec] = 1;
         if (cb_is_banked() && csig->bank > max_bank)
             max_bank = csig->bank;
-        read_unit_sec_fwd(&cu->cb, sec, &sec_fwd);
-        for (c = 0; c < sec_fwd.len; c++) {
-            const UnitFwdCall *fc = &sec_fwd.data[c];
+        read_unit_sec_fwd(&cu->cb, sec, sec_fwd);
+        for (c = 0; c < sec_fwd->len; c++) {
+            const UnitFwdCall *fc = &sec_fwd->data[c];
             u16 tu;
             u32 tf;
             resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
@@ -1331,6 +1315,13 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         }
     }
     free(q.data);
+    return max_bank;
+}
+
+static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_bank,
+                                 u8 **alive, u8 **sec_alive, u32 **sec_map) {
+    u16 b;
+    size_t u, f, c;
 
     cb_begin_link();
     for (b = 0; b <= max_bank; b++) {
@@ -1395,6 +1386,11 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     }
     cb_flush();
     cb_patch_rel_data_relocs();
+}
+
+static void patch_link_relocs(IrUnit *all_units, size_t num_units, u32 **sec_map,
+                              UnitFwdCallVec *sec_fwd) {
+    size_t u, c;
 
     ir4_status("Patching relocations...");
     for (u = 0; u < num_units; u++) {
@@ -1404,9 +1400,9 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             u32 new_sec = sec_map[u][s];
             if (new_sec == CB_NO_SEC || uc->secs[s].fwd_len == 0)
                 continue;
-            read_unit_sec_fwd(uc, (u32)s, &sec_fwd);
-            for (c = 0; c < sec_fwd.len; c++) {
-                const UnitFwdCall *fc = &sec_fwd.data[c];
+            read_unit_sec_fwd(uc, (u32)s, sec_fwd);
+            for (c = 0; c < sec_fwd->len; c++) {
+                const UnitFwdCall *fc = &sec_fwd->data[c];
                 size_t abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
                 size_t abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
                 size_t target_addr;
@@ -1421,7 +1417,6 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             }
         }
     }
-    free(sec_fwd.data);
     {
         size_t cur = 0;
         const CbReloc *r;
@@ -1470,7 +1465,44 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
             cb_patch_data_init_reloc(c, all_units[tu].fn_sigs.data[tf].addr);
         }
     }
+}
 
+void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
+    u8 **alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
+    u32 **sec_map = (u32 **)vec_calloc(num_units, sizeof(u32 *));
+    u8 **sec_alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
+    UnitFwdCallVec sec_fwd;
+    size_t u;
+    u16 max_bank;
+
+    sec_fwd.data = NULL;
+    sec_fwd.len = 0;
+    sec_fwd.cap = 0;
+
+    for (u = 0; u < num_units; u++) {
+        size_t nf = all_units[u].fn_sigs.len;
+        size_t ns = all_units[u].cb.secs_len;
+        if (nf > 0)
+            alive[u] = (u8 *)vec_calloc(nf, sizeof(u8));
+        if (ns > 0) {
+            size_t s;
+            sec_map[u] = (u32 *)malloc(ns * sizeof(u32));
+            sec_alive[u] = (u8 *)vec_calloc(ns, sizeof(u8));
+            if (!sec_map[u])
+                ir4_die("out of memory in link_program");
+            for (s = 0; s < ns; s++)
+                sec_map[u][s] = CB_NO_SEC;
+        }
+    }
+
+    ir4_status("Linking sections...");
+    link_data_and_load_secs(all_units, num_units);
+    resolve_fwd_imports(all_units, num_units);
+    max_bank = mark_live_functions(all_units, num_units, main_idx, alive, sec_alive, &sec_fwd);
+    layout_live_sections(all_units, num_units, max_bank, alive, sec_alive, sec_map);
+    patch_link_relocs(all_units, num_units, sec_map, &sec_fwd);
+
+    free(sec_fwd.data);
     for (u = 0; u < num_units; u++) {
         free(alive[u]);
         free(sec_map[u]);
