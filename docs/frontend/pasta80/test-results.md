@@ -2,23 +2,23 @@
 
 Automated results from running the PASTA/80 v1.00 test suites across IR4(th) targets with pasta84/selftest.py.
 
-Date: 2026-12-13
+Date: 2026-12-17
 
 ## Results Matrix (Passed Assertions)
 
 |  | Target | core | heap | files | more | params | sound | overlays | Total | Time |
 | :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 |  | Expected | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 |  |
-| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 605.78s |
-| 🟦 | [Amiga](#amiga) | ²⁾1547 | 26 | 194 | ²⁾45 | ²⁾5 | n/a | 32 | 1849 | 13.90s |
-| 🟦 | [ARM64](#arm64) | ²⁾1551 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1857 | 4.67s |
-| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 684.27s |
-| 🟥 | [CP/M](#cpm) | 1571 | 26 | ⁴⁾180 | 49 | 6 | 4 | 32 | 1868 | 14.01s |
-| 🟦 | [RV32](#rv32) | ²⁾1552 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1659 | 0.31s |
+| 🟦 | [Agon](#agon) | ²⁾1551 | 26 | 194 | ²⁾45 | 6 | 4 | 32 | 1858 | 34.81s |
+| 🟦 | [Amiga](#amiga) | ²⁾1547 | 26 | 194 | ²⁾45 | ²⁾5 | n/a | 32 | 1849 | 13.96s |
+| 🟦 | [ARM64](#arm64) | ²⁾1551 | 26 | 194 | ²⁾45 | ²⁾5 | 4 | 32 | 1857 | 7.02s |
+| 🟥 | [C64](#c64) | ¹⁾n/a | 26 | ⁴⁾??? | 49 | ³⁾n/a | 4 | 32 | 111 | 684.15s |
+| 🟥 | [CP/M](#cpm) | 1571 | 26 | ⁴⁾180 | 49 | 6 | 4 | 32 | 1868 | 12.74s |
+| 🟦 | [RV32](#rv32) | ²⁾1552 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1659 | 0.29s |
 | 🟦 | [Web](#web) | ²⁾1552 | 26 | ³⁾n/a | ²⁾45 | ³⁾n/a | 4 | 32 | 1659 | 0.77s |
-| 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 28.96s |
-| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 63.74s |
-| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.49s |
+| 🟩 | [X16](#x16) | ¹⁾n/a | 26 | ³⁾n/a | 49 | ³⁾n/a | 4 | 32 | 111 | 29.05s |
+| 🟩 | [X16GS](#x16gs) | 1572 | 26 | 194 | 49 | 6 | 4 | 32 | 1883 | 63.93s |
+| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ⁴⁾??? | ³⁾n/a | ⁴⁾??? | ³⁾n/a | 4 | ⁴⁾??? | 4 | 661.42s |
 
 ## Notes
 
@@ -62,7 +62,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (605.782s).
+Tests finished (34.813s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -117,7 +117,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (13.902s).
+Tests finished (13.959s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -177,7 +177,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (4.671s).
+Tests finished (7.021s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -233,7 +233,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (684.270s).
+Tests finished (684.146s).
 ```
 
 ### CP/M
@@ -263,7 +263,7 @@ Wrong number of tests (1883 expected)!
 
               [  FAIL  ]
 
-Tests finished (14.009s).
+Tests finished (12.741s).
 
 Failed assertions:
   core.pas:3297 (TestVal)
@@ -309,7 +309,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (0.308s).
+Tests finished (0.285s).
 
 Failed assertions:
   core.pas:174 (TestConst)
@@ -363,33 +363,7 @@ overlays        32        32         0
 
               [  FAIL  ]
 
-Tests finished (0.773s).
-
-Failed assertions:
-  core.pas:174 (TestConst)
-  core.pas:201 (TestAdd)
-  core.pas:216 (TestSubtract)
-  core.pas:276 (TestShift)
-  core.pas:282 (TestShift)
-  core.pas:524 (TestBitOps)
-  core.pas:525 (TestBitOps)
-  core.pas:926 (TestVariantRecords)
-  core.pas:934 (TestVariantRecords)
-  core.pas:973 (TestVariantRecords)
-  core.pas:974 (TestVariantRecords)
-  core.pas:975 (TestVariantRecords)
-  core.pas:976 (TestVariantRecords)
-  core.pas:977 (TestVariantRecords)
-  core.pas:2746 (TestReal)
-  core.pas:2315 (TestSizeOf)
-  core.pas:2320 (TestSizeOf)
-  core.pas:2321 (TestSizeOf)
-  core.pas:2323 (TestSizeOf)
-  core.pas:2329 (TestSizeOf)
-  more.pas:112 (TestSizeOfSubranges)
-  more.pas:114 (TestSizeOfSubranges)
-  more.pas:150 (TestNegativeLiteralBounds)
-  more.pas:222 (TestForByteLimit)
+Tests finished (0.772s).
 ```
 
 ### X16
@@ -417,7 +391,7 @@ overlays        32        32         0
 
               [  PASS  ]
 
-Tests finished (28.961s).
+Tests finished (29.049s).
 ```
 
 ### X16GS
@@ -445,7 +419,7 @@ overlays        32        32         0
 
               [  PASS  ]
 
-Tests finished (63.741s).
+Tests finished (63.933s).
 ```
 
 ### ZX81
@@ -473,5 +447,5 @@ overlays       ???       ???       ???
 
               [  FAIL  ]
 
-Tests finished (661.490s).
+Tests finished (661.423s).
 ```

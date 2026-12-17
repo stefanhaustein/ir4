@@ -1,6 +1,8 @@
 \ lib/bc32/graphics.ir4 - Web Canvas pixel graphics
 extern vm_gfxwidth ( -> :i )
 extern vm_gfxheight ( -> :i )
+extern vm_winwidth ( -> :i )
+extern vm_winheight ( -> :i )
 extern vm_gfxdepth ( -> :i )
 extern vm_gfxcharw ( -> :i )
 extern vm_gfxvsync ( )
@@ -22,18 +24,26 @@ extern vm_gfxcircle ( cx :i cy :i r :i )
 extern vm_gfxfill ( x :i y :i )
 extern vm_gfxtext ( x :i y :i s :a len :i )
 
-var __vm_modes :bytes 16
+var __vm_modes :bytes 32
 
 fn gfxmodes ( -> :a :i )
   0 __vm_modes i16!
-  vm_gfxwidth __vm_modes 2 a+ i16!
-  vm_gfxheight __vm_modes 4 a+ i16!
-  24 __vm_modes 6 a+ i16!
+  320 __vm_modes 2 a+ i16!
+  240 __vm_modes 4 a+ i16!
+  8 __vm_modes 6 a+ i16!
   1 __vm_modes 8 a+ i16!
-  vm_gfxwidth __vm_modes 10 a+ i16!
-  vm_gfxheight __vm_modes 12 a+ i16!
-  8 __vm_modes 14 a+ i16!
-  __vm_modes 2
+  320 __vm_modes 10 a+ i16!
+  240 __vm_modes 12 a+ i16!
+  24 __vm_modes 14 a+ i16!
+  2 __vm_modes 16 a+ i16!
+  vm_winwidth __vm_modes 18 a+ i16!
+  vm_winheight __vm_modes 20 a+ i16!
+  8 __vm_modes 22 a+ i16!
+  3 __vm_modes 24 a+ i16!
+  vm_winwidth __vm_modes 26 a+ i16!
+  vm_winheight __vm_modes 28 a+ i16!
+  24 __vm_modes 30 a+ i16!
+  __vm_modes 4
 end
 
 fn gfxwidth ( -> :i ) vm_gfxwidth end

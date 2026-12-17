@@ -1201,7 +1201,9 @@
         el.style.width = av.vw + "px";
         el.style.height = av.vh + "px";
         if (gfxActive) {
-          var s = Math.max(1, Math.floor(Math.min(av.vw / w, av.vh / h)));
+          var s = (av.vw >= w && av.vh >= h)
+            ? Math.max(1, Math.floor(Math.min(av.vw / w, av.vh / h)))
+            : Math.min(av.vw / w, av.vh / h);
           var gw = w * s;
           var gh = h * s;
           gfxWrap.style.width = w + "px";
@@ -1502,6 +1504,8 @@
         vm_termreset: function () { tfg = 7; tbg = 0; renderTerm(); },
         vm_gfxwidth: function (vm) { vm.pushI32(w); },
         vm_gfxheight: function (vm) { vm.pushI32(h); },
+        vm_winwidth: function (vm) { vm.pushI32(availSize().vw); },
+        vm_winheight: function (vm) { vm.pushI32(availSize().vh); },
         vm_gfxdepth: function (vm) { vm.pushI32(depth); },
         vm_gfxcharw: function (vm) { vm.pushI32(Math.max(1, Math.round(gfxAdv8))); },
         vm_gfxvsync: function (vm) {
@@ -1521,7 +1525,16 @@
         vm_gfxticks: function (vm) { vm.pushI32(ticks | 0); },
         vm_gfxmode: function (vm) {
           var m = vm.popI32();
-          depth = (m === 1) ? 8 : 24;
+          if (m === 2 || m === 3) {
+            var av = availSize();
+            w = av.vw; h = av.vh;
+            depth = (m === 2) ? 8 : 24;
+          } else {
+            w = initW; h = initH;
+            depth = (m === 0) ? 8 : 24;
+          }
+          bgCanvas.width = w; bgCanvas.height = h;
+          bgCanvas.style.width = w + "px"; bgCanvas.style.height = h + "px";
           gfxActive = true;
           updateLayout();
           ctx.fillStyle = "#000";
@@ -1869,11 +1882,16 @@
         vm_termreset: function () {},
         vm_gfxwidth: function (vm) { vm.pushI32(gfxW); },
         vm_gfxheight: function (vm) { vm.pushI32(gfxH); },
+        vm_winwidth: function (vm) { vm.pushI32(gfxW); },
+        vm_winheight: function (vm) { vm.pushI32(gfxH); },
         vm_gfxdepth: function (vm) { vm.pushI32(gfxD); },
         vm_gfxcharw: function (vm) { vm.pushI32(5); },
         vm_gfxvsync: function () { ticks++; },
         vm_gfxticks: function (vm) { vm.pushI32(ticks++); },
-        vm_gfxmode: function (vm) { gfxD = (vm.popI32() === 1) ? 8 : 24; },
+        vm_gfxmode: function (vm) {
+          var m = vm.popI32();
+          gfxD = (m === 0 || m === 2) ? 8 : 24;
+        },
         vm_gfxdone: function () {},
         vm_gfxinit: function (vm) {
           gfxD = vm.popI32(); gfxH = vm.popI32(); gfxW = vm.popI32();
