@@ -1,0 +1,26 @@
+\ lib/bc32/terminal.ir4 - Web runtime terminal
+extern vm_termwidth ( -> :i )
+extern vm_termheight ( -> :i )
+extern vm_termx ( -> :i )
+extern vm_termy ( -> :i )
+extern vm_termclear ( )
+extern vm_termcleareol ( )
+extern vm_termcleareos ( )
+extern vm_termgoto ( x :i y :i )
+extern vm_termcursor ( visible :i )
+extern vm_termfg ( c :i )
+extern vm_termbg ( c :i )
+extern vm_termreset ( )
+
+fn termwidth ( -> :i ) vm_termwidth end
+fn termheight ( -> :i ) vm_termheight end
+fn termx ( -> :i ) vm_termx end
+fn termy ( -> :i ) vm_termy end
+fn termclear ( ) vm_termclear end
+fn termcleareol ( ) vm_termcleareol end
+fn termcleareos ( ) vm_termcleareos end
+fn termgoto ( x :i y :i ) x y vm_termgoto end
+fn termcursor ( visible :i ) visible vm_termcursor end
+fn termfg ( c :i ) c vm_termfg end
+fn termbg ( c :i ) c vm_termbg end
+fn termreset ( ) vm_termreset end

@@ -1,0 +1,9 @@
+\ lib/bc32/sysexec.ir4 - Web VM synchronous child execution
+
+require "system.ir4"
+
+extern vm_sysexec ( prog :a plen :i args :a alen :i -> :i )
+
+fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  prog plen args alen vm_sysexec
+end

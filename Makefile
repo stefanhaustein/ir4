@@ -705,7 +705,7 @@ WEB_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fronte
 
 web: $(BUILD)/web/ir4c.bc $(BUILD)/web/pasta80.bc
 
-$(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/web/*.ir4
+$(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/bc32/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc BUILDDIR=build rcc; \
@@ -729,7 +729,7 @@ $(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/cod
 	./$(TARGET) -t bc32 --platform web -I lcc/lib -I $(BUILD)/web-build -o $(BUILD)/web/ir4c.bc $(BUILD)/web-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/web/ir4c.bc"
 
-$(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta84/rtl/*.ir4 lib/*.ir4 lib/web/*.ir4
+$(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta84/rtl/*.ir4 lib/*.ir4 lib/bc32/*.ir4
 	@mkdir -p $(BUILD)/web
 	@if [ -x pasta84/pasta80 ]; then \
 		HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas && \

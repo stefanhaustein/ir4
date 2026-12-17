@@ -1,0 +1,6 @@
+\ lib/bc32/joystick.ir4 - Web keyboard/gamepad joystick driver
+extern vm_joycount ( -> :i )
+extern vm_joystate ( port :i -> :i )
+
+fn joycount ( -> :i ) vm_joycount end
+fn joystate ( port :i -> :i ) port vm_joystate end

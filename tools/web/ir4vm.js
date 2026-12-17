@@ -752,7 +752,7 @@
     }
 
     var externs = {
-      web_fsopen: function (vm) {
+      vm_fsopen: function (vm) {
         var mode = vm.popI32();
         var len = vm.popI32();
         var addr = vm.popU32();
@@ -790,7 +790,7 @@
         fds[slotIdx] = { path: p, entry: e, pos: e.data.length, mode: 2, dirty: true };
         vm.pushI32(slotIdx);
       },
-      web_fsclose: function (vm) {
+      vm_fsclose: function (vm) {
         var fd = vm.popI32();
         var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
@@ -799,7 +799,7 @@
         fds[fd] = null;
         vm.pushI32(0);
       },
-      web_fsread: function (vm) {
+      vm_fsread: function (vm) {
         var len = vm.popI32();
         var buf = vm.popU32();
         var fd = vm.popI32();
@@ -815,7 +815,7 @@
         slot.pos += n;
         vm.pushI32(n);
       },
-      web_fswrite: function (vm) {
+      vm_fswrite: function (vm) {
         var len = vm.popI32();
         var buf = vm.popU32();
         var fd = vm.popI32();
@@ -837,7 +837,7 @@
         slot.dirty = true;
         vm.pushI32(len);
       },
-      web_fsseek: function (vm) {
+      vm_fsseek: function (vm) {
         var pos = vm.popI32();
         var fd = vm.popI32();
         var fds = getFds(vm);
@@ -846,19 +846,19 @@
         slot.pos = pos;
         vm.pushI32(0);
       },
-      web_fspos: function (vm) {
+      vm_fspos: function (vm) {
         var fd = vm.popI32();
         var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         vm.pushI32(slot ? slot.pos : -1);
       },
-      web_fssize: function (vm) {
+      vm_fssize: function (vm) {
         var fd = vm.popI32();
         var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
         vm.pushI32(slot ? slot.entry.data.length : -1);
       },
-      web_fsflush: function (vm) {
+      vm_fsflush: function (vm) {
         var fd = vm.popI32();
         var fds = getFds(vm);
         var slot = (fd >= 0 && fd < fds.length) ? fds[fd] : null;
@@ -866,7 +866,7 @@
         flushFd(slot);
         vm.pushI32(0);
       },
-      web_fsdelete: function (vm) {
+      vm_fsdelete: function (vm) {
         var len = vm.popI32();
         var addr = vm.popU32();
         if (len <= 0) { vm.pushI32(-1); return; }
@@ -877,7 +877,7 @@
         saveStorage(p);
         vm.pushI32(0);
       },
-      web_fsrename: function (vm) {
+      vm_fsrename: function (vm) {
         var newLen = vm.popI32();
         var newAddr = vm.popU32();
         var oldLen = vm.popI32();
@@ -895,7 +895,7 @@
         saveStorage(newP);
         vm.pushI32(0);
       },
-      web_fsdiropen: function (vm) {
+      vm_fsdiropen: function (vm) {
         var len = vm.popI32();
         var addr = vm.popU32();
         if (len < 0) { vm.pushI32(-1); return; }
@@ -920,7 +920,7 @@
         dirs[dd] = { list: list, idx: 0 };
         vm.pushI32(dd);
       },
-      web_fsdirread: function (vm) {
+      vm_fsdirread: function (vm) {
         var sizeOut = vm.popU32();
         var flagsOut = vm.popU32();
         var max = vm.popI32();
@@ -948,14 +948,14 @@
         vm.dv.setInt32(sizeOut, sz, true);
         vm.pushI32(item.name.length);
       },
-      web_fsdirclose: function (vm) {
+      vm_fsdirclose: function (vm) {
         var dd = vm.popI32();
         var dirs = getDirs(vm);
         if (dd < 0 || dd >= dirs.length || !dirs[dd]) { vm.pushI32(-1); return; }
         dirs[dd] = null;
         vm.pushI32(0);
       },
-      web_fsmkdir: function (vm) {
+      vm_fsmkdir: function (vm) {
         var len = vm.popI32();
         var addr = vm.popU32();
         if (len <= 0) { vm.pushI32(-1); return; }
@@ -967,7 +967,7 @@
         saveStorage(p);
         vm.pushI32(0);
       },
-      web_fsrmdir: function (vm) {
+      vm_fsrmdir: function (vm) {
         var len = vm.popI32();
         var addr = vm.popU32();
         if (len <= 0) { vm.pushI32(-1); return; }
@@ -978,7 +978,7 @@
         saveStorage(p);
         vm.pushI32(0);
       },
-      web_fsstat: function (vm) {
+      vm_fsstat: function (vm) {
         var mtimeOut = vm.popU32();
         var len = vm.popI32();
         var addr = vm.popU32();
@@ -1028,10 +1028,10 @@
       return s;
     }
     return {
-      web_sysargc: function (vm) {
+      vm_sysargc: function (vm) {
         vm.pushI32(getArgs().length);
       },
-      web_sysargv: function (vm) {
+      vm_sysargv: function (vm) {
         var max = vm.popI32();
         var buf = vm.popU32();
         var idx = vm.popI32();
@@ -1043,7 +1043,7 @@
         if (n < max) vm.mem[buf + n] = 0;
         vm.pushI32(n);
       },
-      web_syscwd: function (vm) {
+      vm_syscwd: function (vm) {
         var max = vm.popI32();
         var buf = vm.popU32();
         if (max < 0) { vm.pushI32(-1); return; }
@@ -1052,7 +1052,7 @@
         if (max > 1) vm.mem[buf + 1] = 0;
         vm.pushI32(1);
       },
-      web_sysexec: function (vm) {
+      vm_sysexec: function (vm) {
         var alen = vm.popI32();
         var argsAddr = vm.popU32();
         var plen = vm.popI32();
@@ -1448,37 +1448,37 @@
 
     var externs = {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; termPutChar(c); vm.pushI32(c); },
-        web_keyavail: function (vm) { vm.pushI32(keyQueue.length); },
-        web_key: function (vm) {
+        vm_keyavail: function (vm) { vm.pushI32(keyQueue.length); },
+        vm_key: function (vm) {
           if (keyQueue.length > 0) vm.pushI32(keyQueue.shift());
           else vm.retryExtern();
         },
-        web_mouse_enable: function (vm) {
+        vm_mouse_enable: function (vm) {
           mouseEnabled = vm.popI32() !== 0;
           if (!mouseEnabled) mouseBtn = 0;
           termPre.style.userSelect = mouseEnabled ? "none" : "text";
         },
-        web_mouse_col: function (vm) { vm.pushI32(mouseCol); },
-        web_mouse_row: function (vm) { vm.pushI32(mouseRow); },
-        web_mouse_btn: function (vm) { vm.pushI32(mouseBtn); },
-        web_termwidth: function (vm) { vm.pushI32(termCols); },
-        web_termheight: function (vm) { vm.pushI32(termRows); },
-        web_termx: function (vm) { vm.pushI32(tx); },
-        web_termy: function (vm) { vm.pushI32(ty); },
-        web_termclear: function () {
+        vm_mouse_col: function (vm) { vm.pushI32(mouseCol); },
+        vm_mouse_row: function (vm) { vm.pushI32(mouseRow); },
+        vm_mouse_btn: function (vm) { vm.pushI32(mouseBtn); },
+        vm_termwidth: function (vm) { vm.pushI32(termCols); },
+        vm_termheight: function (vm) { vm.pushI32(termRows); },
+        vm_termx: function (vm) { vm.pushI32(tx); },
+        vm_termy: function (vm) { vm.pushI32(ty); },
+        vm_termclear: function () {
           for (var y = 0; y < termRows; y++) {
             termBuf[y].fill(" "); termFg[y].fill(tfg); termBg[y].fill(tbg);
           }
           tscreenBg = tbg;
           tx = 0; ty = 0; renderTerm();
         },
-        web_termcleareol: function () {
+        vm_termcleareol: function () {
           for (var x = tx; x < termCols; x++) {
             termBuf[ty][x] = " "; termFg[ty][x] = tfg; termBg[ty][x] = tbg;
           }
           renderTerm();
         },
-        web_termcleareos: function () {
+        vm_termcleareos: function () {
           for (var x = tx; x < termCols; x++) {
             termBuf[ty][x] = " "; termFg[ty][x] = tfg; termBg[ty][x] = tbg;
           }
@@ -1487,24 +1487,24 @@
           }
           renderTerm();
         },
-        web_termgoto: function (vm) {
+        vm_termgoto: function (vm) {
           var y = vm.popI32(), x = vm.popI32();
           tx = Math.max(0, Math.min(termCols - 1, x));
           ty = Math.max(0, Math.min(termRows - 1, y));
           if (tcursor) renderTerm();
         },
-        web_termcursor: function (vm) {
+        vm_termcursor: function (vm) {
           var c = vm.popI32() ? 1 : 0;
           if (tcursor !== c) { tcursor = c; renderTerm(); }
         },
-        web_termfg: function (vm) { tfg = vm.popI32() & 15; },
-        web_termbg: function (vm) { tbg = vm.popI32() & 15; },
-        web_termreset: function () { tfg = 7; tbg = 0; renderTerm(); },
-        web_gfxwidth: function (vm) { vm.pushI32(w); },
-        web_gfxheight: function (vm) { vm.pushI32(h); },
-        web_gfxdepth: function (vm) { vm.pushI32(depth); },
-        web_gfxcharw: function (vm) { vm.pushI32(Math.max(1, Math.round(gfxAdv8))); },
-        web_gfxvsync: function (vm) {
+        vm_termfg: function (vm) { tfg = vm.popI32() & 15; },
+        vm_termbg: function (vm) { tbg = vm.popI32() & 15; },
+        vm_termreset: function () { tfg = 7; tbg = 0; renderTerm(); },
+        vm_gfxwidth: function (vm) { vm.pushI32(w); },
+        vm_gfxheight: function (vm) { vm.pushI32(h); },
+        vm_gfxdepth: function (vm) { vm.pushI32(depth); },
+        vm_gfxcharw: function (vm) { vm.pushI32(Math.max(1, Math.round(gfxAdv8))); },
+        vm_gfxvsync: function (vm) {
           vm.yieldNow();
           function waitFrame(ts) {
             if (nextVsyncTs === 0) nextVsyncTs = ts;
@@ -1518,8 +1518,8 @@
           }
           requestAnimationFrame(waitFrame);
         },
-        web_gfxticks: function (vm) { vm.pushI32(ticks | 0); },
-        web_gfxmode: function (vm) {
+        vm_gfxticks: function (vm) { vm.pushI32(ticks | 0); },
+        vm_gfxmode: function (vm) {
           var m = vm.popI32();
           depth = (m === 1) ? 8 : 24;
           gfxActive = true;
@@ -1529,7 +1529,7 @@
           ctx.fillStyle = cssColor(color);
           ctx.strokeStyle = cssColor(color);
         },
-        web_gfxdone: function () {
+        vm_gfxdone: function () {
           gfxActive = false;
           w = initW; h = initH;
           bgCanvas.width = w; bgCanvas.height = h;
@@ -1538,7 +1538,7 @@
           updateLayout();
           flushTerm();
         },
-        web_gfxinit: function (vm) {
+        vm_gfxinit: function (vm) {
           var d = vm.popI32(), gh = vm.popI32(), gw = vm.popI32();
           depth = (d <= 8) ? 8 : 24;
           if (gw > 0 && gh > 0) {
@@ -1555,38 +1555,38 @@
           ctx.fillStyle = cssColor(color);
           ctx.strokeStyle = cssColor(color);
         },
-        web_gfxrgb: function (vm) {
+        vm_gfxrgb: function (vm) {
           var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255;
           vm.pushI32(depth === 8 ? vgaNearest(r, g, b) : ((r << 16) | (g << 8) | b));
         },
-        web_gfxcolor: function (vm) { color = vm.popI32(); ctx.fillStyle = cssColor(color); ctx.strokeStyle = cssColor(color); },
-        web_gfxpx: function (vm) { var y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, 1); },
-        web_gfxgetpx: function (vm) {
+        vm_gfxcolor: function (vm) { color = vm.popI32(); ctx.fillStyle = cssColor(color); ctx.strokeStyle = cssColor(color); },
+        vm_gfxpx: function (vm) { var y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, 1); },
+        vm_gfxgetpx: function (vm) {
           var y = vm.popI32(), x = vm.popI32();
           if (x < 0 || y < 0 || x >= w || y >= h) { vm.pushI32(-1); return; }
           var p = ctx.getImageData(x, y, 1, 1).data;
           vm.pushI32(depth === 8 ? vgaNearest(p[0], p[1], p[2]) : ((p[0] << 16) | (p[1] << 8) | p[2]));
         },
-        web_gfxhline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, len, 1); },
-        web_gfxvline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, len); },
-        web_gfxline: function (vm) {
+        vm_gfxhline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, len, 1); },
+        vm_gfxvline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, len); },
+        vm_gfxline: function (vm) {
           var y2 = vm.popI32(), x2 = vm.popI32(), y1 = vm.popI32(), x1 = vm.popI32();
           ctx.beginPath(); ctx.moveTo(x1 + 0.5, y1 + 0.5); ctx.lineTo(x2 + 0.5, y2 + 0.5); ctx.stroke();
         },
-        web_gfxrect: function (vm) {
+        vm_gfxrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();
           ctx.strokeRect(x + 0.5, y + 0.5, rw - 1, rh - 1);
         },
-        web_gfxfillrect: function (vm) {
+        vm_gfxfillrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();
           ctx.fillRect(x, y, rw, rh);
         },
-        web_gfxclear: function () { ctx.fillStyle = cssColor(color); ctx.fillRect(0, 0, w, h); },
-        web_gfxcircle: function (vm) {
+        vm_gfxclear: function () { ctx.fillStyle = cssColor(color); ctx.fillRect(0, 0, w, h); },
+        vm_gfxcircle: function (vm) {
           var r = vm.popI32(), cy = vm.popI32(), cx = vm.popI32();
           ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
         },
-        web_gfxfill: function (vm) {
+        vm_gfxfill: function (vm) {
           var sy = vm.popI32(), sx = vm.popI32();
           if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
           var idata = ctx.getImageData(0, 0, w, h);
@@ -1607,7 +1607,7 @@
           }
           ctx.putImageData(idata, 0, 0);
         },
-        web_gfxtext: function (vm) {
+        vm_gfxtext: function (vm) {
           var len = vm.popI32(), sAddr = vm.popU32(), y = vm.popI32(), x = vm.popI32();
           var txt = "";
           for (var i = 0; i < len; i++) txt += String.fromCharCode(vm.mem[sAddr + i]);
@@ -1616,7 +1616,7 @@
           ctx.fillStyle = cssColor(color);
           ctx.fillText(txt, x, y + 6.5);
         },
-        web_sprimg: function (vm) {
+        vm_sprimg: function (vm) {
           var ncolors = vm.popI32(), palAddr = vm.popU32(), dataAddr = vm.popU32();
           var sh = vm.popI32(), sw = vm.popI32(), imgId = vm.popI32();
           if (imgId < 0 || imgId >= 256 || sw <= 0 || sw > 64 || sh <= 0 || sh > 64 || ncolors <= 0) {
@@ -1653,7 +1653,7 @@
           sprImgs[imgId] = c;
           vm.pushI32(-1);
         },
-        web_sprset: function (vm) {
+        vm_sprset: function (vm) {
           var imgId = vm.popI32(), id = vm.popI32();
           if (id < 0 || id >= 64 || !sprImgs[imgId]) return;
           var src = sprImgs[imgId], dst = sprCanvases[id];
@@ -1661,18 +1661,18 @@
           dst.style.width = src.width + "px"; dst.style.height = src.height + "px";
           dst.getContext("2d").drawImage(src, 0, 0);
         },
-        web_sprpos: function (vm) {
+        vm_sprpos: function (vm) {
           var y = vm.popI32(), x = vm.popI32(), id = vm.popI32();
           if (id < 0 || id >= 64) return;
           sprCanvases[id].style.transform = "translate(" + x + "px," + y + "px)";
         },
-        web_sprshow: function (vm) {
+        vm_sprshow: function (vm) {
           var on = vm.popI32(), id = vm.popI32();
           if (id < 0 || id >= 64) { vm.pushI32(0); return; }
           sprCanvases[id].style.display = on ? "block" : "none";
           vm.pushI32(-1);
         },
-        web_sfxplay: function (vm) {
+        vm_sfxplay: function (vm) {
           var dur = vm.popI32(), wave = vm.popI32(), vol = vm.popI32(), freq = vm.popI32(), ch = vm.popI32();
           if (ch < 0 || ch >= 4 || typeof AudioContext === "undefined") return;
           if (!audioCtx) audioCtx = new AudioContext();
@@ -1687,17 +1687,17 @@
           if (dur > 0) osc.stop(audioCtx.currentTime + dur / 1000);
           voices[ch] = osc;
         },
-        web_sfxstop: function (vm) {
+        vm_sfxstop: function (vm) {
           var ch = vm.popI32();
           if (ch >= 0 && ch < 4 && voices[ch]) { try { voices[ch].stop(); } catch (e) {} voices[ch] = null; }
         },
-        web_joycount: function (vm) {
+        vm_joycount: function (vm) {
           var gps = (typeof navigator !== "undefined" && navigator.getGamepads) ? navigator.getGamepads() : [];
           var n = 0;
           for (var i = 0; i < gps.length; i++) if (gps[i]) n++;
           vm.pushI32(n);
         },
-        web_joystate: function (vm) {
+        vm_joystate: function (vm) {
           var port = vm.popI32(), mask = 0;
           if (port === -1 || port === 0) {
             if (keysDown.ArrowUp || keysDown.KeyW) mask |= 1;
@@ -1724,8 +1724,8 @@
           }
           vm.pushI32(mask);
         },
-        web_sysmillis: function (vm) { vm.pushI32((Date.now() - startMs) | 0); },
-        web_syssleep: function (vm) {
+        vm_sysmillis: function (vm) { vm.pushI32((Date.now() - startMs) | 0); },
+        vm_syssleep: function (vm) {
           var ms = vm.popI32();
           vm.yieldNow();
           var token = ++resumeToken;
@@ -1735,7 +1735,7 @@
             }
           }, Math.max(0, ms));
         },
-        web_sysexit: function (vm) { vm.halt(vm.popI32()); }
+        vm_sysexit: function (vm) { vm.halt(vm.popI32()); }
       };
     for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
     var execStack = [];
@@ -1849,53 +1849,53 @@
     var argsStack = [cliOpts.args || ["prog.bc"]];
     var externs = {
         putchar: function (vm) { var c = vm.popI32() & 0xFF; emitChar(c); vm.pushI32(c); },
-        web_keyavail: function (vm) { vm.pushI32(0); },
-        web_key: function (vm) { vm.pushI32(0); },
-        web_mouse_enable: function (vm) { vm.popI32(); },
-        web_mouse_col: function (vm) { vm.pushI32(0); },
-        web_mouse_row: function (vm) { vm.pushI32(0); },
-        web_mouse_btn: function (vm) { vm.pushI32(0); },
-        web_termwidth: function (vm) { vm.pushI32(80); },
-        web_termheight: function (vm) { vm.pushI32(30); },
-        web_termx: function (vm) { vm.pushI32(tx); },
-        web_termy: function (vm) { vm.pushI32(ty); },
-        web_termclear: function () { tx = 0; ty = 0; },
-        web_termcleareol: function () {},
-        web_termcleareos: function () {},
-        web_termgoto: function (vm) { ty = vm.popI32(); tx = vm.popI32(); },
-        web_termcursor: function (vm) { vm.popI32(); },
-        web_termfg: function (vm) { vm.popI32(); },
-        web_termbg: function (vm) { vm.popI32(); },
-        web_termreset: function () {},
-        web_gfxwidth: function (vm) { vm.pushI32(gfxW); },
-        web_gfxheight: function (vm) { vm.pushI32(gfxH); },
-        web_gfxdepth: function (vm) { vm.pushI32(gfxD); },
-        web_gfxcharw: function (vm) { vm.pushI32(5); },
-        web_gfxvsync: function () { ticks++; },
-        web_gfxticks: function (vm) { vm.pushI32(ticks++); },
-        web_gfxmode: function (vm) { gfxD = (vm.popI32() === 1) ? 8 : 24; },
-        web_gfxdone: function () {},
-        web_gfxinit: function (vm) {
+        vm_keyavail: function (vm) { vm.pushI32(0); },
+        vm_key: function (vm) { vm.pushI32(0); },
+        vm_mouse_enable: function (vm) { vm.popI32(); },
+        vm_mouse_col: function (vm) { vm.pushI32(0); },
+        vm_mouse_row: function (vm) { vm.pushI32(0); },
+        vm_mouse_btn: function (vm) { vm.pushI32(0); },
+        vm_termwidth: function (vm) { vm.pushI32(80); },
+        vm_termheight: function (vm) { vm.pushI32(30); },
+        vm_termx: function (vm) { vm.pushI32(tx); },
+        vm_termy: function (vm) { vm.pushI32(ty); },
+        vm_termclear: function () { tx = 0; ty = 0; },
+        vm_termcleareol: function () {},
+        vm_termcleareos: function () {},
+        vm_termgoto: function (vm) { ty = vm.popI32(); tx = vm.popI32(); },
+        vm_termcursor: function (vm) { vm.popI32(); },
+        vm_termfg: function (vm) { vm.popI32(); },
+        vm_termbg: function (vm) { vm.popI32(); },
+        vm_termreset: function () {},
+        vm_gfxwidth: function (vm) { vm.pushI32(gfxW); },
+        vm_gfxheight: function (vm) { vm.pushI32(gfxH); },
+        vm_gfxdepth: function (vm) { vm.pushI32(gfxD); },
+        vm_gfxcharw: function (vm) { vm.pushI32(5); },
+        vm_gfxvsync: function () { ticks++; },
+        vm_gfxticks: function (vm) { vm.pushI32(ticks++); },
+        vm_gfxmode: function (vm) { gfxD = (vm.popI32() === 1) ? 8 : 24; },
+        vm_gfxdone: function () {},
+        vm_gfxinit: function (vm) {
           gfxD = vm.popI32(); gfxH = vm.popI32(); gfxW = vm.popI32();
           if (gfxW > 0 && gfxH > 0) gfxFb = new Int32Array(gfxW * gfxH);
         },
-        web_gfxrgb: function (vm) {
+        vm_gfxrgb: function (vm) {
           var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255;
           vm.pushI32(gfxD === 8 ? vgaNearest(r, g, b) : ((r << 16) | (g << 8) | b));
         },
-        web_gfxcolor: function (vm) { gfxCol = vm.popI32(); },
-        web_gfxpx: function (vm) {
+        vm_gfxcolor: function (vm) { gfxCol = vm.popI32(); },
+        vm_gfxpx: function (vm) {
           var y = vm.popI32(), x = vm.popI32();
           if (x >= 0 && y >= 0 && x < gfxW && y < gfxH) gfxFb[y * gfxW + x] = gfxCol;
         },
-        web_gfxgetpx: function (vm) {
+        vm_gfxgetpx: function (vm) {
           var y = vm.popI32(), x = vm.popI32();
           vm.pushI32((x < 0 || y < 0 || x >= gfxW || y >= gfxH) ? -1 : gfxFb[y * gfxW + x]);
         },
-        web_gfxhline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_gfxvline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_gfxline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_gfxrect: function (vm) {
+        vm_gfxhline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
+        vm_gfxvline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
+        vm_gfxline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
+        vm_gfxrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();
           for (var xx = x; xx < x + rw; xx++) {
             if (xx >= 0 && xx < gfxW) {
@@ -1910,15 +1910,15 @@
             }
           }
         },
-        web_gfxfillrect: function (vm) {
+        vm_gfxfillrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();
           for (var yy = y; yy < y + rh; yy++)
             for (var xx = x; xx < x + rw; xx++)
               if (xx >= 0 && yy >= 0 && xx < gfxW && yy < gfxH) gfxFb[yy * gfxW + xx] = gfxCol;
         },
-        web_gfxclear: function () { gfxFb.fill(gfxCol); },
-        web_gfxcircle: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_gfxfill: function (vm) {
+        vm_gfxclear: function () { gfxFb.fill(gfxCol); },
+        vm_gfxcircle: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
+        vm_gfxfill: function (vm) {
           var sy = vm.popI32(), sx = vm.popI32();
           if (sx < 0 || sy < 0 || sx >= gfxW || sy >= gfxH) return;
           var target = gfxFb[sy * gfxW + sx];
@@ -1932,25 +1932,25 @@
             q.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
           }
         },
-        web_gfxtext: function (vm) { vm.popI32(); vm.popU32(); vm.popI32(); vm.popI32(); },
-        web_sprimg: function (vm) {
+        vm_gfxtext: function (vm) { vm.popI32(); vm.popU32(); vm.popI32(); vm.popI32(); },
+        vm_sprimg: function (vm) {
           var n = vm.popI32(); vm.popU32(); vm.popU32();
           var sh = vm.popI32(), sw = vm.popI32(), id = vm.popI32();
           vm.pushI32((id >= 0 && id < 256 && sw > 0 && sw <= 64 && sh > 0 && sh <= 64 && n > 0) ? -1 : 0);
         },
-        web_sprset: function (vm) { vm.popI32(); vm.popI32(); },
-        web_sprpos: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_sprshow: function (vm) {
+        vm_sprset: function (vm) { vm.popI32(); vm.popI32(); },
+        vm_sprpos: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
+        vm_sprshow: function (vm) {
           var on = vm.popI32(), id = vm.popI32();
           vm.pushI32((id >= 0 && id < 64) ? -1 : 0);
         },
-        web_sfxplay: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
-        web_sfxstop: function (vm) { vm.popI32(); },
-        web_joycount: function (vm) { vm.pushI32(0); },
-        web_joystate: function (vm) { vm.popI32(); vm.pushI32(0); },
-        web_sysmillis: function (vm) { vm.pushI32(Date.now() & 0x7FFFFFFF); },
-        web_syssleep: function (vm) { vm.popI32(); },
-        web_sysexit: function (vm) { vm.halt(vm.popI32()); }
+        vm_sfxplay: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
+        vm_sfxstop: function (vm) { vm.popI32(); },
+        vm_joycount: function (vm) { vm.pushI32(0); },
+        vm_joystate: function (vm) { vm.popI32(); vm.pushI32(0); },
+        vm_sysmillis: function (vm) { vm.pushI32(Date.now() & 0x7FFFFFFF); },
+        vm_syssleep: function (vm) { vm.popI32(); },
+        vm_sysexit: function (vm) { vm.halt(vm.popI32()); }
       };
     for (var vk in vfs.externs) externs[vk] = vfs.externs[vk];
     var host = { externs: externs };

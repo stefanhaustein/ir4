@@ -1,7 +1,7 @@
-\ lib/web/stdio.ir4 - Web runtime stdio
+\ lib/bc32/stdio.ir4 - Web runtime stdio
 extern putchar ( c :i -> :i )
-extern web_keyavail ( -> :i )
-extern web_key ( -> :i )
+extern vm_keyavail ( -> :i )
+extern vm_key ( -> :i )
 
 fn rawemit ( c :i )
   c putchar drop
@@ -12,15 +12,15 @@ fn __emit ( c :i )
 end
 
 fn keyavail ( -> :i )
-  web_keyavail
+  vm_keyavail
 end
 
 fn rawkey ( -> :i )
-  web_key
+  vm_key
 end
 
 fn key ( -> :i )
-  web_key -> var k :i
+  vm_key -> var k :i
   k 128 = if 0x4800 return then  \ key_up
   k 129 = if 0x5000 return then  \ key_down
   k 130 = if 0x4B00 return then  \ key_left

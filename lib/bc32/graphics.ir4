@@ -1,0 +1,62 @@
+\ lib/bc32/graphics.ir4 - Web Canvas pixel graphics
+extern vm_gfxwidth ( -> :i )
+extern vm_gfxheight ( -> :i )
+extern vm_gfxdepth ( -> :i )
+extern vm_gfxcharw ( -> :i )
+extern vm_gfxvsync ( )
+extern vm_gfxticks ( -> :i )
+extern vm_gfxmode ( mode :i )
+extern vm_gfxdone ( )
+extern vm_gfxinit ( w :i h :i depth :i )
+extern vm_gfxrgb ( r :i g :i b :i -> :i )
+extern vm_gfxcolor ( c :i )
+extern vm_gfxpx ( x :i y :i )
+extern vm_gfxgetpx ( x :i y :i -> :i )
+extern vm_gfxhline ( x :i y :i w :i )
+extern vm_gfxvline ( x :i y :i h :i )
+extern vm_gfxline ( x1 :i y1 :i x2 :i y2 :i )
+extern vm_gfxrect ( x :i y :i w :i h :i )
+extern vm_gfxfillrect ( x :i y :i w :i h :i )
+extern vm_gfxclear ( )
+extern vm_gfxcircle ( cx :i cy :i r :i )
+extern vm_gfxfill ( x :i y :i )
+extern vm_gfxtext ( x :i y :i s :a len :i )
+
+var __vm_modes :bytes 16
+
+fn gfxmodes ( -> :a :i )
+  0 __vm_modes i16!
+  vm_gfxwidth __vm_modes 2 a+ i16!
+  vm_gfxheight __vm_modes 4 a+ i16!
+  24 __vm_modes 6 a+ i16!
+  1 __vm_modes 8 a+ i16!
+  vm_gfxwidth __vm_modes 10 a+ i16!
+  vm_gfxheight __vm_modes 12 a+ i16!
+  8 __vm_modes 14 a+ i16!
+  __vm_modes 2
+end
+
+fn gfxwidth ( -> :i ) vm_gfxwidth end
+fn gfxheight ( -> :i ) vm_gfxheight end
+fn gfxdepth ( -> :i ) vm_gfxdepth end
+fn __gfxvsync ( ) vm_gfxvsync end
+fn gfxticks ( -> :i ) vm_gfxticks end
+fn gfxmode ( mode :i ) mode vm_gfxmode end
+fn gfxdone ( ) vm_gfxdone end
+fn gfxinit ( w :i h :i depth :i ) w h depth vm_gfxinit end
+fn gfxrgb ( r :i g :i b :i -> :i ) r g b vm_gfxrgb end
+fn gfxcolor ( c :i ) c vm_gfxcolor end
+fn gfxborder ( c :i ) c drop end
+fn gfxpx ( x :i y :i ) x y vm_gfxpx end
+fn gfxgetpx ( x :i y :i -> :i ) x y vm_gfxgetpx end
+fn gfxhline ( x :i y :i w :i ) x y w vm_gfxhline end
+fn gfxvline ( x :i y :i h :i ) x y h vm_gfxvline end
+fn gfxline ( x1 :i y1 :i x2 :i y2 :i ) x1 y1 x2 y2 vm_gfxline end
+fn gfxrect ( x :i y :i w :i h :i ) x y w h vm_gfxrect end
+fn gfxfillrect ( x :i y :i w :i h :i ) x y w h vm_gfxfillrect end
+fn gfxclear ( ) vm_gfxclear end
+fn gfxcircle ( cx :i cy :i r :i ) cx cy r vm_gfxcircle end
+fn gfxfill ( x :i y :i ) x y vm_gfxfill end
+fn gfxcharw ( -> :i ) vm_gfxcharw end
+fn gfxcharh ( -> :i ) 8 end
+fn gfxtext ( x :i y :i s :a len :i ) x y s len vm_gfxtext end

@@ -1,0 +1,29 @@
+\ lib/bc32/sprite.ir4 - Web runtime hardware-style sprites
+require "graphics.ir4"
+
+const sprcount    64 :i
+const sprimgcount 256 :i
+const sprdepth    24 :i
+const sprmaxw     64 :i
+const sprmaxh     64 :i
+
+extern vm_sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
+extern vm_sprset ( id :i img :i )
+extern vm_sprpos ( id :i x :i y :i )
+extern vm_sprshow ( id :i on :i -> :i )
+
+fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
+  img w h data pal ncolors vm_sprimg
+end
+
+fn sprset ( id :i img :i )
+  id img vm_sprset
+end
+
+fn sprpos ( id :i x :i y :i )
+  id x y vm_sprpos
+end
+
+fn sprshow ( id :i on :i -> :i )
+  id on vm_sprshow
+end

@@ -1,0 +1,26 @@
+\ lib/bc32/system.ir4 - Web runtime system functions
+
+require "memory.ir4"
+
+extern vm_sysargc   ( -> :i )
+extern vm_sysargv   ( idx :i buf :a max :i -> :i )
+extern vm_sysmillis ( -> :i32 )
+extern vm_syssleep  ( ms :i )
+extern vm_sysexit   ( code :i )
+
+fn sysargc ( -> :i ) vm_sysargc end
+fn sysargv ( idx :i buf :a max :i -> :i ) idx buf max vm_sysargv end
+fn sysenv ( name :a nlen :i buf :a max :i -> :i ) name drop nlen drop buf drop max drop -1 end
+fn sysmillis ( -> :i32 ) vm_sysmillis end
+fn __syssleep ( ms :i ) ms vm_syssleep end
+fn sysexit ( code :i ) __cleanup code vm_sysexit end
+
+fn __heap_end ( -> :a ) 0xC0000 i>a end
+
+data __vm_bin_ext ".bc" end
+fn sysbinext ( buf :a max :i -> :i )
+  max 0 <= if 0 return then
+  3 max > if max else 3 then -> var n :i
+  buf __vm_bin_ext n memcpy
+  n
+end

@@ -1,0 +1,7 @@
+\ lib/bc32/sound.ir4 - WebAudio sound driver
+extern vm_sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
+extern vm_sfxstop ( ch :i )
+
+fn sfxcount ( -> :i ) 4 end
+fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i ) ch freq vol wave dur_ms vm_sfxplay end
+fn sfxstop ( ch :i ) ch vm_sfxstop end
