@@ -2941,6 +2941,9 @@ static int reg816_store_data_mem(IrOp op, u8 src, size_t data_offset) {
     }
 }
 
+static void m816_emit_raw_ret(void) { cb_emit8(0x6B); }
+static void m816_alloc_rt_bss(void) { (void)be_65816_rstack_off(); }
+
 const Backend be_65816 = {"65816",
                          2,
                          3,
@@ -2983,7 +2986,11 @@ const Backend be_65816 = {"65816",
                          0,
                          false,
                          1,
-                         m816_emit_helpers};
+                         m816_emit_helpers,
+                         BE_FL_AADD32 | BE_FL_BANK_64K | BE_FL_RELAX_65816,
+                         &reg_be_65816,
+                         m816_emit_raw_ret,
+                         m816_alloc_rt_bss};
 
 const RegBackend reg_be_65816 = {
     4,

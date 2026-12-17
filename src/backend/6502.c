@@ -3024,6 +3024,9 @@ void be_6502_emit_zero_bss(u8 zp_lo, u8 zp_hi) {
     }
 }
 
+static void m6502_emit_raw_ret(void) { cb_emit8(0x60); }
+static void m6502_alloc_rt_bss(void) { (void)be_6502_stack_data_off(); }
+
 const Backend be_6502 = {"6502",
                          2,
                          2,
@@ -3066,4 +3069,8 @@ const Backend be_6502 = {"6502",
                          be_6502_peep_fence,
                          false,
                          1,
-                         m6502_emit_helpers};
+                         m6502_emit_helpers,
+                         BE_FL_RAW_CODE,
+                         NULL,
+                         m6502_emit_raw_ret,
+                         m6502_alloc_rt_bss};

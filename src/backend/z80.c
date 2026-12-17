@@ -2128,6 +2128,8 @@ void be_z80_emit_zero_bss(void) {
     }
 }
 
+static void z80_emit_raw_ret(void) { cb_emit8(0xC9); }
+
 const Backend be_z80 = {"z80",
                         2,
                         2,
@@ -2170,4 +2172,8 @@ const Backend be_z80 = {"z80",
                         z80_peep_barrier,
                         false,
                         1,
-                        z80_emit_helpers};
+                        z80_emit_helpers,
+                        BE_FL_RAW_CODE,
+                        NULL,
+                        z80_emit_raw_ret,
+                        NULL};

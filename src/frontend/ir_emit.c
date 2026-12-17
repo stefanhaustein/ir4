@@ -83,8 +83,7 @@ static int can_inline_hot_code(size_t fidx, size_t *out_len) {
     if (!ir4_has_opt(IR4_OPT_CODE_INL) || !cw->is_code || !FN_FLAG(sig, FN_FL_HOT) ||
         cw->raw_len == 0 || cw->raw_len > HOT_CODE_INLINE_MAX)
         return 0;
-    if (strcmp(be->name, "6502") != 0 && strcmp(be->name, "z80") != 0 &&
-        strcmp(be->name, "ez80") != 0)
+    if (!(be->flags & BE_FL_RAW_CODE))
         return 0;
     *out_len = cw->raw_len;
     return 1;
@@ -345,43 +344,20 @@ static u32 emit_fn(size_t fidx) {
     if (w->is_code) {
         sec_id = cb_begin_sec(be->cur_addr());
         emit_raw_code_block(w->raw_start, w->raw_len, w->reloc_start, w->reloc_cnt);
-        if (strcmp(be->name, "6502") == 0)
-            cb_emit8(0x60); /* RTS */
-        else if (strcmp(be->name, "65816") == 0)
-            cb_emit8(0x6B); /* RTL */
-        else if (strcmp(be->name, "z80") == 0 || strcmp(be->name, "ez80") == 0)
-            cb_emit8(0xC9); /* RET */
-        else if (strcmp(be->name, "rv32") == 0)
-            cb_emit32(0x00008067UL); /* RET (JALR x0, 0(ra)) */
-        else
+        if (!be->emit_raw_ret)
             ir4_die("'code' is not supported on this backend");
+        be->emit_raw_ret();
         cb_end_sec();
         return sec_id;
     }
 
 #if IR4_TARGET_ARM64 || IR4_TARGET_RV32 || IR4_TARGET_M68K || IR4_TARGET_65816
     {
-        const RegBackend *rbe = NULL;
-#if IR4_TARGET_ARM64
-        if (strcmp(be->name, "arm64") == 0)
-            rbe = &reg_be_arm64;
-#endif
-#if IR4_TARGET_RV32
-        if (strcmp(be->name, "rv32") == 0)
-            rbe = &reg_be_rv32;
-#endif
-#if IR4_TARGET_M68K
-        if (strcmp(be->name, "m68k") == 0)
-            rbe = &reg_be_m68k;
-#endif
-#if IR4_TARGET_65816
-        if (strcmp(be->name, "65816") == 0)
-            rbe = &reg_be_65816;
-#endif
+        const RegBackend *rbe = (const RegBackend *)be->reg_be;
         if (rbe) {
             RegFwdCallVec reg_fwd;
             size_t rf;
-            int is_816 = (strcmp(be->name, "65816") == 0);
+            int is_816 = (be->flags & BE_FL_RELAX_65816) != 0;
             int relax_tries = 0;
             reg_fwd.data = NULL;
             reg_fwd.len = 0;
@@ -977,18 +953,8 @@ static Bool *select_compact_fns(void) {
 #endif
 
 static void ensure_rt_bss_allocs(void) {
-#if IR4_TARGET_6502
-    if (be == &be_6502)
-        (void)be_6502_stack_data_off();
-#endif
-#if IR4_TARGET_EZ80
-    if (be == &be_ez80)
-        (void)be_ez80_rsp_off();
-#endif
-#if IR4_TARGET_65816
-    if (strcmp(be->name, "65816") == 0)
-        (void)be_65816_rstack_off();
-#endif
+    if (be->alloc_rt_bss)
+        be->alloc_rt_bss();
 }
 
 static void ensure_rt_heap_alloc(const IrUnit *all_units, size_t num_units) {
@@ -1343,8 +1309,7 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
                             continue;
                     }
                     old_sec = all_units[u].fn_sigs.data[f].sec_id;
-#if IR4_TARGET_65816
-                    if (strcmp(be->name, "65816") == 0) {
+                    if (be->flags & BE_FL_BANK_64K) {
                         size_t slen = all_units[u].cb.secs[old_sec].len;
                         size_t cstart = cb_cur_addr();
                         if (slen > 0 && ((cstart >> 16) != ((cstart + slen - 1U) >> 16))) {
@@ -1353,7 +1318,6 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
                                 cb_emit8(0);
                         }
                     }
-#endif
                     new_sec = cb_append_unit_sec_bytes(&all_units[u].cb, old_sec, &final_addr);
                     sec_map[u][old_sec] = new_sec;
                     frontend_set_fn_addr((u16)u, (u32)f, final_addr);

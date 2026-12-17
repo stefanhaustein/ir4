@@ -2641,6 +2641,9 @@ static void ez_emit_helpers(void) {
     cb_reset_data_target();
 }
 
+static void ez_emit_raw_ret(void) { cb_emit8(0xC9); }
+static void ez_alloc_rt_bss(void) { (void)be_ez80_rsp_off(); }
+
 const Backend be_ez80 = {"ez80",
                          3,
                          3,
@@ -2683,4 +2686,8 @@ const Backend be_ez80 = {"ez80",
                          ez_peep_fence,
                          false,
                          1,
-                         ez_emit_helpers};
+                         ez_emit_helpers,
+                         BE_FL_HAS_I32 | BE_FL_RAW_CODE,
+                         NULL,
+                         ez_emit_raw_ret,
+                         ez_alloc_rt_bss};

@@ -48,8 +48,6 @@ u32 ir_unit_add_str(const char *s) {
 
 static u32 ir4_opt_mask = IR4_OPT_ALL;
 static size_t fold_fence = 0;
-static int be_is_65816 = 0;
-static int be_is_bc_or_ez80 = 0;
 static char obj_dir_buf[512];
 static int obj_rebuild = 0;
 static size_t obj_base_addr = 0;
@@ -1085,16 +1083,16 @@ static int handle_builtin(const char *tok, IrVec *ir) {
         for (; cur_bi >= 0; cur_bi = builtin_next[cur_bi]) {
             int need;
             i = (size_t)cur_bi;
-            if (builtins[i].op == OP_AADD32 && !be_is_65816)
+            if (builtins[i].op == OP_AADD32 && !(be->flags & BE_FL_AADD32))
                 continue;
-            if (be->word_bytes < 4 && !be_is_bc_or_ez80 &&
+            if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32) &&
                 (builtins[i].op == OP_MUL32 || builtins[i].op == OP_DIV32 ||
                  builtins[i].op == OP_MOD32 || builtins[i].op == OP_DIVMOD32 ||
                  builtins[i].op == OP_UDIV32 || builtins[i].op == OP_UMOD32 ||
                  builtins[i].op == OP_UDIVMOD32 || builtins[i].op == OP_SHL32 ||
                  builtins[i].op == OP_ASHR32 || builtins[i].op == OP_RSHR32)) {
                 int allow_816_imm = 0;
-                if (ir4_has_opt(IR4_OPT_PEEPHOLE) && be_is_65816 &&
+                if (ir4_has_opt(IR4_OPT_PEEPHOLE) && (be->flags & BE_FL_AADD32) &&
                     (builtins[i].op == OP_SHL32 || builtins[i].op == OP_RSHR32 ||
                      builtins[i].op == OP_ASHR32) &&
                     ir->len >= fold_fence + 1 && ir->data[ir->len - 1].kind == IR_PUSH_W) {
@@ -2952,8 +2950,6 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
 
     be = target_be;
     platform_name = platform;
-    be_is_65816 = (strcmp(be->name, "65816") == 0);
-    be_is_bc_or_ez80 = (strcmp(be->name, "bc") == 0 || strcmp(be->name, "ez80") == 0);
     ir_unit.fn_sigs.len = 0;
     ir_unit.fn_irs.len = 0;
     ir_unit.buffers.len = 0;
@@ -3026,7 +3022,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
         register_fn_sym(intern_str("__cleanup"), ir_unit.cleanup_dispatch_idx);
     }
 
-    if (be->word_bytes < 4 && strcmp(be->name, "bc") != 0 && strcmp(be->name, "ez80") != 0) {
+    if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32)) {
         push_require_ex("i32.ir4", 1);
     }
 }

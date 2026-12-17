@@ -300,7 +300,11 @@ const Backend be_m68k = {"m68k",
                          NULL,
                          true,
                          2,
-                         m68_emit_helpers};
+                         m68_emit_helpers,
+                         0,
+                         &reg_be_m68k,
+                         NULL,
+                         NULL};
 
 /* --- Register-Stack Backend (reg_be_m68k) --- */
 

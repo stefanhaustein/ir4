@@ -308,7 +308,17 @@ typedef struct {
     Bool big_endian;
     u8 code_align; /* Required code alignment in bytes; base_addr must be a multiple. */
     void (*emit_helpers)(void);
+    u16 flags;
+    const void *reg_be;
+    void (*emit_raw_ret)(void);
+    void (*alloc_rt_bss)(void);
 } Backend;
+
+#define BE_FL_HAS_I32     (1U << 0) /* Native 32-bit int ops even if word_bytes < 4 */
+#define BE_FL_RAW_CODE    (1U << 1) /* Supports raw 'code' blocks and hot-code inlining */
+#define BE_FL_AADD32      (1U << 2) /* Supports OP_AADD32 and 32-bit shift-imm peephole */
+#define BE_FL_BANK_64K    (1U << 3) /* Sections cannot cross 64 KB bank boundaries */
+#define BE_FL_RELAX_65816 (1U << 4) /* Uses 65816 branch-relaxation retry loop */
 
 /* Maximum number of return values in a function or indirect call signature. */
 #define IR4_MAX_OUTS 4

@@ -137,6 +137,10 @@ const Backend be_arm64 = {"arm64",
                           NULL,
                           false,
                           4,
+                          NULL,
+                          0,
+                          &reg_be_arm64,
+                          NULL,
                           NULL};
 
 /* --- Register-Stack Backend (reg_be_arm64) --- */
