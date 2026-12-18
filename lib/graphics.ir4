@@ -157,10 +157,10 @@ fn __gfx_match_pal ( r :i g :i b :i n :i -> :i )
   32767 -> var bdist :i
   0 -> var i :i
   begin i n < while
-    i gfxgetpal -> var pb :i -> var pg :i -> var pr :i
-    r pr - 2 >> dup *
-    g pg - 2 >> dup * +
-    b pb - 2 >> dup * + -> var dist :i
+    i gfxgetpal
+    b - -> var d :i  d 0 < if 0 d - -> d then  d -> var dist :i
+    g - -> d  d 0 < if 0 d - -> d then  d +-> dist
+    r - -> d  d 0 < if 0 d - -> d then  d +-> dist
     dist bdist < if
       dist 0 = if i return then
       dist -> bdist
