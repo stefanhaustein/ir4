@@ -172,42 +172,17 @@ fn gfxinit ( w :i h :i depth :i )
   then
 end
 
-fn gfxrgb ( r :i g :i b :i -> :i )
-  var sr :i
-  var sg :i
-  var sb :i
-  var hw :i
-  var maxc :i
-  var i :i
-  var cur :i
-  var best :i
-  var bdist :i
-  var dr :i
-  var dg :i
-  var db :i
-  var dist :i
-  r 5 >> 7 and -> sr
-  g 5 >> 7 and -> sg
-  b 5 >> 7 and -> sb
-  sr 8 << sg 4 << or sb or -> hw
-  1 __tos_gd << -> maxc
-  0 -> best
-  0x7FFFFFF -> bdist
-  0 -> i
-  begin i maxc < while
-    __tos_pal i 1 << a+ u16@ -> cur
-    cur hw = if i return then
-    cur 8 >> 7 and sr - -> dr
-    cur 4 >> 7 and sg - -> dg
-    cur 7 and sb - -> db
-    dr dr * dg dg * + db db * + -> dist
-    dist bdist < if
-      dist -> bdist
-      i -> best
-    then
-    1 +-> i
-  repeat
-  best
+fn __tos_st3_to_8 ( v :i -> :i )
+  v 7 and -> v
+  v 5 << v 2 << or v 1 >> or
+end
+
+fn gfxgetpal ( idx :i -> :i :i :i )
+  1 __tos_gd << 1 - -> var mask :i
+  __tos_pal idx mask and 1 << a+ u16@ -> var hw :i
+  hw 8 >> __tos_st3_to_8
+  hw 4 >> __tos_st3_to_8
+  hw __tos_st3_to_8
 end
 
 fn gfxcolor ( c :i )

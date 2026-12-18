@@ -102,29 +102,56 @@ fn gfxcolor ( c :i )
   18 rawemit 0 rawemit c rawemit
 end
 
-\ Map 8-bit RGB (0..255) to Agon default palette (1-bpp, 2-bpp, or 16-color VGA 0..15)
-fn gfxrgb ( r :i g :i b :i -> :i )
+data __agon_rgb64_lut
+   0 :i8 16 :i8  4 :i8 12 :i8 17 :i8 18 :i8 19 :i8 20 :i8
+   2 :i8 21 :i8  6 :i8 22 :i8 10 :i8 23 :i8 24 :i8 14 :i8
+  25 :i8 26 :i8 27 :i8 28 :i8 29 :i8  8 :i8 30 :i8 31 :i8
+  32 :i8 33 :i8 34 :i8 35 :i8 36 :i8 37 :i8 38 :i8 39 :i8
+   1 :i8 40 :i8  5 :i8 41 :i8 42 :i8 43 :i8 44 :i8 45 :i8
+   3 :i8 46 :i8  7 :i8 47 :i8 48 :i8 49 :i8 50 :i8 51 :i8
+   9 :i8 52 :i8 53 :i8 13 :i8 54 :i8 55 :i8 56 :i8 57 :i8
+  58 :i8 59 :i8 60 :i8 61 :i8 11 :i8 62 :i8 63 :i8 15 :i8
+end
+
+data __agon_pal64_rgb
+   0 :i8 32 :i8  8 :i8 40 :i8  2 :i8 34 :i8 10 :i8 42 :i8
+  21 :i8 48 :i8 12 :i8 60 :i8  3 :i8 51 :i8 15 :i8 63 :i8
+   1 :i8  4 :i8  5 :i8  6 :i8  7 :i8  9 :i8 11 :i8 13 :i8
+  14 :i8 16 :i8 17 :i8 18 :i8 19 :i8 20 :i8 22 :i8 23 :i8
+  24 :i8 25 :i8 26 :i8 27 :i8 28 :i8 29 :i8 30 :i8 31 :i8
+  33 :i8 35 :i8 36 :i8 37 :i8 38 :i8 39 :i8 41 :i8 43 :i8
+  44 :i8 45 :i8 46 :i8 47 :i8 49 :i8 50 :i8 52 :i8 53 :i8
+  54 :i8 55 :i8 56 :i8 57 :i8 58 :i8 59 :i8 61 :i8 62 :i8
+end
+
+fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
+
+fn gfxgetpal ( idx :i -> :i :i :i )
   __gd 1 = if
-    r 128 >= g 128 >= or b 128 >= or if 1 else 0 then return
+    idx 1 and 0 <> if 255 255 255 else 0 0 0 then return
   then
   __gd 2 = if
-    r g + b + 3 / -> var mx :i
-    mx 64 < if 0 else mx 160 < if 1 else mx 224 < if 2 else 3 then then then return
+    idx 3 and 85 * -> var g :i
+    g g g return
   then
-  r -> mx  g mx > if g -> mx then  b mx > if b -> mx then
-  r -> var mn :i  g mn < if g -> mn then  b mn < if b -> mn then
-  mx mn - 40 < if
-    mx 32 < if 0 return then
-    mx 96 < if 8 return then
-    mx 224 < if 7 return then
-    15 return
+  __gd 6 = if
+    __agon_pal64_rgb idx 63 and a+ u8@ -> var p :i
+    p 4 >> 3 and 85 *
+    p 2 >> 3 and 85 *
+    p 3 and 85 * return
   then
-  0 -> var c :i
-  r 96 >= if c 1 or -> c then
-  g 96 >= if c 2 or -> c then
-  b 96 >= if c 4 or -> c then
-  mx 192 >= if c 8 or -> c then
-  c
+  idx __gfx_get_cga16
+end
+
+fn gfxrgb ( r :i g :i b :i -> :i )
+  __gd 6 = if
+    r 42 + 85 / 3 and 4 <<
+    g 42 + 85 / 3 and 2 << or
+    b 42 + 85 / 3 and or -> var c :i
+    __agon_rgb64_lut c a+ u8@ return
+  then
+  r g b 1 __gd << __gfx_match_pal
 end
 
 fn gfxpx ( x :i y :i )

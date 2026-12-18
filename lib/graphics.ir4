@@ -107,39 +107,86 @@ default fn gfxinit ( w :i h :i depth :i )
   best_mode gfxmode
 end
 
+data __gfx_cga16_rgb
+  0   :i8 0   :i8 0   :i8
+  170 :i8 0   :i8 0   :i8
+  0   :i8 170 :i8 0   :i8
+  170 :i8 85  :i8 0   :i8
+  0   :i8 0   :i8 170 :i8
+  170 :i8 0   :i8 170 :i8
+  0   :i8 170 :i8 170 :i8
+  170 :i8 170 :i8 170 :i8
+  85  :i8 85  :i8 85  :i8
+  255 :i8 85  :i8 85  :i8
+  85  :i8 255 :i8 85  :i8
+  255 :i8 255 :i8 85  :i8
+  85  :i8 85  :i8 255 :i8
+  255 :i8 85  :i8 255 :i8
+  85  :i8 255 :i8 255 :i8
+  255 :i8 255 :i8 255 :i8
+end
+
+fn __gfx_get_cga16 ( idx :i -> :i :i :i )
+  idx 15 and 3 * -> var off :i
+  __gfx_cga16_rgb off a+ u8@
+  __gfx_cga16_rgb off 1 + a+ u8@
+  __gfx_cga16_rgb off 2 + a+ u8@
+end
+
+\ Return RGB (*r*, *g*, *b* in 0..255) for palette entry *idx*.
+default fn gfxgetpal ( idx :i -> :i :i :i )
+  gfxdepth -> var d :i
+  d 1 = if
+    idx 1 and 0 <> if 255 255 255 else 0 0 0 then return
+  then
+  d 2 = if
+    idx 3 and 85 * -> var g :i
+    g g g return
+  then
+  idx __gfx_get_cga16
+end
+
 fn __gfx_cube6 ( v :i -> :i )
   v 48 < if 0 return then
   v 115 < if 1 return then
   v 35 - 40 /
 end
 
+fn __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+  0 -> var best :i
+  32767 -> var bdist :i
+  0 -> var i :i
+  begin i n < while
+    i gfxgetpal -> var pb :i -> var pg :i -> var pr :i
+    r pr - 2 >> dup *
+    g pg - 2 >> dup * +
+    b pb - 2 >> dup * + -> var dist :i
+    dist bdist < if
+      dist 0 = if i return then
+      dist -> bdist
+      i -> best
+    then
+    1 +-> i
+  repeat
+  best
+end
+
 \ Map 8-bit RGB (*r*, *g*, *b* in 0..255) to the platform's native color value for gfxcolor.
 \ On attribute-cell targets (gfxdepth = 1), non-zero colors may still set per-cell attributes.
 default fn gfxrgb ( r :i g :i b :i -> :i )
+  gfxdepth -> var d :i
+  d 4 <= if
+    r g b 1 d << __gfx_match_pal return
+  then
   r -> var mx :i  g mx > if g -> mx then  b mx > if b -> mx then
   r -> var mn :i  g mn < if g -> mn then  b mn < if b -> mn then
-  __gfx_depth 8 = if
-    mx mn - 16 < if
-      r g + b + 3 / -> var v :i
-      v 4 < if 16 return then
-      v 246 > if 231 return then
-      v 3 - 10 / 232 + return
-    then
-    16 r __gfx_cube6 36 * + g __gfx_cube6 6 * + b __gfx_cube6 + return
+  mx mn - 16 < if
+    r g + b + 3 / -> var v :i
+    v 4 < if 16 return then
+    v 246 > if 231 return then
+    v 3 - 10 / 232 + return
   then
-  mx mn - 40 < if
-    mx 42 < if 0 return then
-    mx 110 < if 8 return then
-    mx 224 < if 7 return then
-    15 return
-  then
-  0 -> var c :i
-  mx 1 u>> -> var thr :i
-  r thr >= if c 1 or -> c then
-  g thr >= if c 2 or -> c then
-  b thr >= if c 4 or -> c then
-  mx 192 >= if c 8 or -> c then
-  c
+  16 r __gfx_cube6 36 * + g __gfx_cube6 6 * + b __gfx_cube6 +
 end
 
 \ Set current drawing color *c* (value returned by gfxrgb)

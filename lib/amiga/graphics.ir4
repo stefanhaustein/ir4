@@ -12,24 +12,7 @@ data __ami_gfx_modes
   2 :i16 640 :i16 256 :i16 4 :i16
 end
 
-data __ami_cga16_rgb
-  0   :i8 0   :i8 0   :i8
-  170 :i8 0   :i8 0   :i8
-  0   :i8 170 :i8 0   :i8
-  170 :i8 85  :i8 0   :i8
-  0   :i8 0   :i8 170 :i8
-  170 :i8 0   :i8 170 :i8
-  0   :i8 170 :i8 170 :i8
-  170 :i8 170 :i8 170 :i8
-  85  :i8 85  :i8 85  :i8
-  255 :i8 85  :i8 85  :i8
-  85  :i8 255 :i8 85  :i8
-  255 :i8 255 :i8 85  :i8
-  85  :i8 85  :i8 255 :i8
-  255 :i8 85  :i8 255 :i8
-  85  :i8 255 :i8 255 :i8
-  255 :i8 255 :i8 255 :i8
-end
+fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
 
 \ Copper list layout (264 bytes in Chip RAM):
 \   0..63:    SPR0PTH/L .. SPR7PTH/L (8 * 2 CMOVEs = 64 bytes)
@@ -106,12 +89,7 @@ end
 fn __ami_init_palette ( )
   0 -> var i :i
   begin i 16 < while
-    i 3 * -> var off :i
-    i
-    __ami_cga16_rgb off a+ u8@
-    __ami_cga16_rgb off 1 + a+ u8@
-    __ami_cga16_rgb off 2 + a+ u8@
-    __ami_set_pal
+    i i __gfx_get_cga16 __ami_set_pal
     1 +-> i
   repeat
 end
@@ -364,30 +342,6 @@ fn gfxmode ( mode :i )
   0 -> __ami_mouse_vis
   & __ami_gfx_mouse_sync -> __ami_m_gfx_cb
   __ami_gfx_mouse_sync
-end
-
-fn __ami_cube6 ( v :i -> :i )
-  v 48 < if 0 return then
-  v 115 < if 1 return then
-  v 35 - 40 /
-end
-
-fn gfxrgb ( r :i g :i b :i -> :i )
-  r -> var mx :i  g mx > if g -> mx then  b mx > if b -> mx then
-  r -> var mn :i  g mn < if g -> mn then  b mn < if b -> mn then
-  mx mn - 40 < if
-    mx 42 < if 0 return then
-    mx 110 < if 8 return then
-    mx 224 < if 7 return then
-    15 return
-  then
-  0 -> var c :i
-  mx 1 u>> -> var thr :i
-  r thr >= if c 1 or -> c then
-  g thr >= if c 2 or -> c then
-  b thr >= if c 4 or -> c then
-  mx 192 >= if c 8 or -> c then
-  c
 end
 
 fn gfxcolor ( c :i )

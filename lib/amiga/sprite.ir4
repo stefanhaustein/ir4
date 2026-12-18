@@ -44,23 +44,12 @@ end
 fn __ami_apply_spr_pal ( id :i img :i )
   17 id 1 >> 4 * + -> var base_reg :i
   __ami_img_ncol img 2 << a+ @ 1 = id 1 and 0 <> and if
-    __ami_img_pal img 3 * a+ u8@ 15 and 3 * -> var o1 :i
-    base_reg 1 +
-    __ami_cga16_rgb o1 a+ u8@
-    __ami_cga16_rgb o1 1 + a+ u8@
-    __ami_cga16_rgb o1 2 + a+ u8@
-    __ami_set_pal
+    base_reg 1 + __ami_img_pal img 3 * a+ u8@ __gfx_get_cga16 __ami_set_pal
     return
   then
   0 -> var k :i
   begin k 3 < while
-    __ami_img_pal img 3 * k + a+ u8@ 15 and -> var ci :i
-    ci 3 * -> var off :i
-    base_reg k +
-    __ami_cga16_rgb off a+ u8@
-    __ami_cga16_rgb off 1 + a+ u8@
-    __ami_cga16_rgb off 2 + a+ u8@
-    __ami_set_pal
+    base_reg k + __ami_img_pal img 3 * k + a+ u8@ __gfx_get_cga16 __ami_set_pal
     1 +-> k
   repeat
 end
