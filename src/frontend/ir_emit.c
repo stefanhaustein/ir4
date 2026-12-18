@@ -1290,6 +1290,15 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
     size_t u, f, c;
 
     cb_begin_link();
+    for (u = 0; u < num_units; u++) {
+        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+            FnSig *s = &all_units[u].fn_sigs.data[f];
+            if (!alive[u][f] && !FN_FLAG(s, FN_FL_EXTERN)) {
+                s->addr = 0;
+                FN_CLR_FLAG(s, FN_FL_HAS_ADDR);
+            }
+        }
+    }
     for (b = 0; b <= max_bank; b++) {
         int pass;
         if (cb_is_banked() && b > 0)
