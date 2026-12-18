@@ -632,10 +632,11 @@
     return pal;
   })();
 
-  function vgaNearest(r, g, b) {
+  function vgaNearest(r, g, b, pal) {
+    pal = pal || VGA_PAL;
     var best = 0, bestD = 1e9;
     for (var i = 0; i < 256; i++) {
-      var c = VGA_PAL[i];
+      var c = pal[i];
       var dr = r - ((c >> 16) & 255);
       var dg = g - ((c >> 8) & 255);
       var db = b - (c & 255);
@@ -1079,6 +1080,7 @@
     var w = initW;
     var h = initH;
     var depth = 24;
+    var pal = new Uint32Array(VGA_PAL);
     var color = 0xFFFFFF;
     var gfxActive = false;
     var startMs = Date.now();
@@ -1357,7 +1359,7 @@
     }
 
     function cssColor(c) {
-      var rgb = (depth === 8) ? VGA_PAL[c & 255] : (c & 0xFFFFFF);
+      var rgb = (depth === 8) ? pal[c & 255] : (c & 0xFFFFFF);
       return "#" + ("000000" + rgb.toString(16)).slice(-6);
     }
 
@@ -1582,6 +1584,7 @@
         vm_gfxticks: function (vm) { vm.pushI32(ticks | 0); },
         vm_gfxmode: function (vm) {
           var m = vm.popI32();
+          pal.set(VGA_PAL);
           if (m === 2 || m === 3) {
             var av = availSize();
             w = av.vw; h = av.vh;
@@ -1611,6 +1614,7 @@
         vm_gfxinit: function (vm) {
           var d = vm.popI32(), gh = vm.popI32(), gw = vm.popI32();
           depth = (d <= 8) ? 8 : 24;
+          pal.set(VGA_PAL);
           if (gw > 0 && gh > 0) {
             w = gw; h = gh;
           } else {
@@ -1627,7 +1631,14 @@
         },
         vm_gfxrgb: function (vm) {
           var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255;
-          vm.pushI32(depth === 8 ? vgaNearest(r, g, b) : ((r << 16) | (g << 8) | b));
+          vm.pushI32(depth === 8 ? vgaNearest(r, g, b, pal) : ((r << 16) | (g << 8) | b));
+        },
+        vm_gfxsetpal: function (vm) {
+          var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255, idx = vm.popI32() & 255;
+          if (depth <= 8) pal[idx] = (r << 16) | (g << 8) | b;
+        },
+        vm_gfxgetpal: function (vm) {
+          vm.pushI32(pal[vm.popI32() & 255] & 0xFFFFFF);
         },
         vm_gfxcolor: function (vm) { color = vm.popI32(); ctx.fillStyle = cssColor(color); ctx.strokeStyle = cssColor(color); },
         vm_gfxpx: function (vm) { var y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, 1); },
@@ -1635,7 +1646,7 @@
           var y = vm.popI32(), x = vm.popI32();
           if (x < 0 || y < 0 || x >= w || y >= h) { vm.pushI32(-1); return; }
           var p = ctx.getImageData(x, y, 1, 1).data;
-          vm.pushI32(depth === 8 ? vgaNearest(p[0], p[1], p[2]) : ((p[0] << 16) | (p[1] << 8) | p[2]));
+          vm.pushI32(depth === 8 ? vgaNearest(p[0], p[1], p[2], pal) : ((p[0] << 16) | (p[1] << 8) | p[2]));
         },
         vm_gfxhline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, len, 1); },
         vm_gfxvline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, len); },
@@ -1661,7 +1672,7 @@
           if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
           var idata = ctx.getImageData(0, 0, w, h);
           var d = idata.data;
-          var rgb = (depth === 8) ? VGA_PAL[color & 255] : (color & 0xFFFFFF);
+          var rgb = (depth === 8) ? pal[color & 255] : (color & 0xFFFFFF);
           var fr = (rgb >> 16) & 255, fg = (rgb >> 8) & 255, fb = rgb & 255;
           var o0 = (sy * w + sx) * 4;
           var sr = d[o0], sg = d[o0 + 1], sb = d[o0 + 2];
@@ -1696,7 +1707,7 @@
           var palRgb = new Uint32Array(ncolors + 1);
           for (var i = 0; i < ncolors; i++) {
             if (palStride === 1) {
-              palRgb[i + 1] = VGA_PAL[vm.mem[palAddr + i]];
+              palRgb[i + 1] = pal[vm.mem[palAddr + i]];
             } else {
               var o = palAddr + i * 3;
               palRgb[i + 1] = (vm.mem[o] << 16) | (vm.mem[o + 1] << 8) | vm.mem[o + 2];
@@ -1899,6 +1910,7 @@
     cliOpts = cliOpts || {};
     var out = "";
     var gfxW = 320, gfxH = 240, gfxD = 24, gfxCol = 0, ticks = 0;
+    var gfxPal = new Uint32Array(VGA_PAL);
     var gfxFb = new Int32Array(gfxW * gfxH);
     var tx = 0, ty = 0;
     function emitChar(c) {
@@ -1948,15 +1960,24 @@
         vm_gfxmode: function (vm) {
           var m = vm.popI32();
           gfxD = (m === 0 || m === 2) ? 8 : 24;
+          gfxPal.set(VGA_PAL);
         },
         vm_gfxdone: function () {},
         vm_gfxinit: function (vm) {
           gfxD = vm.popI32(); gfxH = vm.popI32(); gfxW = vm.popI32();
+          gfxPal.set(VGA_PAL);
           if (gfxW > 0 && gfxH > 0) gfxFb = new Int32Array(gfxW * gfxH);
         },
         vm_gfxrgb: function (vm) {
           var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255;
-          vm.pushI32(gfxD === 8 ? vgaNearest(r, g, b) : ((r << 16) | (g << 8) | b));
+          vm.pushI32(gfxD === 8 ? vgaNearest(r, g, b, gfxPal) : ((r << 16) | (g << 8) | b));
+        },
+        vm_gfxsetpal: function (vm) {
+          var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255, idx = vm.popI32() & 255;
+          if (gfxD <= 8) gfxPal[idx] = (r << 16) | (g << 8) | b;
+        },
+        vm_gfxgetpal: function (vm) {
+          vm.pushI32(gfxPal[vm.popI32() & 255] & 0xFFFFFF);
         },
         vm_gfxcolor: function (vm) { gfxCol = vm.popI32(); },
         vm_gfxpx: function (vm) {

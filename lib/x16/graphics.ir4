@@ -11,6 +11,7 @@ end
 var __x16_col :i
 var __x16_w :i
 var __x16_h :i
+var __x16_pal_mod :i
 
 init
   15 -> __x16_col
@@ -63,6 +64,7 @@ fn gfxmode ( mode :i )
   __x16_mode_gfx
   1 kernal_set_charset
   __x16_init_pal
+  0 -> __x16_pal_mod
   mode 1 = if
     160 -> __x16_w
     120 -> __x16_h
@@ -91,8 +93,38 @@ fn gfxticks ( -> :i )
   kernal_rdtim
 end
 
+fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+
+fn __x16_pal_addr ( idx :i )
+  0 0x9F25 i>a i8!
+  idx 255 and -> idx
+  idx 1 << 255 and 0x9F20 i>a i8!
+  0xFA idx 7 u>> + 0x9F21 i>a i8!
+  0x11 0x9F22 i>a i8!
+end
+
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx __x16_pal_addr
+  0x9F23 i>a u8@ -> var gb :i
+  0x9F23 i>a u8@ 15 and -> var r4 :i
+  r4 17 *
+  gb 4 u>> 15 and 17 *
+  gb 15 and 17 *
+end
+
+fn gfxsetpal ( idx :i r :i g :i b :i )
+  idx 255 and -> idx
+  idx __x16_pal_addr
+  g 0xF0 and b 4 u>> 15 and or 0x9F23 i>a i8!
+  r 4 u>> 15 and 0x9F23 i>a i8!
+  1 -> __x16_pal_mod
+end
+
 \ Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
 fn gfxrgb ( r :i g :i b :i -> :i )
+  __x16_pal_mod 0 <> if
+    r g b 256 __gfx_match_pal return
+  then
   r 6 * 8 u>> 36 *
   g 6 * 8 u>> 6 * +
   b 6 * 8 u>> +

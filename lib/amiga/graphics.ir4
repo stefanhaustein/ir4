@@ -35,6 +35,7 @@ var __ami_gw         :i
 var __ami_gh         :i
 var __ami_gd         :i
 var __ami_gcol       :i
+var __ami_pal_rgb    :bytes 48
 var __ami_mouse_spr  :a
 var __ami_mouse_vis  :i
 var __ami_joy0_prev  :i
@@ -89,9 +90,33 @@ end
 fn __ami_init_palette ( )
   0 -> var i :i
   begin i 16 < while
-    i i __gfx_get_cga16 __ami_set_pal
+    i __gfx_get_cga16 -> var b :i -> var g :i -> var r :i
+    i 3 * -> var off :i
+    r __ami_pal_rgb off a+ i8!
+    g __ami_pal_rgb off 1 + a+ i8!
+    b __ami_pal_rgb off 2 + a+ i8!
+    i r g b __ami_set_pal
     1 +-> i
   repeat
+end
+
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx 15 and 3 * -> var off :i
+  __ami_pal_rgb off a+ u8@
+  __ami_pal_rgb off 1 + a+ u8@
+  __ami_pal_rgb off 2 + a+ u8@
+end
+
+fn gfxsetpal ( idx :i r :i g :i b :i )
+  idx 15 and -> idx
+  idx 3 * -> var off :i
+  r 255 and -> r
+  g 255 and -> g
+  b 255 and -> b
+  r __ami_pal_rgb off a+ i8!
+  g __ami_pal_rgb off 1 + a+ i8!
+  b __ami_pal_rgb off 2 + a+ i8!
+  idx r g b __ami_set_pal
 end
 
 fn gfxmodes ( -> :a :i )

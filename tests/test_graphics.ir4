@@ -77,6 +77,13 @@ fn main ( -> :i )
     1 +-> i
   repeat
 
+  \ Palette set / get smoke check
+  3 170 85 170 gfxsetpal
+  3 gfxgetpal -> var pb :i -> var pg :i -> var pr :i
+  pr 0 < pr 255 > or if 19 return then
+  pg 0 < pg 255 > or if 20 return then
+  pb 0 < pb 255 > or if 21 return then
+
   gfxticks drop
   gfxvsync
   gfxdone

@@ -11,6 +11,8 @@ extern vm_gfxmode ( mode :i )
 extern vm_gfxdone ( )
 extern vm_gfxinit ( w :i h :i depth :i )
 extern vm_gfxrgb ( r :i g :i b :i -> :i )
+extern vm_gfxsetpal ( idx :i r :i g :i b :i )
+extern vm_gfxgetpal ( idx :i -> :i )
 extern vm_gfxcolor ( c :i )
 extern vm_gfxpx ( x :i y :i )
 extern vm_gfxgetpx ( x :i y :i -> :i )
@@ -55,6 +57,13 @@ fn gfxmode ( mode :i ) mode vm_gfxmode end
 fn gfxdone ( ) vm_gfxdone end
 fn gfxinit ( w :i h :i depth :i ) w h depth vm_gfxinit end
 fn gfxrgb ( r :i g :i b :i -> :i ) r g b vm_gfxrgb end
+fn gfxsetpal ( idx :i r :i g :i b :i ) idx r g b vm_gfxsetpal end
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx vm_gfxgetpal -> var c :i
+  c 16 >> 255 and
+  c 8 >> 255 and
+  c 255 and
+end
 fn gfxcolor ( c :i ) c vm_gfxcolor end
 fn gfxborder ( c :i ) c drop end
 fn gfxpx ( x :i y :i ) x y vm_gfxpx end

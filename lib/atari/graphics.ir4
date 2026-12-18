@@ -185,6 +185,16 @@ fn gfxgetpal ( idx :i -> :i :i :i )
   hw __tos_st3_to_8
 end
 
+fn gfxsetpal ( idx :i r :i g :i b :i )
+  __tos_gd 0 <= if 15 else 1 __tos_gd << 1 - then -> var mask :i
+  idx mask and -> idx
+  r 5 >> 7 and 8 <<
+  g 5 >> 7 and 4 << or
+  b 5 >> 7 and or -> var hw :i
+  hw __tos_pal idx 1 << a+ i16!
+  7 idx hw tos_xbios2w drop
+end
+
 fn gfxcolor ( c :i )
   c 1 __tos_gd << 1 - and -> __tos_col
 end

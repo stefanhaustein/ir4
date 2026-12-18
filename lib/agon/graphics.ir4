@@ -15,10 +15,23 @@ data __agon_gfx_modes
   16 :i16 640 :i16 240 :i16 6 :i16
 end
 
+data __agon_pal64_rgb
+   0 :i8 32 :i8  8 :i8 40 :i8  2 :i8 34 :i8 10 :i8 42 :i8
+  21 :i8 48 :i8 12 :i8 60 :i8  3 :i8 51 :i8 15 :i8 63 :i8
+   1 :i8  4 :i8  5 :i8  6 :i8  7 :i8  9 :i8 11 :i8 13 :i8
+  14 :i8 16 :i8 17 :i8 18 :i8 19 :i8 20 :i8 22 :i8 23 :i8
+  24 :i8 25 :i8 26 :i8 27 :i8 28 :i8 29 :i8 30 :i8 31 :i8
+  33 :i8 35 :i8 36 :i8 37 :i8 38 :i8 39 :i8 41 :i8 43 :i8
+  44 :i8 45 :i8 46 :i8 47 :i8 49 :i8 50 :i8 52 :i8 53 :i8
+  54 :i8 55 :i8 56 :i8 57 :i8 58 :i8 59 :i8 61 :i8 62 :i8
+end
+
 var __gw :i
 var __gh :i
 var __gd :i
 var __agon_spr_active :i
+var __agon_pal :bytes 192
+var __agon_pal_mod :i
 
 fn __vdu16 ( v :i )
   v 255 and rawemit
@@ -36,6 +49,8 @@ end
 fn gfxwidth ( -> :i ) __gw end
 fn gfxheight ( -> :i ) __gh end
 fn gfxdepth ( -> :i ) __gd end
+
+fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
 
 fn gfxmode ( mode :i )
   320 -> __gw
@@ -57,11 +72,41 @@ fn gfxmode ( mode :i )
   22 rawemit mode rawemit
   23 rawemit 0 rawemit 192 rawemit 0 rawemit
   23 rawemit 1 rawemit 0 rawemit
+  0 -> __agon_pal_mod
+  0 -> var ci :i
+  0 -> var po :i
+  __gd 1 = if
+    0 __agon_pal i8!  0 __agon_pal 1 a+ i8!  0 __agon_pal 2 a+ i8!
+    255 __agon_pal 3 a+ i8!  255 __agon_pal 4 a+ i8!  255 __agon_pal 5 a+ i8!
+  then
   __gd 2 = if
-    0 -> var ci :i
     begin ci 4 < while
       ci 85 * -> var gv :i
+      ci 3 * -> po
+      gv __agon_pal po a+ i8!
+      gv __agon_pal po 1 + a+ i8!
+      gv __agon_pal po 2 + a+ i8!
       19 rawemit ci rawemit 255 rawemit gv rawemit gv rawemit gv rawemit
+      1 +-> ci
+    repeat
+  then
+  __gd 4 = if
+    begin ci 16 < while
+      ci __gfx_get_cga16 -> var b :i -> var g :i -> var r :i
+      ci 3 * -> po
+      r __agon_pal po a+ i8!
+      g __agon_pal po 1 + a+ i8!
+      b __agon_pal po 2 + a+ i8!
+      1 +-> ci
+    repeat
+  then
+  __gd 6 = if
+    begin ci 64 < while
+      __agon_pal64_rgb ci a+ u8@ -> var p64 :i
+      ci 3 * -> po
+      p64 4 >> 3 and 85 * __agon_pal po a+ i8!
+      p64 2 >> 3 and 85 * __agon_pal po 1 + a+ i8!
+      p64 3 and 85 * __agon_pal po 2 + a+ i8!
       1 +-> ci
     repeat
   then
@@ -113,45 +158,39 @@ data __agon_rgb64_lut
   58 :i8 59 :i8 60 :i8 61 :i8 11 :i8 62 :i8 63 :i8 15 :i8
 end
 
-data __agon_pal64_rgb
-   0 :i8 32 :i8  8 :i8 40 :i8  2 :i8 34 :i8 10 :i8 42 :i8
-  21 :i8 48 :i8 12 :i8 60 :i8  3 :i8 51 :i8 15 :i8 63 :i8
-   1 :i8  4 :i8  5 :i8  6 :i8  7 :i8  9 :i8 11 :i8 13 :i8
-  14 :i8 16 :i8 17 :i8 18 :i8 19 :i8 20 :i8 22 :i8 23 :i8
-  24 :i8 25 :i8 26 :i8 27 :i8 28 :i8 29 :i8 30 :i8 31 :i8
-  33 :i8 35 :i8 36 :i8 37 :i8 38 :i8 39 :i8 41 :i8 43 :i8
-  44 :i8 45 :i8 46 :i8 47 :i8 49 :i8 50 :i8 52 :i8 53 :i8
-  54 :i8 55 :i8 56 :i8 57 :i8 58 :i8 59 :i8 61 :i8 62 :i8
-end
-
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
-fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
 
 fn gfxgetpal ( idx :i -> :i :i :i )
-  __gd 1 = if
-    idx 1 and 0 <> if 255 255 255 else 0 0 0 then return
-  then
-  __gd 2 = if
-    idx 3 and 85 * -> var g :i
-    g g g return
-  then
-  __gd 6 = if
-    __agon_pal64_rgb idx 63 and a+ u8@ -> var p :i
-    p 4 >> 3 and 85 *
-    p 2 >> 3 and 85 *
-    p 3 and 85 * return
-  then
-  idx __gfx_get_cga16
+  __gd 0 <= if idx __gfx_get_cga16 return then
+  1 __gd << 1 - -> var mask :i
+  idx mask and 3 * -> var off :i
+  __agon_pal off a+ u8@
+  __agon_pal off 1 + a+ u8@
+  __agon_pal off 2 + a+ u8@
+end
+
+fn gfxsetpal ( idx :i r :i g :i b :i )
+  __gd 0 <= if 15 else 1 __gd << 1 - then -> var mask :i
+  idx mask and -> idx
+  r 255 and -> r
+  g 255 and -> g
+  b 255 and -> b
+  idx 3 * -> var off :i
+  r __agon_pal off a+ i8!
+  g __agon_pal off 1 + a+ i8!
+  b __agon_pal off 2 + a+ i8!
+  19 rawemit idx rawemit 255 rawemit r rawemit g rawemit b rawemit
+  1 -> __agon_pal_mod
 end
 
 fn gfxrgb ( r :i g :i b :i -> :i )
-  __gd 6 = if
+  __gd 6 = __agon_pal_mod 0 = and if
     r 42 + 85 / 3 and 4 <<
     g 42 + 85 / 3 and 2 << or
     b 42 + 85 / 3 and or -> var c :i
     __agon_rgb64_lut c a+ u8@ return
   then
-  r g b 1 __gd << __gfx_match_pal
+  r g b __gd 0 <= if 16 else 1 __gd << then __gfx_match_pal
 end
 
 fn gfxpx ( x :i y :i )

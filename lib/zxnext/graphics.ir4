@@ -8,6 +8,8 @@ data __zxn_modes
 end
 
 var __zxn_gcol :i
+var __zxn_pal_mod :i
+var __zxn_pal :bytes 768
 
 init
   0xFF -> __zxn_gcol
@@ -117,7 +119,71 @@ fn gfxticks ( -> :i )
   0xBF04 i>a @
 end
 
+fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+
+code zxnext __zxn_l2_set_pal ( idx :i rgb332 :i b0 :i )
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xD1 :i8                             \\   POP DE                      ; E = b0
+  0xC1 :i8                             \\   POP BC                      ; C = rgb332
+  0xE1 :i8                             \\   POP HL                      ; L = idx
+  0xED :i8 0x91 :i8 0x43 :i8 0x10 :i8  \\   DEFB 0xED, 0x91, 0x43, 0x10 ; NEXTREG 0x43, 0x10 (L2 pal 0)
+  0x7D :i8                             \\   LD A, L
+  0xED :i8 0x92 :i8 0x40 :i8           \\   DEFB 0xED, 0x92, 0x40       ; NEXTREG 0x40, A
+  0x79 :i8                             \\   LD A, C
+  0xED :i8 0x92 :i8 0x44 :i8           \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A
+  0x7B :i8                             \\   LD A, E
+  0xED :i8 0x92 :i8 0x44 :i8           \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+end \\ 2894
+
+fn __zxn_def_rgb332 ( idx :i -> :i :i :i )
+  idx 5 u>> 7 and 36 *
+  idx 2 u>> 7 and 36 *
+  idx 3 and 85 *
+end
+
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx 255 and -> idx
+  __zxn_pal_mod 0 = if
+    idx __zxn_def_rgb332 return
+  then
+  idx 3 * -> var off :i
+  __zxn_pal off a+ u8@
+  __zxn_pal off 1 + a+ u8@
+  __zxn_pal off 2 + a+ u8@
+end
+
+fn gfxsetpal ( idx :i r :i g :i b :i )
+  idx 255 and -> idx
+  r 255 and -> r
+  g 255 and -> g
+  b 255 and -> b
+  __zxn_pal_mod 0 = if
+    0 -> var i :i
+    begin i 256 < while
+      i __zxn_def_rgb332 -> var db :i -> var dg :i -> var dr :i
+      i 3 * -> var po :i
+      dr __zxn_pal po a+ i8!
+      dg __zxn_pal po 1 + a+ i8!
+      db __zxn_pal po 2 + a+ i8!
+      1 +-> i
+    repeat
+    1 -> __zxn_pal_mod
+  then
+  idx 3 * -> var off :i
+  r __zxn_pal off a+ i8!
+  g __zxn_pal off 1 + a+ i8!
+  b __zxn_pal off 2 + a+ i8!
+  idx
+  r 0xE0 and g 0xE0 and 3 u>> or b 6 u>> or
+  b 5 u>> 1 and
+  __zxn_l2_set_pal
+end
+
 fn gfxrgb ( r :i g :i b :i -> :i )
+  __zxn_pal_mod 0 <> if
+    r g b 256 __gfx_match_pal return
+  then
   r 0xE0 and  g 0xE0 and 3 u>> or  b 6 u>> or
 end
 

@@ -189,6 +189,9 @@ default fn gfxrgb ( r :i g :i b :i -> :i )
   16 r __gfx_cube6 36 * + g __gfx_cube6 6 * + b __gfx_cube6 +
 end
 
+\ Set palette entry *idx* to (*r*, *g*, *b* in 0..255) on programmable-palette targets (no-op on fixed-palette or direct-color targets).
+default fn gfxsetpal ( idx :i r :i g :i b :i ) end
+
 \ Set current drawing color *c* (value returned by gfxrgb)
 default fn gfxcolor ( c :i )
   __gfx_depth 8 = if c 255 and else c 15 and then -> __gfx_col
