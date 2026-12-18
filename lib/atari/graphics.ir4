@@ -33,7 +33,13 @@ var __tos_g_init   :i
 var __tos_orig_rez :i
 var __tos_orig_pal :bytes 32
 var __tos_pal      :bytes 32
-var __tos_pal_n    :i
+
+data __tos_cga16
+  0x000 :i16 0x500 :i16 0x050 :i16 0x520 :i16
+  0x005 :i16 0x505 :i16 0x055 :i16 0x555 :i16
+  0x222 :i16 0x722 :i16 0x272 :i16 0x772 :i16
+  0x227 :i16 0x727 :i16 0x277 :i16 0x777 :i16
+end
 var __tos_font8    :a
 
 fn gfxmodes ( -> :a :i )
@@ -95,19 +101,28 @@ end
 fn __tos_init_pal ( )
   var maxc :i
   var i :i
+  var hw :i
   1 __tos_gd << -> maxc
   0 -> i
-  begin i 16 < while
-    0 __tos_pal i 1 << a+ i16!
+  begin i maxc < while
+    maxc 16 = if
+      __tos_cga16 i 1 << a+ u16@ -> hw
+    else
+      i maxc 1 - = if
+        0x777 -> hw
+      else
+        maxc 4 = if
+          i 1 = if 0x222 else i 2 = if 0x555 else 0x000 then then -> hw
+        else
+          0x000 -> hw
+        then
+      then
+    then
+    hw __tos_pal i 1 << a+ i16!
+    7 i hw tos_xbios2w drop
     1 +-> i
   repeat
-  \ Slot 0 = black (0x000), slot 1 = white (0x777)
-  0x000 __tos_pal i16!
-  0x777 __tos_pal 2 a+ i16!
-  7 0 0x000 tos_xbios2w drop
-  7 1 0x777 tos_xbios2w drop
-  maxc 2 > if 2 -> __tos_pal_n else maxc -> __tos_pal_n then
-  1 -> __tos_col
+  maxc 1 - -> __tos_col
 end
 
 fn gfxmode ( mode :i )
@@ -176,23 +191,12 @@ fn gfxrgb ( r :i g :i b :i -> :i )
   b 5 >> 7 and -> sb
   sr 8 << sg 4 << or sb or -> hw
   1 __tos_gd << -> maxc
-  0 -> i
-  begin i __tos_pal_n < while
-    __tos_pal i 1 << a+ u16@ hw = if i return then
-    1 +-> i
-  repeat
-  __tos_pal_n maxc < if
-    __tos_pal_n -> i
-    hw __tos_pal i 1 << a+ i16!
-    7 i hw tos_xbios2w drop
-    1 +-> __tos_pal_n
-    i return
-  then
   0 -> best
   0x7FFFFFF -> bdist
   0 -> i
   begin i maxc < while
     __tos_pal i 1 << a+ u16@ -> cur
+    cur hw = if i return then
     cur 8 >> 7 and sr - -> dr
     cur 4 >> 7 and sg - -> dg
     cur 7 and sb - -> db

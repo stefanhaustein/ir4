@@ -93,6 +93,7 @@ Free Pascal `Mouse` unit subset.
 - **DoneMouse** — Shut down mouse input.
 - **GetMouseButtons**: Integer — Return the current button bitmask.
 - **GetMouseEvent**(var MouseEvent: TMouseEvent) — Populate *MouseEvent* with the current position, button mask, and `MouseAction*` transition.
+- **GetMouseState**(var X, Y, Buttons: Integer) — Return pixel coordinates (*X*, *Y*) and button bitmask (*Buttons*) for graphics mode (from Free Pascal `ptcMouse`).
 - **GetMouseX**: Integer — Return the current horizontal mouse coordinate.
 - **GetMouseY**: Integer — Return the current vertical mouse coordinate.
 - **InitMouse** — Initialize mouse tracking state.

@@ -57,6 +57,14 @@ fn gfxmode ( mode :i )
   22 rawemit mode rawemit
   23 rawemit 0 rawemit 192 rawemit 0 rawemit
   23 rawemit 1 rawemit 0 rawemit
+  __gd 2 = if
+    0 -> var ci :i
+    begin ci 4 < while
+      ci 85 * -> var gv :i
+      19 rawemit ci rawemit 255 rawemit gv rawemit gv rawemit gv rawemit
+      1 +-> ci
+    repeat
+  then
   0 -> __agon_spr_active
   0 -> __agon_term_w
   0 -> __agon_term_h

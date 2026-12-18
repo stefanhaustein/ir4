@@ -1,6 +1,7 @@
 \ lib/amiga/graphics.ir4 - Amiga custom-chip Copper display + graphics.library drawing
 
 require "system.ir4"
+require "stdio.ir4"
 require "memory.ir4"
 require "amiga/gfx.ir4"
 require "amiga/intuition.ir4"
@@ -51,6 +52,28 @@ var __ami_gw         :i
 var __ami_gh         :i
 var __ami_gd         :i
 var __ami_gcol       :i
+var __ami_mouse_spr  :a
+var __ami_mouse_vis  :i
+var __ami_joy0_prev  :i
+
+data __ami_mouse_arrow
+  0x8000 :i16 0x0000 :i16
+  0xC000 :i16 0x0000 :i16
+  0xA000 :i16 0x4000 :i16
+  0x9000 :i16 0x6000 :i16
+  0x8800 :i16 0x7000 :i16
+  0x8400 :i16 0x7800 :i16
+  0x8200 :i16 0x7C00 :i16
+  0x8100 :i16 0x7E00 :i16
+  0x8080 :i16 0x7F00 :i16
+  0x8040 :i16 0x7F80 :i16
+  0x83E0 :i16 0x7C00 :i16
+  0x9200 :i16 0x6C00 :i16
+  0xA900 :i16 0x4600 :i16
+  0xC900 :i16 0x0600 :i16
+  0x8480 :i16 0x0300 :i16
+  0x0380 :i16 0x0000 :i16
+end
 
 fn __ami_gfx_ensure_libs ( -> :i )
   gfx_base 0 i>a a<>
@@ -101,8 +124,54 @@ fn gfxwidth ( -> :i ) __ami_gw end
 fn gfxheight ( -> :i ) __ami_gh end
 fn gfxdepth ( -> :i ) __ami_gd end
 
+fn __ami_gfx_mouse_sync ( )
+  __ami_has_view 0 = __ami_cop 0 i>a a= or if return then
+  __ami_m_on 0 = if
+    __ami_mouse_vis 0 <> if
+      7 0 i>a __ami_cop_set_spr
+      0 -> __ami_mouse_vis
+    then
+    return
+  then
+  0xDFF00A i>a u16@ -> var j :i
+  j 255 and __ami_joy0_prev 255 and - 255 and 128 xor 128 - -> var dx :i
+  j 8 >> 255 and __ami_joy0_prev 8 >> 255 and - 255 and 128 xor 128 - -> var dy :i
+  j -> __ami_joy0_prev
+  __ami_m_x dx + -> var nx :i
+  __ami_m_y dy + -> var ny :i
+  nx 0 < if 0 -> nx then
+  nx __ami_gw >= if __ami_gw 1 - -> nx then
+  ny 0 < if 0 -> ny then
+  ny __ami_gh >= if __ami_gh 1 - -> ny then
+  nx -> __ami_m_x
+  ny -> __ami_m_y
+
+  __ami_mouse_spr 0 i>a a= if
+    72 MEMF_CHIP MEMF_CLEAR or exec_allocmem -> __ami_mouse_spr
+    __ami_mouse_spr 0 i>a a= if return then
+    __ami_mouse_spr 4 a+ __ami_mouse_arrow 64 memcpy
+  then
+  __ami_mouse_vis 0 = if
+    29 0 0 0 __ami_set_pal
+    30 255 255 255 __ami_set_pal
+    31 255 255 255 __ami_set_pal
+    7 __ami_mouse_spr __ami_cop_set_spr
+    1 -> __ami_mouse_vis
+  then
+
+  44 ny + -> var vstart :i
+  vstart 16 + -> var vstop :i
+  __ami_gw 640 = if nx 1 >> 128 + else nx 128 + then -> var hpos :i
+  vstart 255 and 8 << hpos 1 >> 255 and or __ami_mouse_spr i16!
+  vstop 255 and 8 <<
+  vstart 8 >> 1 and 2 << or
+  vstop 8 >> 1 and 1 << or
+  hpos 1 and or __ami_mouse_spr 2 a+ i16!
+end
+
 fn __gfxvsync ( )
   __ami_check_break
+  __ami_gfx_mouse_sync
   gfx_base 0 i>a a<> if
     gfx_waittof
   then
@@ -113,6 +182,8 @@ fn gfxticks ( -> :i )
 end
 
 fn gfxdone ( )
+  0 i>a -> __ami_m_gfx_cb
+  0 -> __ami_mouse_vis
   __ami_has_view 0 <> if
     0x0020 0xDFF096 i>a i16!
     gfx_base 0 i>a a<> if
@@ -146,6 +217,10 @@ fn gfxdone ( )
     __ami_planes __ami_planes_sz exec_freemem
     0 i>a -> __ami_planes
     0 -> __ami_planes_sz
+  then
+  __ami_mouse_spr 0 i>a a<> if
+    __ami_mouse_spr 72 exec_freemem
+    0 i>a -> __ami_mouse_spr
   then
   0 i>a -> __ami_rp
   0 -> __ami_gw
@@ -282,6 +357,13 @@ fn gfxmode ( mode :i )
 
   15 -> __ami_gcol
   __ami_rp __ami_gcol gfx_setapen
+
+  w 1 >> -> __ami_m_x
+  h 1 >> -> __ami_m_y
+  0xDFF00A i>a u16@ -> __ami_joy0_prev
+  0 -> __ami_mouse_vis
+  & __ami_gfx_mouse_sync -> __ami_m_gfx_cb
+  __ami_gfx_mouse_sync
 end
 
 fn __ami_cube6 ( v :i -> :i )

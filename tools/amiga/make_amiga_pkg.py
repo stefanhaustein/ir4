@@ -134,6 +134,7 @@ def main():
 
     for name, src, cwd in (
         ("pano", os.path.join(pasta_dir, "ide", "pano.pas"), root),
+        ("tela", os.path.join(pasta_dir, "ide", "tela.pas"), root),
         ("pasta80", os.path.join(pasta_dir, "pasta80.pas"), pasta_dir),
         ("selftest", os.path.join(pasta_dir, "selftest.pas"), root),
     ):
@@ -230,7 +231,7 @@ def main():
         shutil.copytree(out_dir, hd_dir)
         c_dir = os.path.join(hd_dir, "C")
         os.makedirs(c_dir, exist_ok=True)
-        for tool in ("dolce", "ir4c", "pano", "pasta80", "selftest"):
+        for tool in ("dolce", "ir4c", "pano", "pasta80", "selftest", "tela"):
             src_tool = os.path.join(out_dir, "bin", tool)
             if os.path.isfile(src_tool):
                 shutil.copy2(src_tool, os.path.join(c_dir, tool))

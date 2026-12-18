@@ -13,10 +13,17 @@ fn mouseenable ( on :i )
     27 emit 91 emit 50 emit 125 emit   \ CSI 2 } (disable IECLASS_RAWMOUSE)
   then
   __ami_flush_out
+  __ami_m_gfx_cb 0 i>a a<> if
+    __ami_m_gfx_cb ( )
+  then
 end
 
 fn mousex ( -> :i )
   var win :a
+  __ami_m_gfx_cb 0 i>a a<> if
+    __ami_m_gfx_cb ( )
+    __ami_m_x return
+  then
   __ami_con_window -> win
   win 0 i>a a<> if
     win 14 a+ i16@ win 54 a+ u8@ - return
@@ -26,6 +33,10 @@ end
 
 fn mousey ( -> :i )
   var win :a
+  __ami_m_gfx_cb 0 i>a a<> if
+    __ami_m_gfx_cb ( )
+    __ami_m_y return
+  then
   __ami_con_window -> win
   win 0 i>a a<> if
     win 12 a+ i16@ win 55 a+ u8@ - return

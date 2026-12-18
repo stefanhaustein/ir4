@@ -14,6 +14,7 @@ var __ami_m_prev_btn :i
 var __ami_m_x :i
 var __ami_m_y :i
 var __ami_m_btn :i
+var __ami_m_gfx_cb :a
 var __ami_csi_pbuf :bytes 24
 
 init
@@ -22,6 +23,7 @@ init
   0 -> __ami_m_btn
   0 -> __ami_m_prev_btn
   0 -> __ami_m_on
+  0 i>a -> __ami_m_gfx_cb
 end
 
 fn __ami_ensure_raw ( -> :a )
@@ -171,6 +173,9 @@ fn keyavail ( -> :i )
   var fh :a
   __ami_flush_out
   __ami_check_break
+  __ami_m_gfx_cb 0 i>a a<> if
+    __ami_m_gfx_cb ( )
+  then
   __ami_q_head __ami_q_tail <> if 1 return then
   __ami_m_on 0 <> if
     __ami_hw_mouse_btn __ami_m_prev_btn <> if 1 return then
