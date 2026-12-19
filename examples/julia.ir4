@@ -10,39 +10,60 @@ const JULIA_CI  27 :i
 
 var pal :bytes 256
 
-fn __lerp ( a :i b :i u :i -> :i )
+fn lerp ( a :i b :i u :i -> :i )
   a b a - u * 8 >> +
 end
 
-fn __ramp_rgb ( t :i -> :i )
+fn ramp_rgb ( t :i -> :i :i :i )
   t 255 > if 255 -> t then
   t 63 and 2 << -> var u :i
   t 64 < if
-    20 40 u __lerp  0 20 u __lerp  80 220 u __lerp  gfxrgb return
+    20 40 u lerp  0 20 u lerp  80 220 u lerp  return
   then
   t 128 < if
-    40 190 u __lerp  20  220 140 u __lerp  gfxrgb return
+    40 190 u lerp  20  220 140 u lerp  return
   then
   t 192 < if
-    190 255 u __lerp  20 130 u __lerp  140 0 u __lerp  gfxrgb return
+    190 255 u lerp  20 130 u lerp  140 0 u lerp  return
   then
-  255  130 255 u __lerp  0 210 u __lerp  gfxrgb
+  255  130 255 u lerp  0 210 u lerp
 end
 
 fn init_pal ( )
   gfxdepth -> var d :i
+  gfxpaldepth d > d 8 <= and -> var custom :i
+  0 -> var n :i
+  custom 0 <> if
+    1 d << -> n
+    0 0 0 0 gfxsetpal
+    1 -> var k :i
+    begin k n < while
+      n 256 = if k else k 1 - 255 * n 2 - / then -> var kt :i
+      k kt ramp_rgb gfxsetpal
+      1 +-> k
+    repeat
+  then
+  d 1 = if 255 255 255 gfxrgb else 0 then -> var c_fg :i
   0 pal i8!
   1 -> var i :i
   begin i 256 < while
     d 1 = if
-      i 2 >> 1 and
+      i 2 >> 1 and 0 <> if c_fg else 0 then
     else
       i 80 < if
         i 1 <<
       else
         160 i 80 - 6 * 11 / +
+      then -> var t :i
+      custom 0 <> if
+        n 256 = if
+          t 0 = if 1 else t then
+        else
+          1 t n 2 - * 127 + 255 / +
+        then
+      else
+        t ramp_rgb gfxrgb
       then
-      __ramp_rgb
     then
     pal i a+ i8!
     1 +-> i
@@ -118,7 +139,7 @@ fn render_julia ( )
 end
 
 fn main ( -> :i )
-  160 120 8 gfxinit
+  320 240 8 gfxinit
   init_pal
   render_julia
   rawkey drop

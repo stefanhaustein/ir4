@@ -56,7 +56,15 @@ AmigaOS console.device terminal overrides for IR4th (ACTION_DISK_INFO / CSI 6 n)
 
 ### arm64
 
-macOS ARM64 terminal size via ioctl(TIOCGWINSZ)
+POSIX ARM64 terminal size via ioctl(TIOCGWINSZ)
+
+### atari
+
+Atari ST VT52 terminal control for IR4th
+
+### bc32
+
+Web runtime terminal
 
 ### c64
 
@@ -69,10 +77,6 @@ CP/M VT52 terminal screen & cursor control
 ### spectrum
 
 ZX Spectrum 48K 32x24 text screen & attribute control
-
-### web
-
-Web runtime terminal
 
 ### x16
 

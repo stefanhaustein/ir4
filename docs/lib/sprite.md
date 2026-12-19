@@ -40,13 +40,13 @@ Agon VDP hardware sprites
 
 Amiga custom-chip hardware sprites via Copper list
 
+### bc32
+
+Web runtime hardware-style sprites
+
 ### c64
 
 Commodore 64 VIC-II hardware sprites (hires 24x21 or multicolor 12x21, 1x scale)
-
-### web
-
-Web runtime hardware-style sprites
 
 ### x16
 

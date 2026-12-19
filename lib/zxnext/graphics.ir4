@@ -82,6 +82,7 @@ end
 fn gfxwidth ( -> :i ) 256 end
 fn gfxheight ( -> :i ) 192 end
 fn gfxdepth ( -> :i ) 8 end
+fn gfxpaldepth ( -> :i ) 9 end
 
 fn gfxclear ( )
   18 -> var pg :i

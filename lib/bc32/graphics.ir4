@@ -51,6 +51,7 @@ end
 fn gfxwidth ( -> :i ) vm_gfxwidth end
 fn gfxheight ( -> :i ) vm_gfxheight end
 fn gfxdepth ( -> :i ) vm_gfxdepth end
+fn gfxpaldepth ( -> :i ) vm_gfxdepth 24 = if 0 else 24 then end
 fn __gfxvsync ( ) vm_gfxvsync end
 fn gfxticks ( -> :i ) vm_gfxticks end
 fn gfxmode ( mode :i ) mode vm_gfxmode end

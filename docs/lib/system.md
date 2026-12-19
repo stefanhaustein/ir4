@@ -66,9 +66,17 @@ AmigaOS system, CLI arguments, environment, CWD, clock, and exit cleanup
 
 macOS ARM64 JIT system, CLI args, environment, CWD, and clock
 
+### atari
+
+Atari ST system, CLI arguments, environment, clock, and exit
+
 ### bc
 
 Bytecode VM system hooks
+
+### bc32
+
+Web runtime system functions
 
 ### c64
 
@@ -93,10 +101,6 @@ ZX Spectrum 48K system hooks, IM2 50 Hz clock, and sleep
 ### virt
 
 RISC-V virt system hooks
-
-### web
-
-Web runtime system functions
 
 ### x16
 

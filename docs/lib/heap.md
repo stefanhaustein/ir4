@@ -34,3 +34,7 @@ First-fit dynamic memory allocator starting at __heap_start
 ### amiga
 
 AmigaOS exec.library dynamic heap (AllocMem / FreeMem / AvailMem) for IR4th
+
+### atari
+
+Atari ST GEMDOS arena sub-allocator (chunked Malloc / Mfree) for IR4th

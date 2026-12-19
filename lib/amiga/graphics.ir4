@@ -126,6 +126,7 @@ end
 fn gfxwidth ( -> :i ) __ami_gw end
 fn gfxheight ( -> :i ) __ami_gh end
 fn gfxdepth ( -> :i ) __ami_gd end
+fn gfxpaldepth ( -> :i ) 12 end
 
 fn __ami_gfx_mouse_sync ( )
   __ami_has_view 0 = __ami_cop 0 i>a a= or if return then

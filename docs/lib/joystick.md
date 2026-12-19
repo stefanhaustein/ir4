@@ -22,6 +22,16 @@ Bitmask returned by joystate:
 
 Agon Light keyboard-mapped joystick (via MOS $1E mos_getkbmap)
 
+### atari
+
+Atari ST/TT/Falcon IKBD joystick support (XBIOS Kbdvbase + Ikbdws)
+Port 0 = Atari joystick 1 ($FF, dedicated joystick port)
+Port 1 = Atari joystick 0 ($FE, shared mouse port)
+
+### bc32
+
+Web keyboard/gamepad joystick driver
+
 ### c64
 
 Commodore 64 joystick ports (port 0 = CIA1 Port 2 `$DC00`, port 1 = Port 1 `$DC01`, port -1 = keyboard)
@@ -29,10 +39,6 @@ Commodore 64 joystick ports (port 0 = CIA1 Port 2 `$DC00`, port 1 = Port 1 `$DC0
 ### spectrum
 
 ZX Spectrum Kempston joystick ($1F) and keyboard-as-joystick
-
-### web
-
-Web keyboard/gamepad joystick driver
 
 ### x16
 

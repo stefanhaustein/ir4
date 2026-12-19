@@ -49,6 +49,7 @@ end
 fn gfxwidth ( -> :i ) __gw end
 fn gfxheight ( -> :i ) __gh end
 fn gfxdepth ( -> :i ) __gd end
+fn gfxpaldepth ( -> :i ) 6 end
 
 fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
 

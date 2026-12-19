@@ -39,6 +39,10 @@ Platform overrides implement the `default fn` entries below.
 
   Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxhline loop)
 
+- **gfxgetpal** ( idx :i -> :i :i :i )
+
+  Return RGB (*r*, *g*, *b* in 0..255) for palette entry *idx*.
+
 - **gfxgetpx** ( x :i y :i -> :i )
 
   Read pixel color index at (*x*, *y*), or < 0 if out of bounds or unsupported
@@ -66,6 +70,10 @@ Platform overrides implement the `default fn` entries below.
 
   Returns (addr, count) of :i16 4-tuples: (mode, width, height, depth_bpp)
 
+- **gfxpaldepth** ( -> :i )
+
+  Programmable hardware palette DAC depth in total RGB bits (0 if fixed-palette or direct-color)
+
 - **gfxpx** ( x :i y :i ) — Plot a pixel at (*x*, *y*) in the current drawing color
 - **gfxrect** ( x :i y :i w :i h :i )
 
@@ -74,9 +82,12 @@ Platform overrides implement the `default fn` entries below.
 - **gfxrgb** ( r :i g :i b :i -> :i )
 
   Map 8-bit RGB (*r*, *g*, *b* in 0..255) to the platform's native color value for gfxcolor. On attribute-cell targets (gfxdepth = 1), non-zero colors may still set per-cell attributes.
-  - *agon:* Map 8-bit RGB (0..255) to Agon default palette (1-bpp, 2-bpp, or 16-color VGA 0..15)
   - *x16:* Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
   - *x16gs:* Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
+
+- **gfxsetpal** ( idx :i r :i g :i b :i )
+
+  Set palette entry *idx* to (*r*, *g*, *b* in 0..255) on programmable-palette targets (no-op on fixed-palette or direct-color targets).
 
 - **gfxtext** ( x :i y :i s :a len :i )
 
@@ -108,6 +119,14 @@ Agon VDP stateful graphics
 
 Amiga custom-chip Copper display + graphics.library drawing
 
+### atari
+
+Atari ST XBIOS / bitplane graphics for IR4th
+
+### bc32
+
+Web Canvas pixel graphics
+
 ### c64
 
 Commodore 64 VIC-II Hires Bitmap (320x200) in VIC Bank 3 (`$C000-$FFFF`)
@@ -134,10 +153,6 @@ CP/M VT52 ASCII brightness graphics (80x24, 8 shades)
 ### spectrum
 
 ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics
-
-### web
-
-Web Canvas pixel graphics
 
 ### x16
 

@@ -53,6 +53,7 @@ end
 fn gfxwidth  ( -> :i ) __tos_gw end
 fn gfxheight ( -> :i ) __tos_gh end
 fn gfxdepth  ( -> :i ) __tos_gd end
+fn gfxpaldepth ( -> :i ) __tos_gd 1 = if 0 else 9 then end
 
 fn __gfxvsync ( )
   37 tos_xbios0 drop

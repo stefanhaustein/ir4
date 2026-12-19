@@ -34,6 +34,7 @@
 - [amiga/exec](amiga/exec.md) — AmigaOS exec.library bindings
 - [amiga/gfx](amiga/gfx.md) — AmigaOS graphics.library bindings
 - [amiga/intuition](amiga/intuition.md) — AmigaOS intuition.library bindings
+- [atari/tos](atari/tos.md) — Atari ST TOS (GEMDOS / BIOS / XBIOS) trap bindings for IR4th
 - [c64/kernal](c64/kernal.md) — Commodore 64 KERNAL API bindings
 - [cpm/bdos](cpm/bdos.md) — CP/M BDOS entry point
 - [x16/kernal](x16/kernal.md) — Commander X16 KERNAL bindings ($FF5F..$FFF0)

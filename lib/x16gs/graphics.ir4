@@ -34,6 +34,7 @@ end
 fn gfxwidth ( -> :i ) __x16gs_w end
 fn gfxheight ( -> :i ) __x16gs_h end
 fn gfxdepth ( -> :i ) 8 end
+fn gfxpaldepth ( -> :i ) 12 end
 
 fn __x16gs_init_pal ( )
   \ VERA palette indices 16..231 at VRAM $1FA20 (auto-inc +1 => ADDR_H = $11)

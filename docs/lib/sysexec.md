@@ -28,7 +28,11 @@ AmigaOS dos.library synchronous child execution
 
 macOS ARM64 synchronous child process execution
 
-### web
+### atari
+
+Atari ST GEMDOS synchronous child execution (Pexec $4B)
+
+### bc32
 
 Web VM synchronous child execution
 

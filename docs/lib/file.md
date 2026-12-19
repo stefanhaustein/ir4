@@ -140,6 +140,14 @@ AmigaOS dos.library file and directory I/O for IR4th
 
 File I/O via C stdio
 
+### atari
+
+Atari ST GEMDOS sequential file I/O for IR4th
+
+### bc32
+
+Web VM virtual filesystem I/O
+
 ### c64
 
 Commodore 64 KERNAL / 1541 sequential file & directory I/O
@@ -147,10 +155,6 @@ Commodore 64 KERNAL / 1541 sequential file & directory I/O
 ### cpm
 
 CP/M BDOS random/sequential file I/O (4 static FCB + 128-byte slots)
-
-### web
-
-Web VM virtual filesystem I/O
 
 ### x16
 

@@ -50,7 +50,11 @@ AmigaOS mouse support (CON: raw mouse events + Window/CIA hardware state)
 
 macOS/Unix terminal XTerm SGR (?1006h) mouse support
 
-### web
+### atari
+
+Atari ST/TT/Falcon IKBD mouse support via XBIOS Initmous (0)
+
+### bc32
 
 Web terminal mouse support
 

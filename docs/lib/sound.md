@@ -24,6 +24,14 @@ Agon VDP sound effects (VDU 23, 0, &85)
 
 Amiga Paula 4-channel sound effects ($DFF0A0..$DFF0DF)
 
+### atari
+
+Atari ST YM2149 PSG sound for IR4th
+
+### bc32
+
+WebAudio sound driver
+
 ### c64
 
 Commodore 64 SID sound effects (3 voices at $D400)
@@ -31,10 +39,6 @@ Commodore 64 SID sound effects (3 voices at $D400)
 ### spectrum
 
 ZX Spectrum 48K 1-bit beeper sound (port $FE bit 4)
-
-### web
-
-WebAudio sound driver
 
 ### x16
 

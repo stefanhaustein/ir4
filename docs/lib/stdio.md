@@ -109,11 +109,19 @@ AmigaOS dos.library stdio for IR4th
 
 ### arm64
 
-macOS ARM64 console I/O, raw termios, keyavail, and key
+POSIX ARM64 console I/O, raw termios, keyavail, and key
+
+### atari
+
+Atari ST TOS console stdio for IR4th
 
 ### bc
 
 Host I/O for bytecode VM
+
+### bc32
+
+Web runtime stdio
 
 ### c64
 
@@ -130,10 +138,6 @@ sim65816 paravirtual console output ($00FFF0)
 ### spectrum
 
 ZX Spectrum 48K direct 32x24 ROM-font text, software cursor & matrix keyboard I/O
-
-### web
-
-Web runtime stdio
 
 ### x16
 
