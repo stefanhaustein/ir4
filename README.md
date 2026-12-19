@@ -2,11 +2,11 @@
 
 **IR4(th)** is a minimal, statically typed, monomorphic concatenative intermediate language designed for retro-computing CPUs and constrained embedded systems.
 
-The architecture is structured around three tiers of:
+The architecture is structured around three tiers of targets:
 
-- **8-bit execution targets (Z80, 6502):** Code generation for classic 64 KB machines (CP/M, ZX81, Commodore 64, Commander X16).
+- **8-bit execution targets (Z80, 6502):** Code generation for classic 64 KB machines (CP/M, ZX81, ZX Spectrum, ZX Spectrum Next, Commodore 64, Commander X16).
 - **24-bit retro host & toolchain targets (eZ80, W65C816):** Flat 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
-- **32-bit RISC-V:** Flat 32-bit addressing for modern minimalistic hardware.
+- **32-bit targets (m68k, RISC-V RV32IM):** Flat 32-bit addressing for classic 32-bit systems (Amiga, Atari ST) and modern minimalistic hardware (RISC-V).
 
 Furthermore, IR4(th) includes native ARM64 executables (`-t macos`, `-t linux`) and a built-in bytecode VM (`bc`) for fast host-side development, web demos and verification.
 
@@ -83,7 +83,7 @@ make x16gs        # Cross-compile self-hosted build/x16gs/ir4c.prg via LCC (ir4/
 Compile with `ir4c`:
 
 ```sh
-./build/ir4c [-t z80|ez80|6502|65816|arm64|macos|linux|rv32|bc|bc32|cpm|zx81|agon|sim65|sim65816|x16gs|c64|x16|x16-cart|amiga|atari|virt|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--rebuild] [--progress] <input.ir4>
+./build/ir4c [-t z80|ez80|6502|65816|m68k|arm64|macos|linux|rv32|bc|bc32|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|sim65816|x16gs|c64|x16|x16-cart|amiga|atari|virt|virt-m68k|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--rebuild] [--progress] <input.ir4>
 ```
 
 Pass `-I dir` (repeatable) to add library search directories ahead of the built-in `lib/` directory.
@@ -109,11 +109,13 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
   - obj (-t obj) — relocatable ELF32 object files (linking extern symbols and libgcc soft-float)
   - virt (-t virt) — standalone QEMU virt ELF32
 - **[Z80](docs/target/z80/README.md)** (-t z80)
-  - [cpm](docs/target/cpm/README.md) (-t cpm) — CP/M COM executables
+  - [cpm](docs/target/cpm/README.md) (-t cpm, -t cpm-ovl) — CP/M COM executables (and overlaid binaries)
+  - spectrum (-t spectrum) — Sinclair ZX Spectrum 48K `.tap` tape images
   - [zx81](docs/target/zx81/README.md) (-t zx81) — Sinclair ZX81 `.p` snapshots
+  - zxnext (-t zxnext) — Sinclair ZX Spectrum Next `.nex` banked executables
 
 If your favourite obscure platform is missing, please file an issue or send a PR
-(if the backend needs changes that are not isolate to the backend, please
+(if the backend needs changes that are not isolated to the backend, please
 always file an issue first).
 
 `ir4c` enables `-O1` optimizations by default (toggleable with `-O0`), including reachability dead-code elimination, constant folding, power-of-2 strength reduction, immediate/compare-branch lowering, and on-demand runtime embedding. These reflect the current 2-pass stack-oriented compiler rather than a limit of IR4(th) itself — the typed, monomorphic IR leaves plenty of headroom for future backends (such as register-allocating emitters).
