@@ -23,4 +23,5 @@
 - When staging an on-target IDE/runtime (e.g. Agon SD or Amiga HD), rebuild all components (mcp, dolce, pano, pasta80, ir4c, lib/, rtl/) from source and verify interactive rendering (cursors, incremental redraws) and input end-to-end before handover.
 
 ## Formatting
-- Keep Markdown clean: reserve backticks for code, commands, or ambiguous identifiers; never insert `---` horizontal rules; avoid excessive bolding or visual clutter.
+- Keep Markdown clean: reserve backticks for code expressions, directives, commands, literals, or ambiguous identifiers; never insert `---` horizontal rules; avoid excessive bolding or visual clutter.
+- In docs (docs/), follow the low-backtick style of docs/lib/: omit backticks in headings, origin tags, and plain file/identifier names in prose, and sort module and API lists alphabetically where natural.
