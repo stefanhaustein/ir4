@@ -35,7 +35,7 @@ IR4(th) fills a niche similar to WebAssembly (Wasm) — a statically typed, mono
 
 ## Examples
 
-Hello world ([examples/hello.ir4](examples/hello.ir4)):
+Hello world:
 
 ```forth
 require "stdio.ir4"
@@ -50,7 +50,7 @@ fn main ( -> :i )
 end
 ```
 
-Typed memory loop & recursion ([tests/test_fib.ir4](tests/test_fib.ir4), [lib/memory.ir4](lib/memory.ir4)):
+Recursion:
 
 ```forth
 fn fib ( n :i -> :i )
