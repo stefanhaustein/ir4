@@ -1,4 +1,8 @@
 \ lib/spectrum/graphics.ir4 - ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics
+\
+\ Color model: gfxdepth returns 1 (1 bpp pixel density with 8x8 attribute cells), while
+\ gfxcolor, gfxborder, gfxgetpal, and gfxrgb use native ULA color indices 0..15
+\ (bit 0 = Blue, bit 1 = Red, bit 2 = Green, bit 3 = Bright).
 
 require "memory.ir4"
 require "stdio.ir4"
@@ -143,6 +147,14 @@ fn gfxticks ( -> :i )
   0xFF04 i>a @
 end
 
+\ Return ULA RGB (*r*, *g*, *b* in 0..255) for native Spectrum color index *idx* (0..15).
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx 8 and 0 <> if 255 else 205 then -> var v :i
+  idx 2 and 0 <> if v else 0 then
+  idx 4 and 0 <> if v else 0 then
+  idx 1 and 0 <> if v else 0 then
+end
+
 fn gfxrgb ( r :i g :i b :i -> :i )
   0 -> var c :i
   b 96 >= if 1 -> c then
@@ -154,6 +166,11 @@ end
 
 fn gfxcolor ( c :i )
   c 15 and -> __spec_gcol
+end
+
+fn gfxborder ( c :i )
+  c 7 and -> __spec_border
+  __spec_border __spec_out_fe
 end
 
 fn gfxpx ( x :i y :i )

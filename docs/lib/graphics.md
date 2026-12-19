@@ -5,6 +5,14 @@
 Pixel graphics (default: ANSI 16-color VGA / 256-color UTF-8 half-block backend)
 Platform overrides implement the `default fn` entries below.
 
+Color model (intentional asymmetry with terminal.ir4):
+gfxcolor, gfxborder, gfxgetpx, and gfxgetpal operate on target-native color values rather than
+remapping fixed hardware palettes (such as C64 VIC-II or ZX Spectrum ULA) to ANSI/CGA order.
+Unlike terminal.ir4, graphics.ir4 provides gfxrgb and gfxgetpal for portable RGB mapping and
+palette reflection — and targets already span incompatible encodings (1/2/4/8-bpp indexed,
+ZX Next RGB332, 24-bpp Web). Keeping graphics indices native avoids lossy shoehorning, keeps
+gfxgetpx round-tripping exact, and lets target-specific code use hardware color numbers directly.
+
 ## Functions
 
 - **gfxborder** ( c :i )
@@ -42,6 +50,8 @@ Platform overrides implement the `default fn` entries below.
 - **gfxgetpal** ( idx :i -> :i :i :i )
 
   Return RGB (*r*, *g*, *b* in 0..255) for palette entry *idx*.
+  - *c64:* Return VIC-II RGB (*r*, *g*, *b* in 0..255) for native C64 color index *idx* (0..15).
+  - *spectrum:* Return ULA RGB (*r*, *g*, *b* in 0..255) for native Spectrum color index *idx* (0..15).
 
 - **gfxgetpx** ( x :i y :i -> :i )
 
@@ -82,6 +92,7 @@ Platform overrides implement the `default fn` entries below.
 - **gfxrgb** ( r :i g :i b :i -> :i )
 
   Map 8-bit RGB (*r*, *g*, *b* in 0..255) to the platform's native color value for gfxcolor. On attribute-cell targets (gfxdepth = 1), non-zero colors may still set per-cell attributes.
+  - *c64:* Map 8-bit RGB (*r*, *g*, *b*) to nearest native VIC-II color index (0..15).
   - *x16:* Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
   - *x16gs:* Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
 
@@ -139,7 +150,8 @@ Memory layout:
   reads use `__c64_peek_under` with `$01=$35` while IRQs are disabled)
 
 **Color model:** gfxdepth returns 1 (1 bpp pixel density, so B/W-aware apps like mandel avoid clash),
-while gfxrgb maps RGB to 8 C64 colors. Calling gfxcolor followed by gfxclear sets the
+while gfxcolor, gfxborder, gfxgetpx, and gfxgetpal use native VIC-II color indices (0..15), and
+gfxrgb matches 8-bit RGB against all 16 VIC-II colors. Calling gfxcolor followed by gfxclear sets the
 screen background color (`__c64_bg`), clears `$E000-$FF3F` to 0, and fills `$CC00-$CFE7`
 with that background color in the low nibble. Drawing with gfxcolor = bg clears bitmap
 bits (revealing the cell background without altering its foreground nibble); drawing with
@@ -153,6 +165,10 @@ CP/M VT52 ASCII brightness graphics (80x24, 8 shades)
 ### spectrum
 
 ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics
+
+Color model: gfxdepth returns 1 (1 bpp pixel density with 8x8 attribute cells), while
+gfxcolor, gfxborder, gfxgetpal, and gfxrgb use native ULA color indices 0..15
+(bit 0 = Blue, bit 1 = Red, bit 2 = Green, bit 3 = Bright).
 
 ### x16
 

@@ -8,7 +8,8 @@
 \   reads use `__c64_peek_under` with `$01=$35` while IRQs are disabled)
 \
 \ **Color model:** gfxdepth returns 1 (1 bpp pixel density, so B/W-aware apps like mandel avoid clash),
-\ while gfxrgb maps RGB to 8 C64 colors. Calling gfxcolor followed by gfxclear sets the
+\ while gfxcolor, gfxborder, gfxgetpx, and gfxgetpal use native VIC-II color indices (0..15), and
+\ gfxrgb matches 8-bit RGB against all 16 VIC-II colors. Calling gfxcolor followed by gfxclear sets the
 \ screen background color (`__c64_bg`), clears `$E000-$FF3F` to 0, and fills `$CC00-$CFE7`
 \ with that background color in the low nibble. Drawing with gfxcolor = bg clears bitmap
 \ bits (revealing the cell background without altering its foreground nibble); drawing with
@@ -22,8 +23,24 @@ data __c64_modes
   0 :i16 320 :i16 200 :i16 1 :i16
 end
 
-data __c64_gfx_pal
-  0 :i8 2 :i8 5 :i8 7 :i8 6 :i8 4 :i8 3 :i8 1 :i8
+\ Native VIC-II 16-color RGB table (indices 0..15)
+data __c64_pal_rgb
+    0 :i8   0 :i8   0 :i8
+  255 :i8 255 :i8 255 :i8
+  136 :i8  24 :i8  24 :i8
+   80 :i8 210 :i8 204 :i8
+  184 :i8  60 :i8 192 :i8
+   68 :i8 180 :i8  68 :i8
+   44 :i8  44 :i8 168 :i8
+  238 :i8 238 :i8 119 :i8
+  180 :i8 104 :i8  40 :i8
+  100 :i8  64 :i8   0 :i8
+  224 :i8 108 :i8 108 :i8
+   68 :i8  68 :i8  68 :i8
+  120 :i8 120 :i8 120 :i8
+  128 :i8 255 :i8 128 :i8
+  108 :i8 108 :i8 240 :i8
+  180 :i8 180 :i8 180 :i8
 end
 
 var __c64_col :i
@@ -89,13 +106,20 @@ hot fn gfxticks ( -> :i )
   0xA1 i>a u8@ 8 << 0xA2 i>a u8@ or
 end
 
+fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+
+\ Return VIC-II RGB (*r*, *g*, *b* in 0..255) for native C64 color index *idx* (0..15).
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx 15 and -> var i :i
+  i 1 << i + -> var off :i
+  __c64_pal_rgb off a+ u8@
+  __c64_pal_rgb off 1 + a+ u8@
+  __c64_pal_rgb off 2 + a+ u8@
+end
+
+\ Map 8-bit RGB (*r*, *g*, *b*) to nearest native VIC-II color index (0..15).
 fn gfxrgb ( r :i g :i b :i -> :i )
-  0 -> var idx :i
-  r 128 >= if idx 1 or -> idx then
-  g 128 >= if idx 2 or -> idx then
-  b 128 >= if idx 4 or -> idx then
-  idx 7 = r 224 < and g 224 < and b 224 < and if 15 return then
-  __c64_gfx_pal idx a+ u8@
+  r g b 16 __gfx_match_pal
 end
 
 hot fn gfxcolor ( c :i )

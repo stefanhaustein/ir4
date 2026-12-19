@@ -28,7 +28,7 @@
 
 ## Companion Libraries (`lib/x16gs/`)
 
-- **Console & Terminal (`stdio.ir4`, `terminal.ir4`):** ISO/PETSCII character mapping via `CHROUT` (`$FFD2`) with automatic PETSCII restoration on exit, cursor positioning via `PLOT` (`$FFF0`), and ANSI color mapping.
+- **Console & Terminal (`stdio.ir4`, `terminal.ir4`):** ISO/PETSCII character mapping via `CHROUT` (`$FFD2`) with automatic PETSCII restoration on exit, cursor positioning via `PLOT` (`$FFF0`), and best-match ANSI `0..15` → PETSCII color mapping.
 - **File I/O (`file.ir4`):** Supports up to 8 concurrent open files (LFNs `2..9`) with buffered `MACPTR` / `MCIOUT` block transfers and lazy directory-based `fssize` lookup.
 - **Graphics, Sprites, Sound & Joystick (`graphics.ir4`, `sprite.ir4`, `sound.ir4`, `joystick.ir4`):** VERA 320x240 / 160x120 8bpp bitmap graphics, hardware sprites, PSG sound channels, and SNES/keyboard controller polling via `joystick_get` (`$FF56`).
 

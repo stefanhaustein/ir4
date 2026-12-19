@@ -4,6 +4,18 @@
 
 Text screen & cursor control (ANSI defaults)
 
+Color model (intentional asymmetry with graphics.ir4):
+termfg and termbg always accept ANSI/CGA color indices 0..15 (0..7 standard, 8..15 bright)
+on every target. Unlike graphics.ir4, a text terminal API has no RGB reflection or palette
+query (ANSI SGR only exposes fixed indices), so non-ANSI targets map 0..15 to the closest
+visual color in the active hardware palette (for example, C64/X16/X16GS VIC-II/PETSCII,
+ZX Spectrum ULA, or Atari ST 2/4/16-color modes).
+
+Target-specific code that wants native hardware color indices directly without
+translation can always fall back to platform-native APIs (for example, writing `$0286`/`$D021`
+or calling `c64/kernal.ir4` on C64, emitting PETSCII color codes via `rawemit` on X16/X16GS,
+or writing ULA attributes directly on Spectrum).
+
 ## Functions
 
 - **termbg** ( c :i )
@@ -70,6 +82,9 @@ Web runtime terminal
 
 Commodore 64 KERNAL text screen & cursor control
 
+Color mapping: termfg/termbg map ANSI 0..15 to the closest visual VIC-II color
+(0..7: 0,2,5,8,6,4,3,15; 8..15: 11,10,13,7,14,4,3,1).
+
 ### cpm
 
 CP/M VT52 terminal screen & cursor control
@@ -82,9 +97,13 @@ ZX Spectrum 48K 32x24 text screen & attribute control
 
 Commander X16 KERNAL text screen & cursor control
 
+Color mapping: termfg/termbg map ANSI 0..15 to the closest visual PETSCII/C64 color.
+
 ### x16gs
 
 Commander X16GS KERNAL text screen & cursor control
+
+Color mapping: termfg/termbg map ANSI 0..15 to the closest visual PETSCII/C64 color.
 
 ### zx81
 

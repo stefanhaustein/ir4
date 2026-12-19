@@ -1,4 +1,7 @@
 \ lib/c64/terminal.ir4 - Commodore 64 KERNAL text screen & cursor control
+\
+\ Color mapping: termfg/termbg map ANSI 0..15 to the closest visual VIC-II color
+\ (0..7: 0,2,5,8,6,4,3,15; 8..15: 11,10,13,7,14,4,3,1).
 
 require "stdio.ir4"
 require "c64/kernal.ir4"
@@ -60,17 +63,19 @@ fn termcursor ( visible :i )
   visible 0 <> if 0 else 1 then 204 i>a i8!
 end
 
+\ Best-match ANSI 0..15 -> VIC-II 0..15
 data __c64_pal
-  0 :i8 2 :i8 5 :i8 7 :i8 6 :i8 4 :i8 3 :i8 1 :i8
+  0 :i8 2 :i8 5 :i8 8 :i8 6 :i8 4 :i8 3 :i8 15 :i8
+  11 :i8 10 :i8 13 :i8 7 :i8 14 :i8 4 :i8 3 :i8 1 :i8
 end
 
 fn termfg ( c :i )
-  __c64_pal c 7 and a+ u8@ 646 i>a i8!
+  __c64_pal c 15 and a+ u8@ 646 i>a i8!
 end
 
 \ Records background color for the next termclear (`$D021`; standard text mode has no per-character background).
 fn termbg ( c :i )
-  __c64_pal c 7 and a+ u8@ -> __c64_txt_bg
+  __c64_pal c 15 and a+ u8@ -> __c64_txt_bg
 end
 
 fn termreset ( )

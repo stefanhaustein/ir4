@@ -34,7 +34,7 @@ Uses **VIC Bank 3 (`$C000–$FFFF`)** so there is no mid-RAM graphics hole:
 
 - **ROM banking (`$01`):** Startup unmaps BASIC ROM (`$01 = $36`, keeping KERNAL ROM mapped at `$E000–$FFFF` for `CHROUT`/`GETIN` and IRQs) and restores `$01` on exit.
 - **Reading graphics RAM:** Writes to `$E000–$FF3F` go directly to RAM, while reads use `__c64_peek_under` (`SEI`, `$01 = $35`, read, `$01 = $36`, `CLI`).
-- **Color model:** `320×200` hires (`gfxdepth = 1` per pixel). `gfxrgb` maps to 8 C64 colors (`0..15`) and updates the 8×8 cell's foreground attribute in `$CC00` (ZX Spectrum-style attribute clash; background stays color 0).
+- **Color model:** `320×200` hires (`gfxdepth = 1` per pixel). `gfxcolor`, `gfxborder`, `gfxgetpx`, and `gfxgetpal` use native VIC-II color indices (`0..15`), and `gfxrgb` matches RGB against all 16 VIC-II colors. Drawing updates the 8×8 cell's foreground attribute in `$CC00` (ZX Spectrum-style attribute clash; `gfxclear` sets the cell background nibble). In text mode (`lib/c64/terminal.ir4`), `termfg`/`termbg` map ANSI `0..15` to the closest visual VIC-II color.
 - **Running in VICE:**
   ```sh
   x64sc -autostartprgmode 1 -autostart out.prg

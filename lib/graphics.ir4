@@ -1,5 +1,13 @@
 \ graphics.ir4 - Pixel graphics (default: ANSI 16-color VGA / 256-color UTF-8 half-block backend)
 \ Platform overrides implement the `default fn` entries below.
+\
+\ Color model (intentional asymmetry with terminal.ir4):
+\ gfxcolor, gfxborder, gfxgetpx, and gfxgetpal operate on target-native color values rather than
+\ remapping fixed hardware palettes (such as C64 VIC-II or ZX Spectrum ULA) to ANSI/CGA order.
+\ Unlike terminal.ir4, graphics.ir4 provides gfxrgb and gfxgetpal for portable RGB mapping and
+\ palette reflection — and targets already span incompatible encodings (1/2/4/8-bpp indexed,
+\ ZX Next RGB332, 24-bpp Web). Keeping graphics indices native avoids lossy shoehorning, keeps
+\ gfxgetpx round-tripping exact, and lets target-specific code use hardware color numbers directly.
 
 require "terminal.ir4"
 require "memory.ir4"
