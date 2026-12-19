@@ -37,6 +37,7 @@ Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Pl
 - **GetMaxColor**: Integer [TP4] — Return the highest color index in the active mode (`(1 shl gfxdepth) - 1`).
 - **GetMaxX**: Integer [TP4] — Return the maximum horizontal pixel coordinate (`gfxwidth - 1`).
 - **GetMaxY**: Integer [TP4] — Return the maximum vertical pixel coordinate (`gfxheight - 1`).
+- **GetPaletteDepth**: Integer — Return the programmable hardware palette DAC depth in total RGB bits via gfxpaldepth (`0` on fixed-palette or direct-color targets).
 - **GetPixel**(X, Y: Integer): Integer [TP4] — Return the native pixel value at (*X*, *Y*), or < 0 if out of bounds or unsupported.
 - **GetRGBPalette**(ColorNum: Integer; var RedValue, GreenValue, BlueValue: Integer) [FP1] — Retrieve the 8-bit (0..255) RGB components for palette entry *ColorNum* via gfxgetpal.
 - **Line**(X1, Y1, X2, Y2: Integer) [TP4] — Draw a line from (*X1*, *Y1*) to (*X2*, *Y2*) and update the graphics cursor to (*X2*, *Y2*).
@@ -44,6 +45,7 @@ Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Pl
 - **LineTo**(X, Y: Integer) [TP4] — Draw a line from the current graphics cursor to (*X*, *Y*) and update the cursor to (*X*, *Y*).
 - **MoveTo**(X, Y: Integer) [TP4] — Move the graphics cursor to (*X*, *Y*) without drawing.
 - **OpenGraph**(Width, Height, Colors: Integer) — Switch into (or re-open) the closest target mode matching (*Width*, *Height*, *Colors*). Passing `(0, 0, 0)` selects the target's default graphics mode.
+- **OutTextXY**(X, Y: Integer; TextString: String) [TP4] — Draw *TextString* at pixel coordinates (*X*, *Y*) in the active foreground color via gfxtext.
 - **PutPixel**(X, Y, Color: Integer) [TP4] — Plot a pixel at (*X*, *Y*) in native color index *Color* without changing the active SetColor foreground color.
 - **RGBToColor**(R, G, B: Integer): Integer [LCL] — Map 8-bit (0..255) RGB components to the closest native color index for the active mode via gfxrgb (from Lazarus Graphics).
 - **SetRGBPalette**(ColorNum, RedValue, GreenValue, BlueValue: Integer) [TP5] — Program palette entry *ColorNum* to 8-bit (0..255) RGB values via gfxsetpal (no-op on fixed-palette targets).
