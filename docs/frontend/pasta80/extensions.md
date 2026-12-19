@@ -7,7 +7,7 @@ This page documents only the Pascal RTL includes and cross-target extensions add
 ## Built-in Differences
 
 - **Target-neutral compilation**: pasta80 emits target-independent .i4g IR4(th) output rather than target-specific Z80/eZ80 assembly; SYS_* compile-time conditionals are not used for portable code (use HasSystemTarget in sysutils.pas when runtime target checks are needed).
-- **Color constants**: Under sys_ir4, system.pas defines ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, PutPixel, GetPixel, Border, DefineSprite) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode.
+- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, PutPixel, GetPixel, Border, DefineSprite) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode.
 - **SetGraphMode(Mode: Integer)**: On all targets, 0 exits graphics back to text mode (gfxdone), 2 requests `(320, 240, 6 bpp)`, and any other non-zero value (or lazy auto-init on Plot/Draw/Circle/SetColor) requests `(256, 176, 4 bpp)` via gfxinit.
 - **Border(Color: Integer)**: Sets overscan/border color where supported (e.g. ZX Spectrum, C64); no-op on targets without a border.
 

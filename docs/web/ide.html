@@ -9,27 +9,196 @@
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     #ide-screen { width: 100%; height: 100%; outline: none; }
+
     #ide-exit {
-      display: none; position: fixed; inset: 0; align-items: center; justify-content: center;
-      background: rgba(0, 0, 0, 0.85); color: #aaa; font: 16px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      display: none;
+      position: fixed;
+      inset: 0;
+      overflow: auto;
+      padding: 24px 16px;
+      box-sizing: border-box;
+      align-items: center;
+      justify-content: center;
+      background: #ddd;
+      color: #222;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      z-index: 40;
     }
-    #ide-exit .box { background: #0aa; color: #000; padding: 16px 24px; text-align: center; }
-    #ide-exit .actions { margin-top: 14px; display: flex; gap: 12px; justify-content: center; }
-    #ide-exit button, #ide-exit a {
-      font: inherit; padding: 6px 14px; border: 0; background: #000; color: #fff;
-      cursor: pointer; text-decoration: none;
+    .fm-card {
+      width: min(720px, 100%);
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+      padding: 20px 24px;
+      box-sizing: border-box;
+    }
+    .fm-path {
+      margin: 0 0 12px;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 14px;
+      color: #222;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fm-crumb {
+      background: none;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      font: inherit;
+      color: #06c;
+      cursor: pointer;
+    }
+    .fm-crumb:hover { text-decoration: underline; }
+    .fm-crumb-cur { color: #222; font-weight: 600; }
+    .fm-sep { color: #888; margin: 0 2px; }
+
+    .fm-body {
+      display: flex;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .fm-pane {
+      flex: 1;
+      min-width: 0;
+      height: 360px;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #bbb;
+      background: #fff;
+    }
+    .fm-pane.dragover {
+      outline: 2px dashed #06c;
+      outline-offset: -3px;
+      background: #f5f9ff;
+    }
+    .fm-head, .fm-row {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) 76px;
+      align-items: center;
+      padding: 5px 10px;
+      box-sizing: border-box;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .fm-head {
+      background: #eee;
+      color: #333;
+      font-weight: 600;
+      flex-shrink: 0;
+      user-select: none;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+    .fm-rows {
+      flex: 1;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+    .fm-row:hover { background: #f3f6fa; }
+    .fm-row.sys { color: #888; }
+    .fm-chk {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fm-chk input { margin: 0; }
+    .fm-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .fm-name.openable { color: #06c; cursor: pointer; }
+    .fm-name.openable:hover { text-decoration: underline; }
+    .fm-row.sys .fm-name.openable { color: #888; }
+    .fm-size {
+      text-align: right;
+      color: #666;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .fm-row.sys .fm-size { color: #999; }
+    .fm-empty {
+      padding: 12px 10px;
+      color: #888;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .fm-btns {
+      width: 136px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .fm-grp {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fm-btns button {
+      width: 100%;
+      padding: 5px 10px;
+      font: 13px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      cursor: pointer;
+    }
+    .fm-btns button:disabled { cursor: default; }
+    #fm-return { font-weight: 600; }
+
+    .fm-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #666;
+      min-height: 16px;
+    }
+
+    @media (max-width: 560px) {
+      .fm-body { flex-direction: column; }
+      .fm-pane { height: 280px; }
+      .fm-btns { width: auto; gap: 12px; }
+      .fm-grp { flex-direction: row; flex-wrap: wrap; }
+      .fm-btns button { width: auto; flex: 1 1 90px; }
     }
   </style>
 </head>
 <body>
   <div id="ide-screen" tabindex="0"></div>
-  <div id="ide-exit">
-    <div class="box">
-      <div>PASTA/80 Web IDE exited.</div>
-      <div class="actions">
-        <button id="ide-restart" type="button">Restart</button>
-        <a href="../index.html">Demo Index</a>
+
+  <div id="ide-exit" role="dialog" aria-label="PASTA/80 Web Files">
+    <div class="fm-card">
+      <div class="fm-path" id="fm-path">/</div>
+      <div class="fm-body">
+        <div class="fm-pane" id="fm-pane">
+          <div class="fm-head">
+            <span class="fm-chk"><input id="fm-all" type="checkbox" title="Select all"></span>
+            <span>Name</span>
+            <span class="fm-size">Size</span>
+          </div>
+          <div class="fm-rows" id="fm-rows"></div>
+        </div>
+        <div class="fm-btns">
+          <div class="fm-grp">
+            <button id="fm-download" type="button" disabled>Download</button>
+            <button id="fm-rename" type="button" disabled>Rename...</button>
+            <button id="fm-delete" type="button" disabled>Delete</button>
+          </div>
+          <div class="fm-grp">
+            <button id="fm-upload" type="button">Upload...</button>
+            <button id="fm-mkdir" type="button">New Dir...</button>
+            <button id="fm-reset" type="button">Reset</button>
+          </div>
+          <div class="fm-grp">
+            <button id="fm-return" type="button">Return to IDE</button>
+          </div>
+        </div>
       </div>
+      <div class="fm-status" id="fm-status">Drop files onto the list to upload.</div>
+      <input id="fm-file-in" type="file" multiple hidden>
     </div>
   </div>
 
@@ -70,11 +239,554 @@
       vfs: vfs,
       args: ["/bin/dolce.bc", "/examples/boing.pas"]
     });
-    var dolceBytes = vfs.entries[vfs.normPath("/bin/dolce.bc")].data;
-    var vm = IR4VM.createIr4VM(dolceBytes, host, 1048576);
+
     var exitEl = document.getElementById("ide-exit");
-    var restartBtn = document.getElementById("ide-restart");
-    restartBtn.addEventListener("click", function () { location.reload(); });
+    var pathEl = document.getElementById("fm-path");
+    var paneEl = document.getElementById("fm-pane");
+    var rowsEl = document.getElementById("fm-rows");
+    var allChk = document.getElementById("fm-all");
+    var statusEl = document.getElementById("fm-status");
+    var fileInput = document.getElementById("fm-file-in");
+    var downloadBtn = document.getElementById("fm-download");
+    var renameBtn = document.getElementById("fm-rename");
+    var deleteBtn = document.getElementById("fm-delete");
+    var uploadBtn = document.getElementById("fm-upload");
+    var mkdirBtn = document.getElementById("fm-mkdir");
+    var resetBtn = document.getElementById("fm-reset");
+    var returnBtn = document.getElementById("fm-return");
+
+    var curDir = "";
+    var selected = Object.create(null);
+    var curItems = [];
+    var vm = null;
+    var vmRunning = false;
+
+    var INTERNAL_FILES = {
+      "pano.ctx": true,
+      "pano.err": true,
+      "dolce.chn": true,
+      "dolce.res": true
+    };
+
+    function isSystemPath(p) {
+      if (!p) return false;
+      var low = p.toLowerCase();
+      if (INTERNAL_FILES[low]) return true;
+      return p === "bin" || p.indexOf("bin/") === 0 ||
+             p === "lib" || p.indexOf("lib/") === 0 ||
+             p === "pasta84" || p.indexOf("pasta84/") === 0;
+    }
+
+    function fileExt(name) {
+      var idx = name.lastIndexOf(".");
+      return idx < 0 ? "" : name.slice(idx).toLowerCase();
+    }
+
+    function openActionFor(item) {
+      if (item.entry.dir) return "dir";
+      var ext = fileExt(item.name);
+      if (ext === ".tga") return "tela";
+      if (ext === ".pas" || ext === ".inc" || ext === ".ir4" || ext === ".txt" || ext === ".md") return "pano";
+      return "";
+    }
+
+    function fmtSize(n) {
+      if (n < 1024) return n + " B";
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+      return (n / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function defaultStatus() {
+      return isSystemPath(curDir) ? "System folder (read-only)." : "Drop files onto the list to upload.";
+    }
+
+    function triggerDownload(name, bytes, mime) {
+      var blob = new Blob([bytes], { type: mime || "application/octet-stream" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    var crcTable = (function () {
+      var t = new Uint32Array(256);
+      for (var i = 0; i < 256; i++) {
+        var c = i;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      var c = 0xFFFFFFFF;
+      for (var i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildZip(fileList) {
+      var enc = new TextEncoder();
+      var localParts = [];
+      var centralParts = [];
+      var offset = 0;
+      for (var i = 0; i < fileList.length; i++) {
+        var nameBytes = enc.encode(fileList[i].path);
+        var data = fileList[i].data;
+        var crc = crc32(data);
+        var lh = new Uint8Array(30 + nameBytes.length);
+        var lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+        localParts.push(lh, data);
+
+        var ch = new Uint8Array(46 + nameBytes.length);
+        var cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+        centralParts.push(ch);
+        offset += lh.length + data.length;
+      }
+      var cdSize = 0;
+      for (var j = 0; j < centralParts.length; j++) cdSize += centralParts[j].length;
+      var eocd = new Uint8Array(22);
+      var ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, fileList.length, true);
+      ev.setUint16(10, fileList.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+
+      var out = new Uint8Array(offset + cdSize + 22);
+      var pos = 0;
+      for (var a = 0; a < localParts.length; a++) { out.set(localParts[a], pos); pos += localParts[a].length; }
+      for (var b = 0; b < centralParts.length; b++) { out.set(centralParts[b], pos); pos += centralParts[b].length; }
+      out.set(eocd, pos);
+      return out;
+    }
+
+    function selectedItems() {
+      var out = [];
+      for (var i = 0; i < curItems.length; i++) {
+        if (selected[curItems[i].path]) out.push(curItems[i]);
+      }
+      return out;
+    }
+
+    function selectableForAll() {
+      var inSys = isSystemPath(curDir);
+      var out = [];
+      for (var i = 0; i < curItems.length; i++) {
+        if (inSys || !isSystemPath(curItems[i].path)) out.push(curItems[i]);
+      }
+      return out;
+    }
+
+    function updateButtons() {
+      var sel = selectedItems();
+      var hasSys = false;
+      for (var i = 0; i < sel.length; i++) {
+        if (isSystemPath(sel[i].path)) { hasSys = true; break; }
+      }
+      var inSys = isSystemPath(curDir);
+      downloadBtn.disabled = sel.length === 0;
+      renameBtn.disabled = sel.length !== 1 || hasSys;
+      deleteBtn.disabled = sel.length === 0 || hasSys;
+      uploadBtn.disabled = inSys;
+      mkdirBtn.disabled = inSys;
+
+      var allPool = selectableForAll();
+      var checkedInPool = 0;
+      for (var j = 0; j < allPool.length; j++) {
+        if (selected[allPool[j].path]) checkedInPool++;
+      }
+      allChk.disabled = allPool.length === 0;
+      allChk.checked = allPool.length > 0 && checkedInPool === allPool.length;
+      allChk.indeterminate = checkedInPool > 0 && checkedInPool < allPool.length;
+    }
+
+    function renderPath() {
+      pathEl.innerHTML = "";
+      var parts = curDir ? curDir.split("/") : [];
+      var rootBtn = document.createElement(parts.length ? "button" : "span");
+      if (parts.length) {
+        rootBtn.type = "button";
+        rootBtn.className = "fm-crumb";
+        rootBtn.addEventListener("click", function () {
+          curDir = "";
+          selected = Object.create(null);
+          renderList();
+          setStatus(defaultStatus());
+        });
+      } else {
+        rootBtn.className = "fm-crumb-cur";
+      }
+      rootBtn.textContent = "/";
+      pathEl.appendChild(rootBtn);
+
+      var acc = "";
+      for (var i = 0; i < parts.length; i++) {
+        if (i > 0) {
+          var sep = document.createElement("span");
+          sep.className = "fm-sep";
+          sep.textContent = "/";
+          pathEl.appendChild(sep);
+        }
+        acc = acc ? (acc + "/" + parts[i]) : parts[i];
+        var isLast = (i === parts.length - 1);
+        var seg = document.createElement(isLast ? "span" : "button");
+        seg.textContent = parts[i];
+        if (isLast) {
+          seg.className = "fm-crumb-cur";
+        } else {
+          seg.type = "button";
+          seg.className = "fm-crumb";
+          (function (target) {
+            seg.addEventListener("click", function () {
+              curDir = target;
+              selected = Object.create(null);
+              renderList();
+              setStatus(defaultStatus());
+            });
+          })(acc);
+        }
+        pathEl.appendChild(seg);
+      }
+    }
+
+    function renderList() {
+      if (curDir && (!vfs.entries[curDir] || !vfs.entries[curDir].dir)) curDir = "";
+      renderPath();
+      rowsEl.innerHTML = "";
+
+      if (curDir !== "") {
+        var upRow = document.createElement("div");
+        upRow.className = "fm-row";
+        var upSp = document.createElement("span");
+        upSp.className = "fm-chk";
+        var upName = document.createElement("span");
+        upName.className = "fm-name dir openable";
+        upName.textContent = "..";
+        upName.addEventListener("click", function () {
+          var idx = curDir.lastIndexOf("/");
+          curDir = idx < 0 ? "" : curDir.slice(0, idx);
+          selected = Object.create(null);
+          renderList();
+          setStatus(defaultStatus());
+        });
+        var upSz = document.createElement("span");
+        upSz.className = "fm-size";
+        upRow.appendChild(upSp);
+        upRow.appendChild(upName);
+        upRow.appendChild(upSz);
+        rowsEl.appendChild(upRow);
+      }
+
+      var prefix = curDir ? (curDir + "/") : "";
+      var dirs = [], fls = [];
+      var keys = Object.keys(vfs.entries);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (!k || k.indexOf(prefix) !== 0) continue;
+        var rest = k.slice(prefix.length);
+        if (!rest || rest.indexOf("/") >= 0) continue;
+        var e = vfs.entries[k];
+        if (e.dir) dirs.push({ path: k, name: rest, entry: e });
+        else fls.push({ path: k, name: rest, entry: e });
+      }
+      dirs.sort(function (a, b) {
+        var sa = isSystemPath(a.path) ? 1 : 0;
+        var sb = isSystemPath(b.path) ? 1 : 0;
+        if (sa !== sb) return sa - sb;
+        return a.name.localeCompare(b.name);
+      });
+      fls.sort(function (a, b) {
+        var sa = isSystemPath(a.path) ? 1 : 0;
+        var sb = isSystemPath(b.path) ? 1 : 0;
+        if (sa !== sb) return sa - sb;
+        return a.name.localeCompare(b.name);
+      });
+
+      curItems = dirs.concat(fls);
+      var present = Object.create(null);
+      for (var p = 0; p < curItems.length; p++) present[curItems[p].path] = true;
+      Object.keys(selected).forEach(function (sp) { if (!present[sp]) delete selected[sp]; });
+
+      for (var j = 0; j < curItems.length; j++) {
+        (function (item) {
+          var sys = isSystemPath(item.path);
+          var act = openActionFor(item);
+          var row = document.createElement("div");
+          row.className = "fm-row" + (sys ? " sys" : "");
+
+          var chkWrap = document.createElement("span");
+          chkWrap.className = "fm-chk";
+          var chk = document.createElement("input");
+          chk.type = "checkbox";
+          chk.checked = !!selected[item.path];
+          chk.addEventListener("change", function () {
+            if (chk.checked) selected[item.path] = true;
+            else delete selected[item.path];
+            updateButtons();
+          });
+          chkWrap.appendChild(chk);
+          row.appendChild(chkWrap);
+
+          var nameEl = document.createElement("span");
+          nameEl.className = "fm-name" + (item.entry.dir ? " dir" : "") + (act ? " openable" : "");
+          nameEl.textContent = item.entry.dir ? (item.name + "/") : item.name;
+          nameEl.title = "/" + item.path;
+          if (act === "dir") {
+            nameEl.addEventListener("click", function () {
+              curDir = item.path;
+              selected = Object.create(null);
+              renderList();
+              setStatus(defaultStatus());
+            });
+          } else if (act === "pano") {
+            nameEl.addEventListener("click", function () {
+              launchVm("/bin/dolce.bc", ["/bin/dolce.bc", "/" + item.path]);
+            });
+          } else if (act === "tela") {
+            nameEl.addEventListener("click", function () {
+              launchVm("/bin/tela.bc", ["/bin/tela.bc", "/" + item.path]);
+            });
+          }
+          row.appendChild(nameEl);
+
+          var szEl = document.createElement("span");
+          szEl.className = "fm-size";
+          szEl.textContent = item.entry.dir ? "" : fmtSize(item.entry.data.length);
+          row.appendChild(szEl);
+
+          rowsEl.appendChild(row);
+        })(curItems[j]);
+      }
+
+      if (curItems.length === 0) {
+        var empty = document.createElement("div");
+        empty.className = "fm-empty";
+        empty.textContent = "(empty)";
+        rowsEl.appendChild(empty);
+      }
+
+      updateButtons();
+    }
+
+    function collectFilesForItems(items) {
+      var out = [];
+      var seen = Object.create(null);
+      var basePrefix = curDir ? (curDir + "/") : "";
+      var keys = Object.keys(vfs.entries).sort();
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it.entry.dir) {
+          if (!seen[it.path]) {
+            seen[it.path] = true;
+            out.push({ path: it.path.slice(basePrefix.length), data: it.entry.data });
+          }
+        } else {
+          var subPrefix = it.path + "/";
+          for (var k = 0; k < keys.length; k++) {
+            var kp = keys[k];
+            if (kp.indexOf(subPrefix) !== 0) continue;
+            var e = vfs.entries[kp];
+            if (e.dir || seen[kp]) continue;
+            seen[kp] = true;
+            out.push({ path: kp.slice(basePrefix.length), data: e.data });
+          }
+        }
+      }
+      return out;
+    }
+
+    function uploadFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      if (isSystemPath(curDir)) {
+        setStatus("Cannot upload into a system folder.");
+        return;
+      }
+      var pending = fileList.length;
+      var saved = 0;
+      for (var i = 0; i < fileList.length; i++) {
+        (function (f) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var dst = curDir ? (curDir + "/" + f.name) : f.name;
+            if (vfs.writeFile(dst, new Uint8Array(reader.result))) saved++;
+            pending--;
+            if (pending === 0) {
+              renderList();
+              setStatus("Uploaded " + saved + " file(s) to /" + curDir);
+            }
+          };
+          reader.readAsArrayBuffer(f);
+        })(fileList[i]);
+      }
+    }
+
+    allChk.addEventListener("change", function () {
+      var pool = selectableForAll();
+      for (var i = 0; i < pool.length; i++) {
+        if (allChk.checked) selected[pool[i].path] = true;
+        else delete selected[pool[i].path];
+      }
+      renderList();
+    });
+
+    downloadBtn.addEventListener("click", function () {
+      var sel = selectedItems();
+      if (sel.length === 0) return;
+      if (sel.length === 1 && !sel[0].entry.dir) {
+        triggerDownload(sel[0].name, sel[0].entry.data);
+        setStatus("Downloaded " + sel[0].name);
+        return;
+      }
+      var filesToZip = collectFilesForItems(sel);
+      if (filesToZip.length === 0) {
+        setStatus("Selected folder(s) contain no files.");
+        return;
+      }
+      var zipName = (sel.length === 1 && sel[0].entry.dir) ? (sel[0].name + ".zip") : "pasta80-files.zip";
+      triggerDownload(zipName, buildZip(filesToZip), "application/zip");
+      setStatus("Downloaded " + zipName + " (" + filesToZip.length + " file(s))");
+    });
+
+    renameBtn.addEventListener("click", function () {
+      var sel = selectedItems();
+      if (sel.length !== 1 || isSystemPath(sel[0].path)) return;
+      var item = sel[0];
+      var nn = window.prompt("Rename " + item.name + " to:", item.name);
+      if (!nn) return;
+      nn = nn.trim();
+      if (!nn || nn.indexOf("/") >= 0 || nn === "." || nn === "..") {
+        setStatus("Invalid name.");
+        return;
+      }
+      var dst = curDir ? (curDir + "/" + nn) : nn;
+      if (isSystemPath(dst)) {
+        setStatus("That name is reserved.");
+        return;
+      }
+      if (vfs.rename(item.path, dst)) {
+        delete selected[item.path];
+        selected[dst] = true;
+        renderList();
+        setStatus("Renamed to " + nn);
+      } else {
+        setStatus("Rename failed (already exists?).");
+      }
+    });
+
+    deleteBtn.addEventListener("click", function () {
+      var sel = selectedItems();
+      if (sel.length === 0) return;
+      for (var i = 0; i < sel.length; i++) {
+        if (isSystemPath(sel[i].path)) return;
+      }
+      var label = sel.length === 1
+        ? (sel[0].entry.dir ? ("folder " + sel[0].name + "/ and its contents") : sel[0].name)
+        : (sel.length + " selected items");
+      if (!window.confirm("Delete " + label + "?")) return;
+      var removed = 0;
+      for (var j = 0; j < sel.length; j++) {
+        if (vfs.remove(sel[j].path, true)) {
+          delete selected[sel[j].path];
+          removed++;
+        }
+      }
+      renderList();
+      setStatus("Deleted " + removed + " item(s).");
+    });
+
+    uploadBtn.addEventListener("click", function () {
+      if (isSystemPath(curDir)) return;
+      fileInput.value = "";
+      fileInput.click();
+    });
+    fileInput.addEventListener("change", function () { uploadFiles(fileInput.files); });
+
+    mkdirBtn.addEventListener("click", function () {
+      if (isSystemPath(curDir)) return;
+      var name = window.prompt("New directory name:");
+      if (!name) return;
+      name = name.trim();
+      if (!name || name.indexOf("/") >= 0 || name === "." || name === "..") {
+        setStatus("Invalid directory name.");
+        return;
+      }
+      var dst = curDir ? (curDir + "/" + name) : name;
+      if (isSystemPath(dst)) {
+        setStatus("That directory name is reserved.");
+        return;
+      }
+      if (vfs.mkdir(dst)) {
+        renderList();
+        setStatus("Created /" + dst);
+      } else {
+        setStatus("Could not create directory.");
+      }
+    });
+
+    resetBtn.addEventListener("click", function () {
+      if (!window.confirm("Reset all saved Web IDE files to defaults?")) return;
+      vfs.clearStorage();
+      location.reload();
+    });
+
+    returnBtn.addEventListener("click", function () {
+      launchVm("/bin/dolce.bc", ["/bin/dolce.bc"]);
+    });
+
+    function onDragOver(e) {
+      if (vmRunning) return;
+      e.preventDefault();
+      if (!isSystemPath(curDir)) paneEl.classList.add("dragover");
+    }
+    function onDragLeave(e) {
+      if (!paneEl.contains(e.relatedTarget)) paneEl.classList.remove("dragover");
+    }
+    function onDrop(e) {
+      if (vmRunning) return;
+      e.preventDefault();
+      paneEl.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        uploadFiles(e.dataTransfer.files);
+      }
+    }
+    paneEl.addEventListener("dragover", onDragOver);
+    paneEl.addEventListener("dragleave", onDragLeave);
+    paneEl.addEventListener("drop", onDrop);
+
+    function showFileManager() {
+      vmRunning = false;
+      host.setInputEnabled(false);
+      selected = Object.create(null);
+      renderList();
+      setStatus(defaultStatus());
+      exitEl.style.display = "flex";
+      returnBtn.focus();
+    }
+
     function pump() {
       var st = vm.step(50000);
       if (st === "running") {
@@ -84,13 +796,27 @@
         if (st === "yield") {
           host.setResume(pump);
         } else {
-          exitEl.style.display = "flex";
-          restartBtn.focus();
+          showFileManager();
         }
       }
     }
-    pump();
-    el.focus();
+
+    function launchVm(binPath, args) {
+      var entry = vfs.entries[vfs.normPath(binPath)];
+      if (!entry || entry.dir || !entry.data) {
+        setStatus("Missing " + binPath);
+        return;
+      }
+      exitEl.style.display = "none";
+      paneEl.classList.remove("dragover");
+      host.reset(args);
+      vm = IR4VM.createIr4VM(entry.data, host, 1048576);
+      vmRunning = true;
+      pump();
+      el.focus();
+    }
+
+    launchVm("/bin/dolce.bc", ["/bin/dolce.bc", "/examples/boing.pas"]);
   })();
   </script>
 </body>

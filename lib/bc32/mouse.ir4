@@ -1,6 +1,8 @@
 \ lib/bc32/mouse.ir4 - Web terminal mouse support
 
 extern vm_mouse_enable ( on :i )
+extern vm_mouse_x      ( -> :i )
+extern vm_mouse_y      ( -> :i )
 extern vm_mouse_col    ( -> :i )
 extern vm_mouse_row    ( -> :i )
 extern vm_mouse_btn    ( -> :i )
@@ -11,6 +13,8 @@ fn mouseenable ( on :i )
   on vm_mouse_enable
 end
 
+fn mousex ( -> :i ) vm_mouse_x end
+fn mousey ( -> :i ) vm_mouse_y end
 fn mousecol ( -> :i ) vm_mouse_col end
 fn mouserow ( -> :i ) vm_mouse_row end
 fn mousebtn ( -> :i ) vm_mouse_btn end

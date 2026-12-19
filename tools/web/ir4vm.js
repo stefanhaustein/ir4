@@ -993,9 +993,101 @@
       }
     };
 
+    function ensureParentDirs(p) {
+      var parts = p.split("/");
+      var cur = "";
+      for (var i = 0; i < parts.length - 1; i++) {
+        cur = cur ? (cur + "/" + parts[i]) : parts[i];
+        if (!entries[cur]) {
+          entries[cur] = { dir: true, data: null, mtime: Date.now(), ro: false };
+          saveStorage(cur);
+        }
+      }
+    }
+
+    function writeFile(path, data) {
+      var p = normPath(path);
+      if (p === "" || (entries[p] && entries[p].dir)) return false;
+      ensureParentDirs(p);
+      var bytes = data instanceof Uint8Array ? data : new Uint8Array(data || 0);
+      entries[p] = { dir: false, data: bytes, mtime: Date.now(), ro: false };
+      saveStorage(p);
+      return true;
+    }
+
+    function mkdir(path) {
+      var p = normPath(path);
+      if (p === "" || entries[p]) return false;
+      var par = parentOf(p);
+      if (!entries[par] || !entries[par].dir) return false;
+      entries[p] = { dir: true, data: null, mtime: Date.now(), ro: false };
+      saveStorage(p);
+      return true;
+    }
+
+    function remove(path, recursive) {
+      var p = normPath(path);
+      var e = entries[p];
+      if (p === "" || !e) return false;
+      if (e.dir && hasChildren(p)) {
+        if (!recursive) return false;
+        var prefix = p + "/";
+        var keys = Object.keys(entries);
+        for (var i = 0; i < keys.length; i++) {
+          if (keys[i].indexOf(prefix) === 0) {
+            delete entries[keys[i]];
+            saveStorage(keys[i]);
+          }
+        }
+      }
+      delete entries[p];
+      saveStorage(p);
+      return true;
+    }
+
+    function rename(oldPath, newPath) {
+      var op = normPath(oldPath), np = normPath(newPath);
+      if (op === "" || np === "" || op === np || !entries[op] || entries[np]) return false;
+      var par = parentOf(np);
+      if (!entries[par] || !entries[par].dir) return false;
+      if (entries[op].dir && np.indexOf(op + "/") === 0) return false;
+      var prefix = op + "/";
+      var keys = Object.keys(entries);
+      var toMove = [];
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i] === op || keys[i].indexOf(prefix) === 0) toMove.push(keys[i]);
+      }
+      for (var j = 0; j < toMove.length; j++) {
+        var k = toMove[j];
+        var nk = (k === op) ? np : (np + k.slice(op.length));
+        entries[nk] = entries[k];
+        delete entries[k];
+        saveStorage(k);
+        saveStorage(nk);
+      }
+      return true;
+    }
+
+    function clearStorage() {
+      if (!storagePrefix || typeof localStorage === "undefined") return;
+      try {
+        var rm = [];
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf(storagePrefix) === 0) rm.push(k);
+        }
+        for (var j = 0; j < rm.length; j++) localStorage.removeItem(rm[j]);
+      } catch (err) {}
+    }
+
     return {
       entries: entries,
       normPath: normPath,
+      writeFile: writeFile,
+      mkdir: mkdir,
+      remove: remove,
+      rename: rename,
+      clearStorage: clearStorage,
       externs: externs
     };
   }
@@ -1083,11 +1175,15 @@
     var pal = new Uint32Array(VGA_PAL);
     var color = 0xFFFFFF;
     var gfxActive = false;
+    var gfxScale = 1;
+    var idxFb = new Uint8Array(w * h);
+    var GFX_FONT8 = decodeBase64("AAAAAAAAAAAYGBgYGAAYAGxsJAAAAAAAJH4kJH4kAAAYPmA8BnwYAGJkCBAmRgAAOEQ4VEg0AAAYGBAAAAAAAAwYMDAwGAwAMBgMDAwYMAAAJBh+GCQAAAAYGH4YGAAAAAAAABgYMAAAAAB+AAAAAAAAAAAAGBgAAgQIECBAAAA8Zm52ZmY8ABg4GBgYGH4APGYGHDBgfgA8ZgYcBmY8AAwcPGx+DAwAfmB8BgZmPAA8YHxmZmY8AH4GDBgYGBgAPGZmPGZmPAA8ZmY+Bgw4AAAYGAAYGAAAABgYABgYMAAGDBgwGAwGAAAAfgB+AAAAYDAYDBgwYAA8ZgYcGAAYADxmbmpuYDwAGDxmZn5mZgB8ZmZ8ZmZ8ADxmYGBgZjwAeGxmZmZseAB+YGB4YGB+AH5gYHhgYGAAPGZgbmZmPgBmZmZ+ZmZmADwYGBgYGDwAHgwMDGxsOABmbHhweGxmAGBgYGBgYH4AY3d/a2NjYwBmdn5+bmZmADxmZmZmZjwAfGZmfGBgYAA8ZmZmamw2AHxmZnxsZmYAPGZgPAZmPAB+GBgYGBgYAGZmZmZmZjwAZmZmZmY8GABjY2Nrf3djAGZmPBg8ZmYAZmZmPBgYGAB+BgwYMGB+ADwwMDAwMDwAQCAQCAQCAAA8DAwMDAw8ABg8ZgAAAAAAAAAAAAAAfgAwGAwAAAAAAAAAPAY+Zj4AYGB8ZmZmfAAAADxgYGA8AAYGPmZmZj4AAAA8Zn5gPAAcMHwwMDAwAAAAPmZmPgY8YGB8ZmZmZgAYADgYGBg8AAwAHAwMDGw4YGBmbHhsZgA4GBgYGBg8AAAAZn9/a2MAAAB8ZmZmZgAAADxmZmY8AAAAfGZmfGBgAAA+ZmY+BgYAAG5wYGBgAAAAPmA8BnwAMDB8MDA2HAAAAGZmZmY+AAAAZmZmPBgAAABja39/NgAAAGY8GDxmAAAAZmZmPgY8AAB+DBgwfgAOGBhwGBgOABgYGBgYGBgAcBgYDhgYcAA2bAAAAAAAAA==");
     var startMs = Date.now();
     var ticks = 0;
     var nextVsyncTs = 0;
     var keyQueue = [];
     var keysDown = {};
+    var inputEnabled = true;
     var resumeFn = null;
     var resumeToken = 0;
     function availSize() {
@@ -1126,21 +1222,20 @@
     wrap.tabIndex = 0;
 
     var gfxWrap = document.createElement("div");
-    gfxWrap.style.cssText = "position:absolute;left:0;top:0;transform-origin:top left;display:none;image-rendering:crisp-edges;image-rendering:pixelated;";
+    gfxWrap.style.cssText = "position:absolute;left:0;top:0;display:none;image-rendering:crisp-edges;image-rendering:pixelated;";
 
     var bgCanvas = document.createElement("canvas");
     bgCanvas.width = w;
     bgCanvas.height = h;
-    bgCanvas.style.cssText = "position:absolute;left:0;top:0;width:" + w + "px;height:" + h + "px;image-rendering:pixelated;";
+    bgCanvas.style.cssText = "position:absolute;left:0;top:0;width:" + w + "px;height:" + h + "px;image-rendering:crisp-edges;image-rendering:pixelated;";
     var ctx = bgCanvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
 
     ctx.font = "13px " + FONT_FAMILY;
     var m13 = ctx.measureText("MMMMMMMMMM").width / 10;
     var termFontPx = (m13 > 0) ? +(13 * TERM_CELL_W / m13).toFixed(3) : 13;
-    ctx.font = "8px " + FONT_FAMILY;
-    var gfxAdv8 = ctx.measureText("M").width || 4.8;
 
     var termPre = document.createElement("pre");
     termPre.setAttribute("role", "region");
@@ -1152,12 +1247,26 @@
     gfxWrap.appendChild(bgCanvas);
 
     var sprCanvases = [];
+    var sprPos = [];
     var sprImgs = [];
     for (var si = 0; si < 64; si++) {
       var sc = document.createElement("canvas");
-      sc.style.cssText = "position:absolute;left:0;top:0;display:none;pointer-events:none;image-rendering:pixelated;z-index:" + (64 - si) + ";";
+      sc.style.cssText = "position:absolute;left:0;top:0;display:none;pointer-events:none;image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (64 - si) + ";";
       gfxWrap.appendChild(sc);
       sprCanvases.push(sc);
+      sprPos.push({ x: 0, y: 0 });
+    }
+
+    function syncSpritesScale() {
+      for (var i = 0; i < 64; i++) {
+        var sc = sprCanvases[i];
+        if (sc.width > 0 && sc.height > 0) {
+          sc.style.width = Math.round(sc.width * gfxScale) + "px";
+          sc.style.height = Math.round(sc.height * gfxScale) + "px";
+        }
+        sc.style.left = Math.round(sprPos[i].x * gfxScale) + "px";
+        sc.style.top = Math.round(sprPos[i].y * gfxScale) + "px";
+      }
     }
 
     wrap.appendChild(gfxWrap);
@@ -1206,13 +1315,16 @@
           var s = (av.vw >= w && av.vh >= h)
             ? Math.max(1, Math.floor(Math.min(av.vw / w, av.vh / h)))
             : Math.min(av.vw / w, av.vh / h);
-          var gw = w * s;
-          var gh = h * s;
-          gfxWrap.style.width = w + "px";
-          gfxWrap.style.height = h + "px";
+          gfxScale = s;
+          var gw = Math.round(w * s);
+          var gh = Math.round(h * s);
+          gfxWrap.style.width = gw + "px";
+          gfxWrap.style.height = gh + "px";
           gfxWrap.style.left = Math.max(0, Math.floor((av.vw - gw) / 2)) + "px";
           gfxWrap.style.top = Math.max(0, Math.floor((av.vh - gh) / 2)) + "px";
-          gfxWrap.style.transform = "scale(" + s + ")";
+          bgCanvas.style.width = gw + "px";
+          bgCanvas.style.height = gh + "px";
+          syncSpritesScale();
           gfxWrap.style.display = "block";
           termPre.style.display = "none";
           termPre.setAttribute("aria-hidden", "true");
@@ -1233,17 +1345,20 @@
       if (gfxActive) {
         var effScale = scale;
         if (w * effScale > av.vw) effScale = Math.max(1, Math.floor(av.vw / w));
+        gfxScale = effScale;
         var gw = Math.round(w * effScale);
         var gh = Math.round(h * effScale);
         wrap.style.width = gw + "px";
         wrap.style.height = gh + "px";
         el.style.width = gw + "px";
         el.style.height = gh + "px";
-        gfxWrap.style.width = w + "px";
-        gfxWrap.style.height = h + "px";
+        gfxWrap.style.width = gw + "px";
+        gfxWrap.style.height = gh + "px";
         gfxWrap.style.left = "0px";
         gfxWrap.style.top = "0px";
-        gfxWrap.style.transform = "scale(" + effScale + ")";
+        bgCanvas.style.width = gw + "px";
+        bgCanvas.style.height = gh + "px";
+        syncSpritesScale();
         gfxWrap.style.display = "block";
         termPre.style.display = "none";
         termPre.setAttribute("aria-hidden", "true");
@@ -1371,6 +1486,7 @@
     keyInput.setAttribute("aria-hidden", "true");
     keyInput.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;";
     function focusInput() {
+      if (!inputEnabled) return;
       try { keyInput.focus({ preventScroll: true }); } catch (err) { try { keyInput.focus(); } catch (e2) {} }
     }
     el.addEventListener("focus", focusInput);
@@ -1380,6 +1496,7 @@
     wrap.appendChild(keyInput);
 
     window.addEventListener("keydown", function (e) {
+      if (!inputEnabled) return;
       if (e.target && e.target !== keyInput && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
       keysDown[e.code] = true;
       var k = 0;
@@ -1413,6 +1530,7 @@
       }
     });
     keyInput.addEventListener("input", function () {
+      if (!inputEnabled) { keyInput.value = ""; return; }
       var v = keyInput.value;
       if (!v) return;
       keyInput.value = "";
@@ -1422,9 +1540,11 @@
       }
       if (resumeFn) { resumeToken++; var fn = resumeFn; resumeFn = null; fn(); }
     });
-    window.addEventListener("keyup", function (e) { keysDown[e.code] = false; });
+    window.addEventListener("keyup", function (e) { if (!inputEnabled) return; keysDown[e.code] = false; });
 
     var mouseEnabled = false;
+    var mouseX = -1;
+    var mouseY = -1;
     var mouseCol = 0;
     var mouseRow = 0;
     var mouseBtn = 0;
@@ -1432,19 +1552,33 @@
       if (resumeFn) { resumeToken++; var fn = resumeFn; resumeFn = null; fn(); }
     }
     function updateMousePos(e) {
+      if (gfxActive) {
+        var grect = bgCanvas.getBoundingClientRect();
+        if (grect.width <= 0 || grect.height <= 0) return;
+        var px = Math.floor((e.clientX - grect.left) * w / grect.width);
+        var py = Math.floor((e.clientY - grect.top) * h / grect.height);
+        mouseX = Math.max(0, Math.min(w - 1, px));
+        mouseY = Math.max(0, Math.min(h - 1, py));
+        mouseCol = mouseX >> 3;
+        mouseRow = mouseY >> 3;
+        return;
+      }
       var rect = termPre.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       var c = Math.floor((e.clientX - rect.left) * termCols / rect.width);
       var r = Math.floor((e.clientY - rect.top) * termRows / rect.height);
       mouseCol = Math.max(0, Math.min(termCols - 1, c));
       mouseRow = Math.max(0, Math.min(termRows - 1, r));
+      mouseX = -1;
+      mouseY = -1;
     }
     function domButtonsToMask(buttons) {
       return buttons & 7;
     }
-    termPre.addEventListener("mousedown", function (e) {
+    function onPointerDown(e, forGfx) {
+      if (!inputEnabled) return;
       focusInput();
-      if (!mouseEnabled || gfxActive) return;
+      if (!mouseEnabled || gfxActive !== forGfx) return;
       updateMousePos(e);
       var nb = domButtonsToMask(e.buttons);
       if (nb !== mouseBtn) {
@@ -1453,10 +1587,11 @@
         wakeInput();
       }
       e.preventDefault();
-    });
-    termPre.addEventListener("touchstart", function (e) {
+    }
+    function onTouchStart(e, forGfx) {
+      if (!inputEnabled) return;
       focusInput();
-      if (!mouseEnabled || gfxActive || e.touches.length === 0) return;
+      if (!mouseEnabled || gfxActive !== forGfx || e.touches.length === 0) return;
       updateMousePos(e.touches[0]);
       if (mouseBtn !== 1) {
         mouseBtn = 1;
@@ -1464,15 +1599,16 @@
         wakeInput();
       }
       e.preventDefault();
-    }, { passive: false });
-    termPre.addEventListener("touchmove", function (e) {
-      if (!mouseEnabled || gfxActive || e.touches.length === 0) return;
+    }
+    function onTouchMove(e, forGfx) {
+      if (!inputEnabled || !mouseEnabled || gfxActive !== forGfx || e.touches.length === 0) return;
       updateMousePos(e.touches[0]);
       e.preventDefault();
-    }, { passive: false });
-    function endTouch(e) {
+    }
+    function endTouch(e, forGfx) {
+      if (!inputEnabled) return;
       focusInput();
-      if (!mouseEnabled || gfxActive) return;
+      if (!mouseEnabled || gfxActive !== forGfx) return;
       if (e.changedTouches && e.changedTouches.length > 0) updateMousePos(e.changedTouches[0]);
       if (mouseBtn !== 0) {
         mouseBtn = 0;
@@ -1481,17 +1617,28 @@
       }
       e.preventDefault();
     }
-    termPre.addEventListener("touchend", endTouch, { passive: false });
-    termPre.addEventListener("touchcancel", endTouch, { passive: false });
+    termPre.addEventListener("mousedown", function (e) { onPointerDown(e, false); });
+    termPre.addEventListener("touchstart", function (e) { onTouchStart(e, false); }, { passive: false });
+    termPre.addEventListener("touchmove", function (e) { onTouchMove(e, false); }, { passive: false });
+    termPre.addEventListener("touchend", function (e) { endTouch(e, false); }, { passive: false });
+    termPre.addEventListener("touchcancel", function (e) { endTouch(e, false); }, { passive: false });
     termPre.addEventListener("contextmenu", function (e) {
       if (mouseEnabled && !gfxActive) e.preventDefault();
     });
+    gfxWrap.addEventListener("mousedown", function (e) { onPointerDown(e, true); });
+    gfxWrap.addEventListener("touchstart", function (e) { onTouchStart(e, true); }, { passive: false });
+    gfxWrap.addEventListener("touchmove", function (e) { onTouchMove(e, true); }, { passive: false });
+    gfxWrap.addEventListener("touchend", function (e) { endTouch(e, true); }, { passive: false });
+    gfxWrap.addEventListener("touchcancel", function (e) { endTouch(e, true); }, { passive: false });
+    gfxWrap.addEventListener("contextmenu", function (e) {
+      if (mouseEnabled && gfxActive) e.preventDefault();
+    });
     window.addEventListener("mousemove", function (e) {
-      if (!mouseEnabled || gfxActive) return;
+      if (!inputEnabled || !mouseEnabled) return;
       updateMousePos(e);
     });
     window.addEventListener("mouseup", function (e) {
-      if (!mouseEnabled || gfxActive) return;
+      if (!inputEnabled || !mouseEnabled) return;
       updateMousePos(e);
       var nb = domButtonsToMask(e.buttons);
       if (nb !== mouseBtn) {
@@ -1518,7 +1665,10 @@
           mouseEnabled = vm.popI32() !== 0;
           if (!mouseEnabled) mouseBtn = 0;
           termPre.style.userSelect = mouseEnabled ? "none" : "text";
+          gfxWrap.style.userSelect = mouseEnabled ? "none" : "text";
         },
+        vm_mouse_x: function (vm) { vm.pushI32(mouseX); },
+        vm_mouse_y: function (vm) { vm.pushI32(mouseY); },
         vm_mouse_col: function (vm) { vm.pushI32(mouseCol); },
         vm_mouse_row: function (vm) { vm.pushI32(mouseRow); },
         vm_mouse_btn: function (vm) { vm.pushI32(mouseBtn); },
@@ -1566,7 +1716,7 @@
         vm_winwidth: function (vm) { vm.pushI32(availSize().vw); },
         vm_winheight: function (vm) { vm.pushI32(availSize().vh); },
         vm_gfxdepth: function (vm) { vm.pushI32(depth); },
-        vm_gfxcharw: function (vm) { vm.pushI32(Math.max(1, Math.round(gfxAdv8))); },
+        vm_gfxcharw: function (vm) { vm.pushI32(8); },
         vm_gfxvsync: function (vm) {
           vm.yieldNow();
           function waitFrame(ts) {
@@ -1594,7 +1744,7 @@
             depth = (m === 0) ? 8 : 24;
           }
           bgCanvas.width = w; bgCanvas.height = h;
-          bgCanvas.style.width = w + "px"; bgCanvas.style.height = h + "px";
+          idxFb = new Uint8Array(w * h);
           gfxActive = true;
           updateLayout();
           ctx.fillStyle = "#000";
@@ -1606,7 +1756,7 @@
           gfxActive = false;
           w = initW; h = initH;
           bgCanvas.width = w; bgCanvas.height = h;
-          bgCanvas.style.width = w + "px"; bgCanvas.style.height = h + "px";
+          idxFb = new Uint8Array(w * h);
           for (var si = 0; si < 64; si++) sprCanvases[si].style.display = "none";
           updateLayout();
           flushTerm();
@@ -1621,7 +1771,7 @@
             w = initW; h = initH;
           }
           bgCanvas.width = w; bgCanvas.height = h;
-          bgCanvas.style.width = w + "px"; bgCanvas.style.height = h + "px";
+          idxFb = new Uint8Array(w * h);
           gfxActive = true;
           updateLayout();
           ctx.fillStyle = "#000";
@@ -1635,47 +1785,178 @@
         },
         vm_gfxsetpal: function (vm) {
           var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255, idx = vm.popI32() & 255;
-          if (depth <= 8) pal[idx] = (r << 16) | (g << 8) | b;
+          if (depth <= 8) {
+            var nrgb = (r << 16) | (g << 8) | b;
+            if (pal[idx] !== nrgb) {
+              pal[idx] = nrgb;
+              if (gfxActive) {
+                var idata = ctx.getImageData(0, 0, w, h);
+                var d = idata.data;
+                for (var pi = 0; pi < idxFb.length; pi++) {
+                  if (idxFb[pi] === idx) {
+                    var o = pi << 2;
+                    d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+                  }
+                }
+                ctx.putImageData(idata, 0, 0);
+              }
+            }
+            if ((color & 255) === idx) {
+              ctx.fillStyle = cssColor(color);
+              ctx.strokeStyle = cssColor(color);
+            }
+          }
         },
         vm_gfxgetpal: function (vm) {
           vm.pushI32(pal[vm.popI32() & 255] & 0xFFFFFF);
         },
         vm_gfxcolor: function (vm) { color = vm.popI32(); ctx.fillStyle = cssColor(color); ctx.strokeStyle = cssColor(color); },
-        vm_gfxpx: function (vm) { var y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, 1); },
+        vm_gfxpx: function (vm) {
+          var y = vm.popI32(), x = vm.popI32();
+          if (x < 0 || y < 0 || x >= w || y >= h) return;
+          ctx.fillRect(x, y, 1, 1);
+          if (depth <= 8) idxFb[y * w + x] = color & 255;
+        },
         vm_gfxgetpx: function (vm) {
           var y = vm.popI32(), x = vm.popI32();
           if (x < 0 || y < 0 || x >= w || y >= h) { vm.pushI32(-1); return; }
+          if (depth <= 8) { vm.pushI32(idxFb[y * w + x]); return; }
           var p = ctx.getImageData(x, y, 1, 1).data;
-          vm.pushI32(depth === 8 ? vgaNearest(p[0], p[1], p[2], pal) : ((p[0] << 16) | (p[1] << 8) | p[2]));
+          vm.pushI32((p[0] << 16) | (p[1] << 8) | p[2]);
         },
-        vm_gfxhline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, len, 1); },
-        vm_gfxvline: function (vm) { var len = vm.popI32(), y = vm.popI32(), x = vm.popI32(); ctx.fillRect(x, y, 1, len); },
+        vm_gfxhline: function (vm) {
+          var len = vm.popI32(), y = vm.popI32(), x = vm.popI32();
+          if (y < 0 || y >= h || len <= 0) return;
+          var x0 = Math.max(0, x), x1 = Math.min(w, x + len);
+          if (x1 <= x0) return;
+          ctx.fillRect(x0, y, x1 - x0, 1);
+          if (depth <= 8) idxFb.fill(color & 255, y * w + x0, y * w + x1);
+        },
+        vm_gfxvline: function (vm) {
+          var len = vm.popI32(), y = vm.popI32(), x = vm.popI32();
+          if (x < 0 || x >= w || len <= 0) return;
+          var y0 = Math.max(0, y), y1 = Math.min(h, y + len);
+          if (y1 <= y0) return;
+          ctx.fillRect(x, y0, 1, y1 - y0);
+          if (depth <= 8) {
+            var c8 = color & 255;
+            for (var yy = y0; yy < y1; yy++) idxFb[yy * w + x] = c8;
+          }
+        },
         vm_gfxline: function (vm) {
           var y2 = vm.popI32(), x2 = vm.popI32(), y1 = vm.popI32(), x1 = vm.popI32();
-          ctx.beginPath(); ctx.moveTo(x1 + 0.5, y1 + 0.5); ctx.lineTo(x2 + 0.5, y2 + 0.5); ctx.stroke();
+          var c8 = color & 255;
+          if (y1 === y2) {
+            if (y1 < 0 || y1 >= h) return;
+            var lx = Math.max(0, Math.min(x1, x2)), rx = Math.min(w - 1, Math.max(x1, x2));
+            if (rx < lx) return;
+            ctx.fillRect(lx, y1, rx - lx + 1, 1);
+            if (depth <= 8) idxFb.fill(c8, y1 * w + lx, y1 * w + rx + 1);
+            return;
+          }
+          if (x1 === x2) {
+            if (x1 < 0 || x1 >= w) return;
+            var ty0 = Math.max(0, Math.min(y1, y2)), by0 = Math.min(h - 1, Math.max(y1, y2));
+            if (by0 < ty0) return;
+            ctx.fillRect(x1, ty0, 1, by0 - ty0 + 1);
+            if (depth <= 8) for (var yy = ty0; yy <= by0; yy++) idxFb[yy * w + x1] = c8;
+            return;
+          }
+          var dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
+          var sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
+          var err = dx - dy;
+          while (true) {
+            if (x1 >= 0 && y1 >= 0 && x1 < w && y1 < h) {
+              ctx.fillRect(x1, y1, 1, 1);
+              if (depth <= 8) idxFb[y1 * w + x1] = c8;
+            }
+            if (x1 === x2 && y1 === y2) break;
+            var e2 = err << 1;
+            if (e2 > -dy) { err -= dy; x1 += sx; }
+            if (e2 < dx) { err += dx; y1 += sy; }
+          }
         },
         vm_gfxrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();
-          ctx.strokeRect(x + 0.5, y + 0.5, rw - 1, rh - 1);
+          if (rw <= 0 || rh <= 0) return;
+          var c8 = color & 255;
+          var x0 = Math.max(0, x), x1 = Math.min(w, x + rw);
+          var y0 = Math.max(0, y), y1 = Math.min(h, y + rh);
+          if (x1 > x0) {
+            if (y >= 0 && y < h) { ctx.fillRect(x0, y, x1 - x0, 1); if (depth <= 8) idxFb.fill(c8, y * w + x0, y * w + x1); }
+            var yb = y + rh - 1;
+            if (yb >= 0 && yb < h) { ctx.fillRect(x0, yb, x1 - x0, 1); if (depth <= 8) idxFb.fill(c8, yb * w + x0, yb * w + x1); }
+          }
+          if (y1 > y0) {
+            if (x >= 0 && x < w) { ctx.fillRect(x, y0, 1, y1 - y0); if (depth <= 8) for (var yy = y0; yy < y1; yy++) idxFb[yy * w + x] = c8; }
+            var xr = x + rw - 1;
+            if (xr >= 0 && xr < w) { ctx.fillRect(xr, y0, 1, y1 - y0); if (depth <= 8) for (var yy2 = y0; yy2 < y1; yy2++) idxFb[yy2 * w + xr] = c8; }
+          }
         },
         vm_gfxfillrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();
-          ctx.fillRect(x, y, rw, rh);
+          var x0 = Math.max(0, x), x1 = Math.min(w, x + rw);
+          var y0 = Math.max(0, y), y1 = Math.min(h, y + rh);
+          if (x1 <= x0 || y1 <= y0) return;
+          ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+          if (depth <= 8) {
+            var c8 = color & 255;
+            for (var yy = y0; yy < y1; yy++) idxFb.fill(c8, yy * w + x0, yy * w + x1);
+          }
         },
-        vm_gfxclear: function () { ctx.fillStyle = cssColor(color); ctx.fillRect(0, 0, w, h); },
+        vm_gfxclear: function () {
+          ctx.fillStyle = cssColor(color);
+          ctx.fillRect(0, 0, w, h);
+          if (depth <= 8) idxFb.fill(color & 255);
+        },
         vm_gfxcircle: function (vm) {
           var r = vm.popI32(), cy = vm.popI32(), cx = vm.popI32();
-          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+          if (r < 0) return;
+          var c8 = color & 255;
+          function pplot(px, py) {
+            if (px >= 0 && py >= 0 && px < w && py < h) {
+              ctx.fillRect(px, py, 1, 1);
+              if (depth <= 8) idxFb[py * w + px] = c8;
+            }
+          }
+          var x = r, y = 0, err = 1 - r;
+          while (x >= y) {
+            pplot(cx + x, cy + y); pplot(cx + y, cy + x);
+            pplot(cx - y, cy + x); pplot(cx - x, cy + y);
+            pplot(cx - x, cy - y); pplot(cx - y, cy - x);
+            pplot(cx + y, cy - x); pplot(cx + x, cy - y);
+            y++;
+            if (err < 0) err += (y << 1) + 1;
+            else { x--; err += ((y - x) << 1) + 1; }
+          }
         },
         vm_gfxfill: function (vm) {
           var sy = vm.popI32(), sx = vm.popI32();
           if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
           var idata = ctx.getImageData(0, 0, w, h);
           var d = idata.data;
-          var rgb = (depth === 8) ? pal[color & 255] : (color & 0xFFFFFF);
+          var c8 = color & 255;
+          var rgb = (depth === 8) ? pal[c8] : (color & 0xFFFFFF);
           var fr = (rgb >> 16) & 255, fg = (rgb >> 8) & 255, fb = rgb & 255;
           var o0 = (sy * w + sx) * 4;
           var sr = d[o0], sg = d[o0 + 1], sb = d[o0 + 2];
+          if (depth <= 8) {
+            var targetIdx = idxFb[sy * w + sx];
+            if (targetIdx === c8) return;
+            var q8 = [sx, sy];
+            while (q8.length > 0) {
+              var y8 = q8.pop(), x8 = q8.pop();
+              if (x8 < 0 || y8 < 0 || x8 >= w || y8 >= h) continue;
+              var pi = y8 * w + x8;
+              if (idxFb[pi] !== targetIdx) continue;
+              idxFb[pi] = c8;
+              var o8 = pi << 2;
+              d[o8] = fr; d[o8 + 1] = fg; d[o8 + 2] = fb; d[o8 + 3] = 255;
+              q8.push(x8 + 1, y8, x8 - 1, y8, x8, y8 + 1, x8, y8 - 1);
+            }
+            ctx.putImageData(idata, 0, 0);
+            return;
+          }
           if (sr === fr && sg === fg && sb === fb) return;
           var q = [sx, sy];
           while (q.length > 0) {
@@ -1690,12 +1971,29 @@
         },
         vm_gfxtext: function (vm) {
           var len = vm.popI32(), sAddr = vm.popU32(), y = vm.popI32(), x = vm.popI32();
-          var txt = "";
-          for (var i = 0; i < len; i++) txt += String.fromCharCode(vm.mem[sAddr + i]);
-          ctx.font = "8px " + FONT_FAMILY;
-          ctx.textBaseline = "alphabetic";
+          var c8 = color & 255;
           ctx.fillStyle = cssColor(color);
-          ctx.fillText(txt, x, y + 6.5);
+          for (var i = 0; i < len; i++) {
+            var ch = vm.mem[sAddr + i];
+            if (ch < 32 || ch > 126) ch = 63;
+            var base = (ch - 32) * 8;
+            for (var r = 0; r < 8; r++) {
+              var bits = GFX_FONT8[base + r];
+              if (!bits) continue;
+              var py = y + r;
+              if (py < 0 || py >= h) continue;
+              for (var c = 0; c < 8; c++) {
+                if (bits & (0x80 >> c)) {
+                  var px = x + c;
+                  if (px >= 0 && px < w) {
+                    ctx.fillRect(px, py, 1, 1);
+                    if (depth <= 8) idxFb[py * w + px] = c8;
+                  }
+                }
+              }
+            }
+            x += 8;
+          }
         },
         vm_sprimg: function (vm) {
           var ncolors = vm.popI32(), palAddr = vm.popU32(), dataAddr = vm.popU32();
@@ -1739,13 +2037,16 @@
           if (id < 0 || id >= 64 || !sprImgs[imgId]) return;
           var src = sprImgs[imgId], dst = sprCanvases[id];
           dst.width = src.width; dst.height = src.height;
-          dst.style.width = src.width + "px"; dst.style.height = src.height + "px";
+          dst.style.width = Math.round(src.width * gfxScale) + "px";
+          dst.style.height = Math.round(src.height * gfxScale) + "px";
           dst.getContext("2d").drawImage(src, 0, 0);
         },
         vm_sprpos: function (vm) {
           var y = vm.popI32(), x = vm.popI32(), id = vm.popI32();
           if (id < 0 || id >= 64) return;
-          sprCanvases[id].style.transform = "translate(" + x + "px," + y + "px)";
+          sprPos[id].x = x; sprPos[id].y = y;
+          sprCanvases[id].style.left = Math.round(x * gfxScale) + "px";
+          sprCanvases[id].style.top = Math.round(y * gfxScale) + "px";
         },
         vm_sprshow: function (vm) {
           var on = vm.popI32(), id = vm.popI32();
@@ -1872,6 +2173,45 @@
       flushTerm: function () {
         if (termDirty) flushTerm();
       },
+      setInputEnabled: function (on) {
+        inputEnabled = !!on;
+        if (!inputEnabled) {
+          keysDown = {};
+          mouseBtn = 0;
+        }
+      },
+      reset: function (newArgs) {
+        resumeToken++;
+        resumeFn = null;
+        execStack.length = 0;
+        argsStack.length = 0;
+        argsStack.push(newArgs || opts.args || ["prog.bc"]);
+        keyQueue.length = 0;
+        keysDown = {};
+        mouseEnabled = false;
+        mouseX = -1; mouseY = -1; mouseCol = 0; mouseRow = 0; mouseBtn = 0;
+        termPre.style.userSelect = "text";
+        gfxWrap.style.userSelect = "text";
+        for (var vi = 0; vi < 4; vi++) {
+          if (voices[vi]) { try { voices[vi].stop(); } catch (e) {} voices[vi] = null; }
+        }
+        gfxActive = false;
+        depth = 24;
+        w = initW; h = initH;
+        bgCanvas.width = w; bgCanvas.height = h;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, h);
+        idxFb = new Uint8Array(w * h);
+        pal.set(VGA_PAL);
+        color = 0xFFFFFF;
+        for (var si = 0; si < 64; si++) sprCanvases[si].style.display = "none";
+        tfg = 7; tbg = 0; tscreenBg = 0; tcursor = 1;
+        termClear();
+        updateLayout();
+        flushTerm();
+        inputEnabled = true;
+      },
       externs: externs
     };
     return hostObj;
@@ -1890,17 +2230,46 @@
       var s = (scaleAttr === "auto") ? "auto" : parseFloat(scaleAttr);
       var fit = (this.getAttribute("fit") === "window") || (s === "auto");
       var mem = parseInt(this.getAttribute("mem") || "1048576", 10);
+      var bytes = decodeBase64(b64);
       var host = createBrowserHost(this, { width: w, height: h, scale: s, fitWindow: fit });
-      var vm = createIr4VM(decodeBase64(b64), host, mem);
+      var self = this;
+      var exitDiv = document.createElement("div");
+      exitDiv.style.cssText = "display:none;position:absolute;inset:0;z-index:100;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);";
+      var restartBtn = document.createElement("button");
+      restartBtn.type = "button";
+      restartBtn.textContent = "Restart";
+      restartBtn.style.cssText = "font:14px system-ui,-apple-system,sans-serif;padding:6px 16px;cursor:pointer;";
+      exitDiv.appendChild(restartBtn);
+      if (this.shadowRoot && this.shadowRoot.firstChild) {
+        this.shadowRoot.firstChild.appendChild(exitDiv);
+      }
+      var vm = null;
+      function start() {
+        exitDiv.style.display = "none";
+        host.reset();
+        vm = createIr4VM(bytes, host, mem);
+        pump();
+      }
       function pump() {
         var st = vm.step(50000);
         if (st === "running") {
           setTimeout(pump, 0);
         } else {
           host.flushTerm();
-          if (st === "yield") host.setResume(pump);
+          if (st === "yield") {
+            host.setResume(pump);
+          } else {
+            host.setInputEnabled(false);
+            exitDiv.style.display = "flex";
+            restartBtn.focus();
+          }
         }
       }
+      restartBtn.addEventListener("click", function () {
+        start();
+        self.focus();
+      });
+      vm = createIr4VM(bytes, host, mem);
       pump();
     };
     customElements.define("ir4-screen", Ir4Screen);
@@ -1935,6 +2304,8 @@
         vm_key: function (vm) { vm.pushI32(0); },
         vm_mouse_enable: function (vm) { vm.popI32(); },
         vm_mouse_col: function (vm) { vm.pushI32(0); },
+        vm_mouse_x: function (vm) { vm.pushI32(-1); },
+        vm_mouse_y: function (vm) { vm.pushI32(-1); },
         vm_mouse_row: function (vm) { vm.pushI32(0); },
         vm_mouse_btn: function (vm) { vm.pushI32(0); },
         vm_termwidth: function (vm) { vm.pushI32(80); },
@@ -1954,7 +2325,7 @@
         vm_winwidth: function (vm) { vm.pushI32(gfxW); },
         vm_winheight: function (vm) { vm.pushI32(gfxH); },
         vm_gfxdepth: function (vm) { vm.pushI32(gfxD); },
-        vm_gfxcharw: function (vm) { vm.pushI32(5); },
+        vm_gfxcharw: function (vm) { vm.pushI32(8); },
         vm_gfxvsync: function () { ticks++; },
         vm_gfxticks: function (vm) { vm.pushI32(ticks++); },
         vm_gfxmode: function (vm) {
