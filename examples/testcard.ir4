@@ -29,10 +29,58 @@ var c_magenta :i
 var c_red :i
 var c_blue :i
 var c_amber :i
+var pal_mode :i
 
 data s_label "IR (4th)" end
 
+fn hue_rgb ( seg :i up :i -> :i :i :i )
+  255 up - -> var dn :i
+  seg 0 = if 255 up 0 return then
+  seg 1 = if dn 255 0 return then
+  seg 2 = if 0 255 up return then
+  seg 3 = if 0 dn 255 return then
+  seg 4 = if up 0 255 return then
+  255 0 dn
+end
+
 fn init_colors ( )
+  0 -> pal_mode
+  gfxdepth -> var d :i
+  gfxpaldepth d > d 4 >= and if
+    0   0   0   0 gfxsetpal  0 -> c_black
+    1  64  64  64 gfxsetpal  1 -> c_dgray
+    2 128 128 128 gfxsetpal  2 -> c_gray
+    3 192 192 192 gfxsetpal  3 -> c_lgray
+    4 255 255 255 gfxsetpal  4 -> c_white
+    5 255 255   0 gfxsetpal  5 -> c_yellow
+    6   0 255 255 gfxsetpal  6 -> c_cyan
+    7   0 255   0 gfxsetpal  7 -> c_green
+    8 255   0 255 gfxsetpal  8 -> c_magenta
+    9 255   0   0 gfxsetpal  9 -> c_red
+   10   0   0 255 gfxsetpal 10 -> c_blue
+   11 200 140   0 gfxsetpal 11 -> c_amber
+    d 8 >= if
+      2 -> pal_mode
+      0 -> var i :i
+      begin i 180 < while
+        12 i +  i 30 /  i 30 mod 255 * 30 /  hue_rgb  gfxsetpal
+        1 +-> i
+      repeat
+      0 -> i
+      begin i 64 < while
+        i 255 * 63 / -> var v :i
+        192 i + v v v gfxsetpal
+        1 +-> i
+      repeat
+    else
+      1 -> pal_mode
+      12 255 128   0 gfxsetpal
+      13   0 255 128 gfxsetpal
+      14   0 128 255 gfxsetpal
+      15 128   0 255 gfxsetpal
+    then
+    return
+  then
   0 0 0 gfxrgb -> c_black
   64 64 64 gfxrgb -> c_dgray
   128 128 128 gfxrgb -> c_gray
@@ -62,9 +110,9 @@ end
 fn init_geom ( )
   gfxwidth -> w
   gfxheight -> h
-  w termwidth / -> var cw :i
+  gfxcharw -> var cw :i
   cw 1 < if 1 -> cw then
-  h termheight / -> var ch :i
+  gfxcharh -> var ch :i
   ch 1 < if 1 -> ch then
 
   h 16 / cw + 1 - cw / cw * -> step
@@ -129,8 +177,12 @@ fn draw_gray_steps ( rx :i ry :i rw :i rh :i )
   begin i 5 < while
     rx rw i * 5 / + -> var x0 :i
     i 4 = if rx rw + else rx rw i 1 + * 5 / + then -> var x1 :i
-    i 4 = if 255 else i 6 << then -> var v :i
-    v v v gfxrgb gfxcolor
+    pal_mode 0 <> if
+      i gfxcolor
+    else
+      i 4 = if 255 else i 6 << then -> var v :i
+      v v v gfxrgb gfxcolor
+    then
     x0 ry x1 x0 - rh gfxfillrect
     1 +-> i
   repeat
@@ -226,23 +278,15 @@ end
 
 \ Smooth 6-segment RGB rainbow gradient (16-bit safe)
 fn draw_color_grad ( rx :i ry :i rw :i rh :i )
-  0 -> var r :i
-  0 -> var g :i
-  0 -> var b :i
   0 -> var x :i
   begin x rw < while
     x 6 * -> var p :i
     p rw / -> var seg :i
-    p rw mod 127 * rw / 1 << -> var up :i
-    255 up - -> var dn :i
-    seg 0 = if 255 -> r  up -> g  0 -> b else
-    seg 1 = if dn -> r  255 -> g  0 -> b else
-    seg 2 = if 0 -> r  255 -> g  up -> b else
-    seg 3 = if 0 -> r  dn -> g  255 -> b else
-    seg 4 = if up -> r  0 -> g  255 -> b else
-               255 -> r  0 -> g  dn -> b
-    then then then then then
-    r g b gfxrgb gfxcolor
+    pal_mode 2 = if
+      12 seg 30 * + p rw mod 30 * rw / + gfxcolor
+    else
+      seg p rw mod 127 * rw / 1 << hue_rgb gfxrgb gfxcolor
+    then
     rx x + ry rh gfxvline
     1 +-> x
   repeat
@@ -254,8 +298,12 @@ fn draw_gray_grad ( rx :i ry :i rw :i rh :i )
   d 1 < if 1 -> d then
   0 -> var x :i
   begin x rw < while
-    x 127 * d / 1 << -> var v :i
-    v v v gfxrgb gfxcolor
+    pal_mode 2 = if
+      192 x 63 * d / + gfxcolor
+    else
+      x 127 * d / 1 << -> var v :i
+      v v v gfxrgb gfxcolor
+    then
     rx x + ry rh gfxvline
     1 +-> x
   repeat
