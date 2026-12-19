@@ -59,7 +59,7 @@ fn fib ( n :i -> :i )
 end
 ```
 
-See [examples/](examples/) for more code examples and [tests/](tests/) for the full test suite.
+See [docs/examples/fib.md](docs/examples/fib.md) for a full end-to-end walkthrough (IR4(th) → Z80 and m68k assembly), [examples/](examples/) for standalone programs, and [tests/](tests/) for the full test suite.
 
 
 ## Building & Testing
