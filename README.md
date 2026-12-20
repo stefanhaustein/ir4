@@ -152,7 +152,7 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 
 ## Demos, Videos and Screenshots
 
-| [▶ Cross-Platform Demos (YT)](https://www.youtube.com/playlist?list=PLQKhMXcXxjVY) | [▶ PASTA/80 / IDE (YT)](https://www.youtube.com/playlist?list=PLXoIoe0Ru2-Y) | [Live Web Demos (Browser)](https://stefanhaustein.github.io/ir4/) |
+| Cross-Platform Demos ([▶YT](https://www.youtube.com/playlist?list=PLQKhMXcXxjVY)) | PASTA/80 / IDE ([▶YT](https://www.youtube.com/playlist?list=PLXoIoe0Ru2-Y)) | Live Web Demos ([Browser](https://stefanhaustein.github.io/ir4/)) |
 |---|---|---|
 | <a href="https://www.youtube.com/playlist?list=PLQKhMXcXxjVY"><img src="docs/img/spheres_x16.png" alt="IR4(th) Cross-Platform Demos" width="260"></a> | <a href="https://www.youtube.com/playlist?list=PLXoIoe0Ru2-Y"><img src="docs/img/pasta_ide.png" alt="PASTA/80 & Retro IDEs" width="260"></a> | <a href="https://stefanhaustein.github.io/ir4/"><img src="docs/img/web_ide.png" alt="Live Web Demos" width="260"></a> |
 
