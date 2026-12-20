@@ -1187,9 +1187,12 @@
     var resumeFn = null;
     var resumeToken = 0;
     function availSize() {
-      var vw = (window && window.innerWidth) ? window.innerWidth : Math.round(initW * scale);
-      var vh = (window && window.innerHeight) ? window.innerHeight : Math.round(initH * scale);
-      return { vw: vw, vh: vh };
+      var vv = (typeof window !== "undefined" && window.visualViewport) ? window.visualViewport : null;
+      var vw = (vv && vv.width > 0) ? Math.floor(vv.width) : ((window && window.innerWidth) ? window.innerWidth : Math.round(initW * scale));
+      var vh = (vv && vv.height > 0) ? Math.floor(vv.height) : ((window && window.innerHeight) ? window.innerHeight : Math.round(initH * scale));
+      var ox = vv ? Math.round(vv.offsetLeft) : 0;
+      var oy = vv ? Math.round(vv.offsetTop) : 0;
+      return { vw: vw, vh: vh, ox: ox, oy: oy };
     }
     var initAv = availSize();
     var dispW = autoFit ? initAv.vw : Math.max(160, Math.round(initW * scale));
@@ -1307,6 +1310,9 @@
       var av = availSize();
       if (autoFit) {
         el.style.display = "block";
+        wrap.style.position = "fixed";
+        wrap.style.left = av.ox + "px";
+        wrap.style.top = av.oy + "px";
         wrap.style.width = av.vw + "px";
         wrap.style.height = av.vh + "px";
         el.style.width = av.vw + "px";
@@ -1376,6 +1382,10 @@
     }
     updateLayout();
     window.addEventListener("resize", updateLayout);
+    if (typeof window !== "undefined" && window.visualViewport) {
+      window.visualViewport.addEventListener("resize", updateLayout);
+      window.visualViewport.addEventListener("scroll", updateLayout);
+    }
     rootEl.appendChild(wrap);
 
     var TERM_PAL = [
@@ -1484,7 +1494,7 @@
     keyInput.setAttribute("autocorrect", "off");
     keyInput.setAttribute("spellcheck", "false");
     keyInput.setAttribute("aria-hidden", "true");
-    keyInput.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;";
+    keyInput.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px;border:0;padding:0;";
     function focusInput() {
       if (!inputEnabled) return;
       try { keyInput.focus({ preventScroll: true }); } catch (err) { try { keyInput.focus(); } catch (e2) {} }
