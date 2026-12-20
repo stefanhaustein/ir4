@@ -14,7 +14,10 @@ IR4(th) programs are compiled via a 2-pass direct machine-code compiler (`ir4c`,
 
 IR4(th) is aimed at language builders as a compiler backend target rather than a language for writing applications directly. While it is expressive enough for hand-written tests and demos, high-level features such as structs, arrays, or records are intentionally out of scope and left to frontend languages.
 
-See [docs/spec.md](docs/spec.md) for the full language specification and the [Lowering Guide](docs/lowering.md) for patterns targeting IR4(th) from a compiler frontend.
+### Where to Start
+
+- **Want to write and run retro programs?** Try the [Live Web IDE](https://stefanhaustein.github.io/ir4/web/ide.html), or get started with [PASTA/80 (Pascal)](docs/frontend/pasta80/README.md) (including self-hosted retro IDEs) or [LCC (C89)](docs/frontend/lcc/README.md).
+- **Building a compiler or language frontend?** Start with the [Frontend Quickstart](docs/frontend/README.md) (project layout, minimal RTL, and host/simulator test loop), then see the [Fibonacci Walkthrough](docs/examples/fib.md), [Lowering Guide](docs/lowering.md), and [Language Spec](docs/spec.md).
 
 This project is based on [hi5](https://github.com/stefanhaustein/hi5), an earlier IR stack language prototype implemented in KMP with Z80 support motivated by [Pasta80](https://github.com/pleumann/pasta80).
 
