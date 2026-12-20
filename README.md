@@ -150,35 +150,36 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 - [docs/](docs/) — Platform documentation and screenshots
 
 
-## Demos, Videos and Screenshots 
+## Demos, Videos and Screenshots
 
-- [YT Playlist](https://www.youtube.com/watch?v=o5TX4K9Wk3c&list=PLQKhMXcXxjVY) 
-- [Live Demos](https://stefanhaustein.github.io/ir4/)
+| [▶ Cross-Platform Demos (YouTube)](https://www.youtube.com/playlist?list=PLQKhMXcXxjVY) | [▶ PASTA/80 / IDE (YouTube)](https://www.youtube.com/playlist?list=PLXoIoe0Ru2-Y) | [Live Web Demos (Browser)](https://stefanhaustein.github.io/ir4/) |
+|---|---|---|
+| <a href="https://www.youtube.com/playlist?list=PLQKhMXcXxjVY"><img src="docs/img/spheres_x16.png" alt="IR4(th) Cross-Platform Demos" width="260"></a> | <a href="https://www.youtube.com/playlist?list=PLXoIoe0Ru2-Y"><img src="docs/img/pasta_ide.png" alt="PASTA/80 & Retro IDEs" width="260"></a> | <a href="https://stefanhaustein.github.io/ir4/"><img src="docs/img/web_ide.png" alt="Live Web Demos" width="260"></a> |
 
 
 | Sysinfo ([sysinfo.ir4](examples/sysinfo.ir4)) | Julia Set ([julia.ir4](examples/julia.ir4)) | TV Test Card ([testcard.ir4](examples/testcard.ir4)) |
 |---|---|---|
-| **Amiga** | | |
+| **Amiga** | | [Boing / IDE video](https://www.youtube.com/watch?v=wr6gIPY-0tI&list=PLQKhMXcXxjVY) |
 | <img src="docs/img/sysinfo_amiga.png" alt="Amiga sysinfo" width="260"> | <img src="docs/img/julia_amiga.png" alt="Amiga Julia" width="260"> | <img src="docs/img/testcard_amiga.png" alt="Amiga testcard" width="260"> |
 | **Atari ST** | | |
 | <img src="docs/img/sysinfo_atari.png" alt="Atari ST sysinfo" width="260"> | <img src="docs/img/julia_atari.png" alt="Atari ST Julia" width="260"> | <img src="docs/img/testcard_atari.png" alt="Atari ST testcard" width="260"> |
-| **Agon** | | |
+| **Agon** | | [Boing / IDE video](https://www.youtube.com/watch?v=5mdOous_GC0&list=PLQKhMXcXxjVY) |
 | <img src="docs/img/sysinfo_agon.png" alt="Agon sysinfo" width="260"> | <img src="docs/img/julia_agon.png" alt="Agon Julia" width="260"> | <img src="docs/img/testcard_agon.png" alt="Agon testcard" width="260"> |
-| **Commander X16** | | |
+| **Commander X16** | [Spheres video](https://www.youtube.com/watch?v=o5TX4K9Wk3c&list=PLQKhMXcXxjVY) | [X16GS Boing / IDE video](https://www.youtube.com/watch?v=ooRzTndsuRI&list=PLQKhMXcXxjVY) |
 | <img src="docs/img/sysinfo_x16.png" alt="Commander X16 sysinfo" width="260"> | <img src="docs/img/julia_x16.png" alt="Commander X16 Julia" width="260"> | <img src="docs/img/testcard_x16.png" alt="Commander X16 testcard" width="260"> |
-| **Commodore 64** | | |
+| **Commodore 64** | [Spheres video](https://www.youtube.com/watch?v=KEt1LSIXp0I&list=PLQKhMXcXxjVY) | |
 | <img src="docs/img/sysinfo_c64.png" alt="C64 sysinfo" width="260"> | <img src="docs/img/julia_c64.png" alt="C64 Julia" width="260"> | <img src="docs/img/testcard_c64.png" alt="C64 testcard" width="260"> |
 | **CP/M** | | |
 | <img src="docs/img/sysinfo_cpm.png" alt="CP/M sysinfo" width="260"> | <img src="docs/img/julia_cpm.png" alt="CP/M Julia" width="260"> | — |
 | **Terminal (ANSI half-blocks)** | | |
 | <img src="docs/img/sysinfo_arm64.png" alt="ARM64 ANSI sysinfo" width="260"> | <img src="docs/img/julia_arm64.png" alt="ARM64 ANSI Julia" width="260"> | <img src="docs/img/testcard_ansi.png" alt="ANSI terminal testcard" width="260"> |
-| **Web (32-bit bytecode VM)** | | |
+| **Web (32-bit bytecode VM)** | [Live Spheres Demo](https://stefanhaustein.github.io/ir4/web/spheres.html) | [Live Web IDE](https://stefanhaustein.github.io/ir4/web/ide.html) |
 | <img src="docs/img/sysinfo_web.png" alt="Web sysinfo" width="260"> | <img src="docs/img/julia_web.png" alt="Web Julia" width="260"> | <img src="docs/img/testcard_web.png" alt="Web testcard" width="260"> |
 | **ZX81** | | |
 | <img src="docs/img/sysinfo_zx81.png" alt="ZX81 sysinfo" width="260"> | <img src="docs/img/julia_zx81.png" alt="ZX81 Julia" width="260"> | — |
 | **ZX Spectrum** | | |
 | <img src="docs/img/sysinfo_spectrum.png" alt="ZX Spectrum sysinfo" width="260"> | <img src="docs/img/julia_spectrum.png" alt="ZX Spectrum Julia" width="260"> | <img src="docs/img/testcard_spectrum.png" alt="ZX Spectrum testcard" width="260"> |
-| **ZX Spectrum Next** | | |
+| **ZX Spectrum Next** | [Spheres video](https://www.youtube.com/watch?v=2Sv9iFDl2Xk&list=PLQKhMXcXxjVY) | [Boing video](https://www.youtube.com/watch?v=B5Q3BkNnWXY&list=PLQKhMXcXxjVY) |
 | <img src="docs/img/sysinfo_zxnext.png" alt="ZX Spectrum Next sysinfo" width="260"> | <img src="docs/img/julia_zxnext.png" alt="ZX Spectrum Next Julia" width="260"> | <img src="docs/img/testcard_zxnext.png" alt="ZX Spectrum Next testcard" width="260"> |
 
 

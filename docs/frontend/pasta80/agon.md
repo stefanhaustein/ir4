@@ -2,7 +2,7 @@
 
 This guide covers running the self-hosted Pascal edit-compile-run loop directly on Agon Light / Console8 or in fab-agon-emulator.
 
-"Preview" Video: https://www.youtube.com/watch?v=LHqlATYfPNA&list=PLQKhMXcXxjVY
+"Preview" Video: https://www.youtube.com/watch?v=5mdOous_GC0
 
 ## Basic Setup
 
