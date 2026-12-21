@@ -51,8 +51,9 @@ fn main ( -> :i )
 
   c_white gfxcolor
   0 0 gfxpx
-  0 1 20 gfxhline
-  2 0 15 gfxvline
+  0 1 20 1 gfxfillrect
+  0 2 19 2 gfxline
+  2 0 2 14 gfxline
   0 0 15 15 gfxline
   2 2 10 8 gfxrect
   c_green gfxcolor
@@ -103,8 +104,8 @@ fn main ( -> :i )
   begin i 50 < while
     i 3 << 255 and dup dup gfxrgb gfxcolor
     i 15 and i 7 and gfxpx
-    0 i 7 and 8 gfxhline
-    i 15 and 0 8 gfxvline
+    0 i 7 and 8 1 gfxfillrect
+    i 15 and dup 0 swap 7 gfxline
     1 +-> i
   repeat
 

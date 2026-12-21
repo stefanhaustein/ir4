@@ -1835,25 +1835,6 @@
           var p = ctx.getImageData(x, y, 1, 1).data;
           vm.pushI32((p[0] << 16) | (p[1] << 8) | p[2]);
         },
-        vm_gfxhline: function (vm) {
-          var len = vm.popI32(), y = vm.popI32(), x = vm.popI32();
-          if (y < 0 || y >= h || len <= 0) return;
-          var x0 = Math.max(0, x), x1 = Math.min(w, x + len);
-          if (x1 <= x0) return;
-          ctx.fillRect(x0, y, x1 - x0, 1);
-          if (depth <= 8) idxFb.fill(color & 255, y * w + x0, y * w + x1);
-        },
-        vm_gfxvline: function (vm) {
-          var len = vm.popI32(), y = vm.popI32(), x = vm.popI32();
-          if (x < 0 || x >= w || len <= 0) return;
-          var y0 = Math.max(0, y), y1 = Math.min(h, y + len);
-          if (y1 <= y0) return;
-          ctx.fillRect(x, y0, 1, y1 - y0);
-          if (depth <= 8) {
-            var c8 = color & 255;
-            for (var yy = y0; yy < y1; yy++) idxFb[yy * w + x] = c8;
-          }
-        },
         vm_gfxline: function (vm) {
           var y2 = vm.popI32(), x2 = vm.popI32(), y1 = vm.popI32(), x1 = vm.popI32();
           var c8 = color & 255;
@@ -2370,8 +2351,6 @@
           var y = vm.popI32(), x = vm.popI32();
           vm.pushI32((x < 0 || y < 0 || x >= gfxW || y >= gfxH) ? -1 : gfxFb[y * gfxW + x]);
         },
-        vm_gfxhline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
-        vm_gfxvline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
         vm_gfxline: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
         vm_gfxrect: function (vm) {
           var rh = vm.popI32(), rw = vm.popI32(), y = vm.popI32(), x = vm.popI32();

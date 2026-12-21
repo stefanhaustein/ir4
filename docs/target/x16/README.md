@@ -27,7 +27,7 @@
   - Mode `128`: `320×240×8bpp` (VERA Mode `$80` via KERNAL `screen_mode` `$FF5F`)
   - Mode `1`: `160×120×8bpp` (VERA Mode `$80` with `DC_HSCALE`/`DC_VSCALE = 32`)
   - `gfxmode` programs VERA palette indices `16..231` (`$1FA20`) to a `6×6×6` RGB cube (`v * 3` per 4-bit channel) for `gfxrgb`.
-  - `gfxhline` uses VERA `+1` (`$10`) auto-increment; `gfxvline` uses VERA `+320` (`$E0`) auto-increment.
+  - `gfxline` uses VERA `+1` (`$10`) auto-increment for horizontal runs and `+320` (`$E0`) auto-increment for vertical runs.
 - **Running in `x16emu`:**
   ```sh
   x16emu -rom /path/to/rom.bin -prg out.prg -run

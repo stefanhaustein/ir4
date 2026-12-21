@@ -9,6 +9,7 @@ AmigaOS graphics.library bindings
 ## Bindings
 
 - **gfx_base** ( -> :a )
+- **gfx_draw** ( rp :a x :i y :i )
 - **gfx_initbitmap** ( bm :a depth :i w :i h :i )
 - **gfx_initrastport** ( rp :a )
 - **gfx_loadview** ( view :a )

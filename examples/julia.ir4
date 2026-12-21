@@ -120,8 +120,8 @@ fn render_julia ( )
         c 0 > if
           px x0 - -> sw
           c gfxcolor
-          x0 py sw gfxhline
-          my py <> if w px - my sw gfxhline then
+          x0 py sw 1 gfxfillrect
+          my py <> if w px - my sw 1 gfxfillrect then
         then
         px -> x0
         nc -> c
@@ -131,8 +131,8 @@ fn render_julia ( )
     c 0 > if
       w x0 - -> sw
       c gfxcolor
-      x0 py sw gfxhline
-      my py <> if 0 my sw gfxhline then
+      x0 py sw 1 gfxfillrect
+      my py <> if 0 my sw 1 gfxfillrect then
     then
     1 +-> py
   repeat

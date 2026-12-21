@@ -149,12 +149,12 @@ fn draw_background ( )
   c_white gfxcolor
   cx step mod -> var x :i
   begin x w < while
-    x 0 h gfxvline
+    x 0 x h 1 - gfxline
     step +-> x
   repeat
   cy step mod -> var y :i
   begin y h < while
-    0 y w gfxhline
+    0 y w 1 gfxfillrect
     step +-> y
   repeat
 end
@@ -219,6 +219,7 @@ fn draw_center_band ( rx :i ry :i rw :i rh :i cx :i step :i )
 
   c_gray gfxcolor
   gr_x gr_y rx rw + gr_x - gr_h gfxfillrect
+  gr_y gr_h + 1 - -> var gr_y2 :i
 
   \ Block 1 (coarse): [0 .. b1_w)
   3 -> var x :i
@@ -227,7 +228,7 @@ fn draw_center_band ( rx :i ry :i rw :i rh :i cx :i step :i )
     period 0 = period 5 = or if c_black else
     period 2 = period 3 = or if c_white else c_gray then then
     gfxcolor
-    gr_x x + gr_y gr_h gfxvline
+    gr_x x + dup gr_y swap gr_y2 gfxline
     1 +-> x
   repeat
 
@@ -237,7 +238,7 @@ fn draw_center_band ( rx :i ry :i rw :i rh :i cx :i step :i )
     x 4 mod -> period
     period 0 = if c_black else period 2 = if c_white else c_gray then then
     gfxcolor
-    gr_x x + gr_y gr_h gfxvline
+    gr_x x + dup gr_y swap gr_y2 gfxline
     1 +-> x
   repeat
 
@@ -246,7 +247,7 @@ fn draw_center_band ( rx :i ry :i rw :i rh :i cx :i step :i )
   begin x gr_w 2 - < while
     x 1 and 0 = if c_dgray else c_lgray then
     gfxcolor
-    gr_x x + gr_y gr_h gfxvline
+    gr_x x + dup gr_y swap gr_y2 gfxline
     1 +-> x
   repeat
 
@@ -266,18 +267,20 @@ fn draw_center_band ( rx :i ry :i rw :i rh :i cx :i step :i )
   begin dy tri_h < while
     tri_h dy - 1 + 1 u>> -> var tw :i
     tw 0 > if
-      cx tri_h 2 u>> - tri_y dy + tw gfxhline
+      cx tri_h 2 u>> - tri_y dy + tw 1 gfxfillrect
     then
     1 +-> dy
   repeat
 
   \ White vertical center line through black bar and gap between blocks 2 & 3 to meet arrow
   c_white gfxcolor
-  cx ry bar_h gr_h + gfxvline
+  cx ry cx gr_y2 gfxline
 end
 
 \ Smooth 6-segment RGB rainbow gradient (16-bit safe)
 fn draw_color_grad ( rx :i ry :i rw :i rh :i )
+  rh 0 <= if return then
+  ry rh + 1 - -> var y2 :i
   0 -> var x :i
   begin x rw < while
     x 6 * -> var p :i
@@ -287,13 +290,15 @@ fn draw_color_grad ( rx :i ry :i rw :i rh :i )
     else
       seg p rw mod 127 * rw / 1 << hue_rgb gfxrgb gfxcolor
     then
-    rx x + ry rh gfxvline
+    rx x + dup ry swap y2 gfxline
     1 +-> x
   repeat
 end
 
 \ Smooth 0..254 grayscale gradient (16-bit safe)
 fn draw_gray_grad ( rx :i ry :i rw :i rh :i )
+  rh 0 <= if return then
+  ry rh + 1 - -> var y2 :i
   rw 1 - -> var d :i
   d 1 < if 1 -> d then
   0 -> var x :i
@@ -304,7 +309,7 @@ fn draw_gray_grad ( rx :i ry :i rw :i rh :i )
       x 127 * d / 1 << -> var v :i
       v v v gfxrgb gfxcolor
     then
-    rx x + ry rh gfxvline
+    rx x + dup ry swap y2 gfxline
     1 +-> x
   repeat
 end
@@ -320,7 +325,7 @@ fn draw_testcard ( )
   step 1 << -> bh
   rx y0 rw bh draw_gray_steps
   c_white gfxcolor
-  cx y0 bh gfxvline
+  cx y0 cx y0 bh + 1 - gfxline
   bh +-> y0
 
   \ Row 3: Center black bar + frequency grating + amber + pointer (3 grid cells)
@@ -338,7 +343,7 @@ fn draw_testcard ( )
 
   \ Redraw horizontal center line + frame center rectangle + foreground circle with white
   c_white gfxcolor
-  rx cy rw gfxhline
+  rx cy rw 1 gfxfillrect
   rx ry rw 1 + rh 1 + gfxrect
   cx cy r gfxcircle
 end

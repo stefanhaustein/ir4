@@ -270,32 +270,8 @@ default fn gfxgetpx ( x :i y :i -> :i )
   y 1 and 0 = if val 4 u>> else val 15 and then
 end
 
-\ Draw a horizontal line of width *w* starting at (*x*, *y*) (default: gfxpx loop)
-default fn gfxhline ( x :i y :i w :i )
-  begin w 0 > while
-    x y gfxpx
-    1 +-> x
-    -1 +-> w
-  repeat
-end
-
-\ Draw a vertical line of height *h* starting at (*x*, *y*) (default: gfxpx loop)
-default fn gfxvline ( x :i y :i h :i )
-  begin h 0 > while
-    x y gfxpx
-    1 +-> y
-    -1 +-> h
-  repeat
-end
-
-\ Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxhline/gfxvline/gfxpx)
+\ Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxpx)
 default fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
-  y1 y2 = if
-    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then gfxhline return
-  then
-  x1 x2 = if
-    y1 y2 > if x1 y2 y1 y2 - 1 + else x1 y1 y2 y1 - 1 + then gfxvline return
-  then
   x2 x1 - -> var dx :i
   dx 0 < if 0 dx - -> dx then
   y2 y1 - -> var dy :i
@@ -307,19 +283,15 @@ default fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
     then
     y2 y1 < if -1 else 1 then -> var s :i
     dx 1 >> -> var err :i
-    x1 -> var r :i
-    x1 -> var p :i
-    begin p x2 <= while
+    begin x1 x2 <= while
+      x1 y1 gfxpx
       err dy - -> err
       err 0 < if
-        r y1 p r - 1 + gfxhline
-        p 1 + -> r
         s +-> y1
         dx +-> err
       then
-      1 +-> p
+      1 +-> x1
     repeat
-    r x2 <= if r y1 x2 r - 1 + gfxhline then
   else
     y1 y2 > if
       x1 -> tmp x2 -> x1 tmp -> x2
@@ -327,39 +299,38 @@ default fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
     then
     x2 x1 < if -1 else 1 then -> s
     dy 1 >> -> err
-    y1 -> r
-    y1 -> p
-    begin p y2 <= while
+    begin y1 y2 <= while
+      x1 y1 gfxpx
       err dx - -> err
       err 0 < if
-        x1 r p r - 1 + gfxvline
-        p 1 + -> r
         s +-> x1
         dy +-> err
       then
-      1 +-> p
+      1 +-> y1
     repeat
-    r y2 <= if x1 r y2 r - 1 + gfxvline then
   then
+end
+
+\ Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxline loop)
+default fn gfxfillrect ( x :i y :i w :i h :i )
+  w 0 <= h 0 <= or if return then
+  x w + 1 - -> var x2 :i
+  y h + -> var ye :i
+  begin y ye < while
+    x y x2 y gfxline
+    1 +-> y
+  repeat
 end
 
 \ Draw a rectangle outline at (*x*, *y*) with size *w* x *h*
 default fn gfxrect ( x :i y :i w :i h :i )
   w 0 <= h 0 <= or if return then
-  x y w gfxhline
-  x y h + 1 - w gfxhline
-  x y h gfxvline
-  x w + 1 - y h gfxvline
-end
-
-\ Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxhline loop)
-default fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
-  y h + -> var ye :i
-  begin y ye < while
-    x y w gfxhline
-    1 +-> y
-  repeat
+  x w + 1 - -> var x2 :i
+  y h + 1 - -> var y2 :i
+  x y x2 y gfxline
+  x y2 x2 y2 gfxline
+  x y x y2 gfxline
+  x2 y x2 y2 gfxline
 end
 
 \ Clear the graphics screen to the current drawing color
@@ -441,7 +412,7 @@ default fn gfxfill ( x :i y :i )
   begin rx 1 + w < if rx 1 + y gfxgetpx target = else 0 then while
     1 +-> rx
   repeat
-  lx y rx lx - 1 + gfxhline
+  lx y rx y gfxline
   0 -> var sp :i
   y 0 > if stk sp cap lx rx y 1 - target __gfx_fill_scan -> sp then
   y 1 + h < if stk sp cap lx rx y 1 + target __gfx_fill_scan -> sp then
@@ -459,7 +430,7 @@ default fn gfxfill ( x :i y :i )
       begin rx 1 + w < if rx 1 + sy gfxgetpx target = else 0 then while
         1 +-> rx
       repeat
-      lx sy rx lx - 1 + gfxhline
+      lx sy rx sy gfxline
       sy 0 > if stk sp cap lx rx sy 1 - target __gfx_fill_scan -> sp then
       sy 1 + h < if stk sp cap lx rx sy 1 + target __gfx_fill_scan -> sp then
     then

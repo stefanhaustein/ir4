@@ -218,18 +218,6 @@ fn gfxgetpx ( x :i y :i -> :i )
   sv 0x16 a+ u8@
 end
 
-fn gfxhline ( x :i y :i w :i )
-  w 0 <= if return then
-  4 x y __vdu_plot
-  5 x w + 1 - y __vdu_plot
-end
-
-fn gfxvline ( x :i y :i h :i )
-  h 0 <= if return then
-  4 x y __vdu_plot
-  5 x y h + 1 - __vdu_plot
-end
-
 fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
   4 x1 y1 __vdu_plot
   5 x2 y2 __vdu_plot

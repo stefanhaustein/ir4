@@ -16,8 +16,6 @@ extern vm_gfxgetpal ( idx :i -> :i )
 extern vm_gfxcolor ( c :i )
 extern vm_gfxpx ( x :i y :i )
 extern vm_gfxgetpx ( x :i y :i -> :i )
-extern vm_gfxhline ( x :i y :i w :i )
-extern vm_gfxvline ( x :i y :i h :i )
 extern vm_gfxline ( x1 :i y1 :i x2 :i y2 :i )
 extern vm_gfxrect ( x :i y :i w :i h :i )
 extern vm_gfxfillrect ( x :i y :i w :i h :i )
@@ -69,8 +67,6 @@ fn gfxcolor ( c :i ) c vm_gfxcolor end
 fn gfxborder ( c :i ) c drop end
 fn gfxpx ( x :i y :i ) x y vm_gfxpx end
 fn gfxgetpx ( x :i y :i -> :i ) x y vm_gfxgetpx end
-fn gfxhline ( x :i y :i w :i ) x y w vm_gfxhline end
-fn gfxvline ( x :i y :i h :i ) x y h vm_gfxvline end
 fn gfxline ( x1 :i y1 :i x2 :i y2 :i ) x1 y1 x2 y2 vm_gfxline end
 fn gfxrect ( x :i y :i w :i h :i ) x y w h vm_gfxrect end
 fn gfxfillrect ( x :i y :i w :i h :i ) x y w h vm_gfxfillrect end

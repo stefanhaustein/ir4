@@ -560,7 +560,7 @@ fn __tos_mask_grp ( base :a g :i mask :i )
   repeat
 end
 
-fn gfxhline ( x :i y :i w :i )
+fn __tos_hline ( x :i y :i w :i )
   var x1 :i
   var g0 :i
   var g1 :i
@@ -607,6 +607,53 @@ fn gfxhline ( x :i y :i w :i )
   base g1 rmask __tos_mask_grp
 end
 
+fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+  y1 y2 = if
+    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then __tos_hline return
+  then
+  x2 x1 - -> var dx :i
+  dx 0 < if 0 dx - -> dx then
+  y2 y1 - -> var dy :i
+  dy 0 < if 0 dy - -> dy then
+  dx dy >= if
+    x1 x2 > if
+      x1 -> var tmp :i x2 -> x1 tmp -> x2
+      y1 -> tmp y2 -> y1 tmp -> y2
+    then
+    y2 y1 < if -1 else 1 then -> var s :i
+    dx 1 >> -> var err :i
+    x1 -> var r :i
+    x1 -> var p :i
+    begin p x2 <= while
+      err dy - -> err
+      err 0 < if
+        r y1 p r - 1 + __tos_hline
+        p 1 + -> r
+        s +-> y1
+        dx +-> err
+      then
+      1 +-> p
+    repeat
+    r x2 <= if r y1 x2 r - 1 + __tos_hline then
+  else
+    y1 y2 > if
+      x1 -> tmp x2 -> x1 tmp -> x2
+      y1 -> tmp y2 -> y1 tmp -> y2
+    then
+    x2 x1 < if -1 else 1 then -> s
+    dy 1 >> -> err
+    begin y1 y2 <= while
+      x1 y1 gfxpx
+      err dx - -> err
+      err 0 < if
+        s +-> x1
+        dy +-> err
+      then
+      1 +-> y1
+    repeat
+  then
+end
+
 fn gfxclear ( )
   var y :i
   __tos_mouse_hide
@@ -616,7 +663,7 @@ fn gfxclear ( )
   then
   0 -> y
   begin y __tos_gh < while
-    0 y __tos_gw gfxhline
+    0 y __tos_gw __tos_hline
     1 +-> y
   repeat
 end

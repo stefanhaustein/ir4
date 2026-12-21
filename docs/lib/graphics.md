@@ -45,7 +45,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
 
 - **gfxfillrect** ( x :i y :i w :i h :i )
 
-  Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxhline loop)
+  Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxline loop)
 
 - **gfxgetpal** ( idx :i -> :i :i :i )
 
@@ -60,17 +60,13 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *c64:* Read color index at (*x*, *y*): foreground nibble when bitmap bit is set, cell background nibble when clear; -1 if out of bounds.
 
 - **gfxheight** ( -> :i ) — Current graphics screen height in pixels
-- **gfxhline** ( x :i y :i w :i )
-
-  Draw a horizontal line of width *w* starting at (*x*, *y*) (default: gfxpx loop)
-
 - **gfxinit** ( w :i h :i depth :i )
 
   Enter best-matching mode from gfxmodes for (*w*, *h*, *depth*); (0, 0, 0) selects entry 0
 
 - **gfxline** ( x1 :i y1 :i x2 :i y2 :i )
 
-  Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxhline/gfxvline/gfxpx)
+  Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxpx)
 
 - **gfxmode** ( mode :i )
 
@@ -113,10 +109,6 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *zxnext:* Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) on Layer 2
 
 - **gfxticks** ( -> :i ) — Return platform tick counter (wraps monotonically; default: 0)
-- **gfxvline** ( x :i y :i h :i )
-
-  Draw a vertical line of height *h* starting at (*x*, *y*) (default: gfxpx loop)
-
 - **gfxvsync** ( ) — Wait for vertical blank / next frame sync and run cooperative poll hooks
 - **gfxwidth** ( -> :i ) — Current graphics screen width in pixels
 
@@ -132,7 +124,7 @@ Amiga custom-chip Copper display + graphics.library drawing
 
 ### atari
 
-Atari ST XBIOS / bitplane graphics for IR4th
+Atari ST / TT / Falcon XBIOS bitplane graphics for IR4th
 
 ### bc32
 

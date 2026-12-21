@@ -8,6 +8,7 @@ extern __gfx_loadview       0xFF22 ( A6 :a A1 :a )
 extern __gfx_waittof        0xFEF2 ( A6 :a )
 extern __gfx_text           0xFFC4 ( A6 :a A1 :a A0 :a D0 :i )
 extern __gfx_move           0xFF10 ( A6 :a A1 :a D0 :i D1 :i )
+extern __gfx_draw           0xFF0A ( A6 :a A1 :a D0 :i D1 :i )
 extern __gfx_rectfill       0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
 extern __gfx_setapen        0xFEAA ( A6 :a A1 :a D0 :i )
 extern __gfx_setbpen        0xFEA4 ( A6 :a A1 :a D0 :i )
@@ -57,6 +58,10 @@ end
 
 fn gfx_move ( rp :a x :i y :i )
   gfx_base rp x y __gfx_move
+end
+
+fn gfx_draw ( rp :a x :i y :i )
+  gfx_base rp x y __gfx_draw
 end
 
 fn gfx_rectfill ( rp :a x1 :i y1 :i x2 :i y2 :i )

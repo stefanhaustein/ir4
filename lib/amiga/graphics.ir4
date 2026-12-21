@@ -414,56 +414,66 @@ fn gfxgetpx ( x :i y :i -> :i )
   col
 end
 
-fn gfxhline ( x :i y :i w :i )
-  __ami_planes 0 i>a a= if return then
-  y 0 < y __ami_gh >= or if return then
-  x 0 < if x +-> w 0 -> x then
-  x w + __ami_gw > if __ami_gw x - -> w then
-  w 0 <= if return then
-
-  __ami_gw 3 >> -> var bpr :i
-  bpr __ami_gh * -> var plane_sz :i
-  x 3 >> -> var b0 :i
-  x w + 1 - -> var x1 :i
-  x1 3 >> -> var b1 :i
-  y bpr * b0 + -> var row_off :i
-  255 x 7 and u>> -> var lmask :i
-  255 7 x1 7 and - << 255 and -> var rmask :i
-  b1 b0 - 1 - -> var mid :i
-  b1 b0 - -> var span :i
-
-  0 -> var p :i
-  begin p __ami_gd < while
-    __ami_planes p plane_sz * row_off + a+ -> var ptr :a
-    __ami_gcol p >> 1 and 0 <> if
-      b0 b1 = if
-        ptr u8@ lmask rmask and or ptr i8!
-      else
-        ptr u8@ lmask or ptr i8!
-        mid 0 > if ptr 1 a+ mid 255 memfill then
-        ptr span a+ dup u8@ rmask or swap i8!
-      then
-    else
-      b0 b1 = if
-        ptr u8@ lmask rmask and invert and ptr i8!
-      else
-        ptr u8@ lmask invert and ptr i8!
-        mid 0 > if ptr 1 a+ mid 0 memfill then
-        ptr span a+ dup u8@ rmask invert and swap i8!
-      then
-    then
-    1 +-> p
-  repeat
+fn __ami_outcode ( x :i y :i -> :i )
+  0 -> var c :i
+  x 0 < if c 1 or -> c then
+  x __ami_gw >= if c 2 or -> c then
+  y 0 < if c 4 or -> c then
+  y __ami_gh >= if c 8 or -> c then
+  c
 end
 
-fn gfxvline ( x :i y :i h :i )
+fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
   __ami_rp 0 i>a a= if return then
-  h 0 <= x 0 < or x __ami_gw >= or if return then
+  __ami_gw 1 - -> var maxx :i
+  __ami_gh 1 - -> var maxy :i
+  x1 y1 __ami_outcode -> var c1 :i
+  x2 y2 __ami_outcode -> var c2 :i
+  begin c1 c2 or 0 <> while
+    c1 c2 and 0 <> if return then
+    c1 0 <> if c1 else c2 then -> var co :i
+    0 -> var nx :i
+    0 -> var ny :i
+    co 8 and 0 <> if
+      x1 x2 x1 - maxy y1 - * y2 y1 - / + -> nx
+      maxy -> ny
+    else co 4 and 0 <> if
+      x1 x2 x1 - 0 y1 - * y2 y1 - / + -> nx
+      0 -> ny
+    else co 2 and 0 <> if
+      y1 y2 y1 - maxx x1 - * x2 x1 - / + -> ny
+      maxx -> nx
+    else
+      y1 y2 y1 - 0 x1 - * x2 x1 - / + -> ny
+      0 -> nx
+    then then then
+    co c1 = if
+      nx -> x1  ny -> y1
+      x1 y1 __ami_outcode -> c1
+    else
+      nx -> x2  ny -> y2
+      x2 y2 __ami_outcode -> c2
+    then
+  repeat
+  x1 x2 = y1 y2 = and if
+    x1 y1 gfxpx
+    return
+  then
+  __ami_rp x1 y1 gfx_move
+  __ami_rp x2 y2 gfx_draw
+end
+
+fn gfxfillrect ( x :i y :i w :i h :i )
+  __ami_rp 0 i>a a= if return then
+  w 0 <= h 0 <= or if return then
+  x w + 1 - -> var x2 :i
   y h + 1 - -> var y2 :i
+  x 0 < if 0 -> x then
   y 0 < if 0 -> y then
+  x2 __ami_gw >= if __ami_gw 1 - -> x2 then
   y2 __ami_gh >= if __ami_gh 1 - -> y2 then
-  y y2 > if return then
-  __ami_rp x y x y2 gfx_rectfill
+  x x2 > y y2 > or if return then
+  __ami_rp x y x2 y2 gfx_rectfill
 end
 
 fn gfxclear ( )

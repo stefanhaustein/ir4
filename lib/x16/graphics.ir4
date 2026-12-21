@@ -166,7 +166,7 @@ hot fn gfxgetpx ( x :i y :i -> :i )
   0x9F23 i>a u8@
 end
 
-hot fn gfxhline ( x :i y :i w :i )
+hot fn __x16_hline ( x :i y :i w :i )
   y 0 < y __x16_h >= or if return then
   x 0 < if x +-> w 0 -> x then
   x w + __x16_w > if __x16_w x - -> w then
@@ -178,7 +178,7 @@ hot fn gfxhline ( x :i y :i w :i )
   repeat
 end
 
-hot fn gfxvline ( x :i y :i h :i )
+hot fn __x16_vline ( x :i y :i h :i )
   x 0 < x __x16_w >= or if return then
   y 0 < if y +-> h 0 -> y then
   y h + __x16_h > if __x16_h y - -> h then
@@ -188,6 +188,60 @@ hot fn gfxvline ( x :i y :i h :i )
     __x16_col 0x9F23 i>a i8!
     -1 +-> h
   repeat
+end
+
+hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+  y1 y2 = if
+    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then __x16_hline return
+  then
+  x1 x2 = if
+    y1 y2 > if x1 y2 y1 y2 - 1 + else x1 y1 y2 y1 - 1 + then __x16_vline return
+  then
+  x2 x1 - -> var dx :i
+  dx 0 < if 0 dx - -> dx then
+  y2 y1 - -> var dy :i
+  dy 0 < if 0 dy - -> dy then
+  dx dy >= if
+    x1 x2 > if
+      x1 -> var tmp :i x2 -> x1 tmp -> x2
+      y1 -> tmp y2 -> y1 tmp -> y2
+    then
+    y2 y1 < if -1 else 1 then -> var s :i
+    dx 1 >> -> var err :i
+    x1 -> var r :i
+    x1 -> var p :i
+    begin p x2 <= while
+      err dy - -> err
+      err 0 < if
+        r y1 p r - 1 + __x16_hline
+        p 1 + -> r
+        s +-> y1
+        dx +-> err
+      then
+      1 +-> p
+    repeat
+    r x2 <= if r y1 x2 r - 1 + __x16_hline then
+  else
+    y1 y2 > if
+      x1 -> tmp x2 -> x1 tmp -> x2
+      y1 -> tmp y2 -> y1 tmp -> y2
+    then
+    x2 x1 < if -1 else 1 then -> s
+    dy 1 >> -> err
+    y1 -> r
+    y1 -> p
+    begin p y2 <= while
+      err dx - -> err
+      err 0 < if
+        x1 r p r - 1 + __x16_vline
+        p 1 + -> r
+        s +-> x1
+        dy +-> err
+      then
+      1 +-> p
+    repeat
+    r y2 <= if x1 r y2 r - 1 + __x16_vline then
+  then
 end
 
 hot fn gfxclear ( )
