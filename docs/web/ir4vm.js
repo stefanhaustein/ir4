@@ -659,6 +659,8 @@
     return btoa(bin);
   }
 
+  var GFX_FONT8 = decodeBase64("AAAAAAAAAAAYGBgYGAAYAGxsJAAAAAAAJH4kJH4kAAAYPmA8BnwYAGJkCBAmRgAAOEQ4VEg0AAAYGBAAAAAAAAwYMDAwGAwAMBgMDAwYMAAAJBh+GCQAAAAYGH4YGAAAAAAAABgYMAAAAAB+AAAAAAAAAAAAGBgAAgQIECBAAAA8Zm52ZmY8ABg4GBgYGH4APGYGHDBgfgA8ZgYcBmY8AAwcPGx+DAwAfmB8BgZmPAA8YHxmZmY8AH4GDBgYGBgAPGZmPGZmPAA8ZmY+Bgw4AAAYGAAYGAAAABgYABgYMAAGDBgwGAwGAAAAfgB+AAAAYDAYDBgwYAA8ZgYcGAAYADxmbmpuYDwAGDxmZn5mZgB8ZmZ8ZmZ8ADxmYGBgZjwAeGxmZmZseAB+YGB4YGB+AH5gYHhgYGAAPGZgbmZmPgBmZmZ+ZmZmADwYGBgYGDwAHgwMDGxsOABmbHhweGxmAGBgYGBgYH4AY3d/a2NjYwBmdn5+bmZmADxmZmZmZjwAfGZmfGBgYAA8ZmZmamw2AHxmZnxsZmYAPGZgPAZmPAB+GBgYGBgYAGZmZmZmZjwAZmZmZmY8GABjY2Nrf3djAGZmPBg8ZmYAZmZmPBgYGAB+BgwYMGB+ADwwMDAwMDwAQCAQCAQCAAA8DAwMDAw8ABg8ZgAAAAAAAAAAAAAAfgAwGAwAAAAAAAAAPAY+Zj4AYGB8ZmZmfAAAADxgYGA8AAYGPmZmZj4AAAA8Zn5gPAAcMHwwMDAwAAAAPmZmPgY8YGB8ZmZmZgAYADgYGBg8AAwAHAwMDGw4YGBmbHhsZgA4GBgYGBg8AAAAZn9/a2MAAAB8ZmZmZgAAADxmZmY8AAAAfGZmfGBgAAA+ZmY+BgYAAG5wYGBgAAAAPmA8BnwAMDB8MDA2HAAAAGZmZmY+AAAAZmZmPBgAAABja39/NgAAAGY8GDxmAAAAZmZmPgY8AAB+DBgwfgAOGBhwGBgOABgYGBgYGBgAcBgYDhgYcAA2bAAAAAAAAA==");
+
   function createVfs(opts) {
     opts = opts || {};
     var storagePrefix = opts.storagePrefix || null;
@@ -1177,7 +1179,6 @@
     var gfxActive = false;
     var gfxScale = 1;
     var idxFb = new Uint8Array(w * h);
-    var GFX_FONT8 = decodeBase64("AAAAAAAAAAAYGBgYGAAYAGxsJAAAAAAAJH4kJH4kAAAYPmA8BnwYAGJkCBAmRgAAOEQ4VEg0AAAYGBAAAAAAAAwYMDAwGAwAMBgMDAwYMAAAJBh+GCQAAAAYGH4YGAAAAAAAABgYMAAAAAB+AAAAAAAAAAAAGBgAAgQIECBAAAA8Zm52ZmY8ABg4GBgYGH4APGYGHDBgfgA8ZgYcBmY8AAwcPGx+DAwAfmB8BgZmPAA8YHxmZmY8AH4GDBgYGBgAPGZmPGZmPAA8ZmY+Bgw4AAAYGAAYGAAAABgYABgYMAAGDBgwGAwGAAAAfgB+AAAAYDAYDBgwYAA8ZgYcGAAYADxmbmpuYDwAGDxmZn5mZgB8ZmZ8ZmZ8ADxmYGBgZjwAeGxmZmZseAB+YGB4YGB+AH5gYHhgYGAAPGZgbmZmPgBmZmZ+ZmZmADwYGBgYGDwAHgwMDGxsOABmbHhweGxmAGBgYGBgYH4AY3d/a2NjYwBmdn5+bmZmADxmZmZmZjwAfGZmfGBgYAA8ZmZmamw2AHxmZnxsZmYAPGZgPAZmPAB+GBgYGBgYAGZmZmZmZjwAZmZmZmY8GABjY2Nrf3djAGZmPBg8ZmYAZmZmPBgYGAB+BgwYMGB+ADwwMDAwMDwAQCAQCAQCAAA8DAwMDAw8ABg8ZgAAAAAAAAAAAAAAfgAwGAwAAAAAAAAAPAY+Zj4AYGB8ZmZmfAAAADxgYGA8AAYGPmZmZj4AAAA8Zn5gPAAcMHwwMDAwAAAAPmZmPgY8YGB8ZmZmZgAYADgYGBg8AAwAHAwMDGw4YGBmbHhsZgA4GBgYGBg8AAAAZn9/a2MAAAB8ZmZmZgAAADxmZmY8AAAAfGZmfGBgAAA+ZmY+BgYAAG5wYGBgAAAAPmA8BnwAMDB8MDA2HAAAAGZmZmY+AAAAZmZmPBgAAABja39/NgAAAGY8GDxmAAAAZmZmPgY8AAB+DBgwfgAOGBhwGBgOABgYGBgYGBgAcBgYDhgYcAA2bAAAAAAAAA==");
     var startMs = Date.now();
     var ticks = 0;
     var nextVsyncTs = 0;
@@ -2409,7 +2410,27 @@
             q.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
           }
         },
-        vm_gfxtext: function (vm) { vm.popI32(); vm.popU32(); vm.popI32(); vm.popI32(); },
+        vm_gfxtext: function (vm) {
+          var len = vm.popI32(), sAddr = vm.popU32(), y = vm.popI32(), x = vm.popI32();
+          for (var i = 0; i < len; i++) {
+            var ch = vm.mem[sAddr + i];
+            if (ch < 32 || ch > 126) ch = 63;
+            var base = (ch - 32) * 8;
+            for (var r = 0; r < 8; r++) {
+              var bits = GFX_FONT8[base + r];
+              if (!bits) continue;
+              var py = y + r;
+              if (py < 0 || py >= gfxH) continue;
+              for (var c = 0; c < 8; c++) {
+                if (bits & (0x80 >> c)) {
+                  var px = x + c;
+                  if (px >= 0 && px < gfxW) gfxFb[py * gfxW + px] = gfxCol;
+                }
+              }
+            }
+            x += 8;
+          }
+        },
         vm_sprimg: function (vm) {
           var n = vm.popI32(); vm.popU32(); vm.popU32();
           var sh = vm.popI32(), sw = vm.popI32(), id = vm.popI32();

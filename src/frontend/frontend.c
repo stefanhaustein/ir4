@@ -93,6 +93,17 @@ static TypeVec cur_outs;
 static TypeVec tstack;
 static BlockVec blocks;
 
+typedef struct {
+    u16 unit_id;
+    size_t patch_off;
+    const char *sym;
+    const char *path;
+    u32 line;
+} PendingDataReloc;
+
+VEC_OF(PendingDataRelocVec, PendingDataReloc);
+static PendingDataRelocVec pending_data_relocs;
+
 static const char *const known_targets[] = {
     "z80", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc", "bc32",
     "cpm", "zx81", "spectrum", "zxnext", "agon", "sim65", "sim65816", "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
@@ -2809,18 +2820,27 @@ static void compile_data(void) {
                     if (find_const_sym(sym, NULL, NULL))
                         ir4_die("cannot take address of 'const'");
                     idx = find_fn(sym);
-                    if (idx < 0)
-                        ir4_die("unknown variable or function in '&' inside 'data'");
-                    fs = &ir_unit.fn_sigs.data[idx];
-                    if (FN_FLAG(fs, FN_FL_EXTERN))
-                        ir4_die("cannot take address of 'extern' function in 'data'");
-                    cb_emit_data_word(0, be->addr_bytes);
-                    cb_add_data_init_reloc_ex(patch_off, (size_t)idx, active_unit_id,
-                                              CB_DATA_INIT, be->addr_bytes, true);
-                    FN_SET_FLAG(fs, FN_FL_ADDR_TAKEN);
-                    if (FN_FLAG(fs, FN_FL_IMPORT))
-                        FN_SET_FLAG(&unit_ptr(fs->import_unit)->fn_sigs.data[fs->import_idx],
-                                    FN_FL_ADDR_TAKEN);
+                    if (idx < 0) {
+                        PendingDataReloc *pr;
+                        cb_emit_data_word(0, be->addr_bytes);
+                        pr = VEC_ADD(pending_data_relocs);
+                        pr->unit_id = active_unit_id;
+                        pr->patch_off = patch_off;
+                        pr->sym = intern_str_n(tok, (size_t)lex_tok_len());
+                        pr->path = cur_src.path ? intern_str(cur_src.path) : NULL;
+                        pr->line = cur_src.line_num;
+                    } else {
+                        fs = &ir_unit.fn_sigs.data[idx];
+                        if (FN_FLAG(fs, FN_FL_EXTERN))
+                            ir4_die("cannot take address of 'extern' function in 'data'");
+                        cb_emit_data_word(0, be->addr_bytes);
+                        cb_add_data_init_reloc_ex(patch_off, (size_t)idx, active_unit_id,
+                                                  CB_DATA_INIT, be->addr_bytes, true);
+                        FN_SET_FLAG(fs, FN_FL_ADDR_TAKEN);
+                        if (FN_FLAG(fs, FN_FL_IMPORT))
+                            FN_SET_FLAG(&unit_ptr(fs->import_unit)->fn_sigs.data[fs->import_idx],
+                                        FN_FL_ADDR_TAKEN);
+                    }
                 }
             }
         } else if (strcmp(tok, ":i8") == 0) {
@@ -2996,6 +3016,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     size_t i;
     all_init_fns.len = 0;
     all_cleanup_fns.len = 0;
+    pending_data_relocs.len = 0;
     lex_init(in, path);
 
     be = target_be;
@@ -3314,6 +3335,10 @@ static void purge_pass1_tables(void) {
     cur_bytes_copies.data = NULL;
     cur_bytes_copies.len = 0;
     cur_bytes_copies.cap = 0;
+    free(pending_data_relocs.data);
+    pending_data_relocs.data = NULL;
+    pending_data_relocs.len = 0;
+    pending_data_relocs.cap = 0;
 
     lex_cleanup();
 }
@@ -3748,6 +3773,53 @@ int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
     return 1;
 }
 
+static void resolve_pending_data_relocs(u16 uid) {
+    size_t i, keep = 0;
+    const char *saved_path;
+    u32 saved_line;
+    if (pending_data_relocs.len == 0)
+        return;
+    saved_path = cur_src.path;
+    saved_line = cur_src.line_num;
+    for (i = 0; i < pending_data_relocs.len; i++) {
+        PendingDataReloc e = pending_data_relocs.data[i];
+        u16 bunit = 0;
+        const BufferSym *bs;
+        if (e.unit_id != uid) {
+            pending_data_relocs.data[keep++] = e;
+            continue;
+        }
+        cur_src.path = e.path;
+        cur_src.line_num = e.line;
+        bs = find_buffer_sym(e.sym, &bunit);
+        if (bs) {
+            cb_add_data_init_reloc_ex(e.patch_off, bs->offset, bunit,
+                                      bs->is_bss ? CB_DATA_BSS : CB_DATA_INIT,
+                                      be->addr_bytes, false);
+        } else {
+            int idx;
+            FnSig *fs;
+            if (find_const_sym(e.sym, NULL, NULL))
+                ir4_die("cannot take address of 'const'");
+            idx = find_fn(e.sym);
+            if (idx < 0)
+                ir4_die("unknown variable or function in '&' inside 'data'");
+            fs = &ir_unit.fn_sigs.data[idx];
+            if (FN_FLAG(fs, FN_FL_EXTERN))
+                ir4_die("cannot take address of 'extern' function in 'data'");
+            cb_add_data_init_reloc_ex(e.patch_off, (size_t)idx, active_unit_id,
+                                      CB_DATA_INIT, be->addr_bytes, true);
+            FN_SET_FLAG(fs, FN_FL_ADDR_TAKEN);
+            if (FN_FLAG(fs, FN_FL_IMPORT))
+                FN_SET_FLAG(&unit_ptr(fs->import_unit)->fn_sigs.data[fs->import_idx],
+                            FN_FL_ADDR_TAKEN);
+        }
+    }
+    pending_data_relocs.len = keep;
+    cur_src.path = saved_path;
+    cur_src.line_num = saved_line;
+}
+
 void frontend_finish_unit(u16 uid) {
     u16 saved_uid = active_unit_id;
     IrUnit *u;
@@ -3761,6 +3833,8 @@ void frontend_finish_unit(u16 uid) {
     active_unit_id = uid;
     cb_set_cur_unit(uid);
     refresh_ir4_pools();
+
+    resolve_pending_data_relocs(uid);
 
     begin_unit_i4o(uid, &i4o_w, &i4o_hdr);
     emit_unit(uid, units.data, units.len, i4o_w.fp);
@@ -3851,6 +3925,7 @@ void ir4_compile_stream(FILE *in, const char *path, const Backend *target_be,
     cb_save_prefix();
     init_frontend(in, path, target_be, platform);
     parse_toplevel();
+    resolve_pending_data_relocs(0);
     main_idx = finalize_unit0_entry();
     purge_pass1_tables();
     sym_ht_free(&fn_ht);

@@ -26,6 +26,27 @@ data str_tbl
   "hi\n" 0 :i8
 end
 
+\ Forward, mutually recursive, BSS, and function references inside `data`
+data fwd_ref_tbl
+  & cyc_b
+  & fwd_bss
+  & fwd_data_fn
+end
+
+data cyc_a
+  & cyc_b
+  11 :i16
+end
+
+data cyc_b
+  & cyc_a
+  22 :i16
+end
+
+var fwd_bss :bytes 4
+var ptr_probe_a :a
+var ptr_probe_b :a
+
 var tail_buf :bytes 16
 var g_init :bytes 4
 var g_word :i
@@ -111,5 +132,21 @@ fn main ( -> :i )
   0 -> g_clean
   __cleanup
   g_clean 21 <> if 24 return then
+
+  \ Check forward & cyclic references inside `data`
+  & ptr_probe_b & ptr_probe_a adiff -> var psz :i
+  fwd_ref_tbl a@ cyc_b a<> if 25 return then
+  fwd_ref_tbl psz a+ a@ fwd_bss a<> if 26 return then
+  33 fwd_bss i8!
+  fwd_ref_tbl psz a+ a@ u8@ 33 <> if 27 return then
+  19 fwd_ref_tbl psz 2 * a+ a@ ( :i -> :i ) 42 <> if 28 return then
+  cyc_a a@ cyc_b a<> if 29 return then
+  cyc_b a@ cyc_a a<> if 30 return then
+  cyc_a a@ psz a+ i16@ 22 <> if 31 return then
+  cyc_b a@ psz a+ i16@ 11 <> if 32 return then
   0
+end
+
+fn fwd_data_fn ( x :i -> :i )
+  x 23 +
 end

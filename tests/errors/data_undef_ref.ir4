@@ -1,0 +1,9 @@
+\ Error test: '&' inside 'data' referencing an undefined symbol
+data bad_tbl
+  & missing_data_sym
+end
+
+fn main ( -> :i )
+  bad_tbl drop
+  0
+end

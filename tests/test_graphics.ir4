@@ -3,6 +3,7 @@
 require "graphics.ir4"
 
 data s_gfx "GFX" end
+data s_hash "#" end
 
 fn main ( -> :i )
   gfxmodes -> var cnt :i -> var mptr :a
@@ -66,6 +67,36 @@ fn main ( -> :i )
   15 20 gfxgetpx -> var px5 :i
   px5 0 >= px5 c_bg <> and if 17 return then
   1 1 s_gfx 3 gfxtext
+
+  \ Verify top-left origin of gfxtext on 8x8 bitmap targets that support gfxgetpx
+  gfxcharh 8 = if
+    c_bg gfxcolor
+    40 12 8 16 gfxfillrect
+    c_white gfxcolor
+    40 20 s_hash 1 gfxtext
+    0 -> var hit_above :i
+    0 -> var hit_below :i
+    0 -> var got_px :i
+    12 -> var ty :i
+    begin ty 28 < while
+      40 -> var tx :i
+      begin tx 48 < while
+        tx ty gfxgetpx -> var tpx :i
+        tpx 0 >= if
+          1 -> got_px
+          tpx c_white = if
+            ty 20 < if 1 -> hit_above else 1 -> hit_below then
+          then
+        then
+        1 +-> tx
+      repeat
+      1 +-> ty
+    repeat
+    got_px 0 <> if
+      hit_above 0 <> if 22 return then
+      hit_below 0 = if 23 return then
+    then
+  then
 
   \ Repeated draw + sync loop (50x catches stack leaks)
   0 -> var i :i

@@ -45,10 +45,12 @@ Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Pl
 - **LineTo**(X, Y: Integer) [TP4] — Draw a line from the current graphics cursor to (*X*, *Y*) and update the cursor to (*X*, *Y*).
 - **MoveTo**(X, Y: Integer) [TP4] — Move the graphics cursor to (*X*, *Y*) without drawing.
 - **OpenGraph**(Width, Height, Colors: Integer) — Switch into (or re-open) the closest target mode matching (*Width*, *Height*, *Colors*). Passing `(0, 0, 0)` selects the target's default graphics mode.
-- **OutTextXY**(X, Y: Integer; TextString: String) [TP4] — Draw *TextString* at pixel coordinates (*X*, *Y*) in the active foreground color via gfxtext.
+- **OutTextXY**(X, Y: Integer; TextString: String) [TP4] — Draw *TextString* with top-left at pixel coordinates (*X*, *Y*) in the active foreground color via gfxtext.
 - **PutPixel**(X, Y, Color: Integer) [TP4] — Plot a pixel at (*X*, *Y*) in native color index *Color* without changing the active SetColor foreground color.
 - **RGBToColor**(R, G, B: Integer): Integer [LCL] — Map 8-bit (0..255) RGB components to the closest native color index for the active mode via gfxrgb (from Lazarus Graphics).
 - **SetRGBPalette**(ColorNum, RedValue, GreenValue, BlueValue: Integer) [TP5] — Program palette entry *ColorNum* to 8-bit (0..255) RGB values via gfxsetpal (no-op on fixed-palette targets).
+- **TextHeight**(TextString: String): Integer [TP4] — Return the character cell height in pixels via gfxcharh.
+- **TextWidth**(TextString: String): Integer [TP4] — Return the pixel width of *TextString* (`Length(TextString) * gfxcharw`).
 - **WaitVSync** — Wait for the next vertical blanking interval (no-op if unsupported).
 
 ## mouse.pas

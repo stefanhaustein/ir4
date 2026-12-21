@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg atari web clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg atari web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -141,6 +141,7 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	$(MAKE) test-atari
 	$(MAKE) test-err
 	$(MAKE) test-examples
+	@if [ -d lcc ] || [ -x "$(LCC_RCC)" ]; then $(MAKE) selfhost; fi
 
 test-codebuf: $(BUILD)/codebuf.o $(BUILD)/collections.o tests/test_codebuf.c
 	$(CC) $(CFLAGS) tests/test_codebuf.c $(BUILD)/codebuf.o $(BUILD)/collections.o -o $(BUILD)/test_codebuf
@@ -161,6 +162,9 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/cold.bin tests/test_req.ir4 >/dev/null && \
 	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/warm.bin tests/test_req.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/cold.bin $(BUILD)/i4o_e2e/warm.bin && \
+	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/data_cold.bin tests/test_data.ir4 >/dev/null && \
+	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/data_warm.bin tests/test_data.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/data_cold.bin $(BUILD)/i4o_e2e/data_warm.bin && \
 	./$(TARGET) -t amiga -o $(BUILD)/i4o_e2e/hello_cold examples/hello.ir4 >/dev/null && \
 	./$(TARGET) -t amiga -o $(BUILD)/i4o_e2e/hello_warm examples/hello.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/hello_cold $(BUILD)/i4o_e2e/hello_warm && \
@@ -704,6 +708,8 @@ WEB_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fronte
                 -D__IR4_32__ -DIR4_HOST_WEB -DIR4_TARGETED -DIR4_TARGET_BC=1
 
 web: $(BUILD)/web/ir4c.bc $(BUILD)/web/pasta80.bc
+
+selfhost: x16gs amiga atari web
 
 $(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/bc32/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
