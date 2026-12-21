@@ -1,20 +1,38 @@
-\ Atari ST XBIOS / bitplane graphics for IR4th
+\ Atari ST / TT / Falcon XBIOS bitplane graphics for IR4th
 
 require "memory.ir4"
 require "atari/tos.ir4"
 require "system.ir4"
 
-\ Mode table: (mode, width, height, depth)
-\   0: ST Low  320x200x4bpp
-\   1: ST Med  640x200x2bpp
-\   2: ST High 640x400x1bpp (monochrome monitor)
-data __tos_gfx_modes
+\ Mode tables: (mode, width, height, depth)
+data __tos_gfx_modes_st
   0 :i16 320 :i16 200 :i16 4 :i16
   1 :i16 640 :i16 200 :i16 2 :i16
 end
 
+data __tos_gfx_modes_tt
+  0 :i16 320 :i16 200 :i16 4 :i16
+  1 :i16 640 :i16 200 :i16 2 :i16
+  2 :i16 640 :i16 480 :i16 4 :i16
+end
+
+data __tos_gfx_modes_falc_vga
+  0 :i16 320 :i16 240 :i16 4 :i16
+  1 :i16 640 :i16 480 :i16 4 :i16
+end
+
+data __tos_gfx_modes_falc_rgb
+  0 :i16 320 :i16 200 :i16 4 :i16
+  1 :i16 640 :i16 200 :i16 2 :i16
+  2 :i16 640 :i16 400 :i16 4 :i16
+end
+
 data __tos_gfx_modes_mono
   0 :i16 640 :i16 400 :i16 1 :i16
+end
+
+data __tos_gfx_modes_tt_mono
+  0 :i16 1280 :i16 960 :i16 1 :i16
 end
 
 \ Line-A $A000 -> MOVEA.L 4(A1), A0 -> MOVE.L A0, D0 -> RTS (returns 8x8 FONT_HDR*)
@@ -22,38 +40,111 @@ data __tos_linea_f8
   0xA0 :i8 0x00 :i8 0x20 :i8 0x69 :i8 0x00 :i8 0x04 :i8 0x20 :i8 0x08 :i8 0x4E :i8 0x75 :i8
 end
 
-var __tos_gw       :i
-var __tos_gh       :i
-var __tos_gd       :i
-var __tos_rowb     :i
-var __tos_grpb     :i
-var __tos_fb       :a
-var __tos_col      :i
-var __tos_g_init   :i
-var __tos_orig_rez :i
-var __tos_orig_pal :bytes 32
-var __tos_pal      :bytes 32
-
-data __tos_cga16
-  0x000 :i16 0x500 :i16 0x050 :i16 0x520 :i16
-  0x005 :i16 0x505 :i16 0x055 :i16 0x555 :i16
-  0x222 :i16 0x722 :i16 0x272 :i16 0x772 :i16
-  0x227 :i16 0x727 :i16 0x277 :i16 0x777 :i16
+\ Supervisor _VDO cookie lookup (_p_cookies at $05A0.W -> high word of '_VDO', 0=ST 1=STE 2=TT 3=Falcon)
+data __tos_rd_vdo
+  0x20 :i8 0x78 :i8 0x05 :i8 0xA0 :i8
+  0x70 :i8 0x00 :i8
+  0x22 :i8 0x08 :i8
+  0x67 :i8 0x12 :i8
+  0x22 :i8 0x18 :i8
+  0x67 :i8 0x0E :i8
+  0x0C :i8 0x81 :i8 0x5F :i8 0x56 :i8 0x44 :i8 0x4F :i8
+  0x67 :i8 0x04 :i8
+  0x58 :i8 0x88 :i8
+  0x60 :i8 0xF0 :i8
+  0x30 :i8 0x10 :i8
+  0x4E :i8 0x75 :i8
 end
-var __tos_font8    :a
+
+data __tos_cga16_rgb
+  0   :i8 0   :i8 0   :i8
+  170 :i8 0   :i8 0   :i8
+  0   :i8 170 :i8 0   :i8
+  170 :i8 85  :i8 0   :i8
+  0   :i8 0   :i8 170 :i8
+  170 :i8 0   :i8 170 :i8
+  0   :i8 170 :i8 170 :i8
+  170 :i8 170 :i8 170 :i8
+  85  :i8 85  :i8 85  :i8
+  255 :i8 85  :i8 85  :i8
+  85  :i8 255 :i8 85  :i8
+  255 :i8 255 :i8 85  :i8
+  85  :i8 85  :i8 255 :i8
+  255 :i8 85  :i8 255 :i8
+  85  :i8 255 :i8 255 :i8
+  255 :i8 255 :i8 255 :i8
+end
+
+var __tos_gw         :i
+var __tos_gh         :i
+var __tos_gd         :i
+var __tos_rowb       :i
+var __tos_grpb       :i
+var __tos_fbsz       :i
+var __tos_fb         :a
+var __tos_col        :i
+var __tos_g_init     :i
+var __tos_vdo_ok     :i
+var __tos_vdo        :i
+var __tos_mon        :i
+var __tos_orig_rez   :i
+var __tos_orig_fmode :i
+var __tos_orig_fb    :a
+var __tos_alloc_raw  :a
+var __tos_orig_pal   :bytes 32
+var __tos_pal        :bytes 32
+var __tos_orig_fpal  :bytes 64
+var __tos_fpal       :bytes 64
+var __tos_font8      :a
+
+fn __tos_get_vdo ( -> :i )
+  __tos_vdo_ok 0 = if
+    38 __tos_rd_vdo a>i tos_xbios1l -> __tos_vdo
+    1 -> __tos_vdo_ok
+  then
+  __tos_vdo
+end
+
+fn __tos_cur_orig_rez ( -> :i )
+  __tos_g_init 0 <> if __tos_orig_rez else 4 tos_xbios0 then
+end
+
+fn __tos_cur_mon ( -> :i )
+  __tos_g_init 0 <> if __tos_mon else 89 tos_xbios0 then
+end
 
 fn gfxmodes ( -> :a :i )
-  4 tos_xbios0 2 = if
+  __tos_get_vdo -> var vdo :i
+  vdo 3 = if
+    __tos_cur_mon -> var mon :i
+    mon 0 = if __tos_gfx_modes_mono 1 return then
+    mon 2 = if __tos_gfx_modes_falc_vga 2 return then
+    __tos_gfx_modes_falc_rgb 3 return
+  then
+  __tos_cur_orig_rez -> var rez :i
+  vdo 2 = if
+    rez 6 = if __tos_gfx_modes_tt_mono 1 return then
+    rez 2 = if __tos_gfx_modes_mono 1 return then
+    __tos_gfx_modes_tt 3 return
+  then
+  rez 2 = if
     __tos_gfx_modes_mono 1
   else
-    __tos_gfx_modes 2
+    __tos_gfx_modes_st 2
   then
 end
 
 fn gfxwidth  ( -> :i ) __tos_gw end
 fn gfxheight ( -> :i ) __tos_gh end
 fn gfxdepth  ( -> :i ) __tos_gd end
-fn gfxpaldepth ( -> :i ) __tos_gd 1 = if 0 else 9 then end
+
+fn gfxpaldepth ( -> :i )
+  __tos_gd 1 = if 0 return then
+  __tos_get_vdo -> var vdo :i
+  vdo 3 = if 18 return then
+  vdo 2 = if 12 return then
+  9
+end
 
 fn __gfxvsync ( )
   37 tos_xbios0 drop
@@ -68,109 +159,82 @@ fn gfxborder ( c :i )
   c drop
 end
 
+fn __tos_zero_fb ( fb :a sz :i )
+  var p :a
+  var endp :a
+  fb -> p
+  fb sz a+ -> endp
+  begin p endp a< while
+    0 p !
+    4 +-> p
+  repeat
+end
+
+fn __tos_free_fb ( )
+  __tos_alloc_raw 0 i>a a<> if
+    0x49 __tos_alloc_raw a>i tos_gemdos1l drop
+    0 i>a -> __tos_alloc_raw
+  then
+end
+
 fn __tos_save_state ( )
   var i :i
+  var vdo :i
   __tos_g_init 0 <> if return then
-  4 tos_xbios0 -> __tos_orig_rez
-  0 -> i
-  begin i 16 < while
-    7 i -1 tos_xbios2w __tos_orig_pal i 1 << a+ i16!
-    1 +-> i
-  repeat
+  __tos_get_vdo -> vdo
+  2 tos_xbios0 i>a -> __tos_orig_fb
+  vdo 3 = if
+    89 tos_xbios0 -> __tos_mon
+    88 -1 tos_xbios1w -> __tos_orig_fmode
+    94 0 16 __tos_orig_fpal a>i tos_xbios2w1l drop
+  else
+    4 tos_xbios0 -> __tos_orig_rez
+    0 -> i
+    begin i 16 < while
+      vdo 2 = if
+        83 i -1 tos_xbios2w __tos_orig_pal i 1 << a+ i16!
+      else
+        7 i -1 tos_xbios2w __tos_orig_pal i 1 << a+ i16!
+      then
+      1 +-> i
+    repeat
+  then
   1 -> __tos_g_init
 end
 
 fn gfxdone ( )
   var i :i
+  var vdo :i
   __tos_g_init 0 = if return then
   __tos_mouse_hide
-  0 -> i
-  begin i 16 < while
-    7 i __tos_orig_pal i 1 << a+ u16@ tos_xbios2w drop
-    1 +-> i
-  repeat
-  4 tos_xbios0 __tos_orig_rez <> if
-    5 -1 -1 __tos_orig_rez tos_xbios2l1w drop
+  __tos_get_vdo -> vdo
+  vdo 3 = if
+    88 -1 tos_xbios1w __tos_orig_fmode <> __tos_alloc_raw 0 i>a a<> or if
+      5 __tos_orig_fb a>i __tos_orig_fb a>i 3 __tos_orig_fmode tos_xbios2l2w drop
+      __tos_free_fb
+    then
+    93 0 16 __tos_orig_fpal a>i tos_xbios2w1l drop
+  else
+    4 tos_xbios0 __tos_orig_rez <> __tos_alloc_raw 0 i>a a<> or if
+      5 __tos_orig_fb a>i __tos_orig_fb a>i __tos_orig_rez tos_xbios2l1w drop
+      __tos_free_fb
+    then
+    0 -> i
+    begin i 16 < while
+      vdo 2 = if
+        83 i __tos_orig_pal i 1 << a+ u16@ tos_xbios2w drop
+      else
+        7 i __tos_orig_pal i 1 << a+ u16@ tos_xbios2w drop
+      then
+      1 +-> i
+    repeat
   then
+  21 1 0 tos_xbios2w drop
   0 -> __tos_g_init
 end
 
 cleanup
   gfxdone
-end
-
-fn __tos_init_pal ( )
-  var maxc :i
-  var i :i
-  var hw :i
-  1 __tos_gd << -> maxc
-  0 -> i
-  begin i maxc < while
-    maxc 16 = if
-      __tos_cga16 i 1 << a+ u16@ -> hw
-    else
-      i maxc 1 - = if
-        0x777 -> hw
-      else
-        maxc 4 = if
-          i 1 = if 0x222 else i 2 = if 0x555 else 0x000 then then -> hw
-        else
-          0x000 -> hw
-        then
-      then
-    then
-    hw __tos_pal i 1 << a+ i16!
-    7 i hw tos_xbios2w drop
-    1 +-> i
-  repeat
-  maxc 1 - -> __tos_col
-end
-
-fn gfxmode ( mode :i )
-  var rez :i
-  __tos_mouse_hide
-  __tos_save_state
-  __tos_orig_rez 2 = if
-    2 -> rez
-    640 -> __tos_gw
-    400 -> __tos_gh
-    1 -> __tos_gd
-  else
-    mode 1 = if
-      1 -> rez
-      640 -> __tos_gw
-      200 -> __tos_gh
-      2 -> __tos_gd
-    else
-      0 -> rez
-      320 -> __tos_gw
-      200 -> __tos_gh
-      4 -> __tos_gd
-    then
-    4 tos_xbios0 rez <> if
-      5 -1 -1 rez tos_xbios2l1w drop
-    then
-  then
-  __tos_gw 3 >> __tos_gd * -> __tos_rowb
-  __tos_gd 1 << -> __tos_grpb
-  2 tos_xbios0 i>a -> __tos_fb
-  __tos_fb 32000 0 memfill
-  __tos_init_pal
-  __tos_font8 0 i>a a= if
-    38 __tos_linea_f8 a>i tos_xbios1l i>a -> __tos_font8
-  then
-end
-
-fn gfxinit ( w :i h :i depth :i )
-  depth drop
-  __tos_orig_rez 2 = __tos_g_init 0 <> and if
-    0 gfxmode return
-  then
-  w 480 >= h 200 <= and if
-    1 gfxmode
-  else
-    0 gfxmode
-  then
 end
 
 fn __tos_st3_to_8 ( v :i -> :i )
@@ -179,21 +243,254 @@ fn __tos_st3_to_8 ( v :i -> :i )
 end
 
 fn gfxgetpal ( idx :i -> :i :i :i )
-  1 __tos_gd << 1 - -> var mask :i
-  __tos_pal idx mask and 1 << a+ u16@ -> var hw :i
+  var mask :i
+  var vdo :i
+  var hw :i
+  var p :a
+  var c :i
+  1 __tos_gd << 1 - -> mask
+  idx mask and -> idx
+  __tos_get_vdo -> vdo
+  vdo 3 = if
+    __tos_fpal idx 2 << a+ -> p
+    p 1 a+ u8@ -> c  c c 6 >> or
+    p 2 a+ u8@ -> c  c c 6 >> or
+    p 3 a+ u8@ -> c  c c 6 >> or
+    return
+  then
+  __tos_pal idx 1 << a+ u16@ -> hw
+  vdo 2 = if
+    hw 8 >> 15 and 17 *
+    hw 4 >> 15 and 17 *
+    hw 15 and 17 *
+    return
+  then
   hw 8 >> __tos_st3_to_8
   hw 4 >> __tos_st3_to_8
   hw __tos_st3_to_8
 end
 
 fn gfxsetpal ( idx :i r :i g :i b :i )
-  __tos_gd 0 <= if 15 else 1 __tos_gd << 1 - then -> var mask :i
+  var mask :i
+  var vdo :i
+  var hw :i
+  var p :a
+  __tos_gd 0 <= if 15 else 1 __tos_gd << 1 - then -> mask
   idx mask and -> idx
+  __tos_get_vdo -> vdo
+  vdo 3 = if
+    __tos_fpal idx 2 << a+ -> p
+    0 p i8!
+    r 252 and p 1 a+ i8!
+    g 252 and p 2 a+ i8!
+    b 252 and p 3 a+ i8!
+    93 idx 1 p a>i tos_xbios2w1l drop
+    return
+  then
+  vdo 2 = if
+    r 4 >> 15 and 8 <<
+    g 4 >> 15 and 4 << or
+    b 4 >> 15 and or -> hw
+    hw __tos_pal idx 1 << a+ i16!
+    83 idx hw tos_xbios2w drop
+    return
+  then
   r 5 >> 7 and 8 <<
   g 5 >> 7 and 4 << or
-  b 5 >> 7 and or -> var hw :i
+  b 5 >> 7 and or -> hw
   hw __tos_pal idx 1 << a+ i16!
   7 idx hw tos_xbios2w drop
+end
+
+fn __tos_init_pal ( )
+  var maxc :i
+  var i :i
+  var off :i
+  1 __tos_gd << -> maxc
+  0 -> i
+  begin i maxc < while
+    maxc 16 = if
+      i 3 * -> off
+      i
+      __tos_cga16_rgb off a+ u8@
+      __tos_cga16_rgb off 1 + a+ u8@
+      __tos_cga16_rgb off 2 + a+ u8@
+      gfxsetpal
+    else
+      maxc 4 = if
+        i 85 * -> off
+        i off off off gfxsetpal
+      else
+        i 0 = if
+          i 0 0 0 gfxsetpal
+        else
+          i 255 255 255 gfxsetpal
+        then
+      then
+    then
+    1 +-> i
+  repeat
+  maxc 1 - -> __tos_col
+end
+
+fn gfxmode ( mode :i )
+  var vdo :i
+  var rez :i
+  var fmode :i
+  var pal :i
+  var sz :i
+  var raw :a
+  var fb :a
+  __tos_mouse_hide
+  __tos_save_state
+  21 0 0 tos_xbios2w drop
+  __tos_get_vdo -> vdo
+
+  vdo 3 = if
+    __tos_orig_fmode 0x20 and -> pal
+    __tos_mon 0 = if
+      640 -> __tos_gw  400 -> __tos_gh  1 -> __tos_gd
+      __tos_orig_fmode -> fmode
+    else __tos_mon 2 = if
+      mode 1 = if
+        640 -> __tos_gw  480 -> __tos_gh  4 -> __tos_gd
+        0x001A -> fmode
+      else
+        320 -> __tos_gw  240 -> __tos_gh  4 -> __tos_gd
+        0x0112 -> fmode
+      then
+    else
+      mode 2 = if
+        640 -> __tos_gw  400 -> __tos_gh  4 -> __tos_gd
+        0x010A pal or -> fmode
+      else mode 1 = if
+        640 -> __tos_gw  200 -> __tos_gh  2 -> __tos_gd
+        0x0009 pal or -> fmode
+      else
+        320 -> __tos_gw  200 -> __tos_gh  4 -> __tos_gd
+        0x0002 pal or -> fmode
+      then then
+    then then
+    __tos_gw 3 >> __tos_gd * -> __tos_rowb
+    __tos_gd 1 << -> __tos_grpb
+    __tos_rowb __tos_gh * -> __tos_fbsz
+    fmode __tos_orig_fmode = if
+      88 -1 tos_xbios1w fmode <> __tos_alloc_raw 0 i>a a<> or if
+        5 __tos_orig_fb a>i __tos_orig_fb a>i 3 fmode tos_xbios2l2w drop
+        __tos_free_fb
+      then
+      __tos_orig_fb -> __tos_fb
+    else
+      91 fmode tos_xbios1w -> sz
+      sz __tos_fbsz < if __tos_fbsz -> sz then
+      0x44 sz 256 + 0 tos_gemdos1l1w i>a -> raw
+      raw 0 i>a a<> if
+        raw a>i 255 + -256 and i>a -> fb
+        fb sz __tos_zero_fb
+        5 fb a>i fb a>i 3 fmode tos_xbios2l2w drop
+        __tos_free_fb
+        raw -> __tos_alloc_raw
+        fb -> __tos_fb
+      else
+        5 -1 -1 3 fmode tos_xbios2l2w drop
+        2 tos_xbios0 i>a -> __tos_fb
+      then
+    then
+  else vdo 2 = if
+    __tos_orig_rez 6 = if
+      6 -> rez  1280 -> __tos_gw  960 -> __tos_gh  1 -> __tos_gd
+    else __tos_orig_rez 2 = if
+      2 -> rez  640 -> __tos_gw  400 -> __tos_gh  1 -> __tos_gd
+    else mode 2 = if
+      4 -> rez  640 -> __tos_gw  480 -> __tos_gh  4 -> __tos_gd
+    else mode 1 = if
+      1 -> rez  640 -> __tos_gw  200 -> __tos_gh  2 -> __tos_gd
+    else
+      0 -> rez  320 -> __tos_gw  200 -> __tos_gh  4 -> __tos_gd
+    then then then then
+    __tos_gw 3 >> __tos_gd * -> __tos_rowb
+    __tos_gd 1 << -> __tos_grpb
+    __tos_rowb __tos_gh * -> __tos_fbsz
+    rez __tos_orig_rez = if
+      4 tos_xbios0 rez <> __tos_alloc_raw 0 i>a a<> or if
+        5 __tos_orig_fb a>i __tos_orig_fb a>i rez tos_xbios2l1w drop
+        __tos_free_fb
+      then
+      __tos_orig_fb -> __tos_fb
+    else rez 4 = if
+      0x44 __tos_fbsz 256 + 0 tos_gemdos1l1w i>a -> raw
+      raw 0 i>a a<> if
+        raw a>i 255 + -256 and i>a -> fb
+        fb __tos_fbsz __tos_zero_fb
+        5 fb a>i fb a>i 4 tos_xbios2l1w drop
+        __tos_free_fb
+        raw -> __tos_alloc_raw
+        fb -> __tos_fb
+      else
+        5 -1 -1 4 tos_xbios2l1w drop
+        2 tos_xbios0 i>a -> __tos_fb
+      then
+    else
+      5 __tos_orig_fb a>i __tos_orig_fb a>i rez tos_xbios2l1w drop
+      __tos_free_fb
+      2 tos_xbios0 i>a -> __tos_fb
+    then then
+  else
+    __tos_orig_rez 2 = if
+      2 -> rez  640 -> __tos_gw  400 -> __tos_gh  1 -> __tos_gd
+    else mode 1 = if
+      1 -> rez  640 -> __tos_gw  200 -> __tos_gh  2 -> __tos_gd
+    else
+      0 -> rez  320 -> __tos_gw  200 -> __tos_gh  4 -> __tos_gd
+    then then
+    __tos_gw 3 >> __tos_gd * -> __tos_rowb
+    __tos_gd 1 << -> __tos_grpb
+    __tos_rowb __tos_gh * -> __tos_fbsz
+    4 tos_xbios0 rez <> if
+      5 -1 -1 rez tos_xbios2l1w drop
+    then
+    2 tos_xbios0 i>a -> __tos_fb
+  then then
+
+  __tos_fb __tos_fbsz __tos_zero_fb
+  __tos_init_pal
+  __tos_font8 0 i>a a= if
+    38 __tos_linea_f8 a>i tos_xbios1l i>a -> __tos_font8
+  then
+end
+
+fn gfxinit ( w :i h :i depth :i )
+  var vdo :i
+  var mon :i
+  var rez :i
+  depth drop
+  __tos_get_vdo -> vdo
+  vdo 3 = if
+    __tos_cur_mon -> mon
+    mon 0 = if 0 gfxmode return then
+    mon 2 = if
+      w 480 >= h 280 > or if 1 gfxmode else 0 gfxmode then
+      return
+    then
+    w 480 >= h 240 > and if 2 gfxmode return then
+    w 480 >= h 200 <= and if 1 gfxmode return then
+    0 gfxmode return
+  then
+  __tos_cur_orig_rez -> rez
+  vdo 2 = if
+    rez 6 = rez 2 = or if 0 gfxmode return then
+    w 480 >= h 240 > and if 2 gfxmode return then
+    w 480 >= h 200 <= and if 1 gfxmode return then
+    0 gfxmode return
+  then
+  rez 2 = if
+    0 gfxmode return
+  then
+  w 480 >= h 200 <= and if
+    1 gfxmode
+  else
+    0 gfxmode
+  then
 end
 
 fn gfxcolor ( c :i )
@@ -311,8 +608,17 @@ fn gfxhline ( x :i y :i w :i )
 end
 
 fn gfxclear ( )
+  var y :i
   __tos_mouse_hide
-  __tos_fb 32000 0 memfill
+  __tos_col 0 = if
+    __tos_fb __tos_fbsz __tos_zero_fb
+    return
+  then
+  0 -> y
+  begin y __tos_gh < while
+    0 y __tos_gw gfxhline
+    1 +-> y
+  repeat
 end
 
 fn gfxcharw ( -> :i ) 8 end

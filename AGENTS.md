@@ -1,14 +1,14 @@
 # IR4th Agent Instructions
 
 ## Workflow & Collaboration
-- Do not create, edit, or delete files without explicit approval; prompts ending in `?` (including "let's ...?", "could we ...?", "wdyt?") are questions to answer first without detouring into unrequested work. Suggest concrete fixes, trade-offs, and alternatives freely, and skip boilerplate sign-offs ("Want me to...", "Should I...").
+- Do not create, edit, or delete files without explicit approval; prompts ending in `?` (including "let's ...?", "could we ...?", "wdyt?") are questions to answer first without detouring into unrequested work. Suggest concrete fixes, trade-offs, and alternatives freely, and skip boilerplate sign-offs ("Want me to...", "Should I..."). Once the user rejects an approach or picks a direction, drop the rejected idea and do not keep re-pitching it.
 - On ALL CAPS or after a mistake, stop without reverting or rushing edits; report what went wrong and the actual `git status` (never say "no files modified" if earlier turns left dirty files), and present a concrete, ready-to-approve fix plan (or short numbered options with a recommendation) instead of asking the user to spell out next steps.
 - Run commands and verification yourself instead of delegating them to the user (no "you can run..." checklists), unless human input, hardware, or missing permissions are genuinely required.
 - Keep project agent instructions in AGENTS.md, not GEMINI.md.
 
 ## Verification & Engineering Rigor
 - Verify facts directly before answering: open actual image files with `read_file` for visual questions or captures (never infer visuals from source), check docs/`git log` instead of defending current code as spec, check `--help` instead of guessing CLI flags, and state clearly if something was not verified.
-- Implement the exact agreed design — if a blocker or missing detail arises, stop and propose concrete options with a recommendation instead of silently substituting another approach, adding workarounds, or leaking target-specific hacks into shared libraries (lib/, RTL, IDE).
+- Implement the exact agreed design — if a blocker or missing detail arises, stop and propose concrete options with a recommendation instead of silently substituting another approach, adding workarounds, or leaking target-specific hacks into shared libraries (lib/, RTL, IDE). Never propose app or library workarounds to mask an emulator, OS, or tooling bug; isolate and fix the actual root cause.
 - Before reporting a task done, verify every requirement in the prompt is 100% met (no "mostly fixed" handoffs or uninspected screenshots).
 
 ## Cross-Platform & 8/16-Bit Discipline
