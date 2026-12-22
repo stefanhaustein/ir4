@@ -45,7 +45,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
 
 - **gfxfillrect** ( x :i y :i w :i h :i )
 
-  Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxline loop)
+  Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxpx loop)
 
 - **gfxgetpal** ( idx :i -> :i :i :i )
 
@@ -66,7 +66,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
 
 - **gfxline** ( x1 :i y1 :i x2 :i y2 :i )
 
-  Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxpx)
+  Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxfillrect/gfxpx)
 
 - **gfxmode** ( mode :i )
 
