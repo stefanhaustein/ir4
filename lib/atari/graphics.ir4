@@ -83,6 +83,9 @@ var __tos_grpb       :i
 var __tos_fbsz       :i
 var __tos_fb         :a
 var __tos_col        :i
+var __tos_f0         :i
+var __tos_f01        :i
+var __tos_f23        :i
 var __tos_g_init     :i
 var __tos_vdo_ok     :i
 var __tos_vdo        :i
@@ -302,6 +305,15 @@ fn gfxsetpal ( idx :i r :i g :i b :i )
   7 idx hw tos_xbios2w drop
 end
 
+fn gfxcolor ( c :i )
+  c 1 __tos_gd << 1 - and -> __tos_col
+  __tos_col 1 and 0 <> if -1 else 0 then -> __tos_f0
+  __tos_col 1 and 0 <> if -65536 else 0 then
+  __tos_col 2 and 0 <> if 0xFFFF or then -> __tos_f01
+  __tos_col 4 and 0 <> if -65536 else 0 then
+  __tos_col 8 and 0 <> if 0xFFFF or then -> __tos_f23
+end
+
 fn __tos_init_pal ( )
   var maxc :i
   var i :i
@@ -330,7 +342,7 @@ fn __tos_init_pal ( )
     then
     1 +-> i
   repeat
-  maxc 1 - -> __tos_col
+  maxc 1 - gfxcolor
 end
 
 fn gfxmode ( mode :i )
@@ -493,32 +505,27 @@ fn gfxinit ( w :i h :i depth :i )
   then
 end
 
-fn gfxcolor ( c :i )
-  c 1 __tos_gd << 1 - and -> __tos_col
-end
-
 fn gfxpx ( x :i y :i )
-  var off :i
+  var ptr :a
   var bit :i
-  var p :i
-  var pa :a
-  var w :i
+  var m32 :i
+  var nm32 :i
   x 0 < x __tos_gw >= or y 0 < y __tos_gh >= or or if return then
   __tos_mouse_hide
-  y __tos_rowb * x 4 >> __tos_grpb * + -> off
+  __tos_fb y __tos_rowb * x 4 >> __tos_grpb * + a+ -> ptr
   1 15 x 15 and - << -> bit
-  0 -> p
-  begin p __tos_gd < while
-    __tos_fb off p 1 << + a+ -> pa
-    pa u16@ -> w
-    __tos_col p >> 1 and 0 <> if
-      w bit or -> w
-    else
-      w bit -1 xor and -> w
-    then
-    w pa i16!
-    1 +-> p
-  repeat
+  __tos_gd 4 = if
+    bit 16 << bit or -> m32
+    m32 -1 xor -> nm32
+    ptr @ nm32 and m32 __tos_f01 and or ptr !
+    ptr 4 a+ @ nm32 and m32 __tos_f23 and or ptr 4 a+ !
+  else __tos_gd 2 = if
+    bit 16 << bit or -> m32
+    m32 -1 xor -> nm32
+    ptr @ nm32 and m32 __tos_f01 and or ptr !
+  else
+    ptr u16@ bit -1 xor and bit __tos_f0 and or ptr i16!
+  then then
 end
 
 fn gfxgetpx ( x :i y :i -> :i )
@@ -526,7 +533,7 @@ fn gfxgetpx ( x :i y :i -> :i )
   var sh :i
   var p :i
   var c :i
-  x 0 < x __tos_gw >= or y 0 < y __tos_gh >= or or if 0 return then
+  x 0 < x __tos_gw >= or y 0 < y __tos_gh >= or or if -1 return then
   y __tos_rowb * x 4 >> __tos_grpb * + -> off
   15 x 15 and - -> sh
   0 -> c
@@ -538,98 +545,341 @@ fn gfxgetpx ( x :i y :i -> :i )
   c
 end
 
-fn __tos_mask_grp ( base :a g :i mask :i )
-  var off :i
-  var p :i
-  var pa :a
-  var w :i
-  var inv :i
-  g __tos_grpb * -> off
-  mask -1 xor -> inv
-  0 -> p
-  begin p __tos_gd < while
-    base off p 1 << + a+ -> pa
-    pa u16@ -> w
-    __tos_col p >> 1 and 0 <> if
-      w mask or -> w
-    else
-      w inv and -> w
-    then
-    w pa i16!
-    1 +-> p
-  repeat
+fn __tos_flush_mask ( ptr :a mask :i )
+  var m32 :i
+  var nm32 :i
+  __tos_gd 4 = if
+    mask 16 << mask or -> m32
+    m32 -1 xor -> nm32
+    ptr @ nm32 and m32 __tos_f01 and or ptr !
+    ptr 4 a+ @ nm32 and m32 __tos_f23 and or ptr 4 a+ !
+  else __tos_gd 2 = if
+    mask 16 << mask or -> m32
+    m32 -1 xor -> nm32
+    ptr @ nm32 and m32 __tos_f01 and or ptr !
+  else
+    ptr u16@ mask -1 xor and mask __tos_f0 and or ptr i16!
+  then then
 end
 
-fn __tos_hline ( x :i y :i w :i )
+fn gfxfillrect ( x :i y :i w :i h :i )
   var x1 :i
   var g0 :i
   var g1 :i
+  var mid :i
   var lmask :i
   var rmask :i
-  var base :a
-  var g :i
-  var off :i
-  var p :i
-  var val :i
+  var rowb :i
+  var gd :i
+  var f0 :i
+  var f01 :i
+  var f23 :i
+  var rowp :a
+  var p :a
+  var cnt :i
+  var m32 :i
+  var lnm32 :i
+  var lm01 :i
+  var lm23 :i
+  var rnm32 :i
+  var rm01 :i
+  var rm23 :i
+  var lnmask :i
+  var lm0 :i
+  var rnmask :i
+  var rm0 :i
+  w 0 <= h 0 <= or if return then
+  x 0 < if x +-> w 0 -> x then
+  x w + __tos_gw > if __tos_gw x - -> w then
   w 0 <= if return then
-  y 0 < y __tos_gh >= or if return then
-  x 0 < if
-    x +-> w
-    0 -> x
-  then
-  x w + __tos_gw > if
-    __tos_gw x - -> w
-  then
-  w 0 <= if return then
+  y 0 < if y +-> h 0 -> y then
+  y h + __tos_gh > if __tos_gh y - -> h then
+  h 0 <= if return then
   __tos_mouse_hide
   x w + 1 - -> x1
   x 4 >> -> g0
   x1 4 >> -> g1
   1 16 x 15 and - << 1 - -> lmask
   0xFFFF 15 x1 15 and - << 0xFFFF and -> rmask
-  __tos_fb y __tos_rowb * a+ -> base
+  __tos_rowb -> rowb
+  __tos_gd -> gd
+  __tos_f0 -> f0
+  __tos_f01 -> f01
+  __tos_f23 -> f23
+  __tos_fb y rowb * g0 __tos_grpb * + a+ -> rowp
   g0 g1 = if
-    base g0 lmask rmask and __tos_mask_grp
+    lmask rmask and -> lmask
+    gd 4 = if
+      lmask 16 << lmask or -> m32
+      m32 -1 xor -> lnm32
+      m32 f01 and -> lm01
+      m32 f23 and -> lm23
+      begin h 0 > while
+        rowp @ lnm32 and lm01 or rowp !
+        rowp 4 a+ @ lnm32 and lm23 or rowp 4 a+ !
+        rowb +-> rowp
+        -1 +-> h
+      repeat
+    else gd 2 = if
+      lmask 16 << lmask or -> m32
+      m32 -1 xor -> lnm32
+      m32 f01 and -> lm01
+      begin h 0 > while
+        rowp @ lnm32 and lm01 or rowp !
+        rowb +-> rowp
+        -1 +-> h
+      repeat
+    else
+      lmask -1 xor -> lnmask
+      lmask f0 and -> lm0
+      begin h 0 > while
+        rowp u16@ lnmask and lm0 or rowp i16!
+        rowb +-> rowp
+        -1 +-> h
+      repeat
+    then then
     return
   then
-  base g0 lmask __tos_mask_grp
-  g0 1 + -> g
-  begin g g1 < while
-    g __tos_grpb * -> off
-    0 -> p
-    begin p __tos_gd < while
-      __tos_col p >> 1 and 0 <> if -1 else 0 then -> val
-      val base off p 1 << + a+ i16!
-      1 +-> p
+  g1 g0 - 1 - -> mid
+  gd 4 = if
+    lmask 16 << lmask or -> m32
+    m32 -1 xor -> lnm32  m32 f01 and -> lm01  m32 f23 and -> lm23
+    rmask 16 << rmask or -> m32
+    m32 -1 xor -> rnm32  m32 f01 and -> rm01  m32 f23 and -> rm23
+    begin h 0 > while
+      rowp -> p
+      p @ lnm32 and lm01 or p !
+      p 4 a+ @ lnm32 and lm23 or p 4 a+ !
+      8 +-> p
+      mid -> cnt
+      begin cnt 0 > while
+        f01 p !
+        f23 p 4 a+ !
+        8 +-> p
+        -1 +-> cnt
+      repeat
+      p @ rnm32 and rm01 or p !
+      p 4 a+ @ rnm32 and rm23 or p 4 a+ !
+      rowb +-> rowp
+      -1 +-> h
     repeat
-    1 +-> g
-  repeat
-  base g1 rmask __tos_mask_grp
+  else gd 2 = if
+    lmask 16 << lmask or -> m32
+    m32 -1 xor -> lnm32  m32 f01 and -> lm01
+    rmask 16 << rmask or -> m32
+    m32 -1 xor -> rnm32  m32 f01 and -> rm01
+    begin h 0 > while
+      rowp -> p
+      p @ lnm32 and lm01 or p !
+      4 +-> p
+      mid -> cnt
+      begin cnt 0 > while
+        f01 p !
+        4 +-> p
+        -1 +-> cnt
+      repeat
+      p @ rnm32 and rm01 or p !
+      rowb +-> rowp
+      -1 +-> h
+    repeat
+  else
+    lmask -1 xor -> lnmask  lmask f0 and -> lm0
+    rmask -1 xor -> rnmask  rmask f0 and -> rm0
+    begin h 0 > while
+      rowp -> p
+      p u16@ lnmask and lm0 or p i16!
+      2 +-> p
+      mid -> cnt
+      begin cnt 0 > while
+        f0 p i16!
+        2 +-> p
+        -1 +-> cnt
+      repeat
+      p u16@ rnmask and rm0 or p i16!
+      rowb +-> rowp
+      -1 +-> h
+    repeat
+  then then
 end
 
-fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
-  y 0 < if y +-> h 0 -> y then
-  y h + __tos_gh > if __tos_gh y - -> h then
-  begin h 0 > while
-    x y w __tos_hline
-    1 +-> y
-    -1 +-> h
-  repeat
+fn __tos_outcode ( x :i y :i -> :i )
+  var c :i
+  0 -> c
+  x 0 < if c 1 or -> c then
+  x __tos_gw >= if c 2 or -> c then
+  y 0 < if c 4 or -> c then
+  y __tos_gh >= if c 8 or -> c then
+  c
+end
+
+fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+  var maxx :i
+  var maxy :i
+  var c1 :i
+  var c2 :i
+  var co :i
+  var nx :i
+  var ny :i
+  var tmp :i
+  var dx :i
+  var dy :i
+  var ystep :i
+  var grpb :i
+  var gd :i
+  var f0 :i
+  var f01 :i
+  var f23 :i
+  var ptr :a
+  var bit :i
+  var err :i
+  var cnt :i
+  var wmask :i
+  var m32 :i
+  var nm32 :i
+  var m01 :i
+  var m23 :i
+  var nbit :i
+  var b0 :i
+  y1 y2 = if
+    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
+  then
+  __tos_gw 1 - -> maxx
+  __tos_gh 1 - -> maxy
+  x1 0 < x1 maxx > or x2 0 < or x2 maxx > or
+  y1 0 < or y1 maxy > or y2 0 < or y2 maxy > or if
+    x1 y1 __tos_outcode -> c1
+    x2 y2 __tos_outcode -> c2
+    begin c1 c2 or 0 <> while
+      c1 c2 and 0 <> if return then
+      c1 0 <> if c1 else c2 then -> co
+      co 8 and 0 <> if
+        x1 x2 x1 - maxy y1 - * y2 y1 - / + -> nx
+        maxy -> ny
+      else co 4 and 0 <> if
+        x1 x2 x1 - 0 y1 - * y2 y1 - / + -> nx
+        0 -> ny
+      else co 2 and 0 <> if
+        y1 y2 y1 - maxx x1 - * x2 x1 - / + -> ny
+        maxx -> nx
+      else
+        y1 y2 y1 - 0 x1 - * x2 x1 - / + -> ny
+        0 -> nx
+      then then then
+      co c1 = if
+        nx -> x1  ny -> y1
+        x1 y1 __tos_outcode -> c1
+      else
+        nx -> x2  ny -> y2
+        x2 y2 __tos_outcode -> c2
+      then
+    repeat
+  then
+  __tos_mouse_hide
+  x1 x2 > if
+    x1 -> tmp  x2 -> x1  tmp -> x2
+    y1 -> tmp  y2 -> y1  tmp -> y2
+  then
+  x2 x1 - -> dx
+  y2 y1 - -> dy
+  __tos_rowb -> ystep
+  dy 0 < if
+    0 dy - -> dy
+    0 ystep - -> ystep
+  then
+  __tos_grpb -> grpb
+  __tos_gd -> gd
+  __tos_f0 -> f0
+  __tos_f01 -> f01
+  __tos_f23 -> f23
+  __tos_fb y1 __tos_rowb * x1 4 >> grpb * + a+ -> ptr
+  1 15 x1 15 and - << -> bit
+  dx dy >= if
+    dx 1 >> -> err
+    dx 1 + -> cnt
+    0 -> wmask
+    begin cnt 0 > while
+      wmask bit or -> wmask
+      err dy - -> err
+      err 0 < if
+        ptr wmask __tos_flush_mask
+        0 -> wmask
+        ystep +-> ptr
+        dx +-> err
+        bit 1 u>> -> bit
+        bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+      else
+        bit 1 u>> -> bit
+        bit 0 = if
+          ptr wmask __tos_flush_mask
+          0 -> wmask
+          0x8000 -> bit
+          grpb +-> ptr
+        then
+      then
+      -1 +-> cnt
+    repeat
+    wmask 0 <> if ptr wmask __tos_flush_mask then
+  else
+    dy 1 >> -> err
+    dy 1 + -> cnt
+    gd 4 = if
+      bit 16 << bit or -> m32
+      m32 -1 xor -> nm32  m32 f01 and -> m01  m32 f23 and -> m23
+      begin cnt 0 > while
+        ptr @ nm32 and m01 or ptr !
+        ptr 4 a+ @ nm32 and m23 or ptr 4 a+ !
+        ystep +-> ptr
+        err dx - -> err
+        err 0 < if
+          dy +-> err
+          bit 1 u>> -> bit
+          bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+          bit 16 << bit or -> m32
+          m32 -1 xor -> nm32  m32 f01 and -> m01  m32 f23 and -> m23
+        then
+        -1 +-> cnt
+      repeat
+    else gd 2 = if
+      bit 16 << bit or -> m32
+      m32 -1 xor -> nm32  m32 f01 and -> m01
+      begin cnt 0 > while
+        ptr @ nm32 and m01 or ptr !
+        ystep +-> ptr
+        err dx - -> err
+        err 0 < if
+          dy +-> err
+          bit 1 u>> -> bit
+          bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+          bit 16 << bit or -> m32
+          m32 -1 xor -> nm32  m32 f01 and -> m01
+        then
+        -1 +-> cnt
+      repeat
+    else
+      bit -1 xor -> nbit  bit f0 and -> b0
+      begin cnt 0 > while
+        ptr u16@ nbit and b0 or ptr i16!
+        ystep +-> ptr
+        err dx - -> err
+        err 0 < if
+          dy +-> err
+          bit 1 u>> -> bit
+          bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+          bit -1 xor -> nbit  bit f0 and -> b0
+        then
+        -1 +-> cnt
+      repeat
+    then then
+  then
 end
 
 fn gfxclear ( )
-  var y :i
   __tos_mouse_hide
   __tos_col 0 = if
     __tos_fb __tos_fbsz __tos_zero_fb
     return
   then
-  0 -> y
-  begin y __tos_gh < while
-    0 y __tos_gw __tos_hline
-    1 +-> y
-  repeat
+  0 0 __tos_gw __tos_gh gfxfillrect
 end
 
 fn gfxcharw ( -> :i ) 8 end
