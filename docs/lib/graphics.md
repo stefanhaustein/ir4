@@ -58,6 +58,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   Read pixel color index at (*x*, *y*), or < 0 if out of bounds or unsupported
   - *agon:* Read pixel color index at (*x*, *y*) via VDP `VDU 23, 0, $84`; returns -1 if out of bounds or unsupported.
   - *c64:* Read color index at (*x*, *y*): foreground nibble when bitmap bit is set, cell background nibble when clear; -1 if out of bounds.
+  - *spectrum:* Read pixel color index at (*x*, *y*): cell ink+bright when set, screen background when clear, -1 if out of bounds.
   - *zxnext:* Read pixel color index at (*x*, *y*) in Layer 2, or -1 if out of bounds.
 
 - **gfxheight** ( -> :i ) — Current graphics screen height in pixels

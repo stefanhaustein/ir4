@@ -20,9 +20,10 @@
 
 ## Assumptions & Notes
 
-- **`IX`/`IY` preservation:** The Z80 backend uses `SP`-relative locals and never touches `IX` or `IY`, keeping ZX81 SLOW-mode display interrupts intact.
+- **`IX`/`IY` preservation:** The Z80 backend and shared Z80 primitives (`lib/z80/memory.ir4`, `lib/z80/i32.ir4`) preserve `IX`, `IY`, and shadow registers, keeping ZX81 SLOW-mode display interrupts intact.
+- **Clock & sleep (`lib/zx81/system.ir4`):** `sysmillis` and `syssleep` use the ROM 50 Hz `FRAMES` down-counter at `0x4034` (torn-read-safe 16-bit read with 15-bit wrap tracking into a monotonic 32-bit tick count, 20 ms/frame).
 - **Console & Terminal (`lib/zx81/stdio.ir4`, `lib/zx81/terminal.ir4`):** `32×22` text area (`termwidth = 32`, `termheight = 22`), ASCII → ZX81 character set translation in `emit` (via ROM `RST $10`), `termclear` (via ROM `$0A2A`), and `inkey`/`key` (via `LAST_K` at `0x4025`).
-- **Graphics (`lib/zx81/graphics.ir4`):** `64×48` 1-bit pixel graphics in `D_FILE` using ZX81's `2×2` block-mosaic characters (`$00–$07` and `$80–$87`).
+- **Graphics (`lib/zx81/graphics.ir4`):** `64×48` 1-bit pixel graphics in `D_FILE` using ZX81's `2×2` block-mosaic characters (`$00–$07` and `$80–$87`), with `gfxvsync` and `gfxticks` backed by `FRAMES` at `0x4034`.
 - **Running in ZEsarUX:**
   ```sh
   zesarux --noconfigfile --machine ZX81 --snap out.p

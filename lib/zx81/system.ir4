@@ -1,4 +1,53 @@
-\ lib/zx81/system.ir4 - ZX81 system hooks (RAMTOP at $4004)
+\ lib/zx81/system.ir4 - ZX81 system hooks (RAMTOP at $4004, 50 Hz FRAMES at $4034)
+
+require "i32.ir4"
+require "memory.ir4"
+
+var __zx81_last_f :i
+var __zx81_ticks  :i32
+
+\ Torn-read-safe 16-bit read of ZX81 ROM FRAMES down-counter ($4034/$4035)
+fn __zx81_frames ( -> :i )
+  0 -> var hi :i
+  0 -> var lo :i
+  begin
+    0x4035 i>a u8@ -> hi
+    0x4034 i>a u8@ -> lo
+    0x4035 i>a u8@ hi <>
+  while repeat
+  hi 8 << lo or
+end
+
+init
+  __zx81_frames -> __zx81_last_f
+  0 i>i32 -> __zx81_ticks
+end
+
+\ Return monotonic 50 Hz frame count since startup (handles 15/16-bit FRAMES wrap)
+fn __zx81_tick32 ( -> :i32 )
+  __zx81_frames -> var cur :i
+  __zx81_last_f cur - 0x7FFF and -> var df :i
+  cur -> __zx81_last_f
+  __zx81_ticks df i>i32 i32+ -> __zx81_ticks
+  __zx81_ticks
+end
+
+\ Return monotonic milliseconds since startup (50 Hz FRAMES counter * 20)
+fn sysmillis ( -> :i32 )
+  __zx81_tick32 20 i>i32 i32*
+end
+
+\ Sleep for approximately *ms* milliseconds using FRAMES (20 ms per frame)
+fn __syssleep ( ms :i )
+  ms 0 <= if return then
+  sysmillis -> var t0 :i32
+  ms i>i32 -> var dur :i32
+  begin
+    0x4034 i>a u8@ -> var f :i
+    begin 0x4034 i>a u8@ f = while repeat
+    sysmillis t0 i32- dur i32<
+  while repeat
+end
 
 fn __heap_end ( -> :a )
   0x4004 i>a @ i>a

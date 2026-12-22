@@ -31,4 +31,4 @@ Preserves D, DBR, M=0, X=0; uses scratch DP $04/$08.
 ### z80
 
 Z80 memory primitives for IR4th.
-Uses IY for return address; zero relocations.
+Preserves IX, IY, and shadow registers (required by ZX81 SLOW mode); zero relocations.

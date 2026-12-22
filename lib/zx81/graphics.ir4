@@ -29,6 +29,19 @@ fn gfxdone ( )
 end
 
 fn __gfxvsync ( )
+  0x4034 i>a u8@ -> var f :i
+  begin 0x4034 i>a u8@ f = while repeat
+end
+
+fn gfxticks ( -> :i )
+  0 -> var hi :i
+  0 -> var lo :i
+  begin
+    0x4035 i>a u8@ -> hi
+    0x4034 i>a u8@ -> lo
+    0x4035 i>a u8@ hi <>
+  while repeat
+  0xFFFF hi 8 << lo or - 0x7FFF and
 end
 
 fn gfxrgb ( r :i g :i b :i -> :i )

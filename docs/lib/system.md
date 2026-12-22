@@ -40,6 +40,7 @@ System, CLI arguments, environment, CWD, and clock API
 
   Return monotonic millisecond counter as 32-bit signed integer (:i32)
   - *spectrum:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $FF04 * 20)
+  - *zx81:* Return monotonic milliseconds since startup (50 Hz FRAMES counter * 20)
   - *zxnext:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $BF04 * 20)
 
 - **syspoll** ( ) — Invoke all registered cooperative poll callbacks
@@ -116,7 +117,7 @@ Bare Z80 system hooks
 
 ### zx81
 
-ZX81 system hooks (RAMTOP at $4004)
+ZX81 system hooks (RAMTOP at $4004, 50 Hz FRAMES at $4034)
 
 ### zxnext
 
