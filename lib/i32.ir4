@@ -21,6 +21,12 @@ default fn i32mod ( a :i32 b :i32 -> :i32 )
   a b i32/mod drop
 end
 
+\ Multiply *a* by *b* and divide by *d* using at least 32-bit intermediate precision
+default fn muldiv ( a :i b :i d :i -> :i )
+  size_i 2 > if a b * d / return then
+  a i>i32 b i>i32 i32* d i>i32 i32/ i32>i
+end
+
 \ Add 32-bit signed byte offset to address (fallback for non-65816 targets)
 default fn a32+ ( ptr :a off :i32 -> :a )
   ptr off i32>i a+

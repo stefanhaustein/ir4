@@ -874,37 +874,6 @@ fn gfxfillrect ( x :i y :i w :i h :i )
   then
 end
 
-\ Exact 16-bit signed (a * b) / d for |b| <= |d|, d <> 0, without 32-bit overflow.
-fn __spec_muldiv ( a :i b :i d :i -> :i )
-  0 -> var neg :i
-  a 0 < if 0 a - -> a  neg 1 xor -> neg then
-  b 0 < if 0 b - -> b  neg 1 xor -> neg then
-  d 0 < if 0 d - -> d  neg 1 xor -> neg then
-  d 0 = if 0 return then
-  0 -> var res :i
-  0 -> var rem :i
-  begin a 0 > while
-    a 1 and 0 <> if
-      rem d b - >= if
-        rem d b - - -> rem
-        1 +-> res
-      else
-        b +-> rem
-      then
-    then
-    a 1 u>> -> a
-    a 0 > if
-      b d b - >= if
-        b d b - - -> b
-        a +-> res
-      else
-        b 1 << -> b
-      then
-    then
-  repeat
-  neg 0 <> if 0 res - else res then
-end
-
 fn __spec_outcode ( x :i y :i -> :i )
   0 -> var c :i
   x 0 < if c 1 or -> c then
@@ -952,16 +921,16 @@ fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
     0 -> var nx :i
     0 -> var ny :i
     co 8 and 0 <> if
-      x1 x2 x1 - 191 y1 - y2 y1 - __spec_muldiv + -> nx
+      x1 x2 x1 - 191 y1 - y2 y1 - muldiv + -> nx
       191 -> ny
     else co 4 and 0 <> if
-      x1 x2 x1 - 0 y1 - y2 y1 - __spec_muldiv + -> nx
+      x1 x2 x1 - 0 y1 - y2 y1 - muldiv + -> nx
       0 -> ny
     else co 2 and 0 <> if
-      y1 y2 y1 - 255 x1 - x2 x1 - __spec_muldiv + -> ny
+      y1 y2 y1 - 255 x1 - x2 x1 - muldiv + -> ny
       255 -> nx
     else
-      y1 y2 y1 - 0 x1 - x2 x1 - __spec_muldiv + -> ny
+      y1 y2 y1 - 0 x1 - x2 x1 - muldiv + -> ny
       0 -> nx
     then then then
     co c1 = if

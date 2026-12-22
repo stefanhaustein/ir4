@@ -49,7 +49,7 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   67300 i>i32 freq i>i32 i32/ i32>i -> var hl :i
   hl 1 < if 1 -> hl then
   \ Total half-cycles = freq * dur_ms / 500
-  freq dur_ms 500 / * -> var cnt :i
+  freq dur_ms 500 muldiv -> var cnt :i
   cnt 1 < if 1 -> cnt then
   hl cnt 7 __spec_beep
 end

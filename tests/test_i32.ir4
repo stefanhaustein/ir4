@@ -152,5 +152,17 @@ fn main ( -> :i )
     0x8000 i>i32 -32768 i>i32 63 check32 dup if return then drop
   then
 
+  \ 11. muldiv: (a * b) / d with >= 32-bit intermediate precision
+  20000 3000 10000 muldiv 6000 64 checkw dup if return then drop
+  -20000 3000 10000 muldiv -6000 65 checkw dup if return then drop
+  20000 -3000 10000 muldiv -6000 66 checkw dup if return then drop
+  20000 3000 -10000 muldiv -6000 67 checkw dup if return then drop
+  -20000 -3000 -10000 muldiv -6000 68 checkw dup if return then drop
+  -20000 -3000 10000 muldiv 6000 69 checkw dup if return then drop
+  32000 32000 32000 muldiv 32000 70 checkw dup if return then drop
+  0 30000 7 muldiv 0 71 checkw dup if return then drop
+  440 100 500 muldiv 88 72 checkw dup if return then drop
+  -7 3 2 muldiv -10 73 checkw dup if return then drop
+
   0
 end
