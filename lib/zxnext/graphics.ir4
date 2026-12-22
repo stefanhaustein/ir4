@@ -72,6 +72,183 @@ code zxnext __zxn_l2_px ( x :i y :i col :i )
   0xFD :i8 0xE9 :i8                    \\   JP (IY)
 end \\ b1ac
 
+\ Read RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
+code zxnext __zxn_l2_getpx ( x :i y :i -> :i )
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xD1 :i8                             \\   POP DE                      ; E = y
+  0xE1 :i8                             \\   POP HL                      ; L = x
+  0x7B :i8                             \\   LD A, E
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0xE6 :i8 0x07 :i8                    \\   AND 7
+  0xC6 :i8 0x12 :i8                    \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0x7B :i8                             \\   LD A, E
+  0xE6 :i8 0x1F :i8                    \\   AND 0x1F
+  0xF6 :i8 0xE0 :i8                    \\   OR 0xE0
+  0x67 :i8                             \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
+  0x6E :i8                             \\   LD L, (HL)
+  0x26 :i8 0x00 :i8                    \\   LD H, 0
+  0xED :i8 0x91 :i8 0x57 :i8 0x01 :i8  \\   DEFB 0xED, 0x91, 0x57, 0x01 ; NEXTREG 0x57, 1
+  0xE5 :i8                             \\   PUSH HL
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+end \\ a00d
+
+\ Draw clipped Layer 2 Bresenham line from (x1, y1) to (x2, y2) in RGB332 color col
+code zxnext __zxn_l2_line ( x1 :i y1 :i x2 :i y2 :i col :i )
+  0xFD :i8 0xE1 :i8                    \\   POP IY
+  0xC1 :i8                             \\   POP BC                      ; C = col
+  0xD1 :i8                             \\   POP DE                      ; E = y2
+  0xE1 :i8                             \\   POP HL                      ; L = x2
+  0x55 :i8                             \\   LD D, L                     ; D = x2, E = y2
+  0xE1 :i8                             \\   POP HL                      ; L = y1
+  0x7D :i8                             \\   LD A, L
+  0xE1 :i8                             \\   POP HL                      ; L = x1
+  0x67 :i8                             \\   LD H, A                     ; H = y1, L = x1
+  0x7B :i8                             \\   LD A, E                     ; order y1 <= y2
+  0xBC :i8                             \\   CP H
+  0x30 :i8 0x06 :i8                    \\   JR NC, y_ord
+  0x7D :i8                             \\   LD A, L
+  0x6A :i8                             \\   LD L, D
+  0x57 :i8                             \\   LD D, A
+  0x7C :i8                             \\   LD A, H
+  0x63 :i8                             \\   LD H, E
+  0x5F :i8                             \\   LD E, A
+                                       \\ y_ord:
+  0x7C :i8                             \\   LD A, H                     ; initial MMU7 page = 18 + (y1 >> 5)
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0x0F :i8                             \\   RRCA
+  0xE6 :i8 0x07 :i8                    \\   AND 7
+  0xC6 :i8 0x12 :i8                    \\   ADD A, 18
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0xD9 :i8                             \\   EXX
+  0x4F :i8                             \\   LD C, A                     ; C' = cur_page
+  0xD9 :i8                             \\   EXX
+  0x7B :i8                             \\   LD A, E                     ; A = y2
+  0x94 :i8                             \\   SUB H                       ; A = dy (0..191)
+  0x47 :i8                             \\   LD B, A                     ; B = dy
+  0x7C :i8                             \\   LD A, H                     ; H = $E0 | (y1 & 31)
+  0xE6 :i8 0x1F :i8                    \\   AND 0x1F
+  0xF6 :i8 0xE0 :i8                    \\   OR 0xE0
+  0x67 :i8                             \\   LD H, A                     ; HL = start pixel addr
+  0x7A :i8                             \\   LD A, D                     ; A = x2
+  0x50 :i8                             \\   LD D, B                     ; D = dy
+  0x95 :i8                             \\   SUB L                       ; A = x2 - x1; C set if x2 < x1
+  0x38 :i8 0x45 :i8                    \\   JR C, go_left
+  0x5F :i8                             \\   LD E, A                     ; E = dx (0..255)
+  0xBA :i8                             \\   CP D                        ; dx < dy?
+  0x38 :i8 0x20 :i8                    \\   JR C, steep_r
+  0x43 :i8                             \\   LD B, E
+  0x04 :i8                             \\   INC B                       ; B = (dx + 1) & 0xFF (0 = 256)
+  0xCB :i8 0x3F :i8                    \\   SRL A                       ; A = err = dx >> 1
+                                       \\ loop_xr:
+  0x71 :i8                             \\   LD (HL), C
+  0x2C :i8                             \\   INC L
+  0x92 :i8                             \\   SUB D
+  0x30 :i8 0x0F :i8                    \\   JR NC, xr_next
+  0x83 :i8                             \\   ADD A, E
+  0x24 :i8                             \\   INC H
+  0x20 :i8 0x0B :i8                    \\   JR NZ, xr_next
+  0x26 :i8 0xE0 :i8                    \\   LD H, 0xE0
+  0xF5 :i8                             \\   PUSH AF
+  0xD9 :i8                             \\   EXX
+  0x0C :i8                             \\   INC C
+  0x79 :i8                             \\   LD A, C
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0xD9 :i8                             \\   EXX
+  0xF1 :i8                             \\   POP AF
+                                       \\ xr_next:
+  0x10 :i8 0xEA :i8                    \\   DJNZ loop_xr
+  0xED :i8 0x91 :i8 0x57 :i8 0x01 :i8  \\   DEFB 0xED, 0x91, 0x57, 0x01 ; NEXTREG 0x57, 1
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+                                       \\ steep_r:
+  0x42 :i8                             \\   LD B, D
+  0x04 :i8                             \\   INC B                       ; B = dy + 1
+  0x7A :i8                             \\   LD A, D
+  0xCB :i8 0x3F :i8                    \\   SRL A                       ; A = err = dy >> 1
+                                       \\ loop_yr:
+  0x71 :i8                             \\   LD (HL), C
+  0x24 :i8                             \\   INC H
+  0x20 :i8 0x0B :i8                    \\   JR NZ, yr_nobank
+  0x26 :i8 0xE0 :i8                    \\   LD H, 0xE0
+  0xF5 :i8                             \\   PUSH AF
+  0xD9 :i8                             \\   EXX
+  0x0C :i8                             \\   INC C
+  0x79 :i8                             \\   LD A, C
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0xD9 :i8                             \\   EXX
+  0xF1 :i8                             \\   POP AF
+                                       \\ yr_nobank:
+  0x93 :i8                             \\   SUB E
+  0x30 :i8 0x02 :i8                    \\   JR NC, yr_next
+  0x82 :i8                             \\   ADD A, D
+  0x2C :i8                             \\   INC L
+                                       \\ yr_next:
+  0x10 :i8 0xEA :i8                    \\   DJNZ loop_yr
+  0xED :i8 0x91 :i8 0x57 :i8 0x01 :i8  \\   DEFB 0xED, 0x91, 0x57, 0x01 ; NEXTREG 0x57, 1
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+                                       \\ go_left:
+  0xED :i8 0x44 :i8                    \\   NEG                         ; A = dx = x1 - x2 (1..255)
+  0x5F :i8                             \\   LD E, A                     ; E = dx
+  0xBA :i8                             \\   CP D                        ; dx < dy?
+  0x38 :i8 0x20 :i8                    \\   JR C, steep_l
+  0x43 :i8                             \\   LD B, E
+  0x04 :i8                             \\   INC B
+  0xCB :i8 0x3F :i8                    \\   SRL A                       ; A = err = dx >> 1
+                                       \\ loop_xl:
+  0x71 :i8                             \\   LD (HL), C
+  0x2D :i8                             \\   DEC L
+  0x92 :i8                             \\   SUB D
+  0x30 :i8 0x0F :i8                    \\   JR NC, xl_next
+  0x83 :i8                             \\   ADD A, E
+  0x24 :i8                             \\   INC H
+  0x20 :i8 0x0B :i8                    \\   JR NZ, xl_next
+  0x26 :i8 0xE0 :i8                    \\   LD H, 0xE0
+  0xF5 :i8                             \\   PUSH AF
+  0xD9 :i8                             \\   EXX
+  0x0C :i8                             \\   INC C
+  0x79 :i8                             \\   LD A, C
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0xD9 :i8                             \\   EXX
+  0xF1 :i8                             \\   POP AF
+                                       \\ xl_next:
+  0x10 :i8 0xEA :i8                    \\   DJNZ loop_xl
+  0xED :i8 0x91 :i8 0x57 :i8 0x01 :i8  \\   DEFB 0xED, 0x91, 0x57, 0x01 ; NEXTREG 0x57, 1
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+                                       \\ steep_l:
+  0x42 :i8                             \\   LD B, D
+  0x04 :i8                             \\   INC B
+  0x7A :i8                             \\   LD A, D
+  0xCB :i8 0x3F :i8                    \\   SRL A                       ; A = err = dy >> 1
+                                       \\ loop_yl:
+  0x71 :i8                             \\   LD (HL), C
+  0x24 :i8                             \\   INC H
+  0x20 :i8 0x0B :i8                    \\   JR NZ, yl_nobank
+  0x26 :i8 0xE0 :i8                    \\   LD H, 0xE0
+  0xF5 :i8                             \\   PUSH AF
+  0xD9 :i8                             \\   EXX
+  0x0C :i8                             \\   INC C
+  0x79 :i8                             \\   LD A, C
+  0xED :i8 0x92 :i8 0x57 :i8           \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  0xD9 :i8                             \\   EXX
+  0xF1 :i8                             \\   POP AF
+                                       \\ yl_nobank:
+  0x93 :i8                             \\   SUB E
+  0x30 :i8 0x02 :i8                    \\   JR NC, yl_next
+  0x82 :i8                             \\   ADD A, D
+  0x2D :i8                             \\   DEC L
+                                       \\ yl_next:
+  0x10 :i8 0xEA :i8                    \\   DJNZ loop_yl
+  0xED :i8 0x91 :i8 0x57 :i8 0x01 :i8  \\   DEFB 0xED, 0x91, 0x57, 0x01 ; NEXTREG 0x57, 1
+  0xFD :i8 0xE9 :i8                    \\   JP (IY)
+end \\ 1190
+
 code zxnext __zxn_l2_vsync ( )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0x76 :i8                      \\   HALT
@@ -198,6 +375,129 @@ end
 fn gfxpx ( x :i y :i )
   x 0 < x 255 > or y 0 < y 191 > or or if return then
   x y __zxn_gcol __zxn_l2_px
+end
+
+\ Read pixel color index at (*x*, *y*) in Layer 2, or -1 if out of bounds.
+fn gfxgetpx ( x :i y :i -> :i )
+  x 0 < x 255 > or y 0 < y 191 > or or if -1 return then
+  x y __zxn_l2_getpx
+end
+
+fn gfxfillrect ( x :i y :i w :i h :i )
+  w 0 <= h 0 <= or if return then
+  x 0 < if x +-> w 0 -> x then
+  x w + 256 > if 256 x - -> w then
+  w 0 <= if return then
+  y 0 < if y +-> h 0 -> y then
+  y h + 192 > if 192 y - -> h then
+  h 0 <= if return then
+  w 1 = if
+    x y x y h + 1 - __zxn_gcol __zxn_l2_line return
+  then
+  -1 -> var cur_pg :i
+  begin h 0 > while
+    18 y 5 u>> + -> var pg :i
+    pg cur_pg <> if
+      pg __zxn_mmu7
+      pg -> cur_pg
+    then
+    32 y 31 and - -> var rows :i
+    rows h > if h -> rows then
+    w 256 = if
+      0xE000 y 31 and 8 << + i>a rows 8 << __zxn_gcol memfill
+    else
+      0xE000 y 31 and 8 << + x + i>a -> var p :a
+      rows -> var r :i
+      begin r 0 > while
+        p w __zxn_gcol memfill
+        256 +-> p
+        -1 +-> r
+      repeat
+    then
+    rows +-> y
+    h rows - -> h
+  repeat
+  1 __zxn_mmu7
+end
+
+\ Exact 16-bit signed (a * b) / d for |b| <= |d|, d <> 0, without 32-bit overflow.
+fn __zxn_muldiv ( a :i b :i d :i -> :i )
+  0 -> var neg :i
+  a 0 < if 0 a - -> a  neg 1 xor -> neg then
+  b 0 < if 0 b - -> b  neg 1 xor -> neg then
+  d 0 < if 0 d - -> d  neg 1 xor -> neg then
+  d 0 = if 0 return then
+  0 -> var res :i
+  0 -> var rem :i
+  begin a 0 > while
+    a 1 and 0 <> if
+      rem d b - >= if
+        rem d b - - -> rem
+        1 +-> res
+      else
+        b +-> rem
+      then
+    then
+    a 1 u>> -> a
+    a 0 > if
+      b d b - >= if
+        b d b - - -> b
+        a +-> res
+      else
+        b 1 << -> b
+      then
+    then
+  repeat
+  neg 0 <> if 0 res - else res then
+end
+
+fn __zxn_outcode ( x :i y :i -> :i )
+  0 -> var c :i
+  x 0 < if c 1 or -> c then
+  x 255 > if c 2 or -> c then
+  y 0 < if c 4 or -> c then
+  y 191 > if c 8 or -> c then
+  c
+end
+
+fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+  y1 y2 = if
+    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
+  then
+  x1 x2 or y1 or y2 or 0xFF00 and 0 = if
+    y1 192 < y2 192 < and if
+      x1 y1 x2 y2 __zxn_gcol __zxn_l2_line return
+    then
+  then
+  x1 y1 __zxn_outcode -> var c1 :i
+  x2 y2 __zxn_outcode -> var c2 :i
+  begin c1 c2 or 0 <> while
+    c1 c2 and 0 <> if return then
+    c1 0 <> if c1 else c2 then -> var co :i
+    0 -> var nx :i
+    0 -> var ny :i
+    co 8 and 0 <> if
+      x1 x2 x1 - 191 y1 - y2 y1 - __zxn_muldiv + -> nx
+      191 -> ny
+    else co 4 and 0 <> if
+      x1 x2 x1 - 0 y1 - y2 y1 - __zxn_muldiv + -> nx
+      0 -> ny
+    else co 2 and 0 <> if
+      y1 y2 y1 - 255 x1 - x2 x1 - __zxn_muldiv + -> ny
+      255 -> nx
+    else
+      y1 y2 y1 - 0 x1 - x2 x1 - __zxn_muldiv + -> ny
+      0 -> nx
+    then then then
+    co c1 = if
+      nx -> x1  ny -> y1
+      x1 y1 __zxn_outcode -> c1
+    else
+      nx -> x2  ny -> y2
+      x2 y2 __zxn_outcode -> c2
+    then
+  repeat
+  x1 y1 x2 y2 __zxn_gcol __zxn_l2_line
 end
 
 fn gfxcharw ( -> :i ) 8 end
