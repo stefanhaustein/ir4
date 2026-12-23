@@ -25,7 +25,7 @@ This project is based on [hi5](https://github.com/stefanhaustein/hi5), an earlie
 
 IR4(th) fills a niche similar to WebAssembly (Wasm) — a statically typed, monomorphic stack-based intermediate representation — simplified to fit 8-bit and constrained retro targets:
 
-- **Target-native widths:** Rather than mandating 32/64-bit integers, 64 KB linear-memory pages, and IEEE 754 floats, IR4(th) scales its default word (`:i`), address (`:a`), and float (`:f`) types to the target CPU (such as 16-bit or 24-bit addresses and `math48`/`wozfp` floats), with explicit `:i32` available where needed.
+- **Target-native widths:** Rather than mandating 32/64-bit integers, 64 KB linear-memory pages, and IEEE 754 floats, IR4(th) scales its default word (`:i`), address (`:a`), and float (`:f`) types to the target CPU (such as 16-bit or 24-bit addresses and `binary32`/`wozfp` floats), with explicit `:i32` available where needed.
 
 - **Bare-metal access vs. sandbox:** Wasm runs in a sandboxed VM with imported host APIs; IR4(th) targets bare metal with direct flat-memory loads/stores and `extern` bindings.
 
@@ -194,4 +194,4 @@ Thanks to [Jörg Pleumann](https://github.com/pleumann) and [David Given](https:
 
 ## License
 
-Licensed under the **GNU General Public License v3.0 or later (GPLv3+)** with a compiled-output exception and separate notices for third-party float runtimes (`math48` and `wozfp`). See [LICENSE](LICENSE) (and [GPLv3](GPLv3) for the full GPLv3 text).
+Licensed under the **GNU General Public License v3.0 or later (GPLv3+)** with a compiled-output exception and a separate notice for the third-party 6502 float runtime (`wozfp`). See [LICENSE](LICENSE) (and [GPLv3](GPLv3) for the full GPLv3 text).

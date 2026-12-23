@@ -13,7 +13,7 @@
 - **Data stack:** Hardware `SP` (2-byte `:i`/`:a` slots, 4-byte `:f`/`:i32` slots).
 - **Return stack:** Dedicated BSS return stack (leaving `IX`/`IY` untouched).
 - **Locals:** Non-recursive scalar locals are placed in static RAM; recursive functions and `:bytes` locals are `SP`-allocated.
-- **Float runtime:** Uses the embedded `math48` floating-point runtime when floating-point words are referenced.
+- **Float runtime:** Routes IEEE-754 `binary32` arithmetic, comparisons, and conversions to `code` blocks in `lib/z80/fp32.ir4` (`lib/fp32.ir4`), preserving `IX`, `IY`, and shadow registers.
 
 ## Backend Optimizations
 

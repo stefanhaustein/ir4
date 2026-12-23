@@ -1096,6 +1096,14 @@ static int handle_builtin(const char *tok, IrVec *ir) {
             i = (size_t)cur_bi;
             if (builtins[i].op == OP_AADD32 && !(be->flags & BE_FL_AADD32))
                 continue;
+            if ((be->flags & BE_FL_LIB_FP) &&
+                (builtins[i].op == OP_FADD || builtins[i].op == OP_FSUB ||
+                 builtins[i].op == OP_FMUL || builtins[i].op == OP_FDIV ||
+                 builtins[i].op == OP_FEQ || builtins[i].op == OP_FNE ||
+                 builtins[i].op == OP_FLT || builtins[i].op == OP_FGT ||
+                 builtins[i].op == OP_W2F || builtins[i].op == OP_F2W ||
+                 builtins[i].op == OP_I322F || builtins[i].op == OP_F2I32))
+                continue;
             if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32) &&
                 (builtins[i].op == OP_MUL32 || builtins[i].op == OP_DIV32 ||
                  builtins[i].op == OP_MOD32 || builtins[i].op == OP_DIVMOD32 ||
@@ -1791,6 +1799,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             has_pending = 0;
         } else if (strcmp(tok, "&") == 0) {
             CodeReloc *rel;
+            const char *sym;
             const BufferSym *bs;
             u16 bunit = 0;
             u8 b;
@@ -1802,15 +1811,30 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             if (!tok)
                 ir4_die("expected identifier after '&' in raw code");
             lex_feed_code_tok(tok);
-            bs = find_buffer_sym(intern_find_n(tok, (size_t)lex_tok_len()), &bunit);
-            if (!bs)
-                ir4_die("expected 'var' or 'data' identifier after '&' in raw code");
-            rel = VEC_ADD(ir_unit.code_relocs);
-            rel->ir_off = *out_len;
-            rel->addend = bs->offset;
-            rel->target_unit = bunit;
-            rel->data_region = bs->is_bss ? CB_DATA_BSS : CB_DATA_INIT;
-            rel->kind = CODE_REL_DATA;
+            sym = intern_find_n(tok, (size_t)lex_tok_len());
+            bs = find_buffer_sym(sym, &bunit);
+            if (bs) {
+                rel = VEC_ADD(ir_unit.code_relocs);
+                rel->ir_off = *out_len;
+                rel->addend = bs->offset;
+                rel->target_unit = bunit;
+                rel->data_region = bs->is_bss ? CB_DATA_BSS : CB_DATA_INIT;
+                rel->kind = CODE_REL_DATA;
+            } else {
+                int fidx_ref = find_fn(sym);
+                FnSig *fs;
+                if (fidx_ref < 0)
+                    ir4_die("expected 'var', 'data', or function identifier after '&' in raw code");
+                fs = &ir_unit.fn_sigs.data[fidx_ref];
+                if (FN_FLAG(fs, FN_FL_EXTERN) && !FN_FLAG(fs, FN_FL_HAS_ADDR))
+                    ir4_die("cannot reference unaddressed 'extern' function in raw code");
+                rel = VEC_ADD(ir_unit.code_relocs);
+                rel->ir_off = *out_len;
+                rel->addend = (size_t)fidx_ref;
+                rel->target_unit = 0;
+                rel->data_region = 0;
+                rel->kind = CODE_REL_FN;
+            }
             (*out_reloc_cnt)++;
             for (b = 0; b < be->addr_bytes; b++) {
                 raw_emit_u8(out_len, 0x00);
@@ -1848,9 +1872,11 @@ static void compile_code(int is_hot) {
     if (existing >= 0) {
         FnSig code_sig;
         FnSig *ex = &ir_unit.fn_sigs.data[existing];
-        if (FN_FLAG(ex, FN_FL_IMPORT) || !FN_FLAG(ex, FN_FL_DEFINED) ||
-            FN_FLAG(ex, FN_FL_EXTERN) || !FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
-            ex->req_group != cur_grp) {
+        int was_defined = FN_FLAG(ex, FN_FL_DEFINED);
+        u16 keep_flags = (u16)(ex->flags & FN_FL_ADDR_TAKEN);
+        if (FN_FLAG(ex, FN_FL_IMPORT) || FN_FLAG(ex, FN_FL_EXTERN) ||
+            (was_defined && (!FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
+                             ex->req_group != cur_grp))) {
             ir4_die("duplicate function definition");
         }
         tok = next_tok();
@@ -1861,10 +1887,13 @@ static void compile_code(int is_hot) {
         code_sig.name_off = ex->name_off;
         parse_sig_body(&code_sig, NULL, 0);
         if (!sigs_match(&code_sig, ex)) {
-            ir4_die("override signature does not match 'default' declaration");
+            ir4_die(was_defined ? "override signature does not match 'default' declaration"
+                                : "function signature does not match 'fwd' declaration");
         }
         *ex = code_sig;
-        FN_SET_FLAG(ex, FN_FL_DEFINED);
+        FN_SET_FLAG(ex, (u16)(FN_FL_DEFINED | keep_flags));
+        if (!was_defined)
+            register_fn_sym(name, fidx);
         FN_CLR_FLAG(ex, FN_FL_DEFAULT);
         if (is_hot) FN_SET_FLAG(ex, FN_FL_HOT);
         ex->req_group = cur_grp;
@@ -2109,8 +2138,16 @@ static int handle_var_op(const char *tok, IrVec *ir) {
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
                 ins->u.loc.stack_bytes = tstack_bytes() + tstack_type_bytes(lv->type);
-                ins = emit_build_ir(IR_ALU_OP, ir);
-                ins->u.op = (lv->type == TY_F) ? OP_FADD : OP_ADD32;
+                if (lv->type == TY_F && (be->flags & BE_FL_LIB_FP)) {
+                    int fadd_idx = find_fn(intern_find("f+"));
+                    if (fadd_idx < 0)
+                        ir4_die("missing 'f+' definition for BE_FL_LIB_FP target");
+                    ins = emit_build_ir(IR_CALL, ir);
+                    ins->u.fn_idx = (size_t)fadd_idx;
+                } else {
+                    ins = emit_build_ir(IR_ALU_OP, ir);
+                    ins->u.op = (lv->type == TY_F) ? OP_FADD : OP_ADD32;
+                }
                 ins = emit_build_ir(IR_LOCAL_OP, ir);
                 ins->u.loc.op = LOCAL_SET;
                 ins->u.loc.slot = lv->slot;
@@ -2144,10 +2181,18 @@ static int handle_var_op(const char *tok, IrVec *ir) {
                 ins->u.stk.t1 = TY_A;
                 ins->u.stk.t2 = TY_W;
             }
-            ins = emit_build_ir(IR_ALU_OP, ir);
-            ins->u.op = (bs->type == TY_F) ? OP_FADD :
-                        (bs->type == TY_I32) ? OP_ADD32 :
-                        (bs->type == TY_A) ? OP_AADD : OP_ADD;
+            if (bs->type == TY_F && (be->flags & BE_FL_LIB_FP)) {
+                int fadd_idx = find_fn(intern_find("f+"));
+                if (fadd_idx < 0)
+                    ir4_die("missing 'f+' definition for BE_FL_LIB_FP target");
+                ins = emit_build_ir(IR_CALL, ir);
+                ins->u.fn_idx = (size_t)fadd_idx;
+            } else {
+                ins = emit_build_ir(IR_ALU_OP, ir);
+                ins->u.op = (bs->type == TY_F) ? OP_FADD :
+                            (bs->type == TY_I32) ? OP_ADD32 :
+                            (bs->type == TY_A) ? OP_AADD : OP_ADD;
+            }
             ins = emit_build_ir(IR_STACK_OP, ir);
             ins->u.stk.op = OP_SWAP;
             ins->u.stk.t1 = bs->type;
@@ -3093,6 +3138,9 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
         register_fn_sym(intern_str("__cleanup"), ir_unit.cleanup_dispatch_idx);
     }
 
+    if (be->flags & BE_FL_LIB_FP) {
+        push_require_ex("fp32.ir4", 1);
+    }
     if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32)) {
         push_require_ex("i32.ir4", 1);
     }

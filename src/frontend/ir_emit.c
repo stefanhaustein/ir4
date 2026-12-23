@@ -133,6 +133,11 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
             else
                 ir4_die("'&' in raw code is only supported on 16-bit and 24-bit targets");
             cb_reset_data_target();
+        } else if (rel->kind == CODE_REL_FN) {
+            u32 sec = cb_cur_sec_id();
+            size_t addr = base_addr + rel->ir_off;
+            push_fwd_call(sec, pc - cb_sec_pc(sec), addr - cb_sec_addr(sec), rel->addend,
+                          FWD_RAW_FN);
         }
     }
 }
@@ -1326,7 +1331,7 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
                     u16 tu, tb;
                     u32 tf;
                     size_t tid;
-                    if (fc->is_fn_ptr)
+                    if (fc->is_fn_ptr == FWD_FN_PTR)
                         continue;
                     resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
                                        &tf);
@@ -1355,7 +1360,7 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
                 const UnitFwdCall *fc = &sec_fwd->data[c];
                 u16 tu, tb;
                 u32 tf;
-                if (fc->is_fn_ptr)
+                if (fc->is_fn_ptr == FWD_FN_PTR)
                     continue;
                 resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
                 tb = all_units[tu].fn_sigs.data[tf].bank;
@@ -1407,7 +1412,8 @@ static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16
                 const UnitFwdCall *fc = &sec_fwd->data[c];
                 u16 tu;
                 u32 tf;
-                if ((fc->is_fn_ptr && b == 0) || (!fc->is_fn_ptr && s->bank == b)) {
+                if ((fc->is_fn_ptr == FWD_FN_PTR && b == 0) ||
+                    (fc->is_fn_ptr != FWD_FN_PTR && s->bank == b)) {
                     resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
                                        &tf);
                     add_bank_veneer(veneers, vstamp, fn_base, all_units, b, tu, tf);
@@ -1584,15 +1590,21 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
 #if IR4_HAS_BANK_BE
                 if (bank_vstart) {
                     u16 tbank = all_units[tu].fn_sigs.data[tf].bank;
-                    u16 vbank = fc->is_fn_ptr ? 0 : csig->bank;
+                    u16 vbank = (fc->is_fn_ptr == FWD_FN_PTR) ? 0 : csig->bank;
                     if (tbank != 0 && tbank != vbank)
                         target_addr = find_veneer_addr(veneers, bank_vstart, vbank, tu, tf);
                 }
 #endif
-                if (fc->is_fn_ptr)
+                if (fc->is_fn_ptr == FWD_RAW_FN) {
+                    if (be->addr_bytes == 3)
+                        cb_patch_globally24(abs_pc, (u32)target_addr);
+                    else
+                        cb_patch_globally16(abs_pc, (u16)target_addr);
+                } else if (fc->is_fn_ptr == FWD_FN_PTR) {
                     be->patch_fn(abs_pc, abs_addr, target_addr);
-                else
+                } else {
                     be->patch_call(abs_pc, abs_addr, target_addr);
+                }
             }
         }
     }

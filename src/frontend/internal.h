@@ -69,7 +69,7 @@ typedef struct {
     } u;
 } IrInstr;
 
-enum { CODE_REL_SELF = 1, CODE_REL_STACK = 2, CODE_REL_DATA = 3 };
+enum { CODE_REL_SELF = 1, CODE_REL_STACK = 2, CODE_REL_DATA = 3, CODE_REL_FN = 4 };
 
 typedef struct {
     size_t ir_off;
@@ -119,6 +119,10 @@ typedef struct {
 } ConstSym;
 
 VEC_OF(ConstVec, ConstSym);
+
+#define FWD_CALL   0
+#define FWD_FN_PTR 1
+#define FWD_RAW_FN 2
 
 typedef struct {
     u16 target_unit;

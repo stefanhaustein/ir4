@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synchronize in-place '\\\\' assembly comments and raw byte tokens in IR4th 'code' blocks."""
+from __future__ import annotations
 import argparse
 import os
 import re
@@ -28,8 +29,16 @@ CPU_FAMILY = {
     "agon": "ez80",
 }
 
-CODE_HDR_RE = re.compile(r"^(\s*(?:(?:default|hot)\s+)*code\s+(\S+)\s+\S+\s*\(([^)]*)\))(.*)$")
+CODE_HDR_RE = re.compile(r"^(\s*(?:(?:default|hot)\s+)*code\s+(\S+)\s+(\S+)\s*\(([^)]*)\))(.*)$")
 VAR_DATA_RE = re.compile(r"^\s*(?:var|data)\s+(\S+)(?:\s|$)")
+FN_DECL_RE = re.compile(
+    r"^\s*(?:(?:default|hot)\s+)*(?:fn\s+(\S+)|fwd\s+(\S+)|extern\s+\S+\s+(\S+))(?:\s|\(|$)"
+)
+ASM_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+ASM_RESERVED = {
+    "a", "b", "c", "d", "e", "f", "h", "i", "l", "p", "r", "s", "x", "y",
+    "af", "bc", "de", "hl", "sp", "ix", "iy", "pc", "stack",
+}
 END_RE = re.compile(r"^(\s*end)(?:\s+\\\\\s*([0-9a-fA-F]{4})\s*|\s*(\\(?!\\).*)?|\s*)$")
 LABEL_RE = re.compile(r"^[A-Za-z_.@][A-Za-z0-9_.$@]*:")
 
@@ -357,12 +366,25 @@ def process_file(path: Path, check_only: bool, force: bool) -> bool:
     syms = []
     seen_syms = set()
     for ln in lines:
+        nm = None
         m = VAR_DATA_RE.match(ln)
         if m:
             nm = m.group(1)
-            if nm not in seen_syms:
-                seen_syms.add(nm)
-                syms.append(nm)
+        else:
+            mc = CODE_HDR_RE.match(ln)
+            if mc:
+                cand = mc.group(3)
+                if ASM_IDENT_RE.match(cand) and cand.lower() not in ASM_RESERVED:
+                    nm = cand
+            else:
+                mf = FN_DECL_RE.match(ln)
+                if mf:
+                    cand = mf.group(1) or mf.group(2) or mf.group(3)
+                    if ASM_IDENT_RE.match(cand) and cand.lower() not in ASM_RESERVED:
+                        nm = cand
+        if nm and nm not in seen_syms:
+            seen_syms.add(nm)
+            syms.append(nm)
 
     hdr_asm_hash = HASH_INIT
     header_asm = []
@@ -385,7 +407,7 @@ def process_file(path: Path, check_only: bool, force: bool) -> bool:
             continue
 
         target = m_code.group(2)
-        sig_inner = m_code.group(3)
+        sig_inner = m_code.group(4)
         block_start = i
         i += 1
         block_lines = []

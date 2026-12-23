@@ -1,0 +1,891 @@
+\ Z80 IEEE-754 binary32 floating-point primitives for IR4th.
+\ Uses SP-relative stack scratch; preserves IX, IY, and shadow registers (required by ZX81 SLOW mode).
+
+code z80 __fp_neg32 ( )
+  0xAF :i8                      \\   XOR A
+  0x95 :i8                      \\   SUB L
+  0x6F :i8                      \\   LD L, A
+  0x3E :i8 0x00 :i8             \\   LD A, 0
+  0x9C :i8                      \\   SBC A, H
+  0x67 :i8                      \\   LD H, A
+  0x3E :i8 0x00 :i8             \\   LD A, 0
+  0x9B :i8                      \\   SBC A, E
+  0x5F :i8                      \\   LD E, A
+  0x3E :i8 0x00 :i8             \\   LD A, 0
+  0x9A :i8                      \\   SBC A, D
+  0x57 :i8                      \\   LD D, A
+  0xC9 :i8                      \\   RET
+end \\ fba9
+
+code z80 __fp_round_pack ( )
+  0x7D :i8                      \\   LD A, L
+  0x87 :i8                      \\   ADD A, A
+  0x30 :i8 0x1D :i8             \\   JR NC, pack_now
+  0x20 :i8 0x04 :i8             \\   JR NZ, round_up
+  0xCB :i8 0x44 :i8             \\   BIT 0, H
+  0x28 :i8 0x17 :i8             \\   JR Z, pack_now
+                                \\   round_up:
+  0x24 :i8                      \\   INC H
+  0x20 :i8 0x14 :i8             \\   JR NZ, pack_now
+  0x1C :i8                      \\   INC E
+  0x20 :i8 0x11 :i8             \\   JR NZ, pack_now
+  0x14 :i8                      \\   INC D
+  0x20 :i8 0x0E :i8             \\   JR NZ, pack_now
+  0x16 :i8 0x80 :i8             \\   LD D, 0x80
+  0x04 :i8                      \\   INC B
+  0x78 :i8                      \\   LD A, B
+  0xFE :i8 0xFF :i8             \\   CP 255
+  0x20 :i8 0x06 :i8             \\   JR NZ, pack_now
+  0x06 :i8 0xFE :i8             \\   LD B, 254
+  0x16 :i8 0xFF :i8             \\   LD D, 0xFF
+  0x5A :i8                      \\   LD E, D
+  0x62 :i8                      \\   LD H, D
+                                \\   pack_now:
+  0x6C :i8                      \\   LD L, H
+  0x63 :i8                      \\   LD H, E
+  0x7A :i8                      \\   LD A, D
+  0x87 :i8                      \\   ADD A, A
+  0xCB :i8 0x38 :i8             \\   SRL B
+  0x1F :i8                      \\   RRA
+  0x5F :i8                      \\   LD E, A
+  0x78 :i8                      \\   LD A, B
+  0xB1 :i8                      \\   OR C
+  0x57 :i8                      \\   LD D, A
+  0xC9 :i8                      \\   RET
+end \\ db4a
+
+code z80 __fp_ret_push ( )
+  0xC1 :i8                      \\   POP BC
+  0xF1 :i8                      \\   POP AF
+  0xF1 :i8                      \\   POP AF
+  0xD5 :i8                      \\   PUSH DE
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 0bde
+
+code z80 __fp_ret_zero ( )
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+  0x54 :i8                      \\   LD D, H
+  0x5D :i8                      \\   LD E, L
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+end \\ f396
+
+code z80 __fp_exp16_ret ( )
+  0xE3 :i8                      \\   EX (SP), HL
+  0xCB :i8 0x7C :i8             \\   BIT 7, H
+  0x20 :i8 0x15 :i8             \\   JR NZ, exp_under
+  0x7C :i8                      \\   LD A, H
+  0xB5 :i8                      \\   OR L
+  0x28 :i8 0x11 :i8             \\   JR Z, exp_under
+  0x7C :i8                      \\   LD A, H
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x11 :i8             \\   JR NZ, exp_over
+  0x7D :i8                      \\   LD A, L
+  0xFE :i8 0xFF :i8             \\   CP 255
+  0x30 :i8 0x0C :i8             \\   JR NC, exp_over
+  0x45 :i8                      \\   LD B, L
+  0xE1 :i8                      \\   POP HL
+  0xCD :i8 & __fp_round_pack    \\   CALL __fp_round_pack
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+                                \\   exp_under:
+  0xE1 :i8                      \\   POP HL
+  0xC3 :i8 & __fp_ret_zero      \\   JP __fp_ret_zero
+                                \\   exp_over:
+  0xE1 :i8                      \\   POP HL
+  0x3E :i8 0x7F :i8             \\   LD A, 0x7F
+  0xB1 :i8                      \\   OR C
+  0x57 :i8                      \\   LD D, A
+  0x1E :i8 0x7F :i8             \\   LD E, 0x7F
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+end \\ be14
+
+code z80 __fp_i322f ( )
+  0x7A :i8                      \\   LD A, D
+  0xB3 :i8                      \\   OR E
+  0xB4 :i8                      \\   OR H
+  0xB5 :i8                      \\   OR L
+  0xC8 :i8                      \\   RET Z
+  0x7A :i8                      \\   LD A, D
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0x4F :i8                      \\   LD C, A
+  0x28 :i8 0x03 :i8             \\   JR Z, i2f_pos
+  0xCD :i8 & __fp_neg32         \\   CALL __fp_neg32
+                                \\   i2f_pos:
+  0x06 :i8 0x9E :i8             \\   LD B, 158
+  0x7A :i8                      \\   LD A, D
+  0xB3 :i8                      \\   OR E
+  0x20 :i8 0x03 :i8             \\   JR NZ, i2f_hi16
+  0xEB :i8                      \\   EX DE, HL
+  0x06 :i8 0x8E :i8             \\   LD B, 142
+                                \\   i2f_hi16:
+  0x7A :i8                      \\   LD A, D
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x09 :i8             \\   JR NZ, i2f_lp
+  0x53 :i8                      \\   LD D, E
+  0x5C :i8                      \\   LD E, H
+  0x65 :i8                      \\   LD H, L
+  0x2E :i8 0x00 :i8             \\   LD L, 0
+  0x78 :i8                      \\   LD A, B
+  0xD6 :i8 0x08 :i8             \\   SUB 8
+  0x47 :i8                      \\   LD B, A
+                                \\   i2f_lp:
+  0xCB :i8 0x7A :i8             \\   BIT 7, D
+  0x20 :i8 0x08 :i8             \\   JR NZ, i2f_pack
+  0x29 :i8                      \\   ADD HL, HL
+  0xCB :i8 0x13 :i8             \\   RL E
+  0xCB :i8 0x12 :i8             \\   RL D
+  0x05 :i8                      \\   DEC B
+  0x18 :i8 0xF4 :i8             \\   JR i2f_lp
+                                \\   i2f_pack:
+  0xC3 :i8 & __fp_round_pack    \\   JP __fp_round_pack
+end \\ a7c6
+
+code z80 i>f ( v :i -> :f )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xC5 :i8                      \\   PUSH BC
+  0x7C :i8                      \\   LD A, H
+  0x17 :i8                      \\   RLA
+  0x9F :i8                      \\   SBC A, A
+  0x57 :i8                      \\   LD D, A
+  0x5F :i8                      \\   LD E, A
+  0xCD :i8 & __fp_i322f         \\   CALL __fp_i322f
+  0xC1 :i8                      \\   POP BC
+  0xD5 :i8                      \\   PUSH DE
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 0b92
+
+code z80 i32>f ( v :i32 -> :f )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_i322f         \\   CALL __fp_i322f
+  0xC1 :i8                      \\   POP BC
+  0xD5 :i8                      \\   PUSH DE
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 53ed
+
+code z80 __fp_f2i32 ( )
+  0x7A :i8                      \\   LD A, D
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0x4F :i8                      \\   LD C, A
+  0x7B :i8                      \\   LD A, E
+  0x17 :i8                      \\   RLA
+  0x7A :i8                      \\   LD A, D
+  0x17 :i8                      \\   RLA
+  0xFE :i8 0x7F :i8             \\   CP 127
+  0x30 :i8 0x06 :i8             \\   JR NC, f2i_ge1
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+  0x54 :i8                      \\   LD D, H
+  0x5D :i8                      \\   LD E, L
+  0xC9 :i8                      \\   RET
+                                \\   f2i_ge1:
+  0xD6 :i8 0x7F :i8             \\   SUB 127
+  0xFE :i8 0x1F :i8             \\   CP 31
+  0x38 :i8 0x0E :i8             \\   JR C, f2i_ok
+  0x21 :i8 0x00 :i8 0x00 :i8    \\   LD HL, 0
+  0x11 :i8 0x00 :i8 0x80 :i8    \\   LD DE, 0x8000
+  0xCB :i8 0x79 :i8             \\   BIT 7, C
+  0xC0 :i8                      \\   RET NZ
+  0x2B :i8                      \\   DEC HL
+  0x16 :i8 0x7F :i8             \\   LD D, 0x7F
+  0x5C :i8                      \\   LD E, H
+  0xC9 :i8                      \\   RET
+                                \\   f2i_ok:
+  0xCB :i8 0xFB :i8             \\   SET 7, E
+  0x53 :i8                      \\   LD D, E
+  0x5C :i8                      \\   LD E, H
+  0x65 :i8                      \\   LD H, L
+  0x2E :i8 0x00 :i8             \\   LD L, 0
+  0x47 :i8                      \\   LD B, A
+  0x3E :i8 0x1F :i8             \\   LD A, 31
+  0x90 :i8                      \\   SUB B
+  0xFE :i8 0x10 :i8             \\   CP 16
+  0x38 :i8 0x07 :i8             \\   JR C, f2i_c8
+  0xD6 :i8 0x10 :i8             \\   SUB 16
+  0x6B :i8                      \\   LD L, E
+  0x62 :i8                      \\   LD H, D
+  0x11 :i8 0x00 :i8 0x00 :i8    \\   LD DE, 0
+                                \\   f2i_c8:
+  0xFE :i8 0x08 :i8             \\   CP 8
+  0x38 :i8 0x07 :i8             \\   JR C, f2i_c1
+  0xD6 :i8 0x08 :i8             \\   SUB 8
+  0x6C :i8                      \\   LD L, H
+  0x63 :i8                      \\   LD H, E
+  0x5A :i8                      \\   LD E, D
+  0x16 :i8 0x00 :i8             \\   LD D, 0
+                                \\   f2i_c1:
+  0xB7 :i8                      \\   OR A
+  0x28 :i8 0x0B :i8             \\   JR Z, f2i_sgn
+  0x47 :i8                      \\   LD B, A
+                                \\   f2i_lp:
+  0xCB :i8 0x3A :i8             \\   SRL D
+  0xCB :i8 0x1B :i8             \\   RR E
+  0xCB :i8 0x1C :i8             \\   RR H
+  0xCB :i8 0x1D :i8             \\   RR L
+  0x10 :i8 0xF6 :i8             \\   DJNZ f2i_lp
+                                \\   f2i_sgn:
+  0xCB :i8 0x79 :i8             \\   BIT 7, C
+  0xC8 :i8                      \\   RET Z
+  0xC3 :i8 & __fp_neg32         \\   JP __fp_neg32
+end \\ f69a
+
+code z80 f>i ( v :f -> :i )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_f2i32         \\   CALL __fp_f2i32
+  0xC1 :i8                      \\   POP BC
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ a833
+
+code z80 f>i32 ( v :f -> :i32 )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_f2i32         \\   CALL __fp_f2i32
+  0xC1 :i8                      \\   POP BC
+  0xD5 :i8                      \\   PUSH DE
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 9371
+
+code z80 __fp_cmp ( )
+  0x44 :i8                      \\   LD B, H
+  0x4D :i8                      \\   LD C, L
+  0x21 :i8 0x04 :i8 0x00 :i8    \\   LD HL, 4
+  0x39 :i8                      \\   ADD HL, SP
+  0x78 :i8                      \\   LD A, B
+  0xB1 :i8                      \\   OR C
+  0xB6 :i8                      \\   OR (HL)
+  0x23 :i8                      \\   INC HL
+  0xB6 :i8                      \\   OR (HL)
+  0x23 :i8                      \\   INC HL
+  0xB3 :i8                      \\   OR E
+  0xB6 :i8                      \\   OR (HL)
+  0x23 :i8                      \\   INC HL
+  0x20 :i8 0x06 :i8             \\   JR NZ, cmp_nz
+  0x7A :i8                      \\   LD A, D
+  0xB6 :i8                      \\   OR (HL)
+  0xE6 :i8 0x7F :i8             \\   AND 0x7F
+  0x28 :i8 0x31 :i8             \\   JR Z, cmp_eq
+                                \\   cmp_nz:
+  0x7E :i8                      \\   LD A, (HL)
+  0xAA :i8                      \\   XOR D
+  0x07 :i8                      \\   RLCA
+  0x30 :i8 0x06 :i8             \\   JR NC, cmp_ss
+  0xCB :i8 0x7E :i8             \\   BIT 7, (HL)
+  0x20 :i8 0x23 :i8             \\   JR NZ, cmp_lt
+  0x18 :i8 0x19 :i8             \\   JR cmp_gt
+                                \\   cmp_ss:
+  0x7E :i8                      \\   LD A, (HL)
+  0xBA :i8                      \\   CP D
+  0x20 :i8 0x0F :i8             \\   JR NZ, cmp_df
+  0x2B :i8                      \\   DEC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0xBB :i8                      \\   CP E
+  0x20 :i8 0x0A :i8             \\   JR NZ, cmp_df
+  0x2B :i8                      \\   DEC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0xB8 :i8                      \\   CP B
+  0x20 :i8 0x05 :i8             \\   JR NZ, cmp_df
+  0x2B :i8                      \\   DEC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0xB9 :i8                      \\   CP C
+  0x28 :i8 0x13 :i8             \\   JR Z, cmp_eq
+                                \\   cmp_df:
+  0x38 :i8 0x08 :i8             \\   JR C, cmp_ult
+  0xCB :i8 0x7A :i8             \\   BIT 7, D
+  0x20 :i8 0x08 :i8             \\   JR NZ, cmp_lt
+                                \\   cmp_gt:
+  0xAF :i8                      \\   XOR A
+  0x3C :i8                      \\   INC A
+  0x18 :i8 0x0A :i8             \\   JR cmp_ex
+                                \\   cmp_ult:
+  0xCB :i8 0x7A :i8             \\   BIT 7, D
+  0x20 :i8 0xF8 :i8             \\   JR NZ, cmp_gt
+                                \\   cmp_lt:
+  0xAF :i8                      \\   XOR A
+  0xD6 :i8 0x01 :i8             \\   SUB 1
+  0x18 :i8 0x01 :i8             \\   JR cmp_ex
+                                \\   cmp_eq:
+  0xAF :i8                      \\   XOR A
+                                \\   cmp_ex:
+  0xE1 :i8                      \\   POP HL
+  0xC1 :i8                      \\   POP BC
+  0xD1 :i8                      \\   POP DE
+  0xD1 :i8                      \\   POP DE
+  0xE9 :i8                      \\   JP (HL)
+end \\ c55f
+
+code z80 f= ( a :f b :f -> :i )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_cmp           \\   CALL __fp_cmp
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0x28 :i8 0x01 :i8             \\   JR Z, feq_t
+  0x23 :i8                      \\   INC HL
+                                \\   feq_t:
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 473c
+
+code z80 f<> ( a :f b :f -> :i )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_cmp           \\   CALL __fp_cmp
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0x20 :i8 0x01 :i8             \\   JR NZ, fne_t
+  0x23 :i8                      \\   INC HL
+                                \\   fne_t:
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 667e
+
+code z80 f< ( a :f b :f -> :i )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_cmp           \\   CALL __fp_cmp
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0x38 :i8 0x01 :i8             \\   JR C, flt_t
+  0x23 :i8                      \\   INC HL
+                                \\   flt_t:
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 99ba
+
+code z80 f> ( a :f b :f -> :i )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 & __fp_cmp           \\   CALL __fp_cmp
+  0x3D :i8                      \\   DEC A
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0x28 :i8 0x01 :i8             \\   JR Z, fgt_t
+  0x23 :i8                      \\   INC HL
+                                \\   fgt_t:
+  0xE5 :i8                      \\   PUSH HL
+  0xC5 :i8                      \\   PUSH BC
+  0xC9 :i8                      \\   RET
+end \\ 676e
+
+code z80 __fp_add ( )
+  0x7B :i8                      \\   LD A, E
+  0x17 :i8                      \\   RLA
+  0x7A :i8                      \\   LD A, D
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x19 :i8             \\   JR NZ, add_bnz
+  0x21 :i8 0x02 :i8 0x00 :i8    \\   LD HL, 2
+  0x39 :i8                      \\   ADD HL, SP
+  0x5E :i8                      \\   LD E, (HL)
+  0x23 :i8                      \\   INC HL
+  0x56 :i8                      \\   LD D, (HL)
+  0x23 :i8                      \\   INC HL
+  0x4E :i8                      \\   LD C, (HL)
+  0x23 :i8                      \\   INC HL
+  0x46 :i8                      \\   LD B, (HL)
+  0xEB :i8                      \\   EX DE, HL
+  0x79 :i8                      \\   LD A, C
+  0x17 :i8                      \\   RLA
+  0x78 :i8                      \\   LD A, B
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0xCA :i8 & __fp_ret_zero      \\   JP Z, __fp_ret_zero
+  0x50 :i8                      \\   LD D, B
+  0x59 :i8                      \\   LD E, C
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+                                \\   add_bnz:
+  0x44 :i8                      \\   LD B, H
+  0x4D :i8                      \\   LD C, L
+  0xF5 :i8                      \\   PUSH AF
+  0x21 :i8 0x06 :i8 0x00 :i8    \\   LD HL, 6
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0x23 :i8                      \\   INC HL
+  0x66 :i8                      \\   LD H, (HL)
+  0x17 :i8                      \\   RLA
+  0x7C :i8                      \\   LD A, H
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x06 :i8             \\   JR NZ, add_abnz
+  0xF1 :i8                      \\   POP AF
+  0x60 :i8                      \\   LD H, B
+  0x69 :i8                      \\   LD L, C
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+                                \\   add_abnz:
+  0xE1 :i8                      \\   POP HL
+  0xBC :i8                      \\   CP H
+  0x30 :i8 0x18 :i8             \\   JR NC, add_nswp
+  0x6F :i8                      \\   LD L, A
+  0xE5 :i8                      \\   PUSH HL
+  0x21 :i8 0x04 :i8 0x00 :i8    \\   LD HL, 4
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0x71 :i8                      \\   LD (HL), C
+  0x4F :i8                      \\   LD C, A
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0x70 :i8                      \\   LD (HL), B
+  0x47 :i8                      \\   LD B, A
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0x73 :i8                      \\   LD (HL), E
+  0x5F :i8                      \\   LD E, A
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0x72 :i8                      \\   LD (HL), D
+  0x57 :i8                      \\   LD D, A
+  0xE1 :i8                      \\   POP HL
+  0x7C :i8                      \\   LD A, H
+  0x65 :i8                      \\   LD H, L
+                                \\   add_nswp:
+  0x6F :i8                      \\   LD L, A
+  0x94 :i8                      \\   SUB H
+  0x67 :i8                      \\   LD H, A
+  0xE5 :i8                      \\   PUSH HL
+  0x21 :i8 0x07 :i8 0x00 :i8    \\   LD HL, 7
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0xAA :i8                      \\   XOR D
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0x0F :i8                      \\   RRCA
+  0x57 :i8                      \\   LD D, A
+  0x7E :i8                      \\   LD A, (HL)
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0xB2 :i8                      \\   OR D
+  0xE1 :i8                      \\   POP HL
+  0x57 :i8                      \\   LD D, A
+  0x7C :i8                      \\   LD A, H
+  0x62 :i8                      \\   LD H, D
+  0xE5 :i8                      \\   PUSH HL
+  0xCB :i8 0xFB :i8             \\   SET 7, E
+  0x53 :i8                      \\   LD D, E
+  0x58 :i8                      \\   LD E, B
+  0x61 :i8                      \\   LD H, C
+  0x2E :i8 0x00 :i8             \\   LD L, 0
+  0xB7 :i8                      \\   OR A
+  0x28 :i8 0x1B :i8             \\   JR Z, add_aldn
+  0xFE :i8 0x20 :i8             \\   CP 32
+  0x38 :i8 0x08 :i8             \\   JR C, add_lt32
+  0x11 :i8 0x00 :i8 0x00 :i8    \\   LD DE, 0
+  0x21 :i8 0x01 :i8 0x00 :i8    \\   LD HL, 1
+  0x18 :i8 0x0F :i8             \\   JR add_aldn
+                                \\   add_lt32:
+  0x47 :i8                      \\   LD B, A
+                                \\   add_allp:
+  0xCB :i8 0x3A :i8             \\   SRL D
+  0xCB :i8 0x1B :i8             \\   RR E
+  0xCB :i8 0x1C :i8             \\   RR H
+  0xCB :i8 0x1D :i8             \\   RR L
+  0x30 :i8 0x02 :i8             \\   JR NC, add_alnc
+  0xCB :i8 0xC5 :i8             \\   SET 0, L
+                                \\   add_alnc:
+  0x10 :i8 0xF2 :i8             \\   DJNZ add_allp
+                                \\   add_aldn:
+  0x44 :i8                      \\   LD B, H
+  0x4D :i8                      \\   LD C, L
+  0x21 :i8 0x01 :i8 0x00 :i8    \\   LD HL, 1
+  0x39 :i8                      \\   ADD HL, SP
+  0xCB :i8 0x76 :i8             \\   BIT 6, (HL)
+  0x23 :i8                      \\   INC HL
+  0x23 :i8                      \\   INC HL
+  0x23 :i8                      \\   INC HL
+  0x20 :i8 0x32 :i8             \\   JR NZ, add_sub
+  0x7E :i8                      \\   LD A, (HL)
+  0x80 :i8                      \\   ADD A, B
+  0x47 :i8                      \\   LD B, A
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0x8B :i8                      \\   ADC A, E
+  0x5F :i8                      \\   LD E, A
+  0x23 :i8                      \\   INC HL
+  0xCB :i8 0xFE :i8             \\   SET 7, (HL)
+  0x7E :i8                      \\   LD A, (HL)
+  0x8A :i8                      \\   ADC A, D
+  0x57 :i8                      \\   LD D, A
+  0x60 :i8                      \\   LD H, B
+  0x69 :i8                      \\   LD L, C
+  0xC1 :i8                      \\   POP BC
+  0x30 :i8 0x66 :i8             \\   JR NC, add_pack
+  0xCB :i8 0x1A :i8             \\   RR D
+  0xCB :i8 0x1B :i8             \\   RR E
+  0xCB :i8 0x1C :i8             \\   RR H
+  0xCB :i8 0x1D :i8             \\   RR L
+  0x30 :i8 0x02 :i8             \\   JR NC, add_ovns
+  0xCB :i8 0xC5 :i8             \\   SET 0, L
+                                \\   add_ovns:
+  0x0C :i8                      \\   INC C
+  0x79 :i8                      \\   LD A, C
+  0xFE :i8 0xFF :i8             \\   CP 255
+  0x38 :i8 0x54 :i8             \\   JR C, add_pack
+  0x78 :i8                      \\   LD A, B
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0xF6 :i8 0x7F :i8             \\   OR 0x7F
+  0x57 :i8                      \\   LD D, A
+  0x1E :i8 0x7F :i8             \\   LD E, 0x7F
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+                                \\   add_sub:
+  0xAF :i8                      \\   XOR A
+  0x91 :i8                      \\   SUB C
+  0x4F :i8                      \\   LD C, A
+  0x7E :i8                      \\   LD A, (HL)
+  0x98 :i8                      \\   SBC A, B
+  0x47 :i8                      \\   LD B, A
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0x9B :i8                      \\   SBC A, E
+  0x5F :i8                      \\   LD E, A
+  0x23 :i8                      \\   INC HL
+  0xCB :i8 0xFE :i8             \\   SET 7, (HL)
+  0x7E :i8                      \\   LD A, (HL)
+  0x9A :i8                      \\   SBC A, D
+  0x57 :i8                      \\   LD D, A
+  0x60 :i8                      \\   LD H, B
+  0x69 :i8                      \\   LD L, C
+  0xC1 :i8                      \\   POP BC
+  0x30 :i8 0x07 :i8             \\   JR NC, sub_pos
+  0x78 :i8                      \\   LD A, B
+  0xEE :i8 0x80 :i8             \\   XOR 0x80
+  0x47 :i8                      \\   LD B, A
+  0xCD :i8 & __fp_neg32         \\   CALL __fp_neg32
+                                \\   sub_pos:
+  0x7A :i8                      \\   LD A, D
+  0xB3 :i8                      \\   OR E
+  0xB4 :i8                      \\   OR H
+  0xB5 :i8                      \\   OR L
+  0xCA :i8 & __fp_ret_zero      \\   JP Z, __fp_ret_zero
+                                \\   sub_nbyt:
+  0x7A :i8                      \\   LD A, D
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x10 :i8             \\   JR NZ, sub_nbit
+  0x79 :i8                      \\   LD A, C
+  0xFE :i8 0x09 :i8             \\   CP 9
+  0xDA :i8 & __fp_ret_zero      \\   JP C, __fp_ret_zero
+  0xD6 :i8 0x08 :i8             \\   SUB 8
+  0x4F :i8                      \\   LD C, A
+  0x53 :i8                      \\   LD D, E
+  0x5C :i8                      \\   LD E, H
+  0x65 :i8                      \\   LD H, L
+  0x2E :i8 0x00 :i8             \\   LD L, 0
+  0x18 :i8 0xEC :i8             \\   JR sub_nbyt
+                                \\   sub_nbit:
+  0xCB :i8 0x7A :i8             \\   BIT 7, D
+  0x20 :i8 0x0B :i8             \\   JR NZ, add_pack
+  0x0D :i8                      \\   DEC C
+  0xCA :i8 & __fp_ret_zero      \\   JP Z, __fp_ret_zero
+  0x29 :i8                      \\   ADD HL, HL
+  0xCB :i8 0x13 :i8             \\   RL E
+  0xCB :i8 0x12 :i8             \\   RL D
+  0x18 :i8 0xF1 :i8             \\   JR sub_nbit
+                                \\   add_pack:
+  0x78 :i8                      \\   LD A, B
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0x41 :i8                      \\   LD B, C
+  0x4F :i8                      \\   LD C, A
+  0xCD :i8 & __fp_round_pack    \\   CALL __fp_round_pack
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+end \\ ed9f
+
+code z80 f+ ( a :f b :f -> :f )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0xC3 :i8 & __fp_add           \\   JP __fp_add
+end \\ 12b2
+
+code z80 f- ( a :f b :f -> :f )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0x7A :i8                      \\   LD A, D
+  0xEE :i8 0x80 :i8             \\   XOR 0x80
+  0x57 :i8                      \\   LD D, A
+  0xC3 :i8 & __fp_add           \\   JP __fp_add
+end \\ 3dbf
+
+code z80 f* ( a :f b :f -> :f )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0x44 :i8                      \\   LD B, H
+  0x4D :i8                      \\   LD C, L
+  0x7B :i8                      \\   LD A, E
+  0x17 :i8                      \\   RLA
+  0x7A :i8                      \\   LD A, D
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0xCA :i8 & __fp_ret_zero      \\   JP Z, __fp_ret_zero
+  0xF5 :i8                      \\   PUSH AF
+  0x21 :i8 0x06 :i8 0x00 :i8    \\   LD HL, 6
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0x23 :i8                      \\   INC HL
+  0x66 :i8                      \\   LD H, (HL)
+  0x17 :i8                      \\   RLA
+  0x7C :i8                      \\   LD A, H
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x04 :i8             \\   JR NZ, mul_ok
+  0xF1 :i8                      \\   POP AF
+  0xC3 :i8 & __fp_ret_zero      \\   JP __fp_ret_zero
+                                \\   mul_ok:
+  0x6F :i8                      \\   LD L, A
+  0x7C :i8                      \\   LD A, H
+  0xAA :i8                      \\   XOR D
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0x57 :i8                      \\   LD D, A
+  0xF1 :i8                      \\   POP AF
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+  0x85 :i8                      \\   ADD A, L
+  0x6F :i8                      \\   LD L, A
+  0x8C :i8                      \\   ADC A, H
+  0x95 :i8                      \\   SUB L
+  0x67 :i8                      \\   LD H, A
+  0x7D :i8                      \\   LD A, L
+  0xC6 :i8 0x81 :i8             \\   ADD A, 0x81
+  0x6F :i8                      \\   LD L, A
+  0x7C :i8                      \\   LD A, H
+  0xCE :i8 0xFF :i8             \\   ADC A, 0xFF
+  0x67 :i8                      \\   LD H, A
+  0xE5 :i8                      \\   PUSH HL
+  0x6A :i8                      \\   LD L, D
+  0xE5 :i8                      \\   PUSH HL
+  0xCB :i8 0xFB :i8             \\   SET 7, E
+  0x21 :i8 0x08 :i8 0x00 :i8    \\   LD HL, 8
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0xF6 :i8 0x80 :i8             \\   OR 0x80
+  0x50 :i8                      \\   LD D, B
+  0x43 :i8                      \\   LD B, E
+  0x59 :i8                      \\   LD E, C
+  0x4F :i8                      \\   LD C, A
+  0xC5 :i8                      \\   PUSH BC
+  0x42 :i8                      \\   LD B, D
+  0xC5 :i8                      \\   PUSH BC
+  0x43 :i8                      \\   LD B, E
+  0x21 :i8 0x0A :i8 0x00 :i8    \\   LD HL, 10
+  0x39 :i8                      \\   ADD HL, SP
+  0x5E :i8                      \\   LD E, (HL)
+  0x23 :i8                      \\   INC HL
+  0x56 :i8                      \\   LD D, (HL)
+  0xAF :i8                      \\   XOR A
+  0x67 :i8                      \\   LD H, A
+  0x6F :i8                      \\   LD L, A
+  0xCD :i8 128 :ar              \\   CALL mul_byte
+  0xC1 :i8                      \\   POP BC
+  0xCD :i8 128 :ar              \\   CALL mul_byte
+  0xC1 :i8                      \\   POP BC
+  0xCB :i8 0x38 :i8             \\   SRL B
+  0xCD :i8 131 :ar              \\   CALL mul_bit
+  0x19 :i8                      \\   ADD HL, DE
+  0x89 :i8                      \\   ADC A, C
+  0xC1 :i8                      \\   POP BC
+  0x30 :i8 0x12 :i8             \\   JR NC, mul_novf
+  0x1F :i8                      \\   RRA
+  0xCB :i8 0x1C :i8             \\   RR H
+  0xCB :i8 0x1D :i8             \\   RR L
+  0x57 :i8                      \\   LD D, A
+  0x5C :i8                      \\   LD E, H
+  0x65 :i8                      \\   LD H, L
+  0x3E :i8 0x00 :i8             \\   LD A, 0
+  0x1F :i8                      \\   RRA
+  0x6F :i8                      \\   LD L, A
+  0xE3 :i8                      \\   EX (SP), HL
+  0x23 :i8                      \\   INC HL
+  0xE3 :i8                      \\   EX (SP), HL
+  0xC3 :i8 & __fp_exp16_ret     \\   JP __fp_exp16_ret
+                                \\   mul_novf:
+  0x57 :i8                      \\   LD D, A
+  0x5C :i8                      \\   LD E, H
+  0x65 :i8                      \\   LD H, L
+  0x2E :i8 0x00 :i8             \\   LD L, 0
+  0xC3 :i8 & __fp_exp16_ret     \\   JP __fp_exp16_ret
+                                \\   mul_byte:
+  0x37 :i8                      \\   SCF
+  0xCB :i8 0x18 :i8             \\   RR B
+                                \\   mul_bit:
+  0x30 :i8 0x02 :i8             \\   JR NC, mul_nadd
+  0x19 :i8                      \\   ADD HL, DE
+  0x89 :i8                      \\   ADC A, C
+                                \\   mul_nadd:
+  0x1F :i8                      \\   RRA
+  0xCB :i8 0x1C :i8             \\   RR H
+  0xCB :i8 0x1D :i8             \\   RR L
+  0xCB :i8 0x38 :i8             \\   SRL B
+  0x20 :i8 0xF3 :i8             \\   JR NZ, mul_bit
+  0xC9 :i8                      \\   RET
+end \\ 7939
+
+code z80 f/ ( a :f b :f -> :f )
+  0xC1 :i8                      \\   POP BC
+  0xE1 :i8                      \\   POP HL
+  0xD1 :i8                      \\   POP DE
+  0xC5 :i8                      \\   PUSH BC
+  0x44 :i8                      \\   LD B, H
+  0x4D :i8                      \\   LD C, L
+  0x7B :i8                      \\   LD A, E
+  0x17 :i8                      \\   RLA
+  0x7A :i8                      \\   LD A, D
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x13 :i8             \\   JR NZ, div_bnz
+  0x21 :i8 0x05 :i8 0x00 :i8    \\   LD HL, 5
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0xAA :i8                      \\   XOR D
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0xF6 :i8 0x7F :i8             \\   OR 0x7F
+  0x57 :i8                      \\   LD D, A
+  0x1E :i8 0x7F :i8             \\   LD E, 0x7F
+  0x21 :i8 0xFF :i8 0xFF :i8    \\   LD HL, 0xFFFF
+  0xC3 :i8 & __fp_ret_push      \\   JP __fp_ret_push
+                                \\   div_bnz:
+  0xF5 :i8                      \\   PUSH AF
+  0x21 :i8 0x06 :i8 0x00 :i8    \\   LD HL, 6
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0x23 :i8                      \\   INC HL
+  0x66 :i8                      \\   LD H, (HL)
+  0x17 :i8                      \\   RLA
+  0x7C :i8                      \\   LD A, H
+  0x17 :i8                      \\   RLA
+  0xB7 :i8                      \\   OR A
+  0x20 :i8 0x04 :i8             \\   JR NZ, div_anz
+  0xF1 :i8                      \\   POP AF
+  0xC3 :i8 & __fp_ret_zero      \\   JP __fp_ret_zero
+                                \\   div_anz:
+  0x6F :i8                      \\   LD L, A
+  0x7C :i8                      \\   LD A, H
+  0xAA :i8                      \\   XOR D
+  0xE6 :i8 0x80 :i8             \\   AND 0x80
+  0x57 :i8                      \\   LD D, A
+  0xF1 :i8                      \\   POP AF
+  0x26 :i8 0x00 :i8             \\   LD H, 0
+  0xD5 :i8                      \\   PUSH DE
+  0x5F :i8                      \\   LD E, A
+  0x16 :i8 0x00 :i8             \\   LD D, 0
+  0xB7 :i8                      \\   OR A
+  0xED :i8 0x52 :i8             \\   SBC HL, DE
+  0x11 :i8 0x7F :i8 0x00 :i8    \\   LD DE, 127
+  0x19 :i8                      \\   ADD HL, DE
+  0xD1 :i8                      \\   POP DE
+  0xE5 :i8                      \\   PUSH HL
+  0x6A :i8                      \\   LD L, D
+  0xE5 :i8                      \\   PUSH HL
+  0xCB :i8 0xFB :i8             \\   SET 7, E
+  0x50 :i8                      \\   LD D, B
+  0x79 :i8                      \\   LD A, C
+  0x4B :i8                      \\   LD C, E
+  0x5F :i8                      \\   LD E, A
+  0x21 :i8 0x06 :i8 0x00 :i8    \\   LD HL, 6
+  0x39 :i8                      \\   ADD HL, SP
+  0x46 :i8                      \\   LD B, (HL)
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0x23 :i8                      \\   INC HL
+  0x66 :i8                      \\   LD H, (HL)
+  0xCB :i8 0xFC :i8             \\   SET 7, H
+  0x68 :i8                      \\   LD L, B
+  0x44 :i8                      \\   LD B, H
+  0x67 :i8                      \\   LD H, A
+  0x78 :i8                      \\   LD A, B
+  0xB7 :i8                      \\   OR A
+  0xED :i8 0x52 :i8             \\   SBC HL, DE
+  0x99 :i8                      \\   SBC A, C
+  0x30 :i8 0x19 :i8             \\   JR NC, div_ge
+  0x19 :i8                      \\   ADD HL, DE
+  0x89 :i8                      \\   ADC A, C
+  0xE5 :i8                      \\   PUSH HL
+  0xF5 :i8                      \\   PUSH AF
+  0x21 :i8 0x06 :i8 0x00 :i8    \\   LD HL, 6
+  0x39 :i8                      \\   ADD HL, SP
+  0x7E :i8                      \\   LD A, (HL)
+  0xD6 :i8 0x01 :i8             \\   SUB 1
+  0x77 :i8                      \\   LD (HL), A
+  0x23 :i8                      \\   INC HL
+  0x7E :i8                      \\   LD A, (HL)
+  0xDE :i8 0x00 :i8             \\   SBC A, 0
+  0x77 :i8                      \\   LD (HL), A
+  0xF1 :i8                      \\   POP AF
+  0xE1 :i8                      \\   POP HL
+  0x29 :i8                      \\   ADD HL, HL
+  0x8F :i8                      \\   ADC A, A
+  0xB7 :i8                      \\   OR A
+  0xED :i8 0x52 :i8             \\   SBC HL, DE
+  0x99 :i8                      \\   SBC A, C
+                                \\   div_ge:
+  0xCD :i8 163 :ar              \\   CALL div_byte
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 163 :ar              \\   CALL div_byte
+  0xC5 :i8                      \\   PUSH BC
+  0xCD :i8 163 :ar              \\   CALL div_byte
+  0xB4 :i8                      \\   OR H
+  0xB5 :i8                      \\   OR L
+  0x60 :i8                      \\   LD H, B
+  0xD1 :i8                      \\   POP DE
+  0xC1 :i8                      \\   POP BC
+  0x5A :i8                      \\   LD E, D
+  0x50 :i8                      \\   LD D, B
+  0x37 :i8                      \\   SCF
+  0xCB :i8 0x1A :i8             \\   RR D
+  0xCB :i8 0x1B :i8             \\   RR E
+  0xCB :i8 0x1C :i8             \\   RR H
+  0x2E :i8 0x00 :i8             \\   LD L, 0
+  0xCB :i8 0x1D :i8             \\   RR L
+  0xB7 :i8                      \\   OR A
+  0x28 :i8 0x01 :i8             \\   JR Z, div_nstk
+  0x2C :i8                      \\   INC L
+                                \\   div_nstk:
+  0xC1 :i8                      \\   POP BC
+  0xC3 :i8 & __fp_exp16_ret     \\   JP __fp_exp16_ret
+                                \\   div_byte:
+  0x06 :i8 0x01 :i8             \\   LD B, 1
+                                \\   div_bit:
+  0x29 :i8                      \\   ADD HL, HL
+  0x8F :i8                      \\   ADC A, A
+  0x38 :i8 0x0A :i8             \\   JR C, div_over
+  0xED :i8 0x52 :i8             \\   SBC HL, DE
+  0x99 :i8                      \\   SBC A, C
+  0x30 :i8 0x09 :i8             \\   JR NC, div_q1
+  0x19 :i8                      \\   ADD HL, DE
+  0x89 :i8                      \\   ADC A, C
+  0xB7 :i8                      \\   OR A
+  0x18 :i8 0x05 :i8             \\   JR div_next
+                                \\   div_over:
+  0xB7 :i8                      \\   OR A
+  0xED :i8 0x52 :i8             \\   SBC HL, DE
+  0x99 :i8                      \\   SBC A, C
+                                \\   div_q1:
+  0x37 :i8                      \\   SCF
+                                \\   div_next:
+  0xCB :i8 0x10 :i8             \\   RL B
+  0x30 :i8 0xE9 :i8             \\   JR NC, div_bit
+  0xC9 :i8                      \\   RET
+end \\ ae1b

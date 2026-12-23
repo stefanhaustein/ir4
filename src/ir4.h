@@ -320,6 +320,7 @@ typedef struct {
 #define BE_FL_AADD32      (1U << 2) /* Supports OP_AADD32 and 32-bit shift-imm peephole */
 #define BE_FL_BANK_64K    (1U << 3) /* Sections cannot cross 64 KB bank boundaries */
 #define BE_FL_RELAX_65816 (1U << 4) /* Uses 65816 branch-relaxation retry loop */
+#define BE_FL_LIB_FP      (1U << 5) /* Routes float arithmetic/cmp/conv to fp32.ir4 */
 
 /* Maximum number of return values in a function or indirect call signature. */
 #define IR4_MAX_OUTS 4

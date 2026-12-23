@@ -1,7 +1,7 @@
-\ test_float.ir4 - Z80 math48 floating-point tests
+\ test_float.ir4 - Floating-point tests
 \ Expected main() return value: 0
 
-var fbuf :bytes 6
+var fbuf :bytes 8
 var g_fadd :f
 
 fn assert_true ( cond :i code :i -> :i )
@@ -110,4 +110,23 @@ fn main ( -> :i )
   1.5 -> g_fadd
   1.0 +-> g_fadd
   g_fadd 2.5 f= 29 assert_true
+  dup 0 <> if return then drop
+
+  \ Signed zero, exact cancellation, borrow subtraction, and rounding
+  0.0 fnegate 0.0 f= 30 assert_true
+  dup 0 <> if return then drop
+
+  3.5 3.5 f- 0.0 f= 31 assert_true
+  dup 0 <> if return then drop
+
+  1.25 1.75 f- -0.5 f= 32 assert_true
+  dup 0 <> if return then drop
+
+  1.0009765625 1.0 f- 0.0009765625 f= 33 assert_true
+  dup 0 <> if return then drop
+
+  -1.0 0.0 f< 34 assert_true
+  dup 0 <> if return then drop
+
+  0.0 -1.0 f> 35 assert_true
 end

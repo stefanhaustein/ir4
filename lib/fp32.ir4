@@ -1,0 +1,13 @@
+\ fp32.ir4 - Portable IEEE-754 binary32 wrapper fallbacks
+
+default fn f- ( a :f b :f -> :f )
+  a b fnegate f+
+end
+
+default fn i>f ( v :i -> :f )
+  v i>i32 i32>f
+end
+
+default fn f>i ( v :f -> :i )
+  v f>i32 i32>i
+end

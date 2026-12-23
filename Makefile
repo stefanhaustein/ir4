@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg atari web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg atari web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -42,7 +42,7 @@ $(BUILD)/frontend/i4o.o: src/codebuf.h src/frontend.h src/frontend/internal.h sr
 $(BUILD)/codebuf.o: src/codebuf.h
 $(BUILD)/path.o: src/path.h
 $(BUILD)/backend/bc.o: src/backend/bc.h src/codebuf.h
-$(BUILD)/backend/z80.o: src/codebuf.h src/backend/z80.h src/backend/z80_math48.h
+$(BUILD)/backend/z80.o: src/codebuf.h src/backend/z80.h
 $(BUILD)/backend/ez80.o: src/codebuf.h src/backend/ez80.h src/backend/ez80_rt.h
 $(BUILD)/backend/6502.o: src/codebuf.h src/backend/6502.h src/backend/6502_wozfp.h src/backend/bc.h
 $(BUILD)/backend/arm64.o: src/codebuf.h src/backend/reg_lower.h
@@ -202,6 +202,31 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 		out=$$(cd $(BUILD)/i4o_e2e && tnylpo multi.com | tr -d '\r\n'); \
 		test "$$out" = "0" || exit 1; \
 	fi && \
+	printf 'var g_cv :i\nfwd c_fwd ( )\nfn ir4_add3 ( ) 3 +-> g_cv end\ncode z80 c_back ( ) 0x2A :i8 & g_cv 0x23 :i8 0x22 :i8 & g_cv end\nhot code z80 c_hot ( ) 0xCD :i8 & c_back end\ncode z80 c_chain ( ) 0xCD :i8 & c_back 0xCD :i8 & c_fwd 0xC3 :i8 & ir4_add3 end\ncode z80 c_fwd ( ) 0x2A :i8 & g_cv 0x23 :i8 0x23 :i8 0x22 :i8 & g_cv end\ncode z80 c_dead_b ( ) end\ncode z80 c_dead_a ( ) 0xCD :i8 & c_dead_b end\nfn main ( -> :i ) 35 -> g_cv c_chain c_hot g_cv 42 - end\n' > $(BUILD)/i4o_e2e/crel_z80.ir4 && \
+	./$(TARGET) -t cpm-ovl --rebuild -o $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_z80.ir4 >/dev/null && \
+	mv $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_c.com && \
+	mv $(BUILD)/i4o_e2e/crel.ovl $(BUILD)/i4o_e2e/crel_c.ovl && \
+	./$(TARGET) -t cpm-ovl -o $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_z80.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/crel_c.com $(BUILD)/i4o_e2e/crel.com && \
+	cmp -s $(BUILD)/i4o_e2e/crel_c.ovl $(BUILD)/i4o_e2e/crel.ovl && \
+	if command -v tnylpo >/dev/null 2>&1; then \
+		out=$$(cd $(BUILD)/i4o_e2e && tnylpo crel.com | tr -d '\r\n'); \
+		test "$$out" = "0" || exit 1; \
+	fi && \
+	printf 'code 6502 c65_nop ( ) end\ncode 6502 c65_call ( ) 0x20 :i8 & c65_nop end\nfn main ( -> :i ) c65_call 0 end\n' > $(BUILD)/i4o_e2e/crel_6502.ir4 && \
+	./$(TARGET) -t sim65 --rebuild -o $(BUILD)/i4o_e2e/crel65_c.bin $(BUILD)/i4o_e2e/crel_6502.ir4 >/dev/null && \
+	./$(TARGET) -t sim65 -o $(BUILD)/i4o_e2e/crel65_w.bin $(BUILD)/i4o_e2e/crel_6502.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/crel65_c.bin $(BUILD)/i4o_e2e/crel65_w.bin && \
+	if command -v sim65 >/dev/null 2>&1; then \
+		out=$$(sim65 $(BUILD)/i4o_e2e/crel65_w.bin | tr -d '\r\n'); \
+		test "$$out" = "0" || exit 1; \
+	fi && \
+	printf 'fwd c816_inc ( x :i -> :i )\ncode 65816 c816_go ( x :i -> :i ) 0x22 :i8 & c816_inc end\ncode 65816 c816_inc ( x :i -> :i ) 0xE6 :i8 0x84 :i8 end\nfn main ( -> :i ) 41 c816_go 42 - end\n' > $(BUILD)/i4o_e2e/crel_816.ir4 && \
+	out=$$(./$(TARGET) -t sim65816 --rebuild -o $(BUILD)/i4o_e2e/crel816_c.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
+	test "$$out" = "0" && \
+	out=$$(./$(TARGET) -t sim65816 -o $(BUILD)/i4o_e2e/crel816_w.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
+	test "$$out" = "0" && \
+	cmp -s $(BUILD)/i4o_e2e/crel816_c.bin $(BUILD)/i4o_e2e/crel816_w.bin && \
 	echo "OK: test_i4o_e2e" && \
 	rm -rf $(BUILD)/i4o_e2e
 
@@ -233,6 +258,11 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "exceeds SP limit" || { echo "FAIL: expected Agon SP limit error, got: $$msg"; rm -f $(BUILD)/agon_stack_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/agon_stack_err.ir4 $(BUILD)/agon_stack_err.i4o; \
 	echo "OK (rejected): Agon binary size / stack margin checks"
+	@printf "code z80 bad_ref ( ) 0xCD :i8 & no_such_fn end\nfn main ( ) bad_ref end\n" > $(BUILD)/code_rel_err.ir4; \
+	msg=$$(./$(TARGET) -t z80 -o $(BUILD)/err.bin $(BUILD)/code_rel_err.ir4 2>&1 || true); \
+	echo "$$msg" | grep -q "expected 'var', 'data', or function identifier" || { echo "FAIL: expected raw code '&' error, got: $$msg"; rm -f $(BUILD)/code_rel_err.ir4; exit 1; }; \
+	rm -f $(BUILD)/code_rel_err.ir4 $(BUILD)/code_rel_err.i4o; \
+	echo "OK (rejected): raw code unknown '&' symbol"
 
 test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/fib.com      tests/test_fib.ir4
@@ -240,6 +270,7 @@ test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/muldiv.com   tests/test_muldiv.ir4
 	./$(TARGET) -t cpm -o build/mem.com      tests/test_mem.ir4
 	./$(TARGET) -t cpm -o build/float.com    tests/test_float.ir4
+	./$(TARGET) -t cpm -o build/math.com     tests/test_math.ir4
 	./$(TARGET) -t cpm -o build/req.com      tests/test_req.ir4
 	./$(TARGET) -t cpm -o build/data.com     tests/test_data.ir4
 	./$(TARGET) -t cpm -o build/ext.com      tests/test_ext.ir4
@@ -256,10 +287,11 @@ test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/sound.com    tests/test_sound.ir4
 	./$(TARGET) -t cpm -o build/sprite.com   tests/test_sprite.ir4
 	./$(TARGET) -t cpm-ovl -o build/coreovl.com   tests/test_core.ir4
+	./$(TARGET) -t cpm-ovl -o build/mathovl.com   tests/test_math.ir4
 	./$(TARGET) -t cpm-ovl -o build/fnptrovl.com  tests/test_fnptr.ir4
 	./$(TARGET) -t cpm-ovl -o build/sysovl.com    tests/test_system.ir4
 	@if command -v tnylpo >/dev/null 2>&1; then \
-		for pair in "fib.com:0" "core.com:0" "muldiv.com:0" "mem.com:0" "float.com:0" "req.com:0" "data.com:0" "ext.com:OK0" "i32.com:0" "fnptr.com:0" "peephole.com:0" "file.com:0" "system.com:0" "joystick.com:0" "sound.com:0" "coreovl.com:0" "fnptrovl.com:0"; do \
+		for pair in "fib.com:0" "core.com:0" "muldiv.com:0" "mem.com:0" "float.com:0" "math.com:0" "req.com:0" "data.com:0" "ext.com:OK0" "i32.com:0" "fnptr.com:0" "peephole.com:0" "file.com:0" "system.com:0" "joystick.com:0" "sound.com:0" "coreovl.com:0" "mathovl.com:0" "fnptrovl.com:0"; do \
 			f=$${pair%%:*}; exp=$${pair#*:}; \
 			out=$$(cd $(BUILD) && tnylpo $$f | tr -d '\r\n'); \
 			echo "tnylpo $$f -> $$out"; \
@@ -527,7 +559,7 @@ test-amiga-selfhost: amiga test-amiga
 		fi; \
 	fi
 
-rt: rt-z80 rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
+rt: rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web
 	python3 tools/sync_asm.py --force $(ASM_IR4_FILES)
 
 rt-web:
@@ -564,9 +596,6 @@ docs-web: $(TARGET) tools/web/ir4vm.js examples/spheres.ir4
 
 rt-ez80:
 	python3 tools/ez80/gen_ez80_rt.py --output src/be_ez80_rt.h
-
-rt-z80:
-	python3 tools/z80/gen_math48.py --input tools/z80/math48.asm --output src/be_z80_math48.h
 
 rt-6502:
 	python3 tools/6502/gen_wozfp.py --input tools/6502/wozfp.asm --output src/be_6502_wozfp.h
