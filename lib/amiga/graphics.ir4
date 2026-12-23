@@ -414,66 +414,15 @@ fn gfxgetpx ( x :i y :i -> :i )
   col
 end
 
-fn __ami_outcode ( x :i y :i -> :i )
-  0 -> var c :i
-  x 0 < if c 1 or -> c then
-  x __ami_gw >= if c 2 or -> c then
-  y 0 < if c 4 or -> c then
-  y __ami_gh >= if c 8 or -> c then
-  c
-end
-
-fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   __ami_rp 0 i>a a= if return then
-  __ami_gw 1 - -> var maxx :i
-  __ami_gh 1 - -> var maxy :i
-  x1 y1 __ami_outcode -> var c1 :i
-  x2 y2 __ami_outcode -> var c2 :i
-  begin c1 c2 or 0 <> while
-    c1 c2 and 0 <> if return then
-    c1 0 <> if c1 else c2 then -> var co :i
-    0 -> var nx :i
-    0 -> var ny :i
-    co 8 and 0 <> if
-      x1 x2 x1 - maxy y1 - * y2 y1 - / + -> nx
-      maxy -> ny
-    else co 4 and 0 <> if
-      x1 x2 x1 - 0 y1 - * y2 y1 - / + -> nx
-      0 -> ny
-    else co 2 and 0 <> if
-      y1 y2 y1 - maxx x1 - * x2 x1 - / + -> ny
-      maxx -> nx
-    else
-      y1 y2 y1 - 0 x1 - * x2 x1 - / + -> ny
-      0 -> nx
-    then then then
-    co c1 = if
-      nx -> x1  ny -> y1
-      x1 y1 __ami_outcode -> c1
-    else
-      nx -> x2  ny -> y2
-      x2 y2 __ami_outcode -> c2
-    then
-  repeat
-  x1 x2 = y1 y2 = and if
-    x1 y1 gfxpx
-    return
-  then
   __ami_rp x1 y1 gfx_move
   __ami_rp x2 y2 gfx_draw
 end
 
-fn gfxfillrect ( x :i y :i w :i h :i )
+fn __gfxfillrect ( x :i y :i w :i h :i )
   __ami_rp 0 i>a a= if return then
-  w 0 <= h 0 <= or if return then
-  x w + 1 - -> var x2 :i
-  y h + 1 - -> var y2 :i
-  x 0 < if 0 -> x then
-  y 0 < if 0 -> y then
-  x2 __ami_gw >= if __ami_gw 1 - -> x2 then
-  y2 __ami_gh >= if __ami_gh 1 - -> y2 then
-  x x2 > y y2 > or if return then
-  __ami_rp x y x2 y2 gfx_rectfill
+  __ami_rp x y x w + 1 - y h + 1 - gfx_rectfill
 end
 
 fn gfxclear ( )

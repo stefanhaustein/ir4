@@ -68,14 +68,7 @@ fn gfxgetpx ( x :i y :i -> :i )
   __cpm_fb idx a+ u8@
 end
 
-fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
-  x 0 < if x +-> w 0 -> x then
-  x w + __cpm_w > if __cpm_w x - -> w then
-  w 0 <= if return then
-  y 0 < if y +-> h 0 -> y then
-  y h + __cpm_h > if __cpm_h y - -> h then
-  h 0 <= if return then
+fn __gfxfillrect ( x :i y :i w :i h :i )
   __cpm_ramp __cpm_col a+ u8@ -> var ch :i
   begin h 0 > while
     y __cpm_w * x + -> var idx :i

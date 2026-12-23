@@ -383,14 +383,7 @@ fn gfxgetpx ( x :i y :i -> :i )
   x y __zxn_l2_getpx
 end
 
-fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
-  x 0 < if x +-> w 0 -> x then
-  x w + 256 > if 256 x - -> w then
-  w 0 <= if return then
-  y 0 < if y +-> h 0 -> y then
-  y h + 192 > if 192 y - -> h then
-  h 0 <= if return then
+fn __gfxfillrect ( x :i y :i w :i h :i )
   w 1 = if
     x y x y h + 1 - __zxn_gcol __zxn_l2_line return
   then
@@ -420,52 +413,7 @@ fn gfxfillrect ( x :i y :i w :i h :i )
   1 __zxn_mmu7
 end
 
-fn __zxn_outcode ( x :i y :i -> :i )
-  0 -> var c :i
-  x 0 < if c 1 or -> c then
-  x 255 > if c 2 or -> c then
-  y 0 < if c 4 or -> c then
-  y 191 > if c 8 or -> c then
-  c
-end
-
-fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
-  y1 y2 = if
-    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
-  then
-  x1 x2 or y1 or y2 or 0xFF00 and 0 = if
-    y1 192 < y2 192 < and if
-      x1 y1 x2 y2 __zxn_gcol __zxn_l2_line return
-    then
-  then
-  x1 y1 __zxn_outcode -> var c1 :i
-  x2 y2 __zxn_outcode -> var c2 :i
-  begin c1 c2 or 0 <> while
-    c1 c2 and 0 <> if return then
-    c1 0 <> if c1 else c2 then -> var co :i
-    0 -> var nx :i
-    0 -> var ny :i
-    co 8 and 0 <> if
-      x1 x2 x1 - 191 y1 - y2 y1 - muldiv + -> nx
-      191 -> ny
-    else co 4 and 0 <> if
-      x1 x2 x1 - 0 y1 - y2 y1 - muldiv + -> nx
-      0 -> ny
-    else co 2 and 0 <> if
-      y1 y2 y1 - 255 x1 - x2 x1 - muldiv + -> ny
-      255 -> nx
-    else
-      y1 y2 y1 - 0 x1 - x2 x1 - muldiv + -> ny
-      0 -> nx
-    then then then
-    co c1 = if
-      nx -> x1  ny -> y1
-      x1 y1 __zxn_outcode -> c1
-    else
-      nx -> x2  ny -> y2
-      x2 y2 __zxn_outcode -> c2
-    then
-  repeat
+fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x1 y1 x2 y2 __zxn_gcol __zxn_l2_line
 end
 

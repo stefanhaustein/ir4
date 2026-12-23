@@ -766,15 +766,9 @@ hot fn gfxgetpx ( x :i y :i -> :i )
   on 0 <> if attr 4 u>> else attr 15 and then
 end
 
-hot fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
+hot fn __gfxfillrect ( x :i y :i w :i h :i )
   x w + 1 - -> var x2 :i
   y h + 1 - -> var y2 :i
-  x 0 < if 0 -> x then
-  y 0 < if 0 -> y then
-  x2 319 > if 319 -> x2 then
-  y2 199 > if 199 -> y2 then
-  x x2 > y y2 > or if return then
   x 3 u>> -> var c0 :i
   x2 3 u>> -> var c1 :i
   y 3 u>> -> var r0 :i
@@ -798,16 +792,7 @@ hot fn gfxfillrect ( x :i y :i w :i h :i )
   __c64_ram_off
 end
 
-fn __c64_outcode ( x :i y :i -> :i )
-  0 -> var c :i
-  x 0 < if c 1 or -> c then
-  x 319 > if c 2 or -> c then
-  y 0 < if c 4 or -> c then
-  y 199 > if c 8 or -> c then
-  c
-end
-
-hot fn __c64_line_clipped ( x1 :i y1 :i x2 :i y2 :i )
+hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x2 x1 - -> var dx :i
   dx 0 < if 0 dx - -> dx then
   y2 y1 - -> var dy :i
@@ -837,45 +822,6 @@ hot fn __c64_line_clipped ( x1 :i y1 :i x2 :i y2 :i )
     p cell dy dx mask x2 x1 < if 0x100 or then fg __c64_line_y
   then
   __c64_ram_off
-end
-
-hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
-  y1 y2 = if
-    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
-  then
-  x1 0 >= x1 320 < and x2 0 >= and x2 320 < and
-  y1 0 >= and y1 200 < and y2 0 >= and y2 200 < and if
-    x1 y1 x2 y2 __c64_line_clipped return
-  then
-  x1 y1 __c64_outcode -> var c1 :i
-  x2 y2 __c64_outcode -> var c2 :i
-  begin c1 c2 or 0 <> while
-    c1 c2 and 0 <> if return then
-    c1 0 <> if c1 else c2 then -> var co :i
-    0 -> var nx :i
-    0 -> var ny :i
-    co 8 and 0 <> if
-      x1 x2 x1 - 199 y1 - y2 y1 - muldiv + -> nx
-      199 -> ny
-    else co 4 and 0 <> if
-      x1 x2 x1 - 0 y1 - y2 y1 - muldiv + -> nx
-      0 -> ny
-    else co 2 and 0 <> if
-      y1 y2 y1 - 319 x1 - x2 x1 - muldiv + -> ny
-      319 -> nx
-    else
-      y1 y2 y1 - 0 x1 - x2 x1 - muldiv + -> ny
-      0 -> nx
-    then then then
-    co c1 = if
-      nx -> x1  ny -> y1
-      x1 y1 __c64_outcode -> c1
-    else
-      nx -> x2  ny -> y2
-      x2 y2 __c64_outcode -> c2
-    then
-  repeat
-  x1 y1 x2 y2 __c64_line_clipped
 end
 
 \ Render 8 horizontal pixels (bits MSB..LSB) at arbitrary (x, y) in current gfxcolor

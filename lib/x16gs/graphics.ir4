@@ -164,37 +164,22 @@ hot fn gfxgetpx ( x :i y :i -> :i )
   __VERA_DATA0 u8@
 end
 
-hot fn __x16gs_hline ( x :i y :i w :i )
-  y 0 < y __x16gs_h >= or if return then
-  x 0 < if x +-> w 0 -> x then
-  x w + __x16gs_w > if __x16gs_w x - -> w then
-  w 0 <= if return then
-  x y 0x10 __x16gs_set_addr
-  begin w 0 > while
-    __x16gs_col __VERA_DATA0 i8!
-    -1 +-> w
-  repeat
-end
-
-hot fn __x16gs_vline ( x :i y :i h :i )
-  x 0 < x __x16gs_w >= or if return then
-  y 0 < if y +-> h 0 -> y then
-  y h + __x16gs_h > if __x16gs_h y - -> h then
-  h 0 <= if return then
-  x y 0xE0 __x16gs_set_addr
+hot fn __gfxfillrect ( x :i y :i w :i h :i )
+  w 1 = if
+    x y 0xE0 __x16gs_set_addr
+    begin h 0 > while
+      __x16gs_col __VERA_DATA0 i8!
+      -1 +-> h
+    repeat
+    return
+  then
   begin h 0 > while
-    __x16gs_col __VERA_DATA0 i8!
-    -1 +-> h
-  repeat
-end
-
-hot fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
-  w 1 = if x y h __x16gs_vline return then
-  y 0 < if y +-> h 0 -> y then
-  y h + __x16gs_h > if __x16gs_h y - -> h then
-  begin h 0 > while
-    x y w __x16gs_hline
+    x y 0x10 __x16gs_set_addr
+    w -> var n :i
+    begin n 0 > while
+      __x16gs_col __VERA_DATA0 i8!
+      -1 +-> n
+    repeat
     1 +-> y
     -1 +-> h
   repeat

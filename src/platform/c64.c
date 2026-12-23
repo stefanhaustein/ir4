@@ -8,6 +8,8 @@
 #define C64_TMP_HI 0xFC
 
 static u16 c64_jmp_pc = 0;
+static u16 cbm_ram_top = 0xCC00;
+static int cbm_is_x16 = 0;
 
 void be_6502_cbm_begin(size_t base, int is_x16) {
     char digits[8];
@@ -16,11 +18,14 @@ void be_6502_cbm_begin(size_t base, int is_x16) {
     u16 stub_end;
     u16 next_line;
 
+    cbm_is_x16 = is_x16;
     if (is_x16) {
+        cbm_ram_top = 0x9F00;
         be_6502_set_ram_top(0x9F00);
         be_6502_set_default_zp(0x7C);
         be_6502_set_default_stack_zp(0x22, 0x5A);
     } else {
+        cbm_ram_top = 0xCC00;
         be_6502_set_ram_top(0xCC00);
         be_6502_set_default_stack_zp(0x20, 0x70);
     }
@@ -64,6 +69,13 @@ static void c64_begin(size_t base) { be_6502_cbm_begin(base, 0); }
 
 int be_6502_cbm_write(FILE *fp, size_t base) {
     u8 hdr[2];
+    size_t end_addr = base + cb_pc() + cb_data_size();
+    if (end_addr > (size_t)cbm_ram_top) {
+        char msg[128];
+        sprintf(msg, "%s program exceeds RAM below 0x%04X (end 0x%04lX)",
+                cbm_is_x16 ? "X16" : "C64", (unsigned)cbm_ram_top, (unsigned long)end_addr);
+        ir4_die(msg);
+    }
     cb_put_le16(hdr, base);
     if (fwrite(hdr, 1, sizeof(hdr), fp) != sizeof(hdr))
         return 0;

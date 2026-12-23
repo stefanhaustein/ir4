@@ -45,7 +45,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
 
 - **gfxfillrect** ( x :i y :i w :i h :i )
 
-  Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxpx loop)
+  Draw a filled rectangle at (*x*, *y*) with size *w* x *h*
 
 - **gfxgetpal** ( idx :i -> :i :i :i )
 
@@ -66,10 +66,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
 
   Enter best-matching mode from gfxmodes for (*w*, *h*, *depth*); (0, 0, 0) selects entry 0
 
-- **gfxline** ( x1 :i y1 :i x2 :i y2 :i )
-
-  Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxfillrect/gfxpx)
-
+- **gfxline** ( x1 :i y1 :i x2 :i y2 :i ) — Draw a line from (*x1*, *y1*) to (*x2*, *y2*)
 - **gfxmode** ( mode :i )
 
   Switch to graphics mode index *mode* (default: 0 = 16-color ANSI/VGA, 1 = 256-color xterm half-block)

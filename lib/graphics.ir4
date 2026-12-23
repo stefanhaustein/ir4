@@ -12,6 +12,7 @@
 require "terminal.ir4"
 require "memory.ir4"
 require "heap.ir4"
+require "i32.ir4"
 
 var __gfx_def_modes :bytes 16
 var __gfx_w :i
@@ -270,17 +271,10 @@ default fn gfxgetpx ( x :i y :i -> :i )
   y 1 and 0 = if val 4 u>> else val 15 and then
 end
 
-\ Draw a filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxpx loop)
-default fn gfxfillrect ( x :i y :i w :i h :i )
-  w 0 <= h 0 <= or if return then
+\ Draw a clipped, non-empty filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxpx loop)
+default fn __gfxfillrect ( x :i y :i w :i h :i )
   x w + -> var xe :i
   y h + -> var ye :i
-  x 0 < if 0 -> x then
-  y 0 < if 0 -> y then
-  gfxwidth -> var sw :i
-  gfxheight -> var sh :i
-  xe sw > if sw -> xe then
-  ye sh > if sh -> ye then
   begin y ye < while
     x -> var cx :i
     begin cx xe < while
@@ -291,14 +285,31 @@ default fn gfxfillrect ( x :i y :i w :i h :i )
   repeat
 end
 
-\ Draw a line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via gfxfillrect/gfxpx)
-default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
-  y1 y2 = if
-    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
+\ Draw a filled rectangle at (*x*, *y*) with size *w* x *h*
+default hot fn gfxfillrect ( x :i y :i w :i h :i )
+  w 0 <= h 0 <= or if return then
+  gfxwidth -> var sw :i
+  gfxheight -> var sh :i
+  sw 0 <= sh 0 <= or x sw >= or y sh >= or if return then
+  x 0 < if
+    x +-> w
+    w 0 <= if return then
+    0 -> x
   then
-  x1 x2 = if
-    y1 y2 > if x1 y2 1 y1 y2 - 1 + else x1 y1 1 y2 y1 - 1 + then gfxfillrect return
+  sw x - -> var mw :i
+  w mw > if mw -> w then
+  y 0 < if
+    y +-> h
+    h 0 <= if return then
+    0 -> y
   then
+  sh y - -> var mh :i
+  h mh > if mh -> h then
+  x y w h __gfxfillrect
+end
+
+\ Draw a clipped, diagonal line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via __gfxfillrect/gfxpx)
+default hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x2 x1 - -> var dx :i
   dx 0 < if 0 dx - -> dx then
   y2 y1 - -> var dy :i
@@ -315,7 +326,7 @@ default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
     begin p x2 <= while
       err dy - -> err
       err 0 < if
-        p r = if r y1 gfxpx else r y1 p r - 1 + 1 gfxfillrect then
+        p r = if r y1 gfxpx else r y1 p r - 1 + 1 __gfxfillrect then
         p 1 + -> r
         s +-> y1
         dx +-> err
@@ -323,7 +334,7 @@ default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
       1 +-> p
     repeat
     r x2 <= if
-      x2 r = if r y1 gfxpx else r y1 x2 r - 1 + 1 gfxfillrect then
+      x2 r = if r y1 gfxpx else r y1 x2 r - 1 + 1 __gfxfillrect then
     then
   else
     y1 y2 > if
@@ -337,7 +348,7 @@ default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
     begin p y2 <= while
       err dx - -> err
       err 0 < if
-        p r = if x1 r gfxpx else x1 r 1 p r - 1 + gfxfillrect then
+        p r = if x1 r gfxpx else x1 r 1 p r - 1 + __gfxfillrect then
         p 1 + -> r
         s +-> x1
         dy +-> err
@@ -345,9 +356,76 @@ default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
       1 +-> p
     repeat
     r y2 <= if
-      y2 r = if x1 r gfxpx else x1 r 1 y2 r - 1 + gfxfillrect then
+      y2 r = if x1 r gfxpx else x1 r 1 y2 r - 1 + __gfxfillrect then
     then
   then
+end
+
+fn __gfx_outcode ( x :i y :i maxx :i maxy :i -> :i )
+  0 -> var c :i
+  x 0 < if c 1 or -> c then
+  x maxx > if c 2 or -> c then
+  y 0 < if c 4 or -> c then
+  y maxy > if c 8 or -> c then
+  c
+end
+
+fn __gfx_clip_line ( x1 :i y1 :i x2 :i y2 :i sw :i sh :i )
+  sw 1 - -> var maxx :i
+  sh 1 - -> var maxy :i
+  x1 y1 maxx maxy __gfx_outcode -> var c1 :i
+  x2 y2 maxx maxy __gfx_outcode -> var c2 :i
+  begin c1 c2 or 0 <> while
+    c1 c2 and 0 <> if return then
+    c1 0 <> if c1 else c2 then -> var co :i
+    0 -> var nx :i
+    0 -> var ny :i
+    co 8 and 0 <> if
+      x1 x2 x1 - maxy y1 - y2 y1 - muldiv + -> nx
+      maxy -> ny
+    else co 4 and 0 <> if
+      x1 x2 x1 - 0 y1 - y2 y1 - muldiv + -> nx
+      0 -> ny
+    else co 2 and 0 <> if
+      y1 y2 y1 - maxx x1 - x2 x1 - muldiv + -> ny
+      maxx -> nx
+    else
+      y1 y2 y1 - 0 x1 - x2 x1 - muldiv + -> ny
+      0 -> nx
+    then then then
+    co c1 = if
+      nx -> x1  ny -> y1
+      x1 y1 maxx maxy __gfx_outcode -> c1
+    else
+      nx -> x2  ny -> y2
+      x2 y2 maxx maxy __gfx_outcode -> c2
+    then
+  repeat
+  y1 y2 = if
+    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 __gfxfillrect return
+  then
+  x1 x2 = if
+    y1 y2 > if x1 y2 1 y1 y2 - 1 + else x1 y1 1 y2 y1 - 1 + then __gfxfillrect return
+  then
+  x1 y1 x2 y2 __gfxline
+end
+
+\ Draw a line from (*x1*, *y1*) to (*x2*, *y2*)
+default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+  y1 y2 = if
+    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
+  then
+  x1 x2 = if
+    y1 y2 > if x1 y2 1 y1 y2 - 1 + else x1 y1 1 y2 y1 - 1 + then gfxfillrect return
+  then
+  gfxwidth -> var sw :i
+  gfxheight -> var sh :i
+  sw 0 <= sh 0 <= or if return then
+  x1 x2 or y1 or y2 or 0 >=
+  x1 sw < and x2 sw < and y1 sh < and y2 sh < and if
+    x1 y1 x2 y2 __gfxline return
+  then
+  x1 y1 x2 y2 sw sh __gfx_clip_line
 end
 
 \ Draw a rectangle outline at (*x*, *y*) with size *w* x *h*

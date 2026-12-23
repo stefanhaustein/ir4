@@ -77,6 +77,10 @@ static void add_cg_edge(SizeVec *fwd_to, SizeVec *fwd_next, size_t *fwd_head,
     rev_head[v] = e;
 }
 
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+static int get_be_compact(void);
+#endif
+
 static int can_inline_hot_code(size_t fidx, size_t *out_len) {
     FnSig *sig = &ir_unit.fn_sigs.data[fidx];
     FnIR *cw = &ir_unit.fn_irs.data[fidx];
@@ -85,6 +89,10 @@ static int can_inline_hot_code(size_t fidx, size_t *out_len) {
         return 0;
     if (!(be->flags & BE_FL_RAW_CODE))
         return 0;
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+    if (get_be_compact() == 1)
+        return 0;
+#endif
     *out_len = cw->raw_len;
     return 1;
 }
@@ -886,8 +894,9 @@ static Bool *select_compact_fns(void) {
                 !FN_FLAG(sig, FN_FL_DEFINED) || w->is_code)
                 continue;
             fn_compact[f] = !FN_FLAG(sig, FN_FL_HOT);
-            if (FN_FLAG(sig, FN_FL_HOT))
-                heat[f] += 10000;
+            if (FN_FLAG(sig, FN_FL_HOT)) {
+                native_budget = (est[f] < native_budget) ? (native_budget - est[f]) : 0;
+            }
             if (FN_FLAG(sig, FN_FL_RECURSIVE))
                 heat[f] += 100;
             memset(depth, 0, w->ir_len);

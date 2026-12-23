@@ -562,7 +562,7 @@ fn __tos_flush_mask ( ptr :a mask :i )
   then then
 end
 
-fn gfxfillrect ( x :i y :i w :i h :i )
+fn __gfxfillrect ( x :i y :i w :i h :i )
   var x1 :i
   var g0 :i
   var g1 :i
@@ -588,13 +588,6 @@ fn gfxfillrect ( x :i y :i w :i h :i )
   var lm0 :i
   var rnmask :i
   var rm0 :i
-  w 0 <= h 0 <= or if return then
-  x 0 < if x +-> w 0 -> x then
-  x w + __tos_gw > if __tos_gw x - -> w then
-  w 0 <= if return then
-  y 0 < if y +-> h 0 -> y then
-  y h + __tos_gh > if __tos_gh y - -> h then
-  h 0 <= if return then
   __tos_mouse_hide
   x w + 1 - -> x1
   x 4 >> -> g0
@@ -702,24 +695,7 @@ fn gfxfillrect ( x :i y :i w :i h :i )
   then then
 end
 
-fn __tos_outcode ( x :i y :i -> :i )
-  var c :i
-  0 -> c
-  x 0 < if c 1 or -> c then
-  x __tos_gw >= if c 2 or -> c then
-  y 0 < if c 4 or -> c then
-  y __tos_gh >= if c 8 or -> c then
-  c
-end
-
-fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
-  var maxx :i
-  var maxy :i
-  var c1 :i
-  var c2 :i
-  var co :i
-  var nx :i
-  var ny :i
+fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   var tmp :i
   var dx :i
   var dy :i
@@ -740,40 +716,6 @@ fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
   var m23 :i
   var nbit :i
   var b0 :i
-  y1 y2 = if
-    x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
-  then
-  __tos_gw 1 - -> maxx
-  __tos_gh 1 - -> maxy
-  x1 0 < x1 maxx > or x2 0 < or x2 maxx > or
-  y1 0 < or y1 maxy > or y2 0 < or y2 maxy > or if
-    x1 y1 __tos_outcode -> c1
-    x2 y2 __tos_outcode -> c2
-    begin c1 c2 or 0 <> while
-      c1 c2 and 0 <> if return then
-      c1 0 <> if c1 else c2 then -> co
-      co 8 and 0 <> if
-        x1 x2 x1 - maxy y1 - * y2 y1 - / + -> nx
-        maxy -> ny
-      else co 4 and 0 <> if
-        x1 x2 x1 - 0 y1 - * y2 y1 - / + -> nx
-        0 -> ny
-      else co 2 and 0 <> if
-        y1 y2 y1 - maxx x1 - * x2 x1 - / + -> ny
-        maxx -> nx
-      else
-        y1 y2 y1 - 0 x1 - * x2 x1 - / + -> ny
-        0 -> nx
-      then then then
-      co c1 = if
-        nx -> x1  ny -> y1
-        x1 y1 __tos_outcode -> c1
-      else
-        nx -> x2  ny -> y2
-        x2 y2 __tos_outcode -> c2
-      then
-    repeat
-  then
   __tos_mouse_hide
   x1 x2 > if
     x1 -> tmp  x2 -> x1  tmp -> x2
@@ -879,7 +821,7 @@ fn gfxclear ( )
     __tos_fb __tos_fbsz __tos_zero_fb
     return
   then
-  0 0 __tos_gw __tos_gh gfxfillrect
+  __tos_gw 0 > __tos_gh 0 > and if 0 0 __tos_gw __tos_gh __gfxfillrect then
 end
 
 fn gfxcharw ( -> :i ) 8 end
