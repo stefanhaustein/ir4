@@ -82,6 +82,7 @@ static u16 reloc_target_unit = 0;
 static u8 reloc_target_region = CB_DATA_INIT;
 static size_t cfg_bank_base = 0;
 static size_t cfg_bank_size = 0;
+static size_t cfg_data_base = 0;
 static u16 cur_bank_id = 0;
 static Bool in_unit_emit = false;
 static Bool unit_data_mode = false;
@@ -230,6 +231,7 @@ void cb_reset(size_t base, Bool big_endian) {
     cur_unit_id = 0;
     cfg_bank_base = 0;
     cfg_bank_size = 0;
+    cfg_data_base = 0;
     cur_bank_id = 0;
     b0 = VEC_ADD(banks);
     b0->base = base;
@@ -1170,6 +1172,10 @@ void cb_set_bank_config(size_t bank_base, size_t bank_size) {
     cfg_bank_base = bank_base;
     cfg_bank_size = bank_size;
 }
+
+void cb_set_data_base(size_t data_base) { cfg_data_base = data_base; }
+
+size_t cb_data_base(void) { return cfg_data_base; }
 
 Bool cb_is_banked(void) { return cfg_bank_size != 0; }
 

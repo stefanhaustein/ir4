@@ -9,8 +9,8 @@
 #include "codebuf.h"
 #include "i4o.h"
 
-#define IR4_HAS_STACK_BE (IR4_TARGET_Z80 || IR4_TARGET_EZ80 || IR4_TARGET_6502 || IR4_TARGET_BC)
-#define IR4_HAS_BANK_BE  (IR4_TARGET_Z80 || IR4_TARGET_6502)
+#define IR4_HAS_STACK_BE (IR4_TARGET_Z80 || IR4_TARGET_Z80N || IR4_TARGET_EZ80 || IR4_TARGET_6502 || IR4_TARGET_BC)
+#define IR4_HAS_BANK_BE  (IR4_TARGET_Z80 || IR4_TARGET_Z80N || IR4_TARGET_6502)
 #define HOT_CODE_INLINE_MAX 16
 
 VEC_OF(UnitFwdCallVec, UnitFwdCall);
@@ -106,7 +106,7 @@ static void emit_raw_code_block(size_t raw_start, size_t raw_len, size_t reloc_s
         const CodeReloc *rel = &ir_unit.code_relocs.data[reloc_start + i];
         size_t pc = base_pc + rel->ir_off;
         if (rel->kind == CODE_REL_SELF) {
-            if (be->addr_bytes == 3) {
+            if (be->addr_bytes == 3 && !(be->flags & BE_FL_CODE16)) {
                 cb_patch_locally24(pc, (u32)(base_addr + rel->addend));
                 cb_add_sec_reloc(3, pc, base_addr + rel->addend);
             } else {
@@ -1301,7 +1301,9 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
             FnSig *s = &all_units[u].fn_sigs.data[f];
             s->bank = (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
-                       s->sec_id == CB_NO_SEC || (main_idx >= 0 && u == 0 && (int)f == main_idx) ||
+                       s->sec_id == CB_NO_SEC ||
+                       (!(be->flags & BE_FL_BANK_MAIN) && main_idx >= 0 && u == 0 &&
+                        (int)f == main_idx) ||
                        FN_FLAG(s, FN_FL_HOT) || FN_FLAG(s, FN_FL_IS_CODE))
                           ? 0
                           : 0xFFFFU;
@@ -1412,7 +1414,7 @@ static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16
                 const UnitFwdCall *fc = &sec_fwd->data[c];
                 u16 tu;
                 u32 tf;
-                if ((fc->is_fn_ptr == FWD_FN_PTR && b == 0) ||
+                if ((fc->is_fn_ptr == FWD_FN_PTR && b == 0 && be->addr_bytes < 3) ||
                     (fc->is_fn_ptr != FWD_FN_PTR && s->bank == b)) {
                     resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
                                        &tf);
@@ -1421,7 +1423,7 @@ static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16
             }
         }
     }
-    if (b == 0) {
+    if (b == 0 && be->addr_bytes < 3) {
         for (c = 0; c < cb_data_init_reloc_count(); c++) {
             size_t po, tv;
             u8 ab;
@@ -1590,13 +1592,17 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
 #if IR4_HAS_BANK_BE
                 if (bank_vstart) {
                     u16 tbank = all_units[tu].fn_sigs.data[tf].bank;
-                    u16 vbank = (fc->is_fn_ptr == FWD_FN_PTR) ? 0 : csig->bank;
-                    if (tbank != 0 && tbank != vbank)
-                        target_addr = find_veneer_addr(veneers, bank_vstart, vbank, tu, tf);
+                    if (fc->is_fn_ptr == FWD_FN_PTR && be->addr_bytes >= 3) {
+                        target_addr |= ((size_t)tbank << 16);
+                    } else {
+                        u16 vbank = (fc->is_fn_ptr == FWD_FN_PTR) ? 0 : csig->bank;
+                        if (tbank != 0 && tbank != vbank)
+                            target_addr = find_veneer_addr(veneers, bank_vstart, vbank, tu, tf);
+                    }
                 }
 #endif
                 if (fc->is_fn_ptr == FWD_RAW_FN) {
-                    if (be->addr_bytes == 3)
+                    if (be->addr_bytes == 3 && !(be->flags & BE_FL_CODE16))
                         cb_patch_globally24(abs_pc, (u32)target_addr);
                     else
                         cb_patch_globally16(abs_pc, (u16)target_addr);
@@ -1656,8 +1662,12 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
                                &tf);
             target_addr = all_units[tu].fn_sigs.data[tf].addr;
 #if IR4_HAS_BANK_BE
-            if (bank_vstart && all_units[tu].fn_sigs.data[tf].bank != 0)
-                target_addr = find_veneer_addr(veneers, bank_vstart, 0, tu, tf);
+            if (bank_vstart && all_units[tu].fn_sigs.data[tf].bank != 0) {
+                if (be->addr_bytes >= 3)
+                    target_addr |= ((size_t)all_units[tu].fn_sigs.data[tf].bank << 16);
+                else
+                    target_addr = find_veneer_addr(veneers, bank_vstart, 0, tu, tf);
+            }
 #endif
             cb_patch_data_init_reloc(c, target_addr);
         }

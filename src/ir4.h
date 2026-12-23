@@ -35,6 +35,7 @@ typedef signed long i32;
  * explicitly selected platforms/backends (e.g. -DIR4_TARGETED -DIR4_TARGET_X16GS=1). */
 #ifndef IR4_TARGETED
 #define IR4_TARGET_Z80      1
+#define IR4_TARGET_Z80N     1
 #define IR4_TARGET_EZ80     1
 #define IR4_TARGET_6502     1
 #define IR4_TARGET_65816    1
@@ -46,6 +47,7 @@ typedef signed long i32;
 #define IR4_TARGET_ZX81     1
 #define IR4_TARGET_SPECTRUM 1
 #define IR4_TARGET_ZXNEXT   1
+#define IR4_TARGET_ZXNEXT24 1
 #define IR4_TARGET_AGON     1
 #define IR4_TARGET_SIM65    1
 #define IR4_TARGET_SIM65816 1
@@ -62,6 +64,9 @@ typedef signed long i32;
 
 #if (IR4_TARGET_CPM || IR4_TARGET_ZX81 || IR4_TARGET_SPECTRUM || IR4_TARGET_ZXNEXT) && !IR4_TARGET_Z80
 #define IR4_TARGET_Z80 1
+#endif
+#if IR4_TARGET_ZXNEXT24 && !IR4_TARGET_Z80N
+#define IR4_TARGET_Z80N 1
 #endif
 #if IR4_TARGET_AGON && !IR4_TARGET_EZ80
 #define IR4_TARGET_EZ80 1
@@ -321,6 +326,8 @@ typedef struct {
 #define BE_FL_BANK_64K    (1U << 3) /* Sections cannot cross 64 KB bank boundaries */
 #define BE_FL_RELAX_65816 (1U << 4) /* Uses 65816 branch-relaxation retry loop */
 #define BE_FL_LIB_FP      (1U << 5) /* Routes float arithmetic/cmp/conv to fp32.ir4 */
+#define BE_FL_CODE16      (1U << 6) /* 16-bit CPU PC & raw-code operands with 24-bit :a */
+#define BE_FL_BANK_MAIN   (1U << 7) /* Allows 'main' to be placed in banked code clusters */
 
 /* Maximum number of return values in a function or indirect call signature. */
 #define IR4_MAX_OUTS 4
@@ -375,6 +382,7 @@ typedef struct {
 } Platform;
 
 extern const Backend be_z80;
+extern const Backend be_z80n;
 extern const Backend be_ez80;
 extern const Backend be_6502;
 extern const Backend be_65816;
@@ -390,6 +398,7 @@ void cpm_ovl_set_out_path(const char *path);
 extern const Platform plat_z80_zx81;
 extern const Platform plat_z80_spectrum;
 extern const Platform plat_z80_zxnext;
+extern const Platform plat_z80n_zxnext24;
 extern const Platform plat_ez80_agon;
 extern const Platform plat_6502_sim;
 extern const Platform plat_65816_sim;
@@ -423,6 +432,7 @@ void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr);
 void be_6502_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_z80_set_trampoline(u16 bank_call_addr);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
+void be_z80n_set_trampoline(u16 bank_call_addr, u16 icall_addr);
 void be_rv32_set_obj(int obj);
 u32 ir4_hash_u8(u32 h, u8 b);
 u32 ir4_hash_bytes(u32 h, const void *buf, size_t n);

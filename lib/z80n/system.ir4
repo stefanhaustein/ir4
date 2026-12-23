@@ -1,0 +1,5 @@
+\ lib/z80n/system.ir4 - Bare Z80N 24-bit system hooks
+
+fn __heap_end ( -> :a )
+  0x007E08 i>a a@
+end

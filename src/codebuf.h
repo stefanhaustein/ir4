@@ -198,6 +198,8 @@ const CbReloc *cb_next_reloc(u8 kind, size_t *cursor);
 const char *cb_reloc_ext_name(const CbReloc *r);
 
 void cb_set_bank_config(size_t bank_base, size_t bank_size);
+void cb_set_data_base(size_t data_base);
+size_t cb_data_base(void);
 Bool cb_is_banked(void);
 size_t cb_bank_base(void);
 size_t cb_bank_size(void);

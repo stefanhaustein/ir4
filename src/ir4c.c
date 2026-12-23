@@ -22,6 +22,9 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_ZXNEXT
     &plat_z80_zxnext,
 #endif
+#if IR4_TARGET_ZXNEXT24
+    &plat_z80n_zxnext24,
+#endif
 #if IR4_TARGET_AGON
     &plat_ez80_agon,
 #endif
@@ -68,7 +71,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|z80n|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|zxnext24|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] <input.ir4>\n");
 }
@@ -99,6 +102,9 @@ int main(int argc, char **argv) {
 #if IR4_TARGET_Z80
     const Backend *be = &be_z80;
     size_t base = 0x0100;
+#elif IR4_TARGET_Z80N
+    const Backend *be = &be_z80n;
+    size_t base = 0x6000;
 #elif IR4_TARGET_EZ80
     const Backend *be = &be_ez80;
     size_t base = 0x040000UL;
@@ -177,6 +183,12 @@ int main(int argc, char **argv) {
                 be = &be_z80;
                 if (!base_set)
                     base = 0x0100;
+#endif
+#if IR4_TARGET_Z80N
+            } else if (strcmp(argv[i], "z80n") == 0) {
+                be = &be_z80n;
+                if (!base_set)
+                    base = 0x6000;
 #endif
 #if IR4_TARGET_6502
             } else if (strcmp(argv[i], "6502") == 0) {
@@ -440,7 +452,9 @@ int main(int argc, char **argv) {
             cb_align(join_align, 0);
         }
         (void)cb_alloc_data(0, be->word_bytes);
-        data_addr = cb_is_banked() ? (cb_get_bank(0).base + cb_get_bank(0).len) : cb_cur_addr();
+        data_addr = cb_data_base() ? cb_data_base()
+                                   : (cb_is_banked() ? (cb_get_bank(0).base + cb_get_bank(0).len)
+                                                     : cb_cur_addr());
         cb_patch_data_relocs(data_addr);
     }
 

@@ -105,8 +105,8 @@ VEC_OF(PendingDataRelocVec, PendingDataReloc);
 static PendingDataRelocVec pending_data_relocs;
 
 static const char *const known_targets[] = {
-    "z80", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc", "bc32",
-    "cpm", "zx81", "spectrum", "zxnext", "agon", "sim65", "sim65816", "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
+    "z80", "z80n", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc", "bc32",
+    "cpm", "zx81", "spectrum", "zxnext", "zxnext24", "agon", "sim65", "sim65816", "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
 
 static int is_known_raw_target(const char *tok) {
     size_t i;
@@ -158,7 +158,7 @@ static size_t tstack_type_bytes(StackType t) {
     if (t == TY_F)
         return (be->word_bytes == 3) ? 6 : be->float_bytes;
     if (t == TY_A)
-        return be->addr_bytes;
+        return (be->flags & BE_FL_CODE16) ? 4 : be->addr_bytes;
     if (t == TY_I32)
         return (be->word_bytes == 3) ? 6 : 4;
     return be->word_bytes;
@@ -1554,7 +1554,7 @@ static void emit_bytes_param_copies(IrVec *ir) {
         ins->u.loc.op = LOCAL_GET;
         ins->u.loc.slot = src;
         ins->u.loc.type = TY_A;
-        ins->u.loc.stack_bytes = be->addr_bytes;
+        ins->u.loc.stack_bytes = (u16)tstack_type_bytes(TY_A);
 
         ins = emit_build_ir(IR_PUSH_W, ir);
         ins->u.w = (i32)sz;
@@ -1803,6 +1803,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             const BufferSym *bs;
             u16 bunit = 0;
             u8 b;
+            u8 raw_ab = (be->flags & BE_FL_CODE16) ? 2 : be->addr_bytes;
             if (has_pending)
                 ir4_die("missing width (:i8, :i16, :i32) before '&' in raw code");
             if (be->addr_bytes != 2 && be->addr_bytes != 3)
@@ -1814,6 +1815,8 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             sym = intern_find_n(tok, (size_t)lex_tok_len());
             bs = find_buffer_sym(sym, &bunit);
             if (bs) {
+                if (be->flags & BE_FL_CODE16)
+                    ir4_die("24-bit 'var' or 'data' cannot be addressed with 16-bit '&' in raw code");
                 rel = VEC_ADD(ir_unit.code_relocs);
                 rel->ir_off = *out_len;
                 rel->addend = bs->offset;
@@ -1836,7 +1839,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
                 rel->kind = CODE_REL_FN;
             }
             (*out_reloc_cnt)++;
-            for (b = 0; b < be->addr_bytes; b++) {
+            for (b = 0; b < raw_ab; b++) {
                 raw_emit_u8(out_len, 0x00);
             }
         } else if (parse_int(tok, &num_val)) {
