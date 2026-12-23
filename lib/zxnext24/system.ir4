@@ -1,0 +1,5 @@
+\ lib/zxnext24/system.ir4 - ZX Spectrum Next 24-bit system hooks
+
+fn __heap_end ( -> :a )
+  0x007E08 i>a a@
+end

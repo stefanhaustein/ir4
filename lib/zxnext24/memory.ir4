@@ -1,9 +1,9 @@
-\ Z80N 24-bit banked memory primitives for IR4th (ZX Spectrum Next).
+\ ZX Spectrum Next 24-bit banked memory primitives for IR4th (ZX Spectrum Next).
 \ Maps src/a into MMU4..5 ($8000..$BFFF) and dst/b into MMU6..7 ($C000..$FFFF)
 \ via page-aligned vpage_to_phys[256] at $7C00, restoring ($7E0C, $7E0D) on exit.
 \ Preserves IX, IY, and shadow registers; zero BSS scratch.
 
-code z80n __mem_map_a ( )
+code zxnext24 __mem_map_a ( )
   0x7C :i8                      \\   LD A, H
   0x07 :i8                      \\   RLCA
   0xCB :i8 0x13 :i8             \\   RL E
@@ -34,7 +34,7 @@ code z80n __mem_map_a ( )
   0xC9 :i8                      \\   RET
 end \\ 969d
 
-code z80n __mem_map_b ( )
+code zxnext24 __mem_map_b ( )
   0x7C :i8                      \\   LD A, H
   0x07 :i8                      \\   RLCA
   0xCB :i8 0x13 :i8             \\   RL E
@@ -61,7 +61,7 @@ code z80n __mem_map_b ( )
   0xC9 :i8                      \\   RET
 end \\ 03e2
 
-code z80n __mem_restore_code ( )
+code zxnext24 __mem_restore_code ( )
   0x3A :i8 0x0C :i8 0x7E :i8    \\   LD A, (0x7E0C)
   0xED :i8 0x92 :i8 0x56 :i8    \\   DEFB 0xED, 0x92, 0x56
   0x3A :i8 0x0D :i8 0x7E :i8    \\   LD A, (0x7E0D)
@@ -69,7 +69,7 @@ code z80n __mem_restore_code ( )
   0xC9 :i8                      \\   RET
 end \\ e4e3
 
-code z80n memfill ( dst :a len :i val :i )
+code zxnext24 memfill ( dst :a len :i val :i )
   0x21 :i8 0x04 :i8 0x00 :i8    \\   LD HL, 4
   0x39 :i8                      \\   ADD HL, SP
   0x4E :i8                      \\   LD C, (HL)
@@ -150,7 +150,7 @@ code z80n memfill ( dst :a len :i val :i )
   0xE9 :i8                      \\   JP (HL)
 end \\ b166
 
-code z80n memcpy ( dst :a src :a len :i )
+code zxnext24 memcpy ( dst :a src :a len :i )
   0x21 :i8 0x02 :i8 0x00 :i8     \\   LD HL, 2
   0x39 :i8                       \\   ADD HL, SP
   0x4E :i8                       \\   LD C, (HL)
@@ -372,7 +372,7 @@ code z80n memcpy ( dst :a src :a len :i )
   0xE9 :i8                       \\   JP (HL)
 end \\ 7d46
 
-code z80n memcmp ( a :a b :a len :i -> :i )
+code zxnext24 memcmp ( a :a b :a len :i -> :i )
   0x21 :i8 0x02 :i8 0x00 :i8     \\   LD HL, 2
   0x39 :i8                       \\   ADD HL, SP
   0x4E :i8                       \\   LD C, (HL)
