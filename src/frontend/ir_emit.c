@@ -10,6 +10,7 @@
 #include "i4o.h"
 
 #define IR4_HAS_STACK_BE (IR4_TARGET_Z80 || IR4_TARGET_EZ80 || IR4_TARGET_6502 || IR4_TARGET_BC)
+#define IR4_HAS_BANK_BE  (IR4_TARGET_Z80 || IR4_TARGET_6502)
 #define HOT_CODE_INLINE_MAX 16
 
 VEC_OF(UnitFwdCallVec, UnitFwdCall);
@@ -1258,6 +1259,7 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
     free(q.data);
 }
 
+#if IR4_HAS_BANK_BE
 #define IR4_BANK_VENEER_BYTES 6
 
 typedef struct {
@@ -1269,40 +1271,35 @@ typedef struct {
 
 VEC_OF(BankVeneerVec, BankVeneer);
 
-static u16 assign_and_collect_veneers(IrUnit *all_units, size_t num_units, int main_idx,
-                                      u8 **alive, UnitFwdCallVec *sec_fwd,
-                                      BankVeneerVec *veneers, size_t **out_vstart) {
-    size_t *unit_fn_base;
+static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_idx, u8 **alive,
+                                  UnitFwdCallVec *sec_fwd, size_t **out_fn_base) {
+    size_t *base;
     u16 *bank_stamp;
     u32 *fn_stamp;
-    size_t total_fns, u, f, c, cur_bytes = 0;
-    size_t bank_size;
+    size_t total_fns, u, f, c, cur_bytes = 0, bank_size;
     u32 cur_tag = 0;
-    u16 cur_bank = 1, max_bank = 0, b;
+    u16 cur_bank = 1;
 
-    *out_vstart = NULL;
+    *out_fn_base = NULL;
     if (!cb_is_banked() || !be->emit_bank_veneer)
         return 0;
 
-    unit_fn_base = (size_t *)malloc((num_units + 1) * sizeof(size_t));
-    if (!unit_fn_base)
-        ir4_die("out of memory in assign_and_collect_veneers");
-    unit_fn_base[0] = 0;
+    base = (size_t *)malloc((num_units + 1) * sizeof(size_t));
+    if (!base)
+        ir4_die("out of memory in assign_live_code_banks");
+    base[0] = 0;
     for (u = 0; u < num_units; u++)
-        unit_fn_base[u + 1] = unit_fn_base[u] + all_units[u].fn_sigs.len;
-    total_fns = unit_fn_base[num_units];
+        base[u + 1] = base[u] + all_units[u].fn_sigs.len;
+    total_fns = base[num_units];
 
     for (u = 0; u < num_units; u++) {
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
             FnSig *s = &all_units[u].fn_sigs.data[f];
-            s->bank = 0;
-            if (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
-                s->sec_id == CB_NO_SEC)
-                continue;
-            if ((main_idx >= 0 && u == 0 && (int)f == main_idx) || FN_FLAG(s, FN_FL_HOT) ||
-                FN_FLAG(s, FN_FL_IS_CODE))
-                continue;
-            s->bank = 0xFFFFU;
+            s->bank = (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
+                       s->sec_id == CB_NO_SEC || (main_idx >= 0 && u == 0 && (int)f == main_idx) ||
+                       FN_FLAG(s, FN_FL_HOT) || FN_FLAG(s, FN_FL_IS_CODE))
+                          ? 0
+                          : 0xFFFFU;
         }
     }
 
@@ -1313,47 +1310,20 @@ static u16 assign_and_collect_veneers(IrUnit *all_units, size_t num_units, int m
     for (u = num_units; u-- > 0;) {
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
             FnSig *s = &all_units[u].fn_sigs.data[f];
-            size_t self_id, slen, new_v, reclaim;
+            size_t self_id, slen, new_v = 0, reclaim = 0;
+            int attempt;
             if (s->bank != 0xFFFFU)
                 continue;
-            self_id = unit_fn_base[u] + f;
+            self_id = base[u] + f;
             slen = all_units[u].cb.secs[s->sec_id].len;
             read_unit_sec_fwd(&all_units[u].cb, s->sec_id, sec_fwd);
 
-            cur_tag++;
-            new_v = 0;
-            for (c = 0; c < sec_fwd->len; c++) {
-                const UnitFwdCall *fc = &sec_fwd->data[c];
-                u16 tu, tb;
-                u32 tf;
-                size_t tid;
-                if (fc->is_fn_ptr)
-                    continue;
-                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
-                if (tu == (u16)u && tf == (u32)f)
-                    continue;
-                tb = all_units[tu].fn_sigs.data[tf].bank;
-                if (tb == 0 || tb == cur_bank)
-                    continue;
-                tid = unit_fn_base[tu] + tf;
-                if (bank_stamp[tid] != cur_bank && fn_stamp[tid] != cur_tag) {
-                    fn_stamp[tid] = cur_tag;
-                    new_v++;
-                }
-            }
-            reclaim = (bank_stamp[self_id] == cur_bank) ? IR4_BANK_VENEER_BYTES : 0;
-            if (cur_bytes > 0 &&
-                cur_bytes + slen + new_v * IR4_BANK_VENEER_BYTES > bank_size + reclaim) {
-                if (cur_bank >= 0xFFFEU)
-                    ir4_die("code bank limit exceeded");
-                cur_bank++;
-                cur_bytes = 0;
-                reclaim = 0;
+            for (attempt = 0; attempt < 2; attempt++) {
                 cur_tag++;
                 new_v = 0;
                 for (c = 0; c < sec_fwd->len; c++) {
                     const UnitFwdCall *fc = &sec_fwd->data[c];
-                    u16 tu;
+                    u16 tu, tb;
                     u32 tf;
                     size_t tid;
                     if (fc->is_fn_ptr)
@@ -1362,14 +1332,22 @@ static u16 assign_and_collect_veneers(IrUnit *all_units, size_t num_units, int m
                                        &tf);
                     if (tu == (u16)u && tf == (u32)f)
                         continue;
-                    if (all_units[tu].fn_sigs.data[tf].bank == 0)
-                        continue;
-                    tid = unit_fn_base[tu] + tf;
-                    if (fn_stamp[tid] != cur_tag) {
+                    tb = all_units[tu].fn_sigs.data[tf].bank;
+                    tid = base[tu] + tf;
+                    if (tb != 0 && tb != cur_bank && bank_stamp[tid] != cur_bank &&
+                        fn_stamp[tid] != cur_tag) {
                         fn_stamp[tid] = cur_tag;
                         new_v++;
                     }
                 }
+                reclaim = (bank_stamp[self_id] == cur_bank) ? IR4_BANK_VENEER_BYTES : 0;
+                if (attempt == 1 || cur_bytes == 0 ||
+                    cur_bytes + slen + new_v * IR4_BANK_VENEER_BYTES <= bank_size + reclaim)
+                    break;
+                if (cur_bank >= 0xFFFEU)
+                    ir4_die("code bank limit exceeded");
+                cur_bank++;
+                cur_bytes = 0;
             }
             s->bank = cur_bank;
             cur_bytes = cur_bytes + slen + new_v * IR4_BANK_VENEER_BYTES - reclaim;
@@ -1382,59 +1360,62 @@ static u16 assign_and_collect_veneers(IrUnit *all_units, size_t num_units, int m
                 resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
                 tb = all_units[tu].fn_sigs.data[tf].bank;
                 if (tb != 0 && tb != cur_bank)
-                    bank_stamp[unit_fn_base[tu] + tf] = cur_bank;
+                    bank_stamp[base[tu] + tf] = cur_bank;
             }
         }
     }
-    max_bank = (cur_bytes > 0) ? cur_bank : 0;
 
-    for (u = 0; u < num_units; u++) {
+    free(fn_stamp);
+    free(bank_stamp);
+    if (cur_bytes == 0) {
+        free(base);
+        return 0;
+    }
+    *out_fn_base = base;
+    return cur_bank;
+}
+
+static void add_bank_veneer(BankVeneerVec *veneers, u16 *stamp, const size_t *base,
+                            const IrUnit *all_units, u16 b, u16 tu, u32 tf) {
+    u16 tb = all_units[tu].fn_sigs.data[tf].bank;
+    size_t tid = base[tu] + tf;
+    if (tb != 0 && tb != b && stamp[tid] != (u16)(b + 1U)) {
+        BankVeneer *v = VEC_ADD(*veneers);
+        stamp[tid] = (u16)(b + 1U);
+        v->target_unit = tu;
+        v->target_fn = tf;
+        v->veneer_addr = cb_cur_addr();
+        v->patch_pc = be->emit_bank_veneer(tb);
+    }
+}
+
+static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16 b, u8 **alive,
+                                  const size_t *fn_base, u16 *vstamp, UnitFwdCallVec *sec_fwd,
+                                  BankVeneerVec *veneers, size_t *bank_vstart) {
+    size_t u, f, c;
+    bank_vstart[b] = veneers->len;
+    for (u = num_units; u-- > 0;) {
+        const CbUnitCode *uc = &all_units[u].cb;
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            FnSig *s = &all_units[u].fn_sigs.data[f];
-            if (FN_FLAG(s, FN_FL_IMPORT)) {
+            const FnSig *s = &all_units[u].fn_sigs.data[f];
+            if (!alive[u][f] || s->sec_id == CB_NO_SEC || uc->secs[s->sec_id].fwd_len == 0)
+                continue;
+            if (b != 0 && s->bank != b)
+                continue;
+            read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
+            for (c = 0; c < sec_fwd->len; c++) {
+                const UnitFwdCall *fc = &sec_fwd->data[c];
                 u16 tu;
                 u32 tf;
-                resolve_import_ref(all_units, num_units, (u16)u, (u32)f, &tu, &tf);
-                s->bank = all_units[tu].fn_sigs.data[tf].bank;
-            }
-        }
-    }
-
-    if (max_bank > 0) {
-        size_t *vstart = (size_t *)vec_calloc((size_t)max_bank + 2, sizeof(size_t));
-        for (c = 0; c < total_fns; c++)
-            bank_stamp[c] = 0xFFFFU;
-        vstart[0] = 0;
-
-        for (u = 0; u < num_units; u++) {
-            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-                const FnSig *s = &all_units[u].fn_sigs.data[f];
-                if (!alive[u][f] || s->sec_id == CB_NO_SEC)
-                    continue;
-                read_unit_sec_fwd(&all_units[u].cb, s->sec_id, sec_fwd);
-                for (c = 0; c < sec_fwd->len; c++) {
-                    const UnitFwdCall *fc = &sec_fwd->data[c];
-                    u16 tu;
-                    u32 tf;
-                    size_t tid;
-                    if (!fc->is_fn_ptr && s->bank != 0)
-                        continue;
+                if ((fc->is_fn_ptr && b == 0) || (!fc->is_fn_ptr && s->bank == b)) {
                     resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
                                        &tf);
-                    if (all_units[tu].fn_sigs.data[tf].bank == 0)
-                        continue;
-                    tid = unit_fn_base[tu] + tf;
-                    if (bank_stamp[tid] != 0) {
-                        BankVeneer *v = VEC_ADD(*veneers);
-                        bank_stamp[tid] = 0;
-                        v->target_unit = tu;
-                        v->target_fn = tf;
-                        v->veneer_addr = 0;
-                        v->patch_pc = 0;
-                    }
+                    add_bank_veneer(veneers, vstamp, fn_base, all_units, b, tu, tf);
                 }
             }
         }
+    }
+    if (b == 0) {
         for (c = 0; c < cb_data_init_reloc_count(); c++) {
             size_t po, tv;
             u8 ab;
@@ -1443,85 +1424,43 @@ static u16 assign_and_collect_veneers(IrUnit *all_units, size_t num_units, int m
             if (is_c) {
                 u16 tu;
                 u32 tf;
-                size_t tid;
                 resolve_import_ref(all_units, num_units, cb_get_data_init_reloc_unit(c), (u32)tv,
                                    &tu, &tf);
-                if (all_units[tu].fn_sigs.data[tf].bank != 0) {
-                    tid = unit_fn_base[tu] + tf;
-                    if (bank_stamp[tid] != 0) {
-                        BankVeneer *v = VEC_ADD(*veneers);
-                        bank_stamp[tid] = 0;
-                        v->target_unit = tu;
-                        v->target_fn = tf;
-                        v->veneer_addr = 0;
-                        v->patch_pc = 0;
-                    }
-                }
+                add_bank_veneer(veneers, vstamp, fn_base, all_units, 0, tu, tf);
             }
         }
-        vstart[1] = veneers->len;
-
-        for (b = 1; b <= max_bank; b++) {
-            for (u = num_units; u-- > 0;) {
-                for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-                    const FnSig *s = &all_units[u].fn_sigs.data[f];
-                    if (!alive[u][f] || s->sec_id == CB_NO_SEC || s->bank != b)
-                        continue;
-                    read_unit_sec_fwd(&all_units[u].cb, s->sec_id, sec_fwd);
-                    for (c = 0; c < sec_fwd->len; c++) {
-                        const UnitFwdCall *fc = &sec_fwd->data[c];
-                        u16 tu, tb;
-                        u32 tf;
-                        size_t tid;
-                        if (fc->is_fn_ptr)
-                            continue;
-                        resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn,
-                                           &tu, &tf);
-                        tb = all_units[tu].fn_sigs.data[tf].bank;
-                        if (tb == 0 || tb == b)
-                            continue;
-                        tid = unit_fn_base[tu] + tf;
-                        if (bank_stamp[tid] != b) {
-                            BankVeneer *v = VEC_ADD(*veneers);
-                            bank_stamp[tid] = b;
-                            v->target_unit = tu;
-                            v->target_fn = tf;
-                            v->veneer_addr = 0;
-                            v->patch_pc = 0;
-                        }
-                    }
-                }
-            }
-            vstart[b + 1] = veneers->len;
-        }
-        *out_vstart = vstart;
     }
-
-    free(fn_stamp);
-    free(bank_stamp);
-    free(unit_fn_base);
-    return max_bank;
+    bank_vstart[b + 1] = veneers->len;
 }
 
 static size_t find_veneer_addr(const BankVeneerVec *veneers, const size_t *bank_vstart,
                                u16 caller_bank, u16 tu, u32 tf) {
     size_t vi;
-    if (bank_vstart) {
-        for (vi = bank_vstart[caller_bank]; vi < bank_vstart[caller_bank + 1]; vi++) {
-            const BankVeneer *v = &veneers->data[vi];
-            if (v->target_unit == tu && v->target_fn == tf)
-                return v->veneer_addr;
-        }
+    for (vi = bank_vstart[caller_bank]; vi < bank_vstart[caller_bank + 1]; vi++) {
+        const BankVeneer *v = &veneers->data[vi];
+        if (v->target_unit == tu && v->target_fn == tf)
+            return v->veneer_addr;
     }
     ir4_die("missing bank call veneer");
     return 0;
 }
+#endif
 
 static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_bank,
-                                 u8 **alive, u8 **sec_alive, u32 **sec_map,
-                                 BankVeneerVec *veneers, const size_t *bank_vstart) {
+                                 u8 **alive, u8 **sec_alive, u32 **sec_map
+#if IR4_HAS_BANK_BE
+                                 , const size_t *fn_base, UnitFwdCallVec *sec_fwd,
+                                 BankVeneerVec *veneers, size_t *bank_vstart
+#endif
+                                 ) {
     u16 b;
     size_t u, f, c;
+#if IR4_HAS_BANK_BE
+    u16 *vstamp = bank_vstart
+                      ? (u16 *)vec_calloc(fn_base[num_units] > 0 ? fn_base[num_units] : 1,
+                                          sizeof(u16))
+                      : NULL;
+#endif
 
     cb_begin_link();
     for (u = 0; u < num_units; u++) {
@@ -1583,24 +1522,23 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
             }
             be->emit_helpers();
         }
-        if (bank_vstart) {
-            size_t vi;
-            for (vi = bank_vstart[b]; vi < bank_vstart[b + 1]; vi++) {
-                BankVeneer *v = &veneers->data[vi];
-                u16 tbank = all_units[v->target_unit].fn_sigs.data[v->target_fn].bank;
-                v->veneer_addr = cb_cur_addr();
-                v->patch_pc = be->emit_bank_veneer(tbank);
-            }
-        }
+#if IR4_HAS_BANK_BE
+        if (bank_vstart)
+            emit_veneers_for_bank(all_units, num_units, b, alive, fn_base, vstamp, sec_fwd,
+                                  veneers, bank_vstart);
+#endif
     }
+#if IR4_HAS_BANK_BE
+    free(vstamp);
     if (bank_vstart) {
         size_t vi;
         for (vi = 0; vi < veneers->len; vi++) {
             const BankVeneer *v = &veneers->data[vi];
-            size_t taddr = all_units[v->target_unit].fn_sigs.data[v->target_fn].addr;
-            cb_patch_globally16(v->patch_pc, (u16)taddr);
+            cb_patch_globally16(v->patch_pc,
+                                (u16)all_units[v->target_unit].fn_sigs.data[v->target_fn].addr);
         }
     }
+#endif
     if (cb_is_banked())
         cb_end_banks();
 
@@ -1613,8 +1551,11 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
 }
 
 static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u32 **sec_map,
-                              UnitFwdCallVec *sec_fwd, const BankVeneerVec *veneers,
-                              const size_t *bank_vstart) {
+                              UnitFwdCallVec *sec_fwd
+#if IR4_HAS_BANK_BE
+                              , const BankVeneerVec *veneers, const size_t *bank_vstart
+#endif
+                              ) {
     size_t u, c;
 
     ir4_status("Patching relocations...");
@@ -1636,20 +1577,22 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
                 size_t abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
                 size_t abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
                 size_t target_addr;
-                u16 tu, tbank;
+                u16 tu;
                 u32 tf;
                 resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
                 target_addr = all_units[tu].fn_sigs.data[tf].addr;
-                tbank = all_units[tu].fn_sigs.data[tf].bank;
-                if (fc->is_fn_ptr) {
-                    if (bank_vstart && tbank != 0)
-                        target_addr = find_veneer_addr(veneers, bank_vstart, 0, tu, tf);
-                    be->patch_fn(abs_pc, abs_addr, target_addr);
-                } else {
-                    if (bank_vstart && tbank != 0 && tbank != csig->bank)
-                        target_addr = find_veneer_addr(veneers, bank_vstart, csig->bank, tu, tf);
-                    be->patch_call(abs_pc, abs_addr, target_addr);
+#if IR4_HAS_BANK_BE
+                if (bank_vstart) {
+                    u16 tbank = all_units[tu].fn_sigs.data[tf].bank;
+                    u16 vbank = fc->is_fn_ptr ? 0 : csig->bank;
+                    if (tbank != 0 && tbank != vbank)
+                        target_addr = find_veneer_addr(veneers, bank_vstart, vbank, tu, tf);
                 }
+#endif
+                if (fc->is_fn_ptr)
+                    be->patch_fn(abs_pc, abs_addr, target_addr);
+                else
+                    be->patch_call(abs_pc, abs_addr, target_addr);
             }
         }
     }
@@ -1694,15 +1637,16 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
         Bool is_c;
         cb_get_data_init_reloc(c, &po, &tv, &ab, &is_c);
         if (is_c) {
-            u16 tu, tbank;
+            u16 tu;
             u32 tf;
             size_t target_addr;
             resolve_import_ref(all_units, num_units, cb_get_data_init_reloc_unit(c), (u32)tv, &tu,
                                &tf);
             target_addr = all_units[tu].fn_sigs.data[tf].addr;
-            tbank = all_units[tu].fn_sigs.data[tf].bank;
-            if (bank_vstart && tbank != 0)
+#if IR4_HAS_BANK_BE
+            if (bank_vstart && all_units[tu].fn_sigs.data[tf].bank != 0)
                 target_addr = find_veneer_addr(veneers, bank_vstart, 0, tu, tf);
+#endif
             cb_patch_data_init_reloc(c, target_addr);
         }
     }
@@ -1711,20 +1655,25 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
 void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     u8 **alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
     u32 **sec_map = (u32 **)vec_calloc(num_units, sizeof(u32 *));
-    u8 **sec_alive = (u8 **)vec_calloc(num_units, sizeof(u8 *));
+    u8 **sec_alive = (u8 **)vec_calloc(num_units > 0 ? num_units : 1, sizeof(u8 *));
     u8 *unit_data_live = (u8 *)vec_calloc(num_units > 0 ? num_units : 1, sizeof(u8));
     UnitFwdCallVec sec_fwd;
+#if IR4_HAS_BANK_BE
     BankVeneerVec veneers;
+    size_t *fn_base = NULL;
     size_t *bank_vstart = NULL;
+#endif
     size_t u;
-    u16 max_bank;
+    u16 max_bank = 0;
 
     sec_fwd.data = NULL;
     sec_fwd.len = 0;
     sec_fwd.cap = 0;
+#if IR4_HAS_BANK_BE
     veneers.data = NULL;
     veneers.len = 0;
     veneers.cap = 0;
+#endif
 
     for (u = 0; u < num_units; u++) {
         size_t nf = all_units[u].fn_sigs.len;
@@ -1747,14 +1696,21 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     resolve_fwd_imports(all_units, num_units);
     mark_live_functions(all_units, num_units, main_idx, alive, sec_alive, unit_data_live, &sec_fwd);
     link_live_unit_data(all_units, num_units, unit_data_live);
-    max_bank = assign_and_collect_veneers(all_units, num_units, main_idx, alive, &sec_fwd,
-                                          &veneers, &bank_vstart);
-    layout_live_sections(all_units, num_units, max_bank, alive, sec_alive, sec_map, &veneers,
-                         bank_vstart);
+#if IR4_HAS_BANK_BE
+    max_bank = assign_live_code_banks(all_units, num_units, main_idx, alive, &sec_fwd, &fn_base);
+    if (max_bank > 0)
+        bank_vstart = (size_t *)vec_calloc((size_t)max_bank + 2, sizeof(size_t));
+    layout_live_sections(all_units, num_units, max_bank, alive, sec_alive, sec_map, fn_base,
+                         &sec_fwd, &veneers, bank_vstart);
     patch_link_relocs(all_units, num_units, alive, sec_map, &sec_fwd, &veneers, bank_vstart);
-
+    free(fn_base);
     free(bank_vstart);
     free(veneers.data);
+#else
+    layout_live_sections(all_units, num_units, max_bank, alive, sec_alive, sec_map);
+    patch_link_relocs(all_units, num_units, alive, sec_map, &sec_fwd);
+#endif
+
     free(unit_data_live);
     free(sec_fwd.data);
     for (u = 0; u < num_units; u++) {
