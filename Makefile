@@ -136,6 +136,7 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	$(MAKE) test-reg-lower
 	$(MAKE) test-path
 	$(MAKE) test-i4o
+	$(MAKE) test-65816
 	$(MAKE) test-m68k
 	$(MAKE) test-amiga
 	$(MAKE) test-atari
@@ -205,7 +206,7 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	rm -rf $(BUILD)/i4o_e2e
 
 test-examples: $(TARGET)
-	@for f in examples/*.ir4; do \
+	@set -e; for f in examples/*.ir4; do \
 		./$(TARGET) -t arm64 -o $(BUILD)/ex_arm64.bin $$f >/dev/null; \
 		./$(TARGET) -t c64   -o $(BUILD)/ex_c64.prg   $$f >/dev/null; \
 		./$(TARGET) -t x16   -o $(BUILD)/ex_x16.prg   $$f >/dev/null; \
