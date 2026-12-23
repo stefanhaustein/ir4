@@ -31,7 +31,6 @@ static u16 zxn_bank_call_addr = 0;
 static u16 zxn_bss_sz_pc = 0;
 static u16 zxn_bss_addr_pc = 0;
 static u16 zxn_main_call_pc = 0;
-static u16 zxn_main_bank_pc = 0;
 static u16 zxn_after_main_jp_pc = 0;
 static u16 zxn_park_addr = 0;
 static u16 zxn_pop_park_addr = 0;
@@ -125,7 +124,7 @@ static void zxnext_begin(size_t base) {
     cb_emit8_16(Z80_LD_HL_MNN, zxn_ret_tmp_addr);
     cb_emit8(Z80_JP_HL);
 
-    /* __zxn_bank_call: CALL __zxn_bank_call; .db target_bank; .dw target_addr */
+    /* __zxn_bank_call: entered via 6-byte veneer (CALL __zxn_bank_call; .db bank; .dw addr) */
     zxn_bank_call_addr = (u16)cb_cur_addr();
     cb_emit8(Z80_POP_HL);
     cb_emit8(Z80_LD_A_MHL);
@@ -133,7 +132,7 @@ static void zxnext_begin(size_t base) {
     cb_emit8(Z80_LD_E_MHL);
     cb_emit8(Z80_INC_HL);
     cb_emit8(Z80_LD_D_MHL);
-    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_POP_HL);
     zxn_emit_ed(0x53); /* LD (zxn_target_tmp), DE */
     cb_emit16(zxn_target_tmp_addr);
     zxn_emit_ed(0x5B); /* LD DE, (zxn_rsp) */
@@ -250,10 +249,8 @@ static void zxnext_begin(size_t base) {
     cb_patch_locally8(p_skip_bss1, (u8)(cb_pc() - (p_skip_bss1 + 1)));
     cb_patch_locally8(p_skip_bss2, (u8)(cb_pc() - (p_skip_bss2 + 1)));
 
-    /* Call main via bank trampoline (bank 0 or banked) */
-    cb_emit8_16(Z80_CALL, zxn_bank_call_addr);
-    zxn_main_bank_pc = (u16)cb_pc();
-    cb_emit8(0);
+    /* Call main (resident in Bank 0) */
+    cb_emit8(Z80_CALL);
     zxn_main_call_pc = (u16)cb_pc();
     cb_emit16(0x0000);
     cb_emit8(Z80_JP);
@@ -284,7 +281,6 @@ static void zxnext_end(int main_idx) {
         fprintf(stderr, "-t zxnext requires 'main' with 0 inputs and at most 1 output\n");
         exit(1);
     }
-    cb_patch_globally8(zxn_main_bank_pc, (u8)sig->bank);
     cb_patch_globally16(zxn_main_call_pc, (u16)sig->addr);
     cb_patch_globally16(zxn_after_main_jp_pc,
                         (sig->out_cnt == 1) ? zxn_pop_park_addr : zxn_park_addr);

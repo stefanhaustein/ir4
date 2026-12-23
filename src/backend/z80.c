@@ -21,10 +21,7 @@ static U16Vec z80_local_off;
 static u16 z80_local_bytes = 0;
 static size_t z80_last_push_pc = 0;
 static u8 z80_last_push_op = 0;
-static u16 z80_call_target_bank = 0;
 static u16 z80_bank_call_addr = 0;
-
-void be_z80_set_call_bank(u16 bank) { z80_call_target_bank = bank; }
 
 void be_z80_set_trampoline(u16 bank_call_addr) {
     z80_bank_call_addr = bank_call_addr;
@@ -320,25 +317,14 @@ static void z80_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
 }
 
 static void z80_call(size_t target_addr) {
-    u16 tbank = z80_call_target_bank;
-    z80_call_target_bank = 0;
-    if (cb_is_banked() && tbank != 0 && tbank != cb_cur_bank() && z80_bank_call_addr != 0) {
-        z80_peep_barrier();
-        cb_emit8_16(Z80_CALL, z80_bank_call_addr);
-        cb_emit8((u8)tbank);
-        cb_emit16((u16)target_addr);
-        return;
-    }
     cb_emit8_16(Z80_CALL, (u16)target_addr);
 }
 
 static int z80_tail_call(size_t target_addr, const FnSig *sig, const FnSig *callee,
                          const LocalVar *locals, int total_locals) {
-    u16 tbank = z80_call_target_bank;
-    z80_call_target_bank = 0;
     (void)locals;
     (void)total_locals;
-    if (cb_is_banked() && tbank != 0 && tbank != cb_cur_bank())
+    if (cb_is_banked() && callee != sig)
         return 0;
     if (sig->in_cnt != 0 || callee->in_cnt != 0 || sig->out_cnt != callee->out_cnt ||
         z80_local_bytes > 0)
@@ -1926,16 +1912,6 @@ static int z80_bit_imm(IrOp op, i32 imm) {
 
 static void z80_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
     (void)call_addr;
-    if (cb_is_banked() && z80_bank_call_addr != 0) {
-        u8 op = cb_read_u8(call_pc);
-        if (op == Z80_CALL) {
-            u16 jmp_t = (u16)cb_read_u8(call_pc + 1) | ((u16)cb_read_u8(call_pc + 2) << 8);
-            if (jmp_t == z80_bank_call_addr) {
-                cb_patch_globally16(call_pc + 4, (u16)target_addr);
-                return;
-            }
-        }
-    }
     cb_patch_globally16(call_pc + 1, (u16)target_addr);
 }
 
@@ -2130,6 +2106,15 @@ void be_z80_emit_zero_bss(void) {
 
 static void z80_emit_raw_ret(void) { cb_emit8(0xC9); }
 
+static size_t z80_emit_bank_veneer(u16 target_bank) {
+    size_t patch_pc;
+    cb_emit8_16(Z80_CALL, z80_bank_call_addr);
+    cb_emit8((u8)target_bank);
+    patch_pc = cb_pc();
+    cb_emit16(0);
+    return patch_pc;
+}
+
 const Backend be_z80 = {"z80",
                         2,
                         2,
@@ -2176,4 +2161,5 @@ const Backend be_z80 = {"z80",
                         BE_FL_RAW_CODE,
                         NULL,
                         z80_emit_raw_ret,
-                        NULL};
+                        NULL,
+                        z80_emit_bank_veneer};

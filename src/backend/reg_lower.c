@@ -1413,6 +1413,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 out_arg_bytes = (u32)((max_stk_cnt * rbe->word_bytes + 15U) & ~15U);
 
                 if (ir4_has_opt(IR4_OPT_TAIL_CALL) && rbe->tail_call && !has_addr_local &&
+                    (!cb_is_banked() || csig == sig) &&
                     base_d == 0 && out_arg_bytes == 0 &&
                     sig->out_cnt == csig->out_cnt && strcmp(FN_NAME(sig), "main") != 0 &&
                     i + 1 < w->ir_len && ins[1].kind == IR_FN_END &&

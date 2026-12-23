@@ -2990,7 +2990,8 @@ const Backend be_65816 = {"65816",
                          BE_FL_AADD32 | BE_FL_BANK_64K | BE_FL_RELAX_65816,
                          &reg_be_65816,
                          m816_emit_raw_ret,
-                         m816_alloc_rt_bss};
+                         m816_alloc_rt_bss,
+                         NULL};
 
 const RegBackend reg_be_65816 = {
     4,

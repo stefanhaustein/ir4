@@ -403,7 +403,7 @@ int ir4_find_fn(const char *name) {
             const IrUnit *uu = &units.data[u];
             for (i = 0; i < uu->fn_sigs.len; i++) {
                 const FnSig *s = &uu->fn_sigs.data[i];
-                if (!FN_FLAG(s, FN_FL_IMPORT) && s->name_off &&
+                if (!FN_FLAG(s, FN_FL_IMPORT) && FN_FLAG(s, FN_FL_DEFINED) && s->name_off &&
                     strcmp((const char *)(uu->str_pool.data + s->name_off), name) == 0)
                     return (int)(base + i);
             }
@@ -3557,7 +3557,7 @@ static void register_loaded_unit_syms(u16 uid, const IrUnit *u) {
             r->unit_id = uid;
             r->fn_idx = (u32)i;
         }
-        if (FN_FLAG(s, FN_FL_IMPORT) || !s->name_off)
+        if (FN_FLAG(s, FN_FL_IMPORT) || !FN_FLAG(s, FN_FL_DEFINED) || !s->name_off)
             continue;
         nm = intern_str((const char *)(u->str_pool.data + s->name_off));
         if (FN_FLAG(s, FN_FL_DEFAULT)) {

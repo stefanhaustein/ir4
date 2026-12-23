@@ -89,7 +89,6 @@ u32 i4o_compute_iface_hash(const IrUnit *ir) {
         h = hash_pool_str(h, ir, s->name_off);
         h = hash_u32(h, (u32)(s->flags & FN_IFACE_FLAGS));
         h = hash_u8(h, s->req_rank);
-        h = hash_u32(h, (u32)s->bank);
         h = hash_u8(h, s->in_cnt);
         h = hash_u8(h, s->out_cnt);
         ntypes = (size_t)s->in_cnt + (size_t)s->out_cnt;

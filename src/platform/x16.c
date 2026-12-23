@@ -25,21 +25,13 @@ static void x16_cart_begin(size_t base) {
     be_6502_set_default_stack_zp(0x22, 0x5A);
     cart_main_idx = -1;
 
-    /* Low-RAM __bank_call trampoline: JSR __bank_call; .byte phys_bank; .word addr */
+    /* Low-RAM __bank_call trampoline: entered via 6-byte veneer
+     * (JSR __bank_call; .byte phys_bank; .word addr) with caller return PC on S */
     cart_bank_call_addr = (u16)cb_cur_addr();
     cb_emit8(M6502_PLA);
     cb_emit8_8(M6502_STA_ZP, 0x02);
     cb_emit8(M6502_PLA);
     cb_emit8_8(M6502_STA_ZP, 0x03);
-    cb_emit8(M6502_CLC);
-    cb_emit8_8(M6502_LDA_ZP, 0x02);
-    cb_emit8_8(M6502_ADC_IMM, 0x03);
-    cb_emit8(M6502_TAY);
-    cb_emit8_8(M6502_LDA_ZP, 0x03);
-    cb_emit8_8(M6502_ADC_IMM, 0x00);
-    cb_emit8(M6502_PHA);
-    cb_emit8(M6502_TYA);
-    cb_emit8(M6502_PHA);
     cb_emit8_8(M6502_LDA_ZP, 0x01);
     cb_emit8(M6502_PHA);
     cb_emit8_8(M6502_LDY_IMM, 0x03);

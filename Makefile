@@ -177,6 +177,30 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top2.bin $(BUILD)/i4o_e2e/top2.ir4 >/dev/null && \
 	./$(TARGET) -t $(HOST_TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/top1b $(BUILD)/i4o_e2e/top1.ir4 >/dev/null && \
 	./$(BUILD)/i4o_e2e/top1b && \
+	./$(TARGET) -t cpm-ovl --rebuild -o $(BUILD)/i4o_e2e/ovl.com tests/test_fnptr.ir4 >/dev/null && \
+	mv $(BUILD)/i4o_e2e/ovl.com $(BUILD)/i4o_e2e/ovl_c.com && \
+	mv $(BUILD)/i4o_e2e/ovl.ovl $(BUILD)/i4o_e2e/ovl_c.ovl && \
+	./$(TARGET) -t cpm-ovl -o $(BUILD)/i4o_e2e/ovl.com tests/test_fnptr.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/ovl_c.com $(BUILD)/i4o_e2e/ovl.com && \
+	cmp -s $(BUILD)/i4o_e2e/ovl_c.ovl $(BUILD)/i4o_e2e/ovl.ovl && \
+	./$(TARGET) -t zxnext --rebuild -o $(BUILD)/i4o_e2e/zxn_c.nex examples/spheres.ir4 >/dev/null && \
+	./$(TARGET) -t zxnext -o $(BUILD)/i4o_e2e/zxn_w.nex examples/spheres.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/zxn_c.nex $(BUILD)/i4o_e2e/zxn_w.nex && \
+	./$(TARGET) -t x16-cart --rebuild -o $(BUILD)/i4o_e2e/crt_c.bin examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_w.bin examples/hello.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_w.bin && \
+	python3 -c 'import sys; d=sys.argv[1]; body=" ".join(["1 + 2 - 3 + 2 -"]*120); fns=lambda p,n:"\n".join(f"fn {p}_{i} ( x :i -> :i ) x {body} end" for i in range(n)); chain=lambda p,n:" ".join(f"{p}_{i}" for i in range(n)); open(f"{d}/b1.ir4","w").write(fns("b1",12)+"\nfwd cross_fn ( x :i -> :i )\nfn run_b1 ( x :i -> :i ) x "+chain("b1",12)+" cross_fn end\n"); open(f"{d}/b2.ir4","w").write(fns("b2",12)+"\nfn cross_fn ( x :i -> :i ) x "+chain("b2",12)+" end\nfn apply1 ( x :i fp :a -> :i ) x fp ( :i -> :i ) end\n"); open(f"{d}/warm_seed.ir4","w").write("require \"b1.ir4\"\nfn cross_fn ( x :i -> :i ) x end\nfn main ( -> :i ) 7 run_b1 7 - end\n"); open(f"{d}/multi.ir4","w").write("require \"b1.ir4\"\nrequire \"b2.ir4\"\nfn main ( -> :i ) 19 & run_b1 apply1 19 - end\n")' $(BUILD)/i4o_e2e && \
+	./$(TARGET) -t cpm-ovl -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/seed.com $(BUILD)/i4o_e2e/warm_seed.ir4 >/dev/null && \
+	./$(TARGET) -t cpm-ovl -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/multi.ir4 >/dev/null && \
+	mv $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/mwarm.com && \
+	mv $(BUILD)/i4o_e2e/multi.ovl $(BUILD)/i4o_e2e/mwarm.ovl && \
+	./$(TARGET) -t cpm-ovl --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/multi.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/mwarm.com && \
+	cmp -s $(BUILD)/i4o_e2e/multi.ovl $(BUILD)/i4o_e2e/mwarm.ovl && \
+	if command -v tnylpo >/dev/null 2>&1; then \
+		out=$$(cd $(BUILD)/i4o_e2e && tnylpo multi.com | tr -d '\r\n'); \
+		test "$$out" = "0" || exit 1; \
+	fi && \
 	echo "OK: test_i4o_e2e" && \
 	rm -rf $(BUILD)/i4o_e2e
 

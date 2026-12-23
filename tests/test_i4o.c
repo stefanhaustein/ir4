@@ -329,6 +329,7 @@ int main(void) {
     {
         u32 h0 = i4o_compute_iface_hash(&ir_w);
         u16 orig_flags = ir_w.fn_sigs.data[0].flags;
+        u16 orig_bank = ir_w.fn_sigs.data[0].bank;
         size_t orig_addr = ir_w.fn_sigs.data[0].addr;
         size_t orig_off = ir_w.buffers.data[0].offset;
         i32 orig_cval = ir_w.consts.data[0].w_val;
@@ -337,10 +338,12 @@ int main(void) {
         /* Non-ABI link/caller mutations (and unused union-like ConstSym fields)
          * must NOT alter iface_hash */
         ir_w.fn_sigs.data[0].addr ^= 0x1234U;
+        ir_w.fn_sigs.data[0].bank ^= 3U;
         ir_w.fn_sigs.data[0].flags |= FN_FL_ADDR_TAKEN | FN_FL_HAS_ADDR;
         ir_w.consts.data[0].w_val += 1;
         CHECK(i4o_compute_iface_hash(&ir_w) == h0);
         ir_w.fn_sigs.data[0].addr = orig_addr;
+        ir_w.fn_sigs.data[0].bank = orig_bank;
         ir_w.fn_sigs.data[0].flags = orig_flags;
         ir_w.consts.data[0].w_val = orig_cval;
 

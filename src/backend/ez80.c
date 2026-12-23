@@ -2690,4 +2690,5 @@ const Backend be_ez80 = {"ez80",
                          BE_FL_HAS_I32 | BE_FL_RAW_CODE,
                          NULL,
                          ez_emit_raw_ret,
-                         ez_alloc_rt_bss};
+                         ez_alloc_rt_bss,
+                         NULL};

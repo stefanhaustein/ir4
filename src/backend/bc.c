@@ -781,6 +781,7 @@ const Backend be_bc = {"bc",
                        BE_FL_HAS_I32,
                        NULL,
                        NULL,
+                       NULL,
                        NULL};
 
 const Backend be_bc32 = {"bc32",
@@ -827,6 +828,7 @@ const Backend be_bc32 = {"bc32",
                          1,
                          NULL,
                          0,
+                         NULL,
                          NULL,
                          NULL,
                          NULL};

@@ -31,14 +31,12 @@ static u16 icall_addr = 0;
 static u16 wozfp_addr = 0;
 static int m6502_compact = 2; /* 0 = native, 1 = all compact, 2 = auto */
 static u16 vm_enter_addr = 0;
-static u16 m6502_call_target_bank = 0;
 static u16 m6502_bank_call_addr = 0;
 static u16 m6502_kernal_call_addr = 0;
 static u8 m6502_phys_bank_offset = 32;
 
 void be_6502_set_compact(int compact) { m6502_compact = compact; }
 int be_6502_get_compact(void) { return m6502_compact; }
-void be_6502_set_call_bank(u16 bank) { m6502_call_target_bank = bank; }
 void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr) {
     m6502_bank_call_addr = bank_call_addr;
     m6502_kernal_call_addr = kernal_call_addr;
@@ -423,30 +421,18 @@ static void m6502_fn_end(const FnSig *sig, const LocalVar *locals, int total_loc
 }
 
 static void m6502_call(size_t target_addr) {
-    u16 tbank = m6502_call_target_bank;
-    m6502_call_target_bank = 0;
-    if (cb_is_banked() && tbank != 0 && tbank != cb_cur_bank()) {
-        cb_emit8_16(M6502_JSR, m6502_bank_call_addr);
-        cb_emit8((u8)(m6502_phys_bank_offset + tbank));
-        cb_emit16((u16)target_addr);
-        return;
-    }
     cb_emit8_16(m6502_compact ? BC_CALL : M6502_JSR, (u16)target_addr);
 }
 
 static int m6502_tail_call(size_t target_addr, const FnSig *sig, const FnSig *callee,
                            const LocalVar *locals, int total_locals) {
-    u16 tbank = m6502_call_target_bank;
-    m6502_call_target_bank = 0;
-    (void)sig;
-    (void)callee;
     (void)locals;
     (void)total_locals;
     if (m6502_compact)
         return 0;
     if (!m6502_static_frame && (m6502_big_bytes > 0 || m6502_frame_bytes > 0))
         return 0;
-    if (cb_is_banked() && tbank != 0 && tbank != cb_cur_bank())
+    if (cb_is_banked() && callee != sig)
         return 0;
     be_6502_peep_fence();
     cb_emit8_16(M6502_JMP, (u16)target_addr);
@@ -2186,16 +2172,6 @@ static int m6502_shift_imm(IrOp op, u8 count) {
 
 static void m6502_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
     (void)call_addr;
-    if (cb_is_banked() && m6502_bank_call_addr != 0) {
-        u8 op = cb_read_u8(call_pc);
-        if (op == M6502_JSR) {
-            u16 jmp_t = (u16)cb_read_u8(call_pc + 1) | ((u16)cb_read_u8(call_pc + 2) << 8);
-            if (jmp_t == m6502_bank_call_addr) {
-                cb_patch_globally16(call_pc + 4, (u16)target_addr);
-                return;
-            }
-        }
-    }
     cb_patch_globally16(call_pc + 1, (u16)target_addr);
 }
 
@@ -3027,6 +3003,15 @@ void be_6502_emit_zero_bss(u8 zp_lo, u8 zp_hi) {
 static void m6502_emit_raw_ret(void) { cb_emit8(0x60); }
 static void m6502_alloc_rt_bss(void) { (void)be_6502_stack_data_off(); }
 
+static size_t m6502_emit_bank_veneer(u16 target_bank) {
+    size_t patch_pc;
+    cb_emit8_16(M6502_JSR, m6502_bank_call_addr);
+    cb_emit8((u8)(m6502_phys_bank_offset + target_bank));
+    patch_pc = cb_pc();
+    cb_emit16(0);
+    return patch_pc;
+}
+
 const Backend be_6502 = {"6502",
                          2,
                          2,
@@ -3073,4 +3058,5 @@ const Backend be_6502 = {"6502",
                          BE_FL_RAW_CODE,
                          NULL,
                          m6502_emit_raw_ret,
-                         m6502_alloc_rt_bss};
+                         m6502_alloc_rt_bss,
+                         m6502_emit_bank_veneer};

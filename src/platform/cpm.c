@@ -290,7 +290,7 @@ static void cpm_ovl_begin(size_t base) {
     cb_emit8_16(Z80_LD_HL_MNN, ovl_ret_tmp_addr);
     cb_emit8(Z80_JP_HL);
 
-    /* __ovl_call: CALL __ovl_call; .db target_bank; .dw target_addr */
+    /* __ovl_call: entered via 6-byte veneer (CALL __ovl_call; .db target_bank; .dw target_addr) */
     ovl_call_addr = (u16)cb_cur_addr();
     cb_emit8(Z80_POP_HL);
     cb_emit8(Z80_LD_A_MHL);
@@ -298,7 +298,7 @@ static void cpm_ovl_begin(size_t base) {
     cb_emit8(Z80_LD_E_MHL);
     cb_emit8(Z80_INC_HL);
     cb_emit8(Z80_LD_D_MHL);
-    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_POP_HL);
     cpm_emit_ed(0x53); /* LD (ovl_target), DE */
     cb_emit16(ovl_target_addr);
     cpm_emit_ed(0x5B); /* LD DE, (ovl_rsp) */

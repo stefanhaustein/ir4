@@ -253,7 +253,6 @@ typedef struct {
 
 void cb_save_prefix(void);
 void cb_begin_unit_emit(FILE *i4o_fp);
-void cb_set_virtual_bank(u16 bank);
 void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len);
 void cb_end_unit_emit(CbUnitCode *out);
 void cb_free_unit_code(CbUnitCode *uc);

@@ -85,7 +85,6 @@ static size_t cfg_bank_size = 0;
 static u16 cur_bank_id = 0;
 static Bool in_unit_emit = false;
 static Bool unit_data_mode = false;
-static u16 virtual_bank = 0;
 static u8 *prefix_bytes = NULL;
 static size_t prefix_len = 0;
 static u8 *prefix_data_bytes = NULL;
@@ -186,7 +185,6 @@ void cb_cleanup(void) {
     default_reloc_region = CB_DATA_INIT;
     reloc_target_unit = 0;
     reloc_target_region = CB_DATA_INIT;
-    virtual_bank = 0;
     flushed_len = 0;
     flush_watermark = 0;
     unit_emit_fp = NULL;
@@ -1202,7 +1200,7 @@ void cb_end_banks(void) {
     }
 }
 
-u16 cb_cur_bank(void) { return in_unit_emit ? virtual_bank : cur_bank_id; }
+u16 cb_cur_bank(void) { return cur_bank_id; }
 
 size_t cb_bank_count(void) { return banks.len; }
 
@@ -1277,7 +1275,6 @@ void cb_begin_unit_emit(FILE *i4o_fp) {
     if (!i4o_fp)
         ir4_die("missing .i4o stream in cb_begin_unit_emit");
     in_unit_emit = true;
-    virtual_bank = 0;
     reset_unit_code_vecs();
     unit_emit_fp = i4o_fp;
     unit_stream_off = 0;
@@ -1285,8 +1282,6 @@ void cb_begin_unit_emit(FILE *i4o_fp) {
     unit_total_relocs_len = 0;
     unit_has_rt_init_relocs = false;
 }
-
-void cb_set_virtual_bank(u16 bank) { virtual_bank = bank; }
 
 void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len) {
     CodeSec *s;
@@ -1387,7 +1382,6 @@ void cb_end_unit_emit(CbUnitCode *out) {
     flush_watermark = 0;
     unit_emit_fp = NULL;
     in_unit_emit = false;
-    virtual_bank = 0;
 }
 
 void cb_free_unit_code(CbUnitCode *uc) {
@@ -1505,7 +1499,6 @@ void cb_finalize_data_link(void) {
 void cb_begin_link(void) {
     BankDesc *b0;
     in_unit_emit = false;
-    virtual_bank = 0;
     spill_fp = saved_spill_fp;
     saved_spill_fp = NULL;
     linked_abs_secs.len = 0;

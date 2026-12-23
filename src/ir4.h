@@ -312,6 +312,7 @@ typedef struct {
     const void *reg_be;
     void (*emit_raw_ret)(void);
     void (*alloc_rt_bss)(void);
+    size_t (*emit_bank_veneer)(u16 target_bank);
 } Backend;
 
 #define BE_FL_HAS_I32     (1U << 0) /* Native 32-bit int ops even if word_bytes < 4 */
@@ -416,11 +417,9 @@ int be_6502_get_compact(void);
 void be_ez80_set_compact(int compact);
 int be_ez80_get_compact(void);
 size_t be_ez80_rsp_off(void);
-void be_6502_set_call_bank(u16 bank);
 void be_6502_peep_fence(void);
 void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr);
 void be_6502_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
-void be_z80_set_call_bank(u16 bank);
 void be_z80_set_trampoline(u16 bank_call_addr);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_rv32_set_obj(int obj);
