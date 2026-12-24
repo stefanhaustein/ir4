@@ -18,3 +18,9 @@ String operations
 ### 65816
 
 Native W65C816 NUL-terminated string primitives
+
+### zxnext
+
+ZX Spectrum Next 24-bit banked NUL-terminated string primitives
+Uses MMU4..5 ($8000..$BFFF) via __rt_materialize (and MMU6..7 for b0 in strcmp0),
+restoring ($7E0C, $7E0D) on exit. Preserves IX, IY, and shadow registers; zero BSS scratch.
