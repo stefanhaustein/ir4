@@ -435,7 +435,7 @@ fn fssize ( fd :i -> :i32 )
   fd __zxn_get_fh -> var fh :i
   fh 0 < if -1 i>i32 return then
   fh __zxn_statbuf __zxn_esx_fstat 0 <> if -1 i>i32 return then
-  __zxn_statbuf 7 a+ u16@ i>i32 __zxn_statbuf 9 a+ u16@ i>i32 16 i32<< i32or
+  __zxn_statbuf 7 a+ i32@
 end
 
 fn fsflush ( fd :i -> :i )
@@ -495,7 +495,7 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
     buf np nlen memcpy
   then
   np nlen 5 + a+ -> var sp :a
-  sp u16@ i>i32 sp 2 a+ u16@ i>i32 16 i32<< i32or -> var sz :i32
+  sp i32@ -> var sz :i32
   flags 1 and 0 <> if 0 i>i32 -> sz then
   nlen flags sz
 end
@@ -525,9 +525,9 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   __zxn_statbuf 2 a+ u8@ 0x10 and 0 <> if
     0 i>i32 -> var sz :i32
   else
-    __zxn_statbuf 7 a+ u16@ i>i32 __zxn_statbuf 9 a+ u16@ i>i32 16 i32<< i32or -> sz
+    __zxn_statbuf 7 a+ i32@ -> sz
   then
-  __zxn_statbuf 5 a+ u16@ i>i32 16 i32<< __zxn_statbuf 3 a+ u16@ i>i32 i32or -> var mtime :i32
+  __zxn_statbuf 3 a+ i32@ -> var mtime :i32
   sz mtime
 end
 
