@@ -2991,6 +2991,7 @@ const Backend be_65816 = {"65816",
                          &reg_be_65816,
                          m816_emit_raw_ret,
                          m816_alloc_rt_bss,
+                         NULL,
                          NULL};
 
 const RegBackend reg_be_65816 = {

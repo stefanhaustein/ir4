@@ -305,6 +305,7 @@ const Backend be_m68k = {"m68k",
                          &reg_be_m68k,
                          NULL,
                          NULL,
+                         NULL,
                          NULL};
 
 /* --- Register-Stack Backend (reg_be_m68k) --- */

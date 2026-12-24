@@ -599,7 +599,10 @@ static void probe_require_cands(const char *base_dir, int use_resolve, const cha
     }
 }
 
-void push_require_ex(const char *name, int lib_only) {
+void push_require_ex(const char *name, int flags) {
+    int lib_only = (flags & REQ_LIB_ONLY) != 0;
+    int plat_only = (flags & REQ_PLAT_ONLY) != 0;
+    int optional = (flags & REQ_OPTIONAL) != 0;
     const char *cands[3];
     int n_cands = 0;
     FILE *found_fp0 = NULL;
@@ -609,14 +612,21 @@ void push_require_ex(const char *name, int lib_only) {
     u16 seen_group = 0;
     int seen_cnt = 0;
 
-    if (name[0] != '/') {
-        if (platform_name != NULL && platform_name[0] != '\0' &&
-            strcmp(platform_name, be->name) != 0) {
-            cands[n_cands++] = path_join(platform_name, name);
+    if (plat_only) {
+        if (platform_name == NULL || platform_name[0] == '\0' ||
+            strcmp(platform_name, be->name) == 0)
+            return;
+        cands[n_cands++] = path_join(platform_name, name);
+    } else {
+        if (name[0] != '/') {
+            if (platform_name != NULL && platform_name[0] != '\0' &&
+                strcmp(platform_name, be->name) != 0) {
+                cands[n_cands++] = path_join(platform_name, name);
+            }
+            cands[n_cands++] = path_join(be->name, name);
         }
-        cands[n_cands++] = path_join(be->name, name);
+        cands[n_cands++] = intern_str(name);
     }
-    cands[n_cands++] = intern_str(name);
 
     if (!lib_only && cur_src.req_group == 0) {
         probe_require_cands(cur_src.path, 1, cands, n_cands, &found_fp0, found_paths, found_ranks,
@@ -677,6 +687,8 @@ void push_require_ex(const char *name, int lib_only) {
             frontend_add_unit_dep(cur_src.req_group, seen_group);
         return;
     }
+    if (optional)
+        return;
 
     {
         char buf[300];

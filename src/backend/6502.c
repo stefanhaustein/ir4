@@ -3059,4 +3059,5 @@ const Backend be_6502 = {"6502",
                          NULL,
                          m6502_emit_raw_ret,
                          m6502_alloc_rt_bss,
-                         m6502_emit_bank_veneer};
+                         m6502_emit_bank_veneer,
+                         NULL};

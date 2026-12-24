@@ -2691,4 +2691,5 @@ const Backend be_ez80 = {"ez80",
                          NULL,
                          ez_emit_raw_ret,
                          ez_alloc_rt_bss,
+                         NULL,
                          NULL};

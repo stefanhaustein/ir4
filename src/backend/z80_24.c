@@ -47,7 +47,8 @@ enum {
     HZ24_UDIVMOD,
     HZ24_SDIVMOD,
     HZ24_ICALL,
-    HZ24_BFRAME
+    HZ24_BFRAME,
+    HZ24_BANK_CALL
 };
 
 void be_z80_24_configure(const BeZ80_24Config *cfg) {
@@ -144,24 +145,24 @@ static void z24_pop(u8 op) {
     cb_emit8(op);
 }
 
-static void z24_sbc_hl_bc(void) { cb_emit8_8(0xED, 0x42); }
-static void z24_sbc_hl_de(void) { cb_emit8_8(0xED, 0x52); }
-static void z24_adc_hl_de(void) { cb_emit8_8(0xED, 0x5A); }
-static void z24_adc_hl_hl(void) { cb_emit8_8(0xED, 0x6A); }
-static void z24_ldir(void) { cb_emit8_8(0xED, 0xB0); }
+static void z24_sbc_hl_bc(void) { cb_emit8_8(Z80_PFX_ED, Z80_ED_SBC_HL_BC); }
+static void z24_sbc_hl_de(void) { cb_emit8_8(Z80_PFX_ED, Z80_ED_SBC_HL_DE); }
+static void z24_adc_hl_de(void) { cb_emit8_8(Z80_PFX_ED, Z80_ED_ADC_HL_DE); }
+static void z24_adc_hl_hl(void) { cb_emit8_8(Z80_PFX_ED, Z80_ED_ADC_HL_HL); }
+static void z24_ldir(void) { cb_emit8_8(Z80_PFX_ED, Z80_ED_LDIR); }
 
-static void z24_rl_b(void) { cb_emit8_8(0xCB, 0x10); }
-static void z24_rl_c(void) { cb_emit8_8(0xCB, 0x11); }
-static void z24_rl_d(void) { cb_emit8_8(0xCB, 0x12); }
-static void z24_rl_e(void) { cb_emit8_8(0xCB, 0x13); }
-static void z24_rr_e(void) { cb_emit8_8(0xCB, 0x1B); }
-static void z24_rr_h(void) { cb_emit8_8(0xCB, 0x1C); }
-static void z24_rr_l(void) { cb_emit8_8(0xCB, 0x1D); }
-static void z24_sla_c(void) { cb_emit8_8(0xCB, 0x21); }
-static void z24_sra_d(void) { cb_emit8_8(0xCB, 0x2A); }
-static void z24_sra_h(void) { cb_emit8_8(0xCB, 0x2C); }
-static void z24_srl_d(void) { cb_emit8_8(0xCB, 0x3A); }
-static void z24_srl_h(void) { cb_emit8_8(0xCB, 0x3C); }
+static void z24_rl_b(void) { cb_emit8_8(Z80_PFX_CB, 0x10); }
+static void z24_rl_c(void) { cb_emit8_8(Z80_PFX_CB, 0x11); }
+static void z24_rl_d(void) { cb_emit8_8(Z80_PFX_CB, 0x12); }
+static void z24_rl_e(void) { cb_emit8_8(Z80_PFX_CB, 0x13); }
+static void z24_rr_e(void) { cb_emit8_8(Z80_PFX_CB, 0x1B); }
+static void z24_rr_h(void) { cb_emit8_8(Z80_PFX_CB, 0x1C); }
+static void z24_rr_l(void) { cb_emit8_8(Z80_PFX_CB, 0x1D); }
+static void z24_sla_c(void) { cb_emit8_8(Z80_PFX_CB, 0x21); }
+static void z24_sra_d(void) { cb_emit8_8(Z80_PFX_CB, 0x2A); }
+static void z24_sra_h(void) { cb_emit8_8(Z80_PFX_CB, 0x2C); }
+static void z24_srl_d(void) { cb_emit8_8(Z80_PFX_CB, 0x3A); }
+static void z24_srl_h(void) { cb_emit8_8(Z80_PFX_CB, 0x3C); }
 
 static void z24_zero_hl_bytes(u8 nbytes) {
     u8 k;
@@ -610,7 +611,7 @@ static void z24_local_add(size_t slot, StackType type, u16 stack_bytes) {
         cb_emit8(Z80_LD_A_D);
         cb_emit8(Z80_RLA);
         cb_emit8(Z80_SBC_A_A);
-        cb_emit8(0x4F); /* LD C, A */
+        cb_emit8(Z80_LD_C_A);
     }
     cb_emit8_16(Z80_LD_HL_NN, off);
     cb_emit8(Z80_ADD_HL_SP);
@@ -624,7 +625,7 @@ static void z24_local_add(size_t slot, StackType type, u16 stack_bytes) {
     if (type == TY_A) {
         cb_emit8(Z80_INC_HL);
         cb_emit8(Z80_LD_A_MHL);
-        cb_emit8(0x89); /* ADC A, C */
+        cb_emit8(Z80_ADC_A_C);
         cb_emit8(Z80_LD_MHL_A);
     }
 }
@@ -991,7 +992,7 @@ static void z24_pop_and_materialize(i32 off) {
         cb_emit8(Z80_LD_A_E);
         cb_emit8_16(Z80_LD_DE_NN, (u16)(u & 0xFFFFU));
         cb_emit8(Z80_ADD_HL_DE);
-        cb_emit8_8(0xCE, hi8); /* ADC A, hi8 */
+        cb_emit8_8(Z80_ADC_A_N, hi8);
         cb_emit8(Z80_LD_E_A);
         z24_emit_mat_call();
     }
@@ -1136,9 +1137,9 @@ static void z24_op(IrOp op) {
         cb_emit8(Z80_RLA);
         cb_emit8(Z80_SBC_A_A);
         cb_emit8(Z80_ADD_HL_DE);
-        cb_emit8(0x89); /* ADC A, C */
+        cb_emit8(Z80_ADC_A_C);
         cb_emit8(Z80_LD_E_A);
-        cb_emit8_8(0x16, 0x00); /* LD D, 0 */
+        cb_emit8_8(Z80_LD_D_N, 0x00);
         cb_emit8(Z80_PUSH_DE);
         z24_push(Z80_PUSH_HL);
         break;
@@ -1149,13 +1150,13 @@ static void z24_op(IrOp op) {
         cb_emit8(Z80_LD_A_D);
         cb_emit8(Z80_RLA);
         cb_emit8(Z80_SBC_A_A);
-        cb_emit8(0x47); /* LD B, A */
+        cb_emit8(Z80_LD_B_A);
         cb_emit8(Z80_OR_A);
         z24_sbc_hl_de();
         cb_emit8(Z80_LD_A_C);
-        cb_emit8(0x98); /* SBC A, B */
+        cb_emit8(Z80_SBC_A_B);
         cb_emit8(Z80_LD_E_A);
-        cb_emit8_8(0x16, 0x00); /* LD D, 0 */
+        cb_emit8_8(Z80_LD_D_N, 0x00);
         cb_emit8(Z80_PUSH_DE);
         z24_push(Z80_PUSH_HL);
         break;
@@ -1166,9 +1167,9 @@ static void z24_op(IrOp op) {
         cb_emit8(Z80_ADD_HL_BC);
         cb_emit8(Z80_POP_BC);
         cb_emit8(Z80_LD_A_C);
-        cb_emit8(0x8B); /* ADC A, E */
+        cb_emit8(Z80_ADC_A_E);
         cb_emit8(Z80_LD_E_A);
-        cb_emit8_8(0x16, 0x00); /* LD D, 0 */
+        cb_emit8_8(Z80_LD_D_N, 0x00);
         cb_emit8(Z80_PUSH_DE);
         z24_push(Z80_PUSH_HL);
         break;
@@ -1554,9 +1555,9 @@ static size_t z24_emit_jtab(size_t count) {
     cb_emit8_16(Z80_LD_DE_NN, tbl_addr);
     cb_add_sec_reloc(2, tbl_addr_pc, tbl_addr);
     cb_emit8(Z80_ADD_HL_DE);
-    cb_emit8(0x5E);
+    cb_emit8(Z80_LD_E_MHL);
     cb_emit8(Z80_INC_HL);
-    cb_emit8(0x56);
+    cb_emit8(Z80_LD_D_MHL);
     cb_emit8(Z80_EX_DE_HL);
     cb_emit8(Z80_JP_HL);
     tbl_off = cb_pc();
@@ -1587,10 +1588,10 @@ static int z24_add_imm(int is_addr, i32 imm) {
         cb_emit8(Z80_ADD_HL_BC);
         if (imm > 0) {
             cb_emit8_8(Z80_JR_NC, 1);
-            cb_emit8(0x1C); /* INC E */
+            cb_emit8(Z80_INC_E);
         } else {
             cb_emit8_8(Z80_JR_C, 1);
-            cb_emit8(0x1D); /* DEC E */
+            cb_emit8(Z80_DEC_E);
         }
         cb_emit8(Z80_PUSH_DE);
         z24_push(Z80_PUSH_HL);
@@ -1830,17 +1831,17 @@ static void z24_emit_mul_helper(void) {
         cb_emit8(Z80_LD_C_L);
         cb_emit8(Z80_LD_H_D);
         cb_emit8(Z80_LD_L_E);
-        cb_emit8(0x50);         /* LD D, B */
-        cb_emit8_8(0xED, 0x30); /* MUL D, E */
+        cb_emit8(Z80_LD_D_B);
+        cb_emit8_8(Z80_PFX_ED, Z80_ED_MUL);
         cb_emit8(Z80_LD_A_E);
         cb_emit8(Z80_LD_D_H);
-        cb_emit8(0x59);         /* LD E, C */
-        cb_emit8_8(0xED, 0x30); /* MUL D, E */
+        cb_emit8(Z80_LD_E_C);
+        cb_emit8_8(Z80_PFX_ED, Z80_ED_MUL);
         cb_emit8(Z80_ADD_A_E);
-        cb_emit8(0x55);         /* LD D, L */
-        cb_emit8(0x59);         /* LD E, C */
-        cb_emit8_8(0xED, 0x30); /* MUL D, E */
-        cb_emit8(0x82);         /* ADD A, D */
+        cb_emit8(Z80_LD_D_L);
+        cb_emit8(Z80_LD_E_C);
+        cb_emit8_8(Z80_PFX_ED, Z80_ED_MUL);
+        cb_emit8(Z80_ADD_A_D);
         cb_emit8(Z80_LD_H_A);
         cb_emit8(Z80_LD_L_E);
         cb_emit8(Z80_RET);
@@ -1990,7 +1991,7 @@ static void z24_emit_helpers(void) {
         cb_emit8(Z80_OR_A);
         z24_sbc_hl_bc();
         cb_emit8_16(Z80_LD_NN_HL, bsp_addr);
-        cb_emit8(0xD0); /* RET NC */
+        cb_emit8(Z80_RET_NC);
         cb_emit8_16(Z80_LD_HL_NN, (u16)(bsp_addr + 2));
         cb_emit8(Z80_DEC_MHL);
         cb_emit8(Z80_RET);
@@ -2001,8 +2002,8 @@ static void z24_emit_helpers(void) {
         cb_emit8_16(Z80_LD_HL_MNN, bsp_addr);
         cb_emit8(Z80_ADD_HL_BC);
         cb_emit8_16(Z80_LD_A_MNN, (u16)(bsp_addr + 2));
-        cb_emit8_8(0xCE, 0x00); /* ADC A, 0 */
-        cb_emit8(0x4F);         /* LD C, A */
+        cb_emit8_8(Z80_ADC_A_N, 0x00);
+        cb_emit8(Z80_LD_C_A);
         cb_emit8_8(Z80_LD_B_N, 0x00);
         cb_emit8(Z80_PUSH_BC);
         cb_emit8(Z80_PUSH_HL);
@@ -2014,7 +2015,7 @@ static void z24_emit_helpers(void) {
         cb_emit8_16(Z80_LD_HL_MNN, bsp_addr);
         cb_emit8(Z80_ADD_HL_BC);
         cb_emit8_16(Z80_LD_NN_HL, bsp_addr);
-        cb_emit8(0xD0); /* RET NC */
+        cb_emit8(Z80_RET_NC);
         cb_emit8_16(Z80_LD_HL_NN, (u16)(bsp_addr + 2));
         cb_emit8(Z80_INC_MHL);
         cb_emit8(Z80_RET);
@@ -2026,11 +2027,30 @@ static void z24_emit_raw_ret(void) { cb_emit8(Z80_RET); }
 
 static size_t z24_emit_bank_veneer(u16 target_bank) {
     size_t patch_pc;
-    cb_emit8_16(Z80_CALL, z24_cfg.bank_call_addr);
+    u16 addr = z24_cfg.bank_call_addr ? z24_cfg.bank_call_addr
+                                      : (u16)cb_helper_addr(HZ24_BANK_CALL);
+    if (addr == 0)
+        ir4_die("banked code requires bank_call_addr or __rt_bank_call");
+    cb_emit8_16(Z80_CALL, addr);
     cb_emit8((u8)target_bank);
     patch_pc = cb_pc();
     cb_emit16(0);
     return patch_pc;
+}
+
+static const char *z24_helper_fn_name(u16 hid) {
+    switch (hid) {
+    case HZ24_MAT:
+        return "__rt_materialize";
+    case HZ24_BCOPY:
+        return "__rt_bcopy";
+    case HZ24_ICALL:
+        return "__rt_icall";
+    case HZ24_BANK_CALL:
+        return "__rt_bank_call";
+    default:
+        return NULL;
+    }
 }
 
 const Backend be_z80_24 = {"z80_24",
@@ -2081,4 +2101,5 @@ const Backend be_z80_24 = {"z80_24",
                            NULL,
                            z24_emit_raw_ret,
                            z24_alloc_rt_bss,
-                           z24_emit_bank_veneer};
+                           z24_emit_bank_veneer,
+                           z24_helper_fn_name};

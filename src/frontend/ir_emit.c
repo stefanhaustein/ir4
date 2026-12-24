@@ -1147,12 +1147,32 @@ static void resolve_fwd_imports(IrUnit *all_units, size_t num_units) {
     }
 }
 
+static int find_unit_fn(IrUnit *all_units, size_t num_units, const char *name,
+                        u16 *out_u, u32 *out_f) {
+    size_t u, f;
+    for (u = 0; u < num_units; u++) {
+        const IrUnit *uu = &all_units[u];
+        for (f = 0; f < uu->fn_sigs.len; f++) {
+            const FnSig *s = &uu->fn_sigs.data[f];
+            if (FN_FLAG(s, FN_FL_IMPORT) || FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
+                continue;
+            if (strcmp((const char *)(uu->str_pool.data + s->name_off), name) == 0) {
+                *out_u = (u16)u;
+                *out_f = (u32)f;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_idx,
                                 u8 **alive, u8 **sec_alive, u8 *unit_data_live,
                                 UnitFwdCallVec *sec_fwd) {
     UnitFnRefVec q;
     u16 *dq = (u16 *)vec_calloc(num_units > 0 ? num_units : 1, sizeof(u16));
     size_t qh = 0, dqh = 0, dqt = 0, u, f, c;
+    u16 seen_helpers = 0;
 
     q.data = NULL;
     q.len = 0;
@@ -1174,7 +1194,9 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
                 if (FN_FLAG(s, FN_FL_IMPORT) || FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
                     continue;
                 nm = (const char *)(all_units[u].str_pool.data + s->name_off);
-                if ((strcmp(nm, "__ami_get_a5") == 0 || strcmp(nm, "__ami_exit_stub") == 0) &&
+                if ((strcmp(nm, "__ami_get_a5") == 0 || strcmp(nm, "__ami_exit_stub") == 0 ||
+                     (cb_is_banked() && (strcmp(nm, "__rt_bank_call") == 0 ||
+                                         strcmp(nm, "__rt_map_code_bank") == 0))) &&
                     !alive[u][f]) {
                     UnitFnRef *r = VEC_ADD(q);
                     alive[u][f] = 1;
@@ -1220,6 +1242,26 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
             if ((size_t)sec >= cu->cb.secs_len)
                 ir4_die("corrupt .i4o section index");
             sec_alive[cur.unit_id][sec] = 1;
+            if (be->helper_fn_name && cu->cb.secs[sec].helpers_mask) {
+                u16 hm = cu->cb.secs[sec].helpers_mask & (u16)~seen_helpers;
+                u16 hid;
+                seen_helpers |= hm;
+                for (hid = 0; hm != 0 && hid < CB_MAX_HELPERS; hid++) {
+                    if (hm & (u16)(1U << hid)) {
+                        const char *hname = be->helper_fn_name(hid);
+                        u16 hu;
+                        u32 hf;
+                        hm &= (u16)~(1U << hid);
+                        if (hname && find_unit_fn(all_units, num_units, hname, &hu, &hf) &&
+                            !alive[hu][hf]) {
+                            UnitFnRef *nr = VEC_ADD(q);
+                            alive[hu][hf] = 1;
+                            nr->unit_id = hu;
+                            nr->fn_idx = hf;
+                        }
+                    }
+                }
+            }
             rarr = cb_read_unit_sec_relocs(&cu->cb, sec, &rlen);
             for (ri = 0; ri < rlen; ri++) {
                 const CbReloc *r = &rarr[ri];
@@ -1689,6 +1731,15 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
                 }
             }
             for (hid = 0; hid < CB_MAX_HELPERS; hid++) {
+                if (be->helper_fn_name && cb_helper_addr(hid) == 0) {
+                    const char *hname = be->helper_fn_name(hid);
+                    u16 hu;
+                    u32 hf;
+                    if (hname && find_unit_fn(all_units, num_units, hname, &hu, &hf) &&
+                        alive[hu][hf] && all_units[hu].fn_sigs.data[hf].addr != 0) {
+                        cb_set_helper_addr(hid, all_units[hu].fn_sigs.data[hf].addr);
+                    }
+                }
                 if (hmask & (u16)(1U << hid))
                     cb_require_helper(hid);
             }

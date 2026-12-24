@@ -265,6 +265,7 @@ const Backend be_rv32 = {"rv32",
                          &reg_be_rv32,
                          rv_emit_raw_ret,
                          NULL,
+                         NULL,
                          NULL};
 
 /* --- Register-Stack Backend (reg_be_rv32) --- */

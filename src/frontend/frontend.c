@@ -3202,11 +3202,12 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     }
 
     if (be->flags & BE_FL_LIB_FP) {
-        push_require_ex("fp32.ir4", 1);
+        push_require_ex("fp32.ir4", REQ_LIB_ONLY);
     }
     if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32)) {
-        push_require_ex("i32.ir4", 1);
+        push_require_ex("i32.ir4", REQ_LIB_ONLY);
     }
+    push_require_ex("rt.ir4", REQ_LIB_ONLY | REQ_PLAT_ONLY | REQ_OPTIONAL);
 }
 
 static void parse_toplevel(void) {

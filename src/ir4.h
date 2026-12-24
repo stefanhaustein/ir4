@@ -319,6 +319,7 @@ typedef struct {
     void (*emit_raw_ret)(void);
     void (*alloc_rt_bss)(void);
     size_t (*emit_bank_veneer)(u16 target_bank);
+    const char *(*helper_fn_name)(u16 hid);
 } Backend;
 
 #define BE_FL_HAS_I32     (1U << 0) /* Native 32-bit int ops even if word_bytes < 4 */

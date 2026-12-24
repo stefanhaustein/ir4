@@ -1556,9 +1556,9 @@ static size_t z80_emit_jtab(size_t count) {
     cb_emit8_16(Z80_LD_DE_NN, tbl_addr);
     cb_add_sec_reloc(2, tbl_addr_pc, tbl_addr);
     cb_emit8(Z80_ADD_HL_DE);
-    cb_emit8(0x5E); /* LD E, (HL) */
+    cb_emit8(Z80_LD_E_MHL);
     cb_emit8(Z80_INC_HL);
-    cb_emit8(0x56); /* LD D, (HL) */
+    cb_emit8(Z80_LD_D_MHL);
     cb_emit8(Z80_EX_DE_HL);
     cb_emit8(Z80_JP_HL);
     tbl_off = cb_pc();
@@ -1793,7 +1793,7 @@ void be_z80_emit_zero_bss(void) {
     }
 }
 
-static void z80_emit_raw_ret(void) { cb_emit8(0xC9); }
+static void z80_emit_raw_ret(void) { cb_emit8(Z80_RET); }
 
 static size_t z80_emit_bank_veneer(u16 target_bank) {
     size_t patch_pc;
@@ -1851,4 +1851,5 @@ const Backend be_z80 = {"z80",
                         NULL,
                         z80_emit_raw_ret,
                         NULL,
-                        z80_emit_bank_veneer};
+                        z80_emit_bank_veneer,
+                        NULL};
