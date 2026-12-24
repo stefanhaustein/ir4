@@ -1,5 +1,97 @@
-\ lib/zxnext24/system.ir4 - ZX Spectrum Next 24-bit system hooks
+\ lib/zxnext24/system.ir4 - ZX Spectrum Next 24-bit system hooks, IM2 50 Hz clock, CLI args, and sysexit
 
+require "i32.ir4"
+require "memory.ir4"
+
+\ Halt CPU until next 50 Hz IM2 frame interrupt
+code zxnext24 __zxn_halt ( )
+  0xFD :i8 0xE1 :i8             \\   POP IY
+  0x76 :i8                      \\   HALT
+  0xFD :i8 0xE9 :i8             \\   JP (IY)
+end \\ a214
+
+\ Terminate immediately with exit status code in BC via pinned $7F76 exit vector
+code zxnext24 __zxn_sysexit ( code :i )
+  0xD1 :i8                      \\   POP DE
+  0xC1 :i8                      \\   POP BC
+  0xC3 :i8 0x76 :i8 0x7F :i8    \\   JP 0x7F76
+end \\ 6d81
+
+fn sysexit ( code :i )
+  __cleanup
+  code __zxn_sysexit
+end
+
+\ Return monotonic milliseconds since startup (50 Hz IM2 counter at $7E04 * 20)
+fn sysmillis ( -> :i32 )
+  0x7E04 i>a i32@ 20 i>i32 i32*
+end
+
+\ Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
+fn __syssleep ( ms :i )
+  ms 0 <= if return then
+  sysmillis -> var t0 :i32
+  ms i>i32 -> var dur :i32
+  begin
+    __zxn_halt
+    sysmillis t0 i32- dur i32<
+  while repeat
+end
+
+\ Dynamic 24-bit heap limit probed at boot ($7E08..$7E0B)
 fn __heap_end ( -> :a )
-  0x007E08 i>a a@
+  0x7E08 i>a a@
+end
+
+\ Pinned $53 argument mailbox at $7E1A..$7EFF:
+\   $7E1A..$7E1D = "IR4A" (0x49, 0x52, 0x34, 0x41)
+\   $7E1E        = argc (u8, 0..31)
+\   $7E1F..$7EFF = NUL-terminated argument strings
+fn __zxn_args_valid ( -> :i )
+  0x7E1A i>a u8@ 0x49 <> if 0 return then
+  0x7E1B i>a u8@ 0x52 <> if 0 return then
+  0x7E1C i>a u8@ 0x34 <> if 0 return then
+  0x7E1D i>a u8@ 0x41 <> if 0 return then
+  1
+end
+
+fn sysargc ( -> :i )
+  __zxn_args_valid 0 = if 0 return then
+  0x7E1E i>a u8@
+end
+
+fn sysargv ( idx :i buf :a max :i -> :i )
+  idx 0 < max 0 < or if -1 return then
+  __zxn_args_valid 0 = if -1 return then
+  0x7E1E i>a u8@ -> var argc :i
+  idx argc >= if -1 return then
+  0x7E1F -> var addr :i
+  0 -> var cur :i
+  begin cur idx < while
+    begin
+      addr 0x7F00 >= if -1 return then
+      addr i>a u8@ -> var ch :i
+      1 +-> addr
+      ch 0 <>
+    while repeat
+    1 +-> cur
+  repeat
+  0 -> var n :i
+  begin
+    addr 0x7F00 < if addr i>a u8@ else 0 then -> var c :i
+    c 0 <>
+  while
+    n max < if c buf n a+ i8! 1 +-> n then
+    1 +-> addr
+  repeat
+  n max < if 0 buf n a+ i8! then
+  n
+end
+
+data __zxn_bin_ext ".nex" end
+fn sysbinext ( buf :a max :i -> :i )
+  max 0 <= if 0 return then
+  4 max > if max else 4 then -> var n :i
+  buf __zxn_bin_ext n memcpy
+  n
 end
