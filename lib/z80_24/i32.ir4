@@ -1,7 +1,7 @@
 \ Z80 32-bit integer primitives for IR4th.
 \ Uses SP-relative stack scratch; preserves IX, IY, and shadow registers (required by ZX81 SLOW mode).
 
-code z80_24 i32* ( a :i32 b :i32 -> :i32 )
+code z80_24 __z24_i32_mul ( a :i32 b :i32 -> :i32 )
   0xE1:i8                       \\   POP HL
   0x11:i8 0x00:i8 0x00:i8       \\   LD DE, 0
   0xD5:i8                       \\   PUSH DE
@@ -65,6 +65,10 @@ code z80_24 i32* ( a :i32 b :i32 -> :i32 )
   0xD5:i8                       \\   PUSH DE
   0xE9:i8                       \\   JP (HL)
 end \\ d947
+
+default fn i32* ( a :i32 b :i32 -> :i32 )
+  a b __z24_i32_mul
+end
 
 code z80_24 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
   0xE1:i8                       \\   POP HL

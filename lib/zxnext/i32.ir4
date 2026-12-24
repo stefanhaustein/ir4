@@ -1,0 +1,159 @@
+\ lib/zxnext/i32.ir4 - ZX Spectrum Next Z80N hardware MUL D,E 32-bit multiply
+\ Uses 16x16->32 fast path (4 MULs) when a_hi|b_hi == 0, and 10-MUL full 32x32->32 path.
+\ Preserves IX, IY, and shadow registers; zero BSS scratch.
+
+pinned code zxnext i32* ( a :i32 b :i32 -> :i32 )
+  0xE1:i8                       \\   POP HL
+  0xC1:i8                       \\   POP BC
+  0xD1:i8                       \\   POP DE
+  0x7A:i8                       \\   LD A, D
+  0xB3:i8                       \\   OR E
+  0x20:i8 0x3E:i8               \\   JR NZ, mul32_slow1
+  0xE3:i8                       \\   EX (SP), HL
+  0xD1:i8                       \\   POP DE
+  0xE3:i8                       \\   EX (SP), HL
+  0x7C:i8                       \\   LD A, H
+  0xB5:i8                       \\   OR L
+  0x20:i8 0x3C:i8               \\   JR NZ, mul32_slow2
+  0xE1:i8                       \\   POP HL
+  0xD5:i8                       \\   PUSH DE
+  0x55:i8                       \\   LD D, L
+  0x59:i8                       \\   LD E, C
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a0*b0)
+  0xD5:i8                       \\   PUSH DE
+  0x55:i8                       \\   LD D, L
+  0x58:i8                       \\   LD E, B
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a0*b1)
+  0x6A:i8                       \\   LD L, D
+  0x7B:i8                       \\   LD A, E
+  0x54:i8                       \\   LD D, H
+  0x59:i8                       \\   LD E, C
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a1*b0)
+  0x0E:i8 0x00:i8               \\   LD C, 0
+  0x83:i8                       \\   ADD A, E
+  0x5F:i8                       \\   LD E, A
+  0x7D:i8                       \\   LD A, L
+  0x8A:i8                       \\   ADC A, D
+  0x30:i8 0x01:i8               \\   JR NC, f16_nc1
+  0x0C:i8                       \\   INC C
+                                \\ f16_nc1:
+  0x6F:i8                       \\   LD L, A
+  0x7B:i8                       \\   LD A, E
+  0x54:i8                       \\   LD D, H
+  0x58:i8                       \\   LD E, B
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a1*b1)
+  0x41:i8                       \\   LD B, C
+  0x67:i8                       \\   LD H, A
+  0x7D:i8                       \\   LD A, L
+  0x83:i8                       \\   ADD A, E
+  0x6F:i8                       \\   LD L, A
+  0x7A:i8                       \\   LD A, D
+  0x88:i8                       \\   ADC A, B
+  0x47:i8                       \\   LD B, A
+  0x7C:i8                       \\   LD A, H
+  0xD1:i8                       \\   POP DE
+  0x82:i8                       \\   ADD A, D
+  0x57:i8                       \\   LD D, A
+  0x30:i8 0x04:i8               \\   JR NC, f16_done
+  0x2C:i8                       \\   INC L
+  0x20:i8 0x01:i8               \\   JR NZ, f16_done
+  0x04:i8                       \\   INC B
+                                \\ f16_done:
+  0x4D:i8                       \\   LD C, L
+  0xE1:i8                       \\   POP HL
+  0xC5:i8                       \\   PUSH BC
+  0xD5:i8                       \\   PUSH DE
+  0xE9:i8                       \\   JP (HL)
+                                \\ mul32_slow1:
+  0xD5:i8                       \\   PUSH DE
+  0xC5:i8                       \\   PUSH BC
+  0xE5:i8                       \\   PUSH HL
+  0x18:i8 0x08:i8               \\   JR mul32_full
+                                \\ mul32_slow2:
+  0xE3:i8                       \\   EX (SP), HL
+  0xE5:i8                       \\   PUSH HL
+  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
+  0xE5:i8                       \\   PUSH HL
+  0xC5:i8                       \\   PUSH BC
+  0xD5:i8                       \\   PUSH DE
+                                \\ mul32_full:
+  0xDD:i8 0xE5:i8               \\   PUSH IX
+  0xDD:i8 0x21:i8 0x00:i8 0x00:i8 \\ LD IX, 0
+  0xDD:i8 0x39:i8               \\   ADD IX, SP
+  0xDD:i8 0x56:i8 0x08:i8       \\   LD D, (IX+8)
+  0xDD:i8 0x5E:i8 0x04:i8       \\   LD E, (IX+4)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a0*b0)
+  0x4B:i8                       \\   LD C, E
+  0x42:i8                       \\   LD B, D
+  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
+  0xDD:i8 0x56:i8 0x08:i8       \\   LD D, (IX+8)
+  0xDD:i8 0x5E:i8 0x05:i8       \\   LD E, (IX+5)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a0*b1)
+  0x78:i8                       \\   LD A, B
+  0x83:i8                       \\   ADD A, E
+  0x47:i8                       \\   LD B, A
+  0x7D:i8                       \\   LD A, L
+  0x8A:i8                       \\   ADC A, D
+  0x6F:i8                       \\   LD L, A
+  0x30:i8 0x01:i8               \\   JR NC, m32_nc1
+  0x24:i8                       \\   INC H
+                                \\ m32_nc1:
+  0xDD:i8 0x56:i8 0x09:i8       \\   LD D, (IX+9)
+  0xDD:i8 0x5E:i8 0x04:i8       \\   LD E, (IX+4)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a1*b0)
+  0x78:i8                       \\   LD A, B
+  0x83:i8                       \\   ADD A, E
+  0x47:i8                       \\   LD B, A
+  0x7D:i8                       \\   LD A, L
+  0x8A:i8                       \\   ADC A, D
+  0x6F:i8                       \\   LD L, A
+  0x30:i8 0x01:i8               \\   JR NC, m32_nc2
+  0x24:i8                       \\   INC H
+                                \\ m32_nc2:
+  0xDD:i8 0x56:i8 0x09:i8       \\   LD D, (IX+9)
+  0xDD:i8 0x5E:i8 0x05:i8       \\   LD E, (IX+5)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a1*b1)
+  0x19:i8                       \\   ADD HL, DE
+  0xDD:i8 0x56:i8 0x08:i8       \\   LD D, (IX+8)
+  0xDD:i8 0x5E:i8 0x06:i8       \\   LD E, (IX+6)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a0*b2)
+  0x19:i8                       \\   ADD HL, DE
+  0xDD:i8 0x56:i8 0x0A:i8       \\   LD D, (IX+10)
+  0xDD:i8 0x5E:i8 0x04:i8       \\   LD E, (IX+4)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a2*b0)
+  0x19:i8                       \\   ADD HL, DE
+  0xDD:i8 0x56:i8 0x08:i8       \\   LD D, (IX+8)
+  0xDD:i8 0x5E:i8 0x07:i8       \\   LD E, (IX+7)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a0*b3)
+  0x7C:i8                       \\   LD A, H
+  0x83:i8                       \\   ADD A, E
+  0x67:i8                       \\   LD H, A
+  0xDD:i8 0x56:i8 0x09:i8       \\   LD D, (IX+9)
+  0xDD:i8 0x5E:i8 0x06:i8       \\   LD E, (IX+6)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a1*b2)
+  0x7C:i8                       \\   LD A, H
+  0x83:i8                       \\   ADD A, E
+  0x67:i8                       \\   LD H, A
+  0xDD:i8 0x56:i8 0x0A:i8       \\   LD D, (IX+10)
+  0xDD:i8 0x5E:i8 0x05:i8       \\   LD E, (IX+5)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a2*b1)
+  0x7C:i8                       \\   LD A, H
+  0x83:i8                       \\   ADD A, E
+  0x67:i8                       \\   LD H, A
+  0xDD:i8 0x56:i8 0x0B:i8       \\   LD D, (IX+11)
+  0xDD:i8 0x5E:i8 0x04:i8       \\   LD E, (IX+4)
+  0xED:i8 0x30:i8               \\   DEFB 0xED, 0x30             ; MUL D, E (a3*b0)
+  0x7C:i8                       \\   LD A, H
+  0x83:i8                       \\   ADD A, E
+  0x67:i8                       \\   LD H, A
+  0xDD:i8 0xE1:i8               \\   POP IX
+  0xEB:i8                       \\   EX DE, HL
+  0xE1:i8                       \\   POP HL
+  0xF1:i8                       \\   POP AF
+  0xF1:i8                       \\   POP AF
+  0xF1:i8                       \\   POP AF
+  0xF1:i8                       \\   POP AF
+  0xD5:i8                       \\   PUSH DE
+  0xC5:i8                       \\   PUSH BC
+  0xE9:i8                       \\   JP (HL)
+end \\ 80f6
