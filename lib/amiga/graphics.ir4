@@ -7,9 +7,9 @@ require "amiga/gfx.ir4"
 require "amiga/intuition.ir4"
 
 data __ami_gfx_modes
-  0 :i16 320 :i16 200 :i16 4 :i16
-  1 :i16 320 :i16 256 :i16 4 :i16
-  2 :i16 640 :i16 256 :i16 4 :i16
+  0:i16 320:i16 200:i16 4:i16
+  1:i16 320:i16 256:i16 4:i16
+  2:i16 640:i16 256:i16 4:i16
 end
 
 fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
@@ -20,7 +20,7 @@ fwd __gfx_get_cga16 ( idx :i -> :i :i :i )
 \   96..131:  DIWSTRT, DIWSTOP, DDFSTRT, DDFSTOP, BPLCON0..2, BPL1MOD, BPL2MOD (9 CMOVEs = 36 bytes)
 \   132..259: COLOR00 .. COLOR31 (32 CMOVEs = 128 bytes)
 \   260..263: CEND (0xFFFF, 0xFFFE)
-const __ami_cop_sz 264 :i
+const __ami_cop_sz 264:i
 
 var __ami_saved_view :a
 var __ami_has_view   :i
@@ -41,22 +41,22 @@ var __ami_mouse_vis  :i
 var __ami_joy0_prev  :i
 
 data __ami_mouse_arrow
-  0x8000 :i16 0x0000 :i16
-  0xC000 :i16 0x0000 :i16
-  0xA000 :i16 0x4000 :i16
-  0x9000 :i16 0x6000 :i16
-  0x8800 :i16 0x7000 :i16
-  0x8400 :i16 0x7800 :i16
-  0x8200 :i16 0x7C00 :i16
-  0x8100 :i16 0x7E00 :i16
-  0x8080 :i16 0x7F00 :i16
-  0x8040 :i16 0x7F80 :i16
-  0x83E0 :i16 0x7C00 :i16
-  0x9200 :i16 0x6C00 :i16
-  0xA900 :i16 0x4600 :i16
-  0xC900 :i16 0x0600 :i16
-  0x8480 :i16 0x0300 :i16
-  0x0380 :i16 0x0000 :i16
+  0x8000:i16 0x0000:i16
+  0xC000:i16 0x0000:i16
+  0xA000:i16 0x4000:i16
+  0x9000:i16 0x6000:i16
+  0x8800:i16 0x7000:i16
+  0x8400:i16 0x7800:i16
+  0x8200:i16 0x7C00:i16
+  0x8100:i16 0x7E00:i16
+  0x8080:i16 0x7F00:i16
+  0x8040:i16 0x7F80:i16
+  0x83E0:i16 0x7C00:i16
+  0x9200:i16 0x6C00:i16
+  0xA900:i16 0x4600:i16
+  0xC900:i16 0x0600:i16
+  0x8480:i16 0x0300:i16
+  0x0380:i16 0x0000:i16
 end
 
 fn __ami_gfx_ensure_libs ( -> :i )

@@ -3,15 +3,15 @@
 require "stdio.ir4"
 
 code zxnext __zxn_joy_in ( port_lo :i -> :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xC1 :i8                      \\   POP BC              ; C = port
-  0xED :i8 0x78 :i8             \\   IN A, (C)
-  0xE6 :i8 0x1F :i8             \\   AND 0x1F
-  0x6F :i8                      \\   LD L, A
-  0x26 :i8 0x00 :i8             \\   LD H, 0
-  0xE5 :i8                      \\   PUSH HL
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 035a
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xC1:i8                       \\   POP BC              ; C = port
+  0xED:i8 0x78:i8               \\   IN A, (C)
+  0xE6:i8 0x1F:i8               \\   AND 0x1F
+  0x6F:i8                       \\   LD L, A
+  0x26:i8 0x00:i8               \\   LD H, 0
+  0xE5:i8                       \\   PUSH HL
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 6da1
 
 fn joycount ( -> :i ) 2 end
 

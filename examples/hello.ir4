@@ -1,7 +1,7 @@
 require "stdio.ir4"
 
 data msg
-  "Hello, world!\n" 0 :i8
+  "Hello, world!\n" 0:i8
 end
 
 fn main ( -> :i )

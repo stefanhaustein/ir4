@@ -4,8 +4,8 @@ require "stdio.ir4"
 require "x16/kernal.ir4"
 
 data __x16_modes
-  128 :i16 320 :i16 240 :i16 8 :i16
-  1   :i16 160 :i16 120 :i16 8 :i16
+  128:i16 320:i16 240:i16 8:i16
+  1:i16 160:i16 120:i16 8:i16
 end
 
 var __x16_col :i
@@ -18,20 +18,20 @@ init
 end
 
 pinned code x16 __x16_mode_gfx ( )
-  0xDA :i8                      \\   PHX
-  0xA9 :i8 0x80 :i8             \\   LDA #$80
-  0x18 :i8                      \\   CLC
-  0x20 :i8 0x5F :i8 0xFF :i8    \\   JSR $FF5F           ; SCREEN_MODE
-  0xFA :i8                      \\   PLX
-end \\ 3a57
+  0xDA:i8                       \\   PHX
+  0xA9:i8 0x80:i8               \\   LDA #$80
+  0x18:i8                       \\   CLC
+  0x20:i8 0x5F:i8 0xFF:i8       \\   JSR $FF5F           ; SCREEN_MODE
+  0xFA:i8                       \\   PLX
+end \\ 6908
 
 pinned code x16 __x16_mode_txt ( )
-  0xDA :i8                      \\   PHX
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x18 :i8                      \\   CLC
-  0x20 :i8 0x5F :i8 0xFF :i8    \\   JSR $FF5F           ; SCREEN_MODE
-  0xFA :i8                      \\   PLX
-end \\ d5ef
+  0xDA:i8                       \\   PHX
+  0xA9:i8 0x00:i8               \\   LDA #$00
+  0x18:i8                       \\   CLC
+  0x20:i8 0x5F:i8 0xFF:i8       \\   JSR $FF5F           ; SCREEN_MODE
+  0xFA:i8                       \\   PLX
+end \\ 27b7
 
 fn gfxmodes ( -> :a :i )
   __x16_modes 2
@@ -194,169 +194,169 @@ end
 \ X-major VERA line (65C02): addr_lo16, addr_hi_inc ($10/$11), dx (1..319), dy (1..239), col_dir (lo=col, hi bit0=up).
 \ ZP scratch $02..$08 (below STACK=$22). Preserves X.
 code x16 __x16_line_x ( addr_lo16 :i addr_hi_inc :i dx :i dy :i col_dir :i )
-  0x9C :i8 0x25 :i8 0x9F :i8    \\   STZ $9F25           ; VERA_CTRL = 0
-  0xBD :i8 8 :as                \\   LDA STACK+8,X       ; addr_lo
-  0x8D :i8 0x20 :i8 0x9F :i8    \\   STA $9F20
-  0xBD :i8 9 :as                \\   LDA STACK+9,X       ; addr_mid
-  0x8D :i8 0x21 :i8 0x9F :i8    \\   STA $9F21
-  0xBD :i8 6 :as                \\   LDA STACK+6,X       ; addr_hi | $10 (inc +1)
-  0x8D :i8 0x22 :i8 0x9F :i8    \\   STA $9F22
-  0xBD :i8 4 :as                \\   LDA STACK+4,X       ; dx_lo
-  0x85 :i8 0x02 :i8             \\   STA $02             ; DX_LO
-  0xBD :i8 5 :as                \\   LDA STACK+5,X       ; dx_hi (0 or 1)
-  0x85 :i8 0x03 :i8             \\   STA $03             ; DX_HI
-  0x4A :i8                      \\   LSR A               ; err = dx >> 1
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x6A :i8                      \\   ROR A
-  0x85 :i8 0x05 :i8             \\   STA $05             ; ERR_LO
-  0x64 :i8 0x06 :i8             \\   STZ $06             ; ERR_HI = 0
-  0xA5 :i8 0x02 :i8             \\   LDA $02             ; rem_lo = (dx + 1) & 255, rem_hi = dx_hi + 1
-  0x1A :i8                      \\   INC A
-  0x85 :i8 0x07 :i8             \\   STA $07             ; REM_LO
-  0xA5 :i8 0x03 :i8             \\   LDA $03
-  0x1A :i8                      \\   INC A
-  0x85 :i8 0x08 :i8             \\   STA $08             ; REM_HI
-  0xBD :i8 2 :as                \\   LDA STACK+2,X       ; dy (1..239)
-  0x85 :i8 0x04 :i8             \\   STA $04             ; DY
-  0xBC :i8 0 :as                \\   LDY STACK+0,X       ; Y = col
-  0xBD :i8 1 :as                \\   LDA STACK+1,X       ; dir (bit 0: 1=up, 0=down)
-  0x48 :i8                      \\   PHA
-  0x8A :i8                      \\   TXA                 ; pop 5 words (10 bytes)
-  0x18 :i8                      \\   CLC
-  0x69 :i8 0x0A :i8             \\   ADC #10
-  0xAA :i8                      \\   TAX
-  0x68 :i8                      \\   PLA
-  0x4A :i8                      \\   LSR A
-  0xB0 :i8 0x3A :i8             \\   BCS lx_up
+  0x9C:i8 0x25:i8 0x9F:i8       \\   STZ $9F25           ; VERA_CTRL = 0
+  0xBD:i8 8:as                  \\   LDA STACK+8,X       ; addr_lo
+  0x8D:i8 0x20:i8 0x9F:i8       \\   STA $9F20
+  0xBD:i8 9:as                  \\   LDA STACK+9,X       ; addr_mid
+  0x8D:i8 0x21:i8 0x9F:i8       \\   STA $9F21
+  0xBD:i8 6:as                  \\   LDA STACK+6,X       ; addr_hi | $10 (inc +1)
+  0x8D:i8 0x22:i8 0x9F:i8       \\   STA $9F22
+  0xBD:i8 4:as                  \\   LDA STACK+4,X       ; dx_lo
+  0x85:i8 0x02:i8               \\   STA $02             ; DX_LO
+  0xBD:i8 5:as                  \\   LDA STACK+5,X       ; dx_hi (0 or 1)
+  0x85:i8 0x03:i8               \\   STA $03             ; DX_HI
+  0x4A:i8                       \\   LSR A               ; err = dx >> 1
+  0xA5:i8 0x02:i8               \\   LDA $02
+  0x6A:i8                       \\   ROR A
+  0x85:i8 0x05:i8               \\   STA $05             ; ERR_LO
+  0x64:i8 0x06:i8               \\   STZ $06             ; ERR_HI = 0
+  0xA5:i8 0x02:i8               \\   LDA $02             ; rem_lo = (dx + 1) & 255, rem_hi = dx_hi + 1
+  0x1A:i8                       \\   INC A
+  0x85:i8 0x07:i8               \\   STA $07             ; REM_LO
+  0xA5:i8 0x03:i8               \\   LDA $03
+  0x1A:i8                       \\   INC A
+  0x85:i8 0x08:i8               \\   STA $08             ; REM_HI
+  0xBD:i8 2:as                  \\   LDA STACK+2,X       ; dy (1..239)
+  0x85:i8 0x04:i8               \\   STA $04             ; DY
+  0xBC:i8 0:as                  \\   LDY STACK+0,X       ; Y = col
+  0xBD:i8 1:as                  \\   LDA STACK+1,X       ; dir (bit 0: 1=up, 0=down)
+  0x48:i8                       \\   PHA
+  0x8A:i8                       \\   TXA                 ; pop 5 words (10 bytes)
+  0x18:i8                       \\   CLC
+  0x69:i8 0x0A:i8               \\   ADC #10
+  0xAA:i8                       \\   TAX
+  0x68:i8                       \\   PLA
+  0x4A:i8                       \\   LSR A
+  0xB0:i8 0x3A:i8               \\   BCS lx_up
                                 \\ lx_dn:
-  0x8C :i8 0x23 :i8 0x9F :i8    \\   STY $9F23           ; plot pixel (VERA auto-inc +1)
-  0xA5 :i8 0x05 :i8             \\   LDA $05             ; err -= dy
-  0x38 :i8                      \\   SEC
-  0xE5 :i8 0x04 :i8             \\   SBC $04
-  0x85 :i8 0x05 :i8             \\   STA $05
-  0xB0 :i8 0x25 :i8             \\   BCS lx_dn_ny
-  0xC6 :i8 0x06 :i8             \\   DEC $06
-  0x10 :i8 0x21 :i8             \\   BPL lx_dn_ny
-  0x18 :i8                      \\   CLC                 ; err += dx (A still holds err_lo)
-  0x65 :i8 0x02 :i8             \\   ADC $02
-  0x85 :i8 0x05 :i8             \\   STA $05
-  0xA5 :i8 0x06 :i8             \\   LDA $06
-  0x65 :i8 0x03 :i8             \\   ADC $03
-  0x85 :i8 0x06 :i8             \\   STA $06
-  0xAD :i8 0x20 :i8 0x9F :i8    \\   LDA $9F20           ; VERA addr += $0140 (+320)
-  0x18 :i8                      \\   CLC
-  0x69 :i8 0x40 :i8             \\   ADC #$40
-  0x8D :i8 0x20 :i8 0x9F :i8    \\   STA $9F20
-  0xAD :i8 0x21 :i8 0x9F :i8    \\   LDA $9F21
-  0x69 :i8 0x01 :i8             \\   ADC #$01
-  0x8D :i8 0x21 :i8 0x9F :i8    \\   STA $9F21
-  0x90 :i8 0x03 :i8             \\   BCC lx_dn_ny
-  0xEE :i8 0x22 :i8 0x9F :i8    \\   INC $9F22
+  0x8C:i8 0x23:i8 0x9F:i8       \\   STY $9F23           ; plot pixel (VERA auto-inc +1)
+  0xA5:i8 0x05:i8               \\   LDA $05             ; err -= dy
+  0x38:i8                       \\   SEC
+  0xE5:i8 0x04:i8               \\   SBC $04
+  0x85:i8 0x05:i8               \\   STA $05
+  0xB0:i8 0x25:i8               \\   BCS lx_dn_ny
+  0xC6:i8 0x06:i8               \\   DEC $06
+  0x10:i8 0x21:i8               \\   BPL lx_dn_ny
+  0x18:i8                       \\   CLC                 ; err += dx (A still holds err_lo)
+  0x65:i8 0x02:i8               \\   ADC $02
+  0x85:i8 0x05:i8               \\   STA $05
+  0xA5:i8 0x06:i8               \\   LDA $06
+  0x65:i8 0x03:i8               \\   ADC $03
+  0x85:i8 0x06:i8               \\   STA $06
+  0xAD:i8 0x20:i8 0x9F:i8       \\   LDA $9F20           ; VERA addr += $0140 (+320)
+  0x18:i8                       \\   CLC
+  0x69:i8 0x40:i8               \\   ADC #$40
+  0x8D:i8 0x20:i8 0x9F:i8       \\   STA $9F20
+  0xAD:i8 0x21:i8 0x9F:i8       \\   LDA $9F21
+  0x69:i8 0x01:i8               \\   ADC #$01
+  0x8D:i8 0x21:i8 0x9F:i8       \\   STA $9F21
+  0x90:i8 0x03:i8               \\   BCC lx_dn_ny
+  0xEE:i8 0x22:i8 0x9F:i8       \\   INC $9F22
                                 \\ lx_dn_ny:
-  0xC6 :i8 0x07 :i8             \\   DEC $07
-  0xD0 :i8 0xCB :i8             \\   BNE lx_dn
-  0xC6 :i8 0x08 :i8             \\   DEC $08
-  0xD0 :i8 0xC7 :i8             \\   BNE lx_dn
-  0x60 :i8                      \\   RTS
+  0xC6:i8 0x07:i8               \\   DEC $07
+  0xD0:i8 0xCB:i8               \\   BNE lx_dn
+  0xC6:i8 0x08:i8               \\   DEC $08
+  0xD0:i8 0xC7:i8               \\   BNE lx_dn
+  0x60:i8                       \\   RTS
                                 \\ lx_up:
-  0x8C :i8 0x23 :i8 0x9F :i8    \\   STY $9F23           ; plot pixel (VERA auto-inc +1)
-  0xA5 :i8 0x05 :i8             \\   LDA $05             ; err -= dy
-  0x38 :i8                      \\   SEC
-  0xE5 :i8 0x04 :i8             \\   SBC $04
-  0x85 :i8 0x05 :i8             \\   STA $05
-  0xB0 :i8 0x25 :i8             \\   BCS lx_up_ny
-  0xC6 :i8 0x06 :i8             \\   DEC $06
-  0x10 :i8 0x21 :i8             \\   BPL lx_up_ny
-  0x18 :i8                      \\   CLC                 ; err += dx
-  0x65 :i8 0x02 :i8             \\   ADC $02
-  0x85 :i8 0x05 :i8             \\   STA $05
-  0xA5 :i8 0x06 :i8             \\   LDA $06
-  0x65 :i8 0x03 :i8             \\   ADC $03
-  0x85 :i8 0x06 :i8             \\   STA $06
-  0xAD :i8 0x20 :i8 0x9F :i8    \\   LDA $9F20           ; VERA addr -= $0140 (-320)
-  0x38 :i8                      \\   SEC
-  0xE9 :i8 0x40 :i8             \\   SBC #$40
-  0x8D :i8 0x20 :i8 0x9F :i8    \\   STA $9F20
-  0xAD :i8 0x21 :i8 0x9F :i8    \\   LDA $9F21
-  0xE9 :i8 0x01 :i8             \\   SBC #$01
-  0x8D :i8 0x21 :i8 0x9F :i8    \\   STA $9F21
-  0xB0 :i8 0x03 :i8             \\   BCS lx_up_ny
-  0xCE :i8 0x22 :i8 0x9F :i8    \\   DEC $9F22
+  0x8C:i8 0x23:i8 0x9F:i8       \\   STY $9F23           ; plot pixel (VERA auto-inc +1)
+  0xA5:i8 0x05:i8               \\   LDA $05             ; err -= dy
+  0x38:i8                       \\   SEC
+  0xE5:i8 0x04:i8               \\   SBC $04
+  0x85:i8 0x05:i8               \\   STA $05
+  0xB0:i8 0x25:i8               \\   BCS lx_up_ny
+  0xC6:i8 0x06:i8               \\   DEC $06
+  0x10:i8 0x21:i8               \\   BPL lx_up_ny
+  0x18:i8                       \\   CLC                 ; err += dx
+  0x65:i8 0x02:i8               \\   ADC $02
+  0x85:i8 0x05:i8               \\   STA $05
+  0xA5:i8 0x06:i8               \\   LDA $06
+  0x65:i8 0x03:i8               \\   ADC $03
+  0x85:i8 0x06:i8               \\   STA $06
+  0xAD:i8 0x20:i8 0x9F:i8       \\   LDA $9F20           ; VERA addr -= $0140 (-320)
+  0x38:i8                       \\   SEC
+  0xE9:i8 0x40:i8               \\   SBC #$40
+  0x8D:i8 0x20:i8 0x9F:i8       \\   STA $9F20
+  0xAD:i8 0x21:i8 0x9F:i8       \\   LDA $9F21
+  0xE9:i8 0x01:i8               \\   SBC #$01
+  0x8D:i8 0x21:i8 0x9F:i8       \\   STA $9F21
+  0xB0:i8 0x03:i8               \\   BCS lx_up_ny
+  0xCE:i8 0x22:i8 0x9F:i8       \\   DEC $9F22
                                 \\ lx_up_ny:
-  0xC6 :i8 0x07 :i8             \\   DEC $07
-  0xD0 :i8 0xCB :i8             \\   BNE lx_up
-  0xC6 :i8 0x08 :i8             \\   DEC $08
-  0xD0 :i8 0xC7 :i8             \\   BNE lx_up
-end \\ 2d06
+  0xC6:i8 0x07:i8               \\   DEC $07
+  0xD0:i8 0xCB:i8               \\   BNE lx_up
+  0xC6:i8 0x08:i8               \\   DEC $08
+  0xD0:i8 0xC7:i8               \\   BNE lx_up
+end \\ dceb
 
 \ Y-major VERA line (65C02): addr_lo16, addr_hi_inc ($E0/$E1), dy (1..239), dx (1..238), col_dir (lo=col, hi bit0=left).
 \ Uses exact unsigned 8-bit err in A; ZP scratch $02..$04. Preserves X.
 code x16 __x16_line_y ( addr_lo16 :i addr_hi_inc :i dy :i dx :i col_dir :i )
-  0x9C :i8 0x25 :i8 0x9F :i8    \\   STZ $9F25           ; VERA_CTRL = 0
-  0xBD :i8 8 :as                \\   LDA STACK+8,X       ; addr_lo
-  0x8D :i8 0x20 :i8 0x9F :i8    \\   STA $9F20
-  0xBD :i8 9 :as                \\   LDA STACK+9,X       ; addr_mid
-  0x8D :i8 0x21 :i8 0x9F :i8    \\   STA $9F21
-  0xBD :i8 6 :as                \\   LDA STACK+6,X       ; addr_hi | $E0 (inc +320)
-  0x8D :i8 0x22 :i8 0x9F :i8    \\   STA $9F22
-  0xBD :i8 4 :as                \\   LDA STACK+4,X       ; dy (1..239)
-  0x85 :i8 0x02 :i8             \\   STA $02             ; DY
-  0x1A :i8                      \\   INC A
-  0x85 :i8 0x04 :i8             \\   STA $04             ; REM = dy + 1 (2..240)
-  0xBD :i8 2 :as                \\   LDA STACK+2,X       ; dx (1..238)
-  0x85 :i8 0x03 :i8             \\   STA $03             ; DX
-  0xBC :i8 0 :as                \\   LDY STACK+0,X       ; Y = col
-  0xBD :i8 1 :as                \\   LDA STACK+1,X       ; dir (bit 0: 1=left, 0=right)
-  0x48 :i8                      \\   PHA
-  0x8A :i8                      \\   TXA                 ; pop 5 words (10 bytes)
-  0x18 :i8                      \\   CLC
-  0x69 :i8 0x0A :i8             \\   ADC #10
-  0xAA :i8                      \\   TAX
-  0x68 :i8                      \\   PLA
-  0x4A :i8                      \\   LSR A
-  0xA5 :i8 0x02 :i8             \\   LDA $02             ; A = err = dy >> 1 (LSR/LDA preserves C!)
-  0xB0 :i8 0x1E :i8             \\   BCS ly_l_init
-  0x4A :i8                      \\   LSR A
+  0x9C:i8 0x25:i8 0x9F:i8       \\   STZ $9F25           ; VERA_CTRL = 0
+  0xBD:i8 8:as                  \\   LDA STACK+8,X       ; addr_lo
+  0x8D:i8 0x20:i8 0x9F:i8       \\   STA $9F20
+  0xBD:i8 9:as                  \\   LDA STACK+9,X       ; addr_mid
+  0x8D:i8 0x21:i8 0x9F:i8       \\   STA $9F21
+  0xBD:i8 6:as                  \\   LDA STACK+6,X       ; addr_hi | $E0 (inc +320)
+  0x8D:i8 0x22:i8 0x9F:i8       \\   STA $9F22
+  0xBD:i8 4:as                  \\   LDA STACK+4,X       ; dy (1..239)
+  0x85:i8 0x02:i8               \\   STA $02             ; DY
+  0x1A:i8                       \\   INC A
+  0x85:i8 0x04:i8               \\   STA $04             ; REM = dy + 1 (2..240)
+  0xBD:i8 2:as                  \\   LDA STACK+2,X       ; dx (1..238)
+  0x85:i8 0x03:i8               \\   STA $03             ; DX
+  0xBC:i8 0:as                  \\   LDY STACK+0,X       ; Y = col
+  0xBD:i8 1:as                  \\   LDA STACK+1,X       ; dir (bit 0: 1=left, 0=right)
+  0x48:i8                       \\   PHA
+  0x8A:i8                       \\   TXA                 ; pop 5 words (10 bytes)
+  0x18:i8                       \\   CLC
+  0x69:i8 0x0A:i8               \\   ADC #10
+  0xAA:i8                       \\   TAX
+  0x68:i8                       \\   PLA
+  0x4A:i8                       \\   LSR A
+  0xA5:i8 0x02:i8               \\   LDA $02             ; A = err = dy >> 1 (LSR/LDA preserves C!)
+  0xB0:i8 0x1E:i8               \\   BCS ly_l_init
+  0x4A:i8                       \\   LSR A
                                 \\ ly_r:
-  0x8C :i8 0x23 :i8 0x9F :i8    \\   STY $9F23           ; plot pixel (VERA auto-inc +320)
-  0x38 :i8                      \\   SEC
-  0xE5 :i8 0x03 :i8             \\   SBC $03             ; err -= dx (unsigned)
-  0xB0 :i8 0x10 :i8             \\   BCS ly_r_nx
-  0x18 :i8                      \\   CLC
-  0x65 :i8 0x02 :i8             \\   ADC $02             ; err += dy
-  0xEE :i8 0x20 :i8 0x9F :i8    \\   INC $9F20           ; VERA addr += 1
-  0xD0 :i8 0x08 :i8             \\   BNE ly_r_nx
-  0xEE :i8 0x21 :i8 0x9F :i8    \\   INC $9F21
-  0xD0 :i8 0x03 :i8             \\   BNE ly_r_nx
-  0xEE :i8 0x22 :i8 0x9F :i8    \\   INC $9F22
+  0x8C:i8 0x23:i8 0x9F:i8       \\   STY $9F23           ; plot pixel (VERA auto-inc +320)
+  0x38:i8                       \\   SEC
+  0xE5:i8 0x03:i8               \\   SBC $03             ; err -= dx (unsigned)
+  0xB0:i8 0x10:i8               \\   BCS ly_r_nx
+  0x18:i8                       \\   CLC
+  0x65:i8 0x02:i8               \\   ADC $02             ; err += dy
+  0xEE:i8 0x20:i8 0x9F:i8       \\   INC $9F20           ; VERA addr += 1
+  0xD0:i8 0x08:i8               \\   BNE ly_r_nx
+  0xEE:i8 0x21:i8 0x9F:i8       \\   INC $9F21
+  0xD0:i8 0x03:i8               \\   BNE ly_r_nx
+  0xEE:i8 0x22:i8 0x9F:i8       \\   INC $9F22
                                 \\ ly_r_nx:
-  0xC6 :i8 0x04 :i8             \\   DEC $04
-  0xD0 :i8 0xE4 :i8             \\   BNE ly_r
-  0x60 :i8                      \\   RTS
+  0xC6:i8 0x04:i8               \\   DEC $04
+  0xD0:i8 0xE4:i8               \\   BNE ly_r
+  0x60:i8                       \\   RTS
                                 \\ ly_l_init:
-  0x4A :i8                      \\   LSR A
+  0x4A:i8                       \\   LSR A
                                 \\ ly_l:
-  0x8C :i8 0x23 :i8 0x9F :i8    \\   STY $9F23           ; plot pixel (VERA auto-inc +320)
-  0x38 :i8                      \\   SEC
-  0xE5 :i8 0x03 :i8             \\   SBC $03             ; err -= dx (unsigned)
-  0xB0 :i8 0x18 :i8             \\   BCS ly_l_nx
-  0x18 :i8                      \\   CLC
-  0x65 :i8 0x02 :i8             \\   ADC $02             ; err += dy
-  0x48 :i8                      \\   PHA                 ; save err
-  0xAD :i8 0x20 :i8 0x9F :i8    \\   LDA $9F20           ; VERA addr -= 1
-  0xD0 :i8 0x0B :i8             \\   BNE ly_l_d0
-  0xAD :i8 0x21 :i8 0x9F :i8    \\   LDA $9F21
-  0xD0 :i8 0x03 :i8             \\   BNE ly_l_d1
-  0xCE :i8 0x22 :i8 0x9F :i8    \\   DEC $9F22
+  0x8C:i8 0x23:i8 0x9F:i8       \\   STY $9F23           ; plot pixel (VERA auto-inc +320)
+  0x38:i8                       \\   SEC
+  0xE5:i8 0x03:i8               \\   SBC $03             ; err -= dx (unsigned)
+  0xB0:i8 0x18:i8               \\   BCS ly_l_nx
+  0x18:i8                       \\   CLC
+  0x65:i8 0x02:i8               \\   ADC $02             ; err += dy
+  0x48:i8                       \\   PHA                 ; save err
+  0xAD:i8 0x20:i8 0x9F:i8       \\   LDA $9F20           ; VERA addr -= 1
+  0xD0:i8 0x0B:i8               \\   BNE ly_l_d0
+  0xAD:i8 0x21:i8 0x9F:i8       \\   LDA $9F21
+  0xD0:i8 0x03:i8               \\   BNE ly_l_d1
+  0xCE:i8 0x22:i8 0x9F:i8       \\   DEC $9F22
                                 \\ ly_l_d1:
-  0xCE :i8 0x21 :i8 0x9F :i8    \\   DEC $9F21
+  0xCE:i8 0x21:i8 0x9F:i8       \\   DEC $9F21
                                 \\ ly_l_d0:
-  0xCE :i8 0x20 :i8 0x9F :i8    \\   DEC $9F20
-  0x68 :i8                      \\   PLA
+  0xCE:i8 0x20:i8 0x9F:i8       \\   DEC $9F20
+  0x68:i8                       \\   PLA
                                 \\ ly_l_nx:
-  0xC6 :i8 0x04 :i8             \\   DEC $04
-  0xD0 :i8 0xDC :i8             \\   BNE ly_l
-end \\ 5d6d
+  0xC6:i8 0x04:i8               \\   DEC $04
+  0xD0:i8 0xDC:i8               \\   BNE ly_l
+end \\ 8e80
 
 hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x2 x1 - -> var dx :i

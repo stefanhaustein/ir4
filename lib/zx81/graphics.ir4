@@ -9,7 +9,7 @@ init
 end
 
 data __zx81_modes
-  0 :i16 64 :i16 48 :i16 1 :i16
+  0:i16 64:i16 48:i16 1:i16
 end
 
 fn gfxmodes ( -> :a :i )

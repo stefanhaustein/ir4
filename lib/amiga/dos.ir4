@@ -2,13 +2,13 @@
 
 require "amiga/exec.ir4"
 
-const MODE_OLDFILE   1005 :i
-const MODE_NEWFILE   1006 :i
-const MODE_READWRITE 1004 :i
+const MODE_OLDFILE   1005:i
+const MODE_NEWFILE   1006:i
+const MODE_READWRITE 1004:i
 
-const OFFSET_BEGINNING -1 :i
-const OFFSET_CURRENT    0 :i
-const OFFSET_END        1 :i
+const OFFSET_BEGINNING -1:i
+const OFFSET_CURRENT    0:i
+const OFFSET_END        1:i
 
 extern __dos_open          0xFFE2 ( A6 :a D1 :i D2 :i -> D0 :i )
 extern __dos_close         0xFFDC ( A6 :a D1 :i -> D0 :i )
@@ -42,7 +42,7 @@ extern __dos_systemtags    0xFDA2 ( A6 :a D1 :i D2 :i -> D0 :i )
 extern __dos_getvar        0xFC76 ( A6 :a D1 :i D2 :i D3 :i D4 :i -> D0 :i )
 
 data __dos_lib_name
-  "dos.library" 0 :i8
+  "dos.library" 0:i8
 end
 
 var __dos_lib_base :a

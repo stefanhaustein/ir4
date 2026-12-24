@@ -2,12 +2,12 @@
 
 require "graphics.ir4"
 
-const sprcount    8 :i
-const sprimgcount 64 :i
-const sprdepth    2 :i
-const sprmaxw     16 :i
-const sprmaxh     64 :i
-const __ami_spr_buf_sz 264 :i
+const sprcount    8:i
+const sprimgcount 64:i
+const sprdepth    2:i
+const sprmaxw     16:i
+const sprmaxh     64:i
+const __ami_spr_buf_sz 264:i
 
 var __ami_img_ptr  :bytes 256  \ 64 * 4 bytes (:a)
 var __ami_img_h    :bytes 256  \ 64 * 4 bytes (:i)

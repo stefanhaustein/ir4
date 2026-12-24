@@ -4,31 +4,31 @@ require "i32.ir4"
 require "x16gs/kernal.ir4"
 
 code x16gs __x16gs_is_emu ( -> :i )
-  0xAF :i8 0xBE :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FBE
-  0xC9 :i8 0x31 :i8 0x36 :i8           \\   CMP #$3631
-  0xF0 :i8 0x04 :i8                    \\   BEQ yes
-  0x64 :i8 0x84 :i8                    \\   STZ RET
-  0x80 :i8 0x05 :i8                    \\   BRA done
-                                       \\ yes:
-  0xA9 :i8 0x01 :i8 0x00 :i8           \\   LDA #$0001
-  0x85 :i8 0x84 :i8                    \\   STA RET
-                                       \\ done:
-end \\ 946c
+  0xAF:i8 0xBE:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FBE
+  0xC9:i8 0x31:i8 0x36:i8          \\   CMP #$3631
+  0xF0:i8 0x04:i8                  \\   BEQ yes
+  0x64:i8 0x84:i8                  \\   STZ RET
+  0x80:i8 0x05:i8                  \\   BRA done
+                                   \\ yes:
+  0xA9:i8 0x01:i8 0x00:i8          \\   LDA #$0001
+  0x85:i8 0x84:i8                  \\   STA RET
+                                   \\ done:
+end \\ ec5d
 
 code x16gs __x16gs_emu_cycles ( -> :i32 )
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-                                       \\   .a8
-  0xAF :i8 0xB8 :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FB8
-  0x85 :i8 0x84 :i8                    \\   STA RET
-  0xAF :i8 0xB9 :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FB9
-  0x85 :i8 0x85 :i8                    \\   STA RET+1
-  0xAF :i8 0xBA :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FBA
-  0x85 :i8 0x86 :i8                    \\   STA RET+2
-  0xAF :i8 0xBB :i8 0x9F :i8 0x00 :i8  \\   LDA f:$009FBB
-  0x85 :i8 0x87 :i8                    \\   STA RET+3
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-                                       \\   .a16
-end \\ 016b
+  0xE2:i8 0x20:i8                  \\   SEP #$20
+                                   \\   .a8
+  0xAF:i8 0xB8:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FB8
+  0x85:i8 0x84:i8                  \\   STA RET
+  0xAF:i8 0xB9:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FB9
+  0x85:i8 0x85:i8                  \\   STA RET+1
+  0xAF:i8 0xBA:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FBA
+  0x85:i8 0x86:i8                  \\   STA RET+2
+  0xAF:i8 0xBB:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FBB
+  0x85:i8 0x87:i8                  \\   STA RET+3
+  0xC2:i8 0x20:i8                  \\   REP #$20
+                                   \\   .a16
+end \\ 8fc3
 
 var __x16gs_c_per_ms :i32
 var __x16gs_last_cyc :i32
@@ -169,19 +169,19 @@ end
 
 \ Terminate program immediately with exit status code, returning to loader/MCP via $00:044E.
 code x16gs __x16gs_sysexit ( code :i )
-  0xA5 :i8 0x84 :i8                    \\   LDA code
-  0x8F :i8 0x4E :i8 0x04 :i8 0x00 :i8  \\   STA f:$00044E
-  0xAF :i8 0x40 :i8 0x04 :i8 0x00 :i8  \\   LDA f:$000440
-  0x1B :i8                             \\   TCS
-  0xE2 :i8 0x20 :i8                    \\   SEP #$20
-  0xA9 :i8 0x00 :i8                    \\   LDA #$00
-  0x48 :i8                             \\   PHA
-  0xAB :i8                             \\   PLB
-  0xC2 :i8 0x20 :i8                    \\   REP #$20
-  0xA9 :i8 0x00 :i8 0x00 :i8           \\   LDA #$0000
-  0x5B :i8                             \\   TCD
-  0x6B :i8                             \\   RTL
-end \\ ff27
+  0xA5:i8 0x84:i8                  \\   LDA code
+  0x8F:i8 0x4E:i8 0x04:i8 0x00:i8  \\   STA f:$00044E
+  0xAF:i8 0x40:i8 0x04:i8 0x00:i8  \\   LDA f:$000440
+  0x1B:i8                          \\   TCS
+  0xE2:i8 0x20:i8                  \\   SEP #$20
+  0xA9:i8 0x00:i8                  \\   LDA #$00
+  0x48:i8                          \\   PHA
+  0xAB:i8                          \\   PLB
+  0xC2:i8 0x20:i8                  \\   REP #$20
+  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
+  0x5B:i8                          \\   TCD
+  0x6B:i8                          \\   RTL
+end \\ 8a1a
 
 \ Run `cleanup` blocks, then terminate with exit status code
 fn sysexit ( code :i )

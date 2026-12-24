@@ -4,7 +4,7 @@ require "i32.ir4"
 require "amiga/dos.ir4"
 
 data __ami_fallback_prog
-  "amiga" 0 :i8
+  "amiga" 0:i8
 end
 
 var __ami_ds_buf  :bytes 12

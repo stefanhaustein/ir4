@@ -2,7 +2,7 @@
 
 require "terminal.ir4"
 
-data s_ok "TERM" 0 :i8 end
+data s_ok "TERM" 0:i8 end
 
 fn main ( -> :i )
   termwidth 0 <= if 1 return then

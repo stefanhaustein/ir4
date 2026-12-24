@@ -2,8 +2,8 @@
 
 require "stdio.ir4"
 
-data __arm64_mouse_on_seq  27 :i8 "[?1000h" 27 :i8 "[?1006h" 0 :i8 end
-data __arm64_mouse_off_seq 27 :i8 "[?1006l" 27 :i8 "[?1000l" 0 :i8 end
+data __arm64_mouse_on_seq  27:i8 "[?1000h" 27:i8 "[?1006h" 0:i8 end
+data __arm64_mouse_off_seq 27:i8 "[?1006l" 27:i8 "[?1000l" 0:i8 end
 
 fn mousecount ( -> :i ) 1 end
 

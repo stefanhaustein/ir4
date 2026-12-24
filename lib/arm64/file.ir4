@@ -23,10 +23,10 @@ extern strlen ( s :a -> :i )
 
 var __arm64_cwdbuf :bytes 4096
 
-data __arm64_fmode_r  "rb" 0 :i8 end
-data __arm64_fmode_w  "w+b" 0 :i8 end
-data __arm64_fmode_a  "ab" 0 :i8 end
-data __arm64_fmode_rw "r+b" 0 :i8 end
+data __arm64_fmode_r  "rb" 0:i8 end
+data __arm64_fmode_w  "w+b" 0:i8 end
+data __arm64_fmode_a  "ab" 0:i8 end
+data __arm64_fmode_rw "r+b" 0:i8 end
 
 var __arm64_fps :bytes 128   \ 16 FILE* slots (8 bytes each)
 var __arm64_fdir :bytes 16   \ 0 = idle, 1 = last op fread, 2 = last op fwrite

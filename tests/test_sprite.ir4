@@ -4,10 +4,10 @@ require "stdio.ir4"
 require "sprite.ir4"
 
 data spr_px
-  0 :i8 1 :i8 2 :i8 0 :i8
-  1 :i8 3 :i8 3 :i8 1 :i8
-  1 :i8 2 :i8 2 :i8 1 :i8
-  0 :i8 1 :i8 1 :i8 0 :i8
+  0:i8 1:i8 2:i8 0:i8
+  1:i8 3:i8 3:i8 1:i8
+  1:i8 2:i8 2:i8 1:i8
+  0:i8 1:i8 1:i8 0:i8
 end
 
 var spr_pal :bytes 4

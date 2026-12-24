@@ -3,11 +3,11 @@
 require "file.ir4"
 require "i32.ir4"
 
-data test_fname  "IR4TEST.TMP" 0 :i8 end
-data test_fname2 "IR4TEST2.TMP" 0 :i8 end
-data test_dname  "IR4DIR.TMP" 0 :i8 end
-data test_dsub   "IR4DIR.TMP/SUBDIR" 0 :i8 end
-data test_dfile  "IR4DIR.TMP/SUB.TXT" 0 :i8 end
+data test_fname  "IR4TEST.TMP" 0:i8 end
+data test_fname2 "IR4TEST2.TMP" 0:i8 end
+data test_dname  "IR4DIR.TMP" 0:i8 end
+data test_dsub   "IR4DIR.TMP/SUBDIR" 0:i8 end
+data test_dfile  "IR4DIR.TMP/SUB.TXT" 0:i8 end
 data test_payload "Hello, IR4(th) file I/O!" end
 data test_app "END" end
 data test_pat "PAST" end
@@ -16,7 +16,7 @@ data str_dot "." end
 data str_dotdot ".." end
 data str_subtxt "SUB.TXT" end
 data str_subdir "SUBDIR" end
-data str_empty "" 0 :i8 end
+data str_empty "" 0:i8 end
 var rbuf :bytes 64
 
 fn __str_eq ( a :a alen :i b :a blen :i -> :i )

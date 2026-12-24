@@ -5,12 +5,12 @@ require "memory.ir4"
 require "atari/tos.ir4"
 
 data __tos_fallback_prog
-  "atari" 0 :i8
+  "atari" 0:i8
 end
 
 \ MOVE.L $04BA.L, D0; RTS (read _hz_200 200Hz counter in supervisor mode)
 data __tos_rd_hz200
-  0x20 :i8 0x39 :i8 0x00 :i8 0x00 :i8 0x04 :i8 0xBA :i8 0x4E :i8 0x75 :i8
+  0x20:i8 0x39:i8 0x00:i8 0x00:i8 0x04:i8 0xBA:i8 0x4E:i8 0x75:i8
 end
 
 var __tos_base_hz200 :i

@@ -66,15 +66,15 @@ end
 
 \ Terminate Agon MOS program immediately with exit status code in HL/BC
 code agon __agon_sysexit ( code :i )
-  0xD1 :i8                             \\   POP DE
-  0xC1 :i8                             \\   POP BC
-  0xEB :i8                             \\   EX DE, HL
-  0x11 :i8 0x00 :i8 0x00 :i8 0x0B :i8  \\   LD DE, 0x0B0000
-  0xB7 :i8                             \\   OR A
-  0xED :i8 0x52 :i8                    \\   SBC HL, DE
-  0xDA :i8 0x30 :i8 0x00 :i8 0x04 :i8  \\   JP C, 0x040030
-  0xC3 :i8 0x30 :i8 0x00 :i8 0x0B :i8  \\   JP 0x0B0030
-end \\ a6ce
+  0xD1:i8                          \\   POP DE
+  0xC1:i8                          \\   POP BC
+  0xEB:i8                          \\   EX DE, HL
+  0x11:i8 0x00:i8 0x00:i8 0x0B:i8  \\   LD DE, 0x0B0000
+  0xB7:i8                          \\   OR A
+  0xED:i8 0x52:i8                  \\   SBC HL, DE
+  0xDA:i8 0x30:i8 0x00:i8 0x04:i8  \\   JP C, 0x040030
+  0xC3:i8 0x30:i8 0x00:i8 0x0B:i8  \\   JP 0x0B0030
+end \\ d1e6
 
 \ Run `cleanup` blocks, then terminate with exit status code
 fn sysexit ( code :i )

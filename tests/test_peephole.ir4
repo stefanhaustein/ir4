@@ -1,7 +1,7 @@
 \ Test that peephole lookahead fusions do not cross branch targets
 
-data d_a 0x11 :i8 0x22 :i8 0x33 :i8 0x44 :i8 end
-data d_b 0x55 :i8 0x66 :i8 0x77 :i8 0x88 :i8 end
+data d_a 0x11:i8 0x22:i8 0x33:i8 0x44:i8 end
+data d_b 0x55:i8 0x66:i8 0x77:i8 0x88:i8 end
 var gbuf :bytes 8
 
 \ 1. local_add_imm: if <imm> else <imm> then +-> local (hot & cold)

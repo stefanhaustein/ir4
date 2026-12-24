@@ -337,11 +337,11 @@ def assemble_block(fam: str, header_lines: list[str], body_lines: list[str], sym
                 v1 = b1[i] | (b1[i + 1] << 8)
                 diff = (v1 - v0) & 0xFFFF
                 if diff == 0x0400 and addr_bytes == 2:
-                    toks.extend([str(v0 - (org0 & 0xFFFF)), ":ar"])
+                    toks.append(f"{v0 - (org0 & 0xFFFF)}:ar")
                     i += 2
                     continue
                 if diff == 0x0800 and fam in ("6502", "65c02"):
-                    toks.extend([str(v0 - 0x8000), ":as"])
+                    toks.append(f"{v0 - 0x8000}:as")
                     i += 2
                     continue
                 if diff == 0x1000 and addr_bytes == 2:
@@ -354,7 +354,7 @@ def assemble_block(fam: str, header_lines: list[str], body_lines: list[str], sym
                     continue
             if b0[i] != b1[i]:
                 raise RuntimeError(f"Unexpected relocation delta at byte 0x{i:X}: 0x{b0[i]:02X} vs 0x{b1[i]:02X}")
-            toks.extend([f"0x{b0[i]:02X}", ":i8"])
+            toks.append(f"0x{b0[i]:02X}:i8")
             i += 1
         line_toks.append(toks)
     return line_toks

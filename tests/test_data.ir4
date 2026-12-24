@@ -3,11 +3,11 @@
 var scratch :bytes 8
 
 data bytes_tbl
-  10 :i8 255 :i8 -5 :i8
+  10:i8 255:i8 -5:i8
 end
 
 data words16_tbl
-  1000 :i16 -1234 :i16
+  1000:i16 -1234:i16
 end
 
 data w_pos
@@ -15,15 +15,15 @@ data w_pos
 end
 
 data w_neg
-  -7 :i
+  -7:i
 end
 
 data mixed_tbl
-  7 :i8 align 99
+  7:i8 align 99
 end
 
 data str_tbl
-  "hi\n" 0 :i8
+  "hi\n" 0:i8
 end
 
 \ Forward, mutually recursive, BSS, and function references inside `data`
@@ -35,12 +35,12 @@ end
 
 data cyc_a
   & cyc_b
-  11 :i16
+  11:i16
 end
 
 data cyc_b
   & cyc_a
-  22 :i16
+  22:i16
 end
 
 var fwd_bss :bytes 4

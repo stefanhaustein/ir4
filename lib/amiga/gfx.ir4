@@ -17,7 +17,7 @@ extern __gfx_readpixel      0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
 extern __gfx_scrollraster   0xFE74 ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i D4 :i D5 :i )
 
 data __gfx_lib_name
-  "graphics.library" 0 :i8
+  "graphics.library" 0:i8
 end
 
 var __gfx_lib_base :a

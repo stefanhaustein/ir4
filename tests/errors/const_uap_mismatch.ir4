@@ -1,4 +1,4 @@
-default const X 10 :i
+default const X 10:i
 fn X ( -> :i32 )
   10 i>i32
 end

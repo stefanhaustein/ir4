@@ -3,7 +3,7 @@
 require "stdio.ir4"
 
 data __agon_sfx_waves
-  0 :i8 2 :i8 1 :i8 3 :i8
+  0:i8 2:i8 1:i8 3:i8
 end
 
 fn sfxcount ( -> :i ) 32 end

@@ -19,14 +19,14 @@ var active    :i
 var rng_state :i
 
 data sphere_rgb
-  255 :i8 128 :i8   0 :i8   \ orange
-  255 :i8   0 :i8   0 :i8   \ red
-    0 :i8 220 :i8 220 :i8   \ cyan
-    0 :i8  64 :i8 255 :i8   \ blue
-  200 :i8   0 :i8 255 :i8   \ purple
-  255 :i8 200 :i8   0 :i8   \ yellow
-  255 :i8  85 :i8 170 :i8   \ pink
-    0 :i8 200 :i8   0 :i8   \ green
+  255:i8 128:i8   0:i8   \ orange
+  255:i8   0:i8   0:i8   \ red
+    0:i8 220:i8 220:i8   \ cyan
+    0:i8  64:i8 255:i8   \ blue
+  200:i8   0:i8 255:i8   \ purple
+  255:i8 200:i8   0:i8   \ yellow
+  255:i8  85:i8 170:i8   \ pink
+    0:i8 200:i8   0:i8   \ green
 end
 
 \ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=body, 3=shadow)
@@ -221,7 +221,7 @@ hot fn run_loop ( floor8 :i )
 end
 
 data err_msg
-  "Insufficient sprite size/count (need 16x16, 1 sprite, 2bpp)\n" 0 :i8
+  "Insufficient sprite size/count (need 16x16, 1 sprite, 2bpp)\n" 0:i8
 end
 
 fn main ( -> :i )

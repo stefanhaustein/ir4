@@ -8,7 +8,7 @@ require "memory.ir4"
 require "stdio.ir4"
 
 data __spec_modes
-  0 :i16 256 :i16 192 :i16 1 :i16
+  0:i16 256:i16 192:i16 1:i16
 end
 
 \ Map RGB to Spectrum 15-color palette: 0..7 normal, 8..15 bright
@@ -24,728 +24,728 @@ init
 end
 
 code spectrum __spec_out_fe ( val :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xE1 :i8                      \\   POP HL
-  0x7D :i8                      \\   LD A, L
-  0xD3 :i8 0xFE :i8             \\   OUT (0xFE), A
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 4ec2
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xE1:i8                       \\   POP HL
+  0x7D:i8                       \\   LD A, L
+  0xD3:i8 0xFE:i8               \\   OUT (0xFE), A
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ c927
 
 code spectrum __spec_vsync_halt ( )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0x76 :i8                      \\   HALT
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ a214
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0x76:i8                       \\   HALT
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 4f8f
 
 code spectrum __spec_px ( x :i y :i ink_attr :i set_bit :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE              ; E = set_bit
-  0xC1 :i8                      \\   POP BC              ; C = ink_attr
-  0xE1 :i8                      \\   POP HL              ; L = y
-  0x7D :i8                      \\   LD A, L
-  0xE1 :i8                      \\   POP HL              ; L = x
-  0x65 :i8                      \\   LD H, L             ; H = x
-  0x57 :i8                      \\   LD D, A             ; D = y
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x47 :i8                      \\   LD B, A
-  0x04 :i8                      \\   INC B
-  0x3E :i8 0x01 :i8             \\   LD A, 1
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xD1:i8                       \\   POP DE              ; E = set_bit
+  0xC1:i8                       \\   POP BC              ; C = ink_attr
+  0xE1:i8                       \\   POP HL              ; L = y
+  0x7D:i8                       \\   LD A, L
+  0xE1:i8                       \\   POP HL              ; L = x
+  0x65:i8                       \\   LD H, L             ; H = x
+  0x57:i8                       \\   LD D, A             ; D = y
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x47:i8                       \\   LD B, A
+  0x04:i8                       \\   INC B
+  0x3E:i8 0x01:i8               \\   LD A, 1
                                 \\ px_mask:
-  0x0F :i8                      \\   RRCA
-  0x10 :i8 0xFD :i8             \\   DJNZ px_mask
-  0x47 :i8                      \\   LD B, A             ; B = pixel bitmask
-  0x7A :i8                      \\   LD A, D             ; A = y
-  0xE6 :i8 0x38 :i8             \\   AND 0x38
-  0x87 :i8                      \\   ADD A, A
-  0x87 :i8                      \\   ADD A, A
-  0x6F :i8                      \\   LD L, A
-  0x7C :i8                      \\   LD A, H             ; x
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xB5 :i8                      \\   OR L
-  0x6F :i8                      \\   LD L, A             ; L = ((y & 0x38) << 2) | (x >> 3)
-  0x7A :i8                      \\   LD A, D             ; y
-  0xE6 :i8 0xC0 :i8             \\   AND 0xC0
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xF6 :i8 0x40 :i8             \\   OR 0x40
-  0x67 :i8                      \\   LD H, A
-  0x7A :i8                      \\   LD A, D
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xB4 :i8                      \\   OR H
-  0x67 :i8                      \\   LD H, A             ; HL = $4000 pixel addr
-  0xCB :i8 0x43 :i8             \\   BIT 0, E
-  0x28 :i8 0x13 :i8             \\   JR Z, px_clr
-  0x7E :i8                      \\   LD A, (HL)
-  0xB0 :i8                      \\   OR B
-  0x77 :i8                      \\   LD (HL), A
-  0x7C :i8                      \\   LD A, H
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xE6 :i8 0x03 :i8             \\   AND 3
-  0xF6 :i8 0x58 :i8             \\   OR 0x58
-  0x67 :i8                      \\   LD H, A             ; HL = $5800 attr addr
-  0x7E :i8                      \\   LD A, (HL)
-  0xE6 :i8 0xB8 :i8             \\   AND 0xB8            ; preserve paper + flash
-  0xB1 :i8                      \\   OR C                ; apply ink + bright
-  0x77 :i8                      \\   LD (HL), A
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
+  0x0F:i8                       \\   RRCA
+  0x10:i8 0xFD:i8               \\   DJNZ px_mask
+  0x47:i8                       \\   LD B, A             ; B = pixel bitmask
+  0x7A:i8                       \\   LD A, D             ; A = y
+  0xE6:i8 0x38:i8               \\   AND 0x38
+  0x87:i8                       \\   ADD A, A
+  0x87:i8                       \\   ADD A, A
+  0x6F:i8                       \\   LD L, A
+  0x7C:i8                       \\   LD A, H             ; x
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xB5:i8                       \\   OR L
+  0x6F:i8                       \\   LD L, A             ; L = ((y & 0x38) << 2) | (x >> 3)
+  0x7A:i8                       \\   LD A, D             ; y
+  0xE6:i8 0xC0:i8               \\   AND 0xC0
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xF6:i8 0x40:i8               \\   OR 0x40
+  0x67:i8                       \\   LD H, A
+  0x7A:i8                       \\   LD A, D
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xB4:i8                       \\   OR H
+  0x67:i8                       \\   LD H, A             ; HL = $4000 pixel addr
+  0xCB:i8 0x43:i8               \\   BIT 0, E
+  0x28:i8 0x13:i8               \\   JR Z, px_clr
+  0x7E:i8                       \\   LD A, (HL)
+  0xB0:i8                       \\   OR B
+  0x77:i8                       \\   LD (HL), A
+  0x7C:i8                       \\   LD A, H
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xE6:i8 0x03:i8               \\   AND 3
+  0xF6:i8 0x58:i8               \\   OR 0x58
+  0x67:i8                       \\   LD H, A             ; HL = $5800 attr addr
+  0x7E:i8                       \\   LD A, (HL)
+  0xE6:i8 0xB8:i8               \\   AND 0xB8            ; preserve paper + flash
+  0xB1:i8                       \\   OR C                ; apply ink + bright
+  0x77:i8                       \\   LD (HL), A
+  0xFD:i8 0xE9:i8               \\   JP (IY)
                                 \\ px_clr:
-  0x78 :i8                      \\   LD A, B
-  0x2F :i8                      \\   CPL
-  0xA6 :i8                      \\   AND (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 6146
+  0x78:i8                       \\   LD A, B
+  0x2F:i8                       \\   CPL
+  0xA6:i8                       \\   AND (HL)
+  0x77:i8                       \\   LD (HL), A
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ e9e7
 
 code spectrum __spec_getpx ( x :i y :i bg :i -> :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE              ; DE = bg
-  0xC1 :i8                      \\   POP BC              ; C = y
-  0xE1 :i8                      \\   POP HL              ; L = x
-  0x65 :i8                      \\   LD H, L             ; H = x
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x47 :i8                      \\   LD B, A
-  0x04 :i8                      \\   INC B
-  0x3E :i8 0x01 :i8             \\   LD A, 1
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xD1:i8                       \\   POP DE              ; DE = bg
+  0xC1:i8                       \\   POP BC              ; C = y
+  0xE1:i8                       \\   POP HL              ; L = x
+  0x65:i8                       \\   LD H, L             ; H = x
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x47:i8                       \\   LD B, A
+  0x04:i8                       \\   INC B
+  0x3E:i8 0x01:i8               \\   LD A, 1
                                 \\ gp_mask:
-  0x0F :i8                      \\   RRCA
-  0x10 :i8 0xFD :i8             \\   DJNZ gp_mask
-  0x47 :i8                      \\   LD B, A             ; B = pixel bitmask
-  0x79 :i8                      \\   LD A, C             ; y
-  0xE6 :i8 0x38 :i8             \\   AND 0x38
-  0x87 :i8                      \\   ADD A, A
-  0x87 :i8                      \\   ADD A, A
-  0x6F :i8                      \\   LD L, A
-  0x7C :i8                      \\   LD A, H             ; x
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xB5 :i8                      \\   OR L
-  0x6F :i8                      \\   LD L, A
-  0x79 :i8                      \\   LD A, C             ; y
-  0xE6 :i8 0xC0 :i8             \\   AND 0xC0
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xF6 :i8 0x40 :i8             \\   OR 0x40
-  0x67 :i8                      \\   LD H, A
-  0x79 :i8                      \\   LD A, C             ; y
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xB4 :i8                      \\   OR H
-  0x67 :i8                      \\   LD H, A             ; HL = $4000 pixel addr
-  0x7E :i8                      \\   LD A, (HL)
-  0xA0 :i8                      \\   AND B
-  0x28 :i8 0x19 :i8             \\   JR Z, gp_bg
-  0x7C :i8                      \\   LD A, H
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xE6 :i8 0x03 :i8             \\   AND 3
-  0xF6 :i8 0x58 :i8             \\   OR 0x58
-  0x67 :i8                      \\   LD H, A             ; HL = $5800 attr addr
-  0x7E :i8                      \\   LD A, (HL)
-  0x4F :i8                      \\   LD C, A
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x6F :i8                      \\   LD L, A
-  0xCB :i8 0x71 :i8             \\   BIT 6, C
-  0x28 :i8 0x02 :i8             \\   JR Z, gp_nobright
-  0xCB :i8 0xDD :i8             \\   SET 3, L
+  0x0F:i8                       \\   RRCA
+  0x10:i8 0xFD:i8               \\   DJNZ gp_mask
+  0x47:i8                       \\   LD B, A             ; B = pixel bitmask
+  0x79:i8                       \\   LD A, C             ; y
+  0xE6:i8 0x38:i8               \\   AND 0x38
+  0x87:i8                       \\   ADD A, A
+  0x87:i8                       \\   ADD A, A
+  0x6F:i8                       \\   LD L, A
+  0x7C:i8                       \\   LD A, H             ; x
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xB5:i8                       \\   OR L
+  0x6F:i8                       \\   LD L, A
+  0x79:i8                       \\   LD A, C             ; y
+  0xE6:i8 0xC0:i8               \\   AND 0xC0
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xF6:i8 0x40:i8               \\   OR 0x40
+  0x67:i8                       \\   LD H, A
+  0x79:i8                       \\   LD A, C             ; y
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xB4:i8                       \\   OR H
+  0x67:i8                       \\   LD H, A             ; HL = $4000 pixel addr
+  0x7E:i8                       \\   LD A, (HL)
+  0xA0:i8                       \\   AND B
+  0x28:i8 0x19:i8               \\   JR Z, gp_bg
+  0x7C:i8                       \\   LD A, H
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xE6:i8 0x03:i8               \\   AND 3
+  0xF6:i8 0x58:i8               \\   OR 0x58
+  0x67:i8                       \\   LD H, A             ; HL = $5800 attr addr
+  0x7E:i8                       \\   LD A, (HL)
+  0x4F:i8                       \\   LD C, A
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x6F:i8                       \\   LD L, A
+  0xCB:i8 0x71:i8               \\   BIT 6, C
+  0x28:i8 0x02:i8               \\   JR Z, gp_nobright
+  0xCB:i8 0xDD:i8               \\   SET 3, L
                                 \\ gp_nobright:
-  0x26 :i8 0x00 :i8             \\   LD H, 0
-  0xE5 :i8                      \\   PUSH HL
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
+  0x26:i8 0x00:i8               \\   LD H, 0
+  0xE5:i8                       \\   PUSH HL
+  0xFD:i8 0xE9:i8               \\   JP (IY)
                                 \\ gp_bg:
-  0xD5 :i8                      \\   PUSH DE
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 1bc6
+  0xD5:i8                       \\   PUSH DE
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 5a1a
 
 \ Fill bitmap rows y..y+h-1; cols = (mid<<8)|bx1 (mid=0xFF for single byte), masks = (rmask<<8)|lmask.
 code spectrum __spec_fill_rows ( y :i h :i cols :i masks :i set_bit :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xE1 :i8                      \\   POP HL              ; L = set_bit
-  0x7D :i8                      \\   LD A, L
-  0x08 :i8                      \\   EX AF, AF'          ; A' = set_bit
-  0xD1 :i8                      \\   POP DE              ; E = lmask, D = rmask
-  0xC1 :i8                      \\   POP BC              ; C = bx1, B = mid
-  0xE1 :i8                      \\   POP HL              ; L = h
-  0x7D :i8                      \\   LD A, L
-  0xD9 :i8                      \\   EXX
-  0x47 :i8                      \\   LD B, A             ; B' = h
-  0xD9 :i8                      \\   EXX
-  0xE1 :i8                      \\   POP HL              ; L = y
-  0x7D :i8                      \\   LD A, L             ; y
-  0xE6 :i8 0x38 :i8             \\   AND 0x38
-  0x87 :i8                      \\   ADD A, A
-  0x87 :i8                      \\   ADD A, A
-  0xB1 :i8                      \\   OR C                ; | bx1
-  0x48 :i8                      \\   LD C, B             ; C = mid
-  0x45 :i8                      \\   LD B, L             ; B = y
-  0x6F :i8                      \\   LD L, A             ; L = ((y & 0x38) << 2) | bx1
-  0x78 :i8                      \\   LD A, B
-  0xE6 :i8 0xC0 :i8             \\   AND 0xC0
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xF6 :i8 0x40 :i8             \\   OR 0x40
-  0x67 :i8                      \\   LD H, A
-  0x78 :i8                      \\   LD A, B
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xB4 :i8                      \\   OR H
-  0x67 :i8                      \\   LD H, A             ; HL = $4000 row start
-  0x08 :i8                      \\   EX AF, AF'
-  0xCB :i8 0x47 :i8             \\   BIT 0, A
-  0x28 :i8 0x2F :i8             \\   JR Z, fr_clr_init
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xE1:i8                       \\   POP HL              ; L = set_bit
+  0x7D:i8                       \\   LD A, L
+  0x08:i8                       \\   EX AF, AF'          ; A' = set_bit
+  0xD1:i8                       \\   POP DE              ; E = lmask, D = rmask
+  0xC1:i8                       \\   POP BC              ; C = bx1, B = mid
+  0xE1:i8                       \\   POP HL              ; L = h
+  0x7D:i8                       \\   LD A, L
+  0xD9:i8                       \\   EXX
+  0x47:i8                       \\   LD B, A             ; B' = h
+  0xD9:i8                       \\   EXX
+  0xE1:i8                       \\   POP HL              ; L = y
+  0x7D:i8                       \\   LD A, L             ; y
+  0xE6:i8 0x38:i8               \\   AND 0x38
+  0x87:i8                       \\   ADD A, A
+  0x87:i8                       \\   ADD A, A
+  0xB1:i8                       \\   OR C                ; | bx1
+  0x48:i8                       \\   LD C, B             ; C = mid
+  0x45:i8                       \\   LD B, L             ; B = y
+  0x6F:i8                       \\   LD L, A             ; L = ((y & 0x38) << 2) | bx1
+  0x78:i8                       \\   LD A, B
+  0xE6:i8 0xC0:i8               \\   AND 0xC0
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xF6:i8 0x40:i8               \\   OR 0x40
+  0x67:i8                       \\   LD H, A
+  0x78:i8                       \\   LD A, B
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xB4:i8                       \\   OR H
+  0x67:i8                       \\   LD H, A             ; HL = $4000 row start
+  0x08:i8                       \\   EX AF, AF'
+  0xCB:i8 0x47:i8               \\   BIT 0, A
+  0x28:i8 0x2F:i8               \\   JR Z, fr_clr_init
                                 \\ fr_set_loop:
-  0xE5 :i8                      \\   PUSH HL
-  0x7E :i8                      \\   LD A, (HL)
-  0xB3 :i8                      \\   OR E
-  0x77 :i8                      \\   LD (HL), A
-  0x79 :i8                      \\   LD A, C
-  0xFE :i8 0xFF :i8             \\   CP 0xFF
-  0x28 :i8 0x0E :i8             \\   JR Z, fr_set_next
-  0x23 :i8                      \\   INC HL
-  0xB7 :i8                      \\   OR A
-  0x28 :i8 0x07 :i8             \\   JR Z, fr_set_right
-  0x47 :i8                      \\   LD B, A
-  0x3E :i8 0xFF :i8             \\   LD A, 0xFF
+  0xE5:i8                       \\   PUSH HL
+  0x7E:i8                       \\   LD A, (HL)
+  0xB3:i8                       \\   OR E
+  0x77:i8                       \\   LD (HL), A
+  0x79:i8                       \\   LD A, C
+  0xFE:i8 0xFF:i8               \\   CP 0xFF
+  0x28:i8 0x0E:i8               \\   JR Z, fr_set_next
+  0x23:i8                       \\   INC HL
+  0xB7:i8                       \\   OR A
+  0x28:i8 0x07:i8               \\   JR Z, fr_set_right
+  0x47:i8                       \\   LD B, A
+  0x3E:i8 0xFF:i8               \\   LD A, 0xFF
                                 \\ fr_set_mid:
-  0x77 :i8                      \\   LD (HL), A
-  0x23 :i8                      \\   INC HL
-  0x10 :i8 0xFC :i8             \\   DJNZ fr_set_mid
+  0x77:i8                       \\   LD (HL), A
+  0x23:i8                       \\   INC HL
+  0x10:i8 0xFC:i8               \\   DJNZ fr_set_mid
                                 \\ fr_set_right:
-  0x7E :i8                      \\   LD A, (HL)
-  0xB2 :i8                      \\   OR D
-  0x77 :i8                      \\   LD (HL), A
+  0x7E:i8                       \\   LD A, (HL)
+  0xB2:i8                       \\   OR D
+  0x77:i8                       \\   LD (HL), A
                                 \\ fr_set_next:
-  0xE1 :i8                      \\   POP HL
-  0x24 :i8                      \\   INC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x20 :i8 0x0A :i8             \\   JR NZ, fr_set_same
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x04 :i8             \\   JR C, fr_set_same
-  0x7C :i8                      \\   LD A, H
-  0xD6 :i8 0x08 :i8             \\   SUB 8
-  0x67 :i8                      \\   LD H, A
+  0xE1:i8                       \\   POP HL
+  0x24:i8                       \\   INC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x20:i8 0x0A:i8               \\   JR NZ, fr_set_same
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x04:i8               \\   JR C, fr_set_same
+  0x7C:i8                       \\   LD A, H
+  0xD6:i8 0x08:i8               \\   SUB 8
+  0x67:i8                       \\   LD H, A
                                 \\ fr_set_same:
-  0xD9 :i8                      \\   EXX
-  0x05 :i8                      \\   DEC B
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0xD3 :i8             \\   JR NZ, fr_set_loop
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
+  0xD9:i8                       \\   EXX
+  0x05:i8                       \\   DEC B
+  0xD9:i8                       \\   EXX
+  0x20:i8 0xD3:i8               \\   JR NZ, fr_set_loop
+  0xFD:i8 0xE9:i8               \\   JP (IY)
                                 \\ fr_clr_init:
-  0x7B :i8                      \\   LD A, E
-  0x2F :i8                      \\   CPL
-  0x5F :i8                      \\   LD E, A
-  0x7A :i8                      \\   LD A, D
-  0x2F :i8                      \\   CPL
-  0x57 :i8                      \\   LD D, A
+  0x7B:i8                       \\   LD A, E
+  0x2F:i8                       \\   CPL
+  0x5F:i8                       \\   LD E, A
+  0x7A:i8                       \\   LD A, D
+  0x2F:i8                       \\   CPL
+  0x57:i8                       \\   LD D, A
                                 \\ fr_clr_loop:
-  0xE5 :i8                      \\   PUSH HL
-  0x7E :i8                      \\   LD A, (HL)
-  0xA3 :i8                      \\   AND E
-  0x77 :i8                      \\   LD (HL), A
-  0x79 :i8                      \\   LD A, C
-  0xFE :i8 0xFF :i8             \\   CP 0xFF
-  0x28 :i8 0x0D :i8             \\   JR Z, fr_clr_next
-  0x23 :i8                      \\   INC HL
-  0xB7 :i8                      \\   OR A
-  0x28 :i8 0x06 :i8             \\   JR Z, fr_clr_right
-  0x47 :i8                      \\   LD B, A
-  0xAF :i8                      \\   XOR A
+  0xE5:i8                       \\   PUSH HL
+  0x7E:i8                       \\   LD A, (HL)
+  0xA3:i8                       \\   AND E
+  0x77:i8                       \\   LD (HL), A
+  0x79:i8                       \\   LD A, C
+  0xFE:i8 0xFF:i8               \\   CP 0xFF
+  0x28:i8 0x0D:i8               \\   JR Z, fr_clr_next
+  0x23:i8                       \\   INC HL
+  0xB7:i8                       \\   OR A
+  0x28:i8 0x06:i8               \\   JR Z, fr_clr_right
+  0x47:i8                       \\   LD B, A
+  0xAF:i8                       \\   XOR A
                                 \\ fr_clr_mid:
-  0x77 :i8                      \\   LD (HL), A
-  0x23 :i8                      \\   INC HL
-  0x10 :i8 0xFC :i8             \\   DJNZ fr_clr_mid
+  0x77:i8                       \\   LD (HL), A
+  0x23:i8                       \\   INC HL
+  0x10:i8 0xFC:i8               \\   DJNZ fr_clr_mid
                                 \\ fr_clr_right:
-  0x7E :i8                      \\   LD A, (HL)
-  0xA2 :i8                      \\   AND D
-  0x77 :i8                      \\   LD (HL), A
+  0x7E:i8                       \\   LD A, (HL)
+  0xA2:i8                       \\   AND D
+  0x77:i8                       \\   LD (HL), A
                                 \\ fr_clr_next:
-  0xE1 :i8                      \\   POP HL
-  0x24 :i8                      \\   INC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x20 :i8 0x0A :i8             \\   JR NZ, fr_clr_same
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x04 :i8             \\   JR C, fr_clr_same
-  0x7C :i8                      \\   LD A, H
-  0xD6 :i8 0x08 :i8             \\   SUB 8
-  0x67 :i8                      \\   LD H, A
+  0xE1:i8                       \\   POP HL
+  0x24:i8                       \\   INC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x20:i8 0x0A:i8               \\   JR NZ, fr_clr_same
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x04:i8               \\   JR C, fr_clr_same
+  0x7C:i8                       \\   LD A, H
+  0xD6:i8 0x08:i8               \\   SUB 8
+  0x67:i8                       \\   LD H, A
                                 \\ fr_clr_same:
-  0xD9 :i8                      \\   EXX
-  0x05 :i8                      \\   DEC B
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0xD4 :i8             \\   JR NZ, fr_clr_loop
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ fde5
+  0xD9:i8                       \\   EXX
+  0x05:i8                       \\   DEC B
+  0xD9:i8                       \\   EXX
+  0x20:i8 0xD4:i8               \\   JR NZ, fr_clr_loop
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ ee7c
 
 \ Apply ink+bright attribute to cw x ch cells starting at addr ($5800..$5AFF), preserving paper+flash.
 code spectrum __spec_attr_rect ( addr :a cw :i ch :i ink_attr :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE              ; E = ink_attr
-  0xC1 :i8                      \\   POP BC              ; C = ch
-  0xE1 :i8                      \\   POP HL              ; L = cw
-  0x55 :i8                      \\   LD D, L             ; D = cw
-  0xE1 :i8                      \\   POP HL              ; HL = addr
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xD1:i8                       \\   POP DE              ; E = ink_attr
+  0xC1:i8                       \\   POP BC              ; C = ch
+  0xE1:i8                       \\   POP HL              ; L = cw
+  0x55:i8                       \\   LD D, L             ; D = cw
+  0xE1:i8                       \\   POP HL              ; HL = addr
                                 \\ ar_row:
-  0xE5 :i8                      \\   PUSH HL
-  0x42 :i8                      \\   LD B, D
+  0xE5:i8                       \\   PUSH HL
+  0x42:i8                       \\   LD B, D
                                 \\ ar_col:
-  0x7E :i8                      \\   LD A, (HL)
-  0xE6 :i8 0xB8 :i8             \\   AND 0xB8
-  0xB3 :i8                      \\   OR E
-  0x77 :i8                      \\   LD (HL), A
-  0x23 :i8                      \\   INC HL
-  0x10 :i8 0xF8 :i8             \\   DJNZ ar_col
-  0xE1 :i8                      \\   POP HL
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x30 :i8 0x01 :i8             \\   JR NC, ar_nc
-  0x24 :i8                      \\   INC H
+  0x7E:i8                       \\   LD A, (HL)
+  0xE6:i8 0xB8:i8               \\   AND 0xB8
+  0xB3:i8                       \\   OR E
+  0x77:i8                       \\   LD (HL), A
+  0x23:i8                       \\   INC HL
+  0x10:i8 0xF8:i8               \\   DJNZ ar_col
+  0xE1:i8                       \\   POP HL
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x30:i8 0x01:i8               \\   JR NC, ar_nc
+  0x24:i8                       \\   INC H
                                 \\ ar_nc:
-  0x0D :i8                      \\   DEC C
-  0x20 :i8 0xEB :i8             \\   JR NZ, ar_row
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 8d88
+  0x0D:i8                       \\   DEC C
+  0x20:i8 0xEB:i8               \\   JR NZ, ar_row
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ fd83
 
 \ Incremental X-major ULA line (x1<=x2, 0<=dy<=dx<=255); dir_ink = (y_up<<8)|ink_set (bit7=erase).
 code spectrum __spec_line_x ( x1 :i y1 :i dx :i dy :i dir_ink :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE              ; D = y_up, E = ink_set
-  0xD9 :i8                      \\   EXX                 ; D' = y_up, E' = ink_set
-  0xC1 :i8                      \\   POP BC              ; C = dy
-  0xD1 :i8                      \\   POP DE              ; E = dx
-  0x51 :i8                      \\   LD D, C             ; D = dy, E = dx
-  0xC1 :i8                      \\   POP BC              ; C = y1
-  0xE1 :i8                      \\   POP HL              ; L = x1
-  0x65 :i8                      \\   LD H, L             ; H = x1
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x47 :i8                      \\   LD B, A
-  0x04 :i8                      \\   INC B
-  0x3E :i8 0x01 :i8             \\   LD A, 1
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xD1:i8                       \\   POP DE              ; D = y_up, E = ink_set
+  0xD9:i8                       \\   EXX                 ; D' = y_up, E' = ink_set
+  0xC1:i8                       \\   POP BC              ; C = dy
+  0xD1:i8                       \\   POP DE              ; E = dx
+  0x51:i8                       \\   LD D, C             ; D = dy, E = dx
+  0xC1:i8                       \\   POP BC              ; C = y1
+  0xE1:i8                       \\   POP HL              ; L = x1
+  0x65:i8                       \\   LD H, L             ; H = x1
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x47:i8                       \\   LD B, A
+  0x04:i8                       \\   INC B
+  0x3E:i8 0x01:i8               \\   LD A, 1
                                 \\ lx_mask:
-  0x0F :i8                      \\   RRCA
-  0x10 :i8 0xFD :i8             \\   DJNZ lx_mask
-  0x47 :i8                      \\   LD B, A             ; B = mask
-  0x79 :i8                      \\   LD A, C             ; y1
-  0xE6 :i8 0x38 :i8             \\   AND 0x38
-  0x87 :i8                      \\   ADD A, A
-  0x87 :i8                      \\   ADD A, A
-  0x6F :i8                      \\   LD L, A
-  0x7C :i8                      \\   LD A, H             ; x1
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xB5 :i8                      \\   OR L
-  0x6F :i8                      \\   LD L, A
-  0x79 :i8                      \\   LD A, C             ; y1
-  0xE6 :i8 0xC0 :i8             \\   AND 0xC0
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xF6 :i8 0x40 :i8             \\   OR 0x40
-  0x67 :i8                      \\   LD H, A
-  0x79 :i8                      \\   LD A, C
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xB4 :i8                      \\   OR H
-  0x67 :i8                      \\   LD H, A             ; HL = $4000 addr
-  0x48 :i8                      \\   LD C, B             ; C = pixel mask
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x7B :i8             \\   BIT 7, E
-  0xD9 :i8                      \\   EXX
-  0x28 :i8 0x4C :i8             \\   JR Z, lx_draw_start
-  0x79 :i8                      \\   LD A, C
-  0x2F :i8                      \\   CPL
-  0xA6 :i8                      \\   AND (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x7B :i8                      \\   LD A, E
-  0xB7 :i8                      \\   OR A
-  0x28 :i8 0x42 :i8             \\   JR Z, lx_e_done
-  0x47 :i8                      \\   LD B, A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0x08 :i8                      \\   EX AF, AF'
+  0x0F:i8                       \\   RRCA
+  0x10:i8 0xFD:i8               \\   DJNZ lx_mask
+  0x47:i8                       \\   LD B, A             ; B = mask
+  0x79:i8                       \\   LD A, C             ; y1
+  0xE6:i8 0x38:i8               \\   AND 0x38
+  0x87:i8                       \\   ADD A, A
+  0x87:i8                       \\   ADD A, A
+  0x6F:i8                       \\   LD L, A
+  0x7C:i8                       \\   LD A, H             ; x1
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xB5:i8                       \\   OR L
+  0x6F:i8                       \\   LD L, A
+  0x79:i8                       \\   LD A, C             ; y1
+  0xE6:i8 0xC0:i8               \\   AND 0xC0
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xF6:i8 0x40:i8               \\   OR 0x40
+  0x67:i8                       \\   LD H, A
+  0x79:i8                       \\   LD A, C
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xB4:i8                       \\   OR H
+  0x67:i8                       \\   LD H, A             ; HL = $4000 addr
+  0x48:i8                       \\   LD C, B             ; C = pixel mask
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x7B:i8               \\   BIT 7, E
+  0xD9:i8                       \\   EXX
+  0x28:i8 0x4C:i8               \\   JR Z, lx_draw_start
+  0x79:i8                       \\   LD A, C
+  0x2F:i8                       \\   CPL
+  0xA6:i8                       \\   AND (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x7B:i8                       \\   LD A, E
+  0xB7:i8                       \\   OR A
+  0x28:i8 0x42:i8               \\   JR Z, lx_e_done
+  0x47:i8                       \\   LD B, A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0x08:i8                       \\   EX AF, AF'
                                 \\ lx_e_loop:
-  0xCB :i8 0x09 :i8             \\   RRC C
-  0x30 :i8 0x01 :i8             \\   JR NC, lx_e_nox
-  0x2C :i8                      \\   INC L
+  0xCB:i8 0x09:i8               \\   RRC C
+  0x30:i8 0x01:i8               \\   JR NC, lx_e_nox
+  0x2C:i8                       \\   INC L
                                 \\ lx_e_nox:
-  0x08 :i8                      \\   EX AF, AF'
-  0x92 :i8                      \\   SUB D
-  0x30 :i8 0x2E :i8             \\   JR NC, lx_e_noy
-  0x83 :i8                      \\   ADD A, E
-  0x08 :i8                      \\   EX AF, AF'
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x42 :i8             \\   BIT 0, D
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0x12 :i8             \\   JR NZ, lx_e_yup
-  0x24 :i8                      \\   INC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x20 :i8 0x21 :i8             \\   JR NZ, lx_e_plot
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x1B :i8             \\   JR C, lx_e_plot
-  0x7C :i8                      \\   LD A, H
-  0xD6 :i8 0x08 :i8             \\   SUB 8
-  0x67 :i8                      \\   LD H, A
-  0x18 :i8 0x15 :i8             \\   JR lx_e_plot
+  0x08:i8                       \\   EX AF, AF'
+  0x92:i8                       \\   SUB D
+  0x30:i8 0x2E:i8               \\   JR NC, lx_e_noy
+  0x83:i8                       \\   ADD A, E
+  0x08:i8                       \\   EX AF, AF'
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x42:i8               \\   BIT 0, D
+  0xD9:i8                       \\   EXX
+  0x20:i8 0x12:i8               \\   JR NZ, lx_e_yup
+  0x24:i8                       \\   INC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x20:i8 0x21:i8               \\   JR NZ, lx_e_plot
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x1B:i8               \\   JR C, lx_e_plot
+  0x7C:i8                       \\   LD A, H
+  0xD6:i8 0x08:i8               \\   SUB 8
+  0x67:i8                       \\   LD H, A
+  0x18:i8 0x15:i8               \\   JR lx_e_plot
                                 \\ lx_e_yup:
-  0x25 :i8                      \\   DEC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xFE :i8 0x07 :i8             \\   CP 7
-  0x20 :i8 0x0D :i8             \\   JR NZ, lx_e_plot
-  0x7D :i8                      \\   LD A, L
-  0xD6 :i8 0x20 :i8             \\   SUB 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x07 :i8             \\   JR C, lx_e_plot
-  0x7C :i8                      \\   LD A, H
-  0xC6 :i8 0x08 :i8             \\   ADD A, 8
-  0x67 :i8                      \\   LD H, A
-  0x18 :i8 0x01 :i8             \\   JR lx_e_plot
+  0x25:i8                       \\   DEC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xFE:i8 0x07:i8               \\   CP 7
+  0x20:i8 0x0D:i8               \\   JR NZ, lx_e_plot
+  0x7D:i8                       \\   LD A, L
+  0xD6:i8 0x20:i8               \\   SUB 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x07:i8               \\   JR C, lx_e_plot
+  0x7C:i8                       \\   LD A, H
+  0xC6:i8 0x08:i8               \\   ADD A, 8
+  0x67:i8                       \\   LD H, A
+  0x18:i8 0x01:i8               \\   JR lx_e_plot
                                 \\ lx_e_noy:
-  0x08 :i8                      \\   EX AF, AF'
+  0x08:i8                       \\   EX AF, AF'
                                 \\ lx_e_plot:
-  0x79 :i8                      \\   LD A, C
-  0x2F :i8                      \\   CPL
-  0xA6 :i8                      \\   AND (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x10 :i8 0xC2 :i8             \\   DJNZ lx_e_loop
+  0x79:i8                       \\   LD A, C
+  0x2F:i8                       \\   CPL
+  0xA6:i8                       \\   AND (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x10:i8 0xC2:i8               \\   DJNZ lx_e_loop
                                 \\ lx_e_done:
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
+  0xFD:i8 0xE9:i8               \\   JP (IY)
                                 \\ lx_draw_start:
-  0x7E :i8                      \\   LD A, (HL)
-  0xB1 :i8                      \\   OR C
-  0x77 :i8                      \\   LD (HL), A
-  0xE5 :i8                      \\   PUSH HL
-  0xD9 :i8                      \\   EXX
-  0x7B :i8                      \\   LD A, E
-  0xD9 :i8                      \\   EXX
-  0x47 :i8                      \\   LD B, A
-  0x7C :i8                      \\   LD A, H
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xE6 :i8 0x03 :i8             \\   AND 3
-  0xF6 :i8 0x58 :i8             \\   OR 0x58
-  0x67 :i8                      \\   LD H, A
-  0x7E :i8                      \\   LD A, (HL)
-  0xE6 :i8 0xB8 :i8             \\   AND 0xB8
-  0xB0 :i8                      \\   OR B
-  0x77 :i8                      \\   LD (HL), A
-  0xE1 :i8                      \\   POP HL
-  0x7B :i8                      \\   LD A, E
-  0xB7 :i8                      \\   OR A
-  0x28 :i8 0x6F :i8             \\   JR Z, lx_done
-  0x47 :i8                      \\   LD B, A             ; B = dx (1..255)
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0x08 :i8                      \\   EX AF, AF'          ; A' = dx >> 1
+  0x7E:i8                       \\   LD A, (HL)
+  0xB1:i8                       \\   OR C
+  0x77:i8                       \\   LD (HL), A
+  0xE5:i8                       \\   PUSH HL
+  0xD9:i8                       \\   EXX
+  0x7B:i8                       \\   LD A, E
+  0xD9:i8                       \\   EXX
+  0x47:i8                       \\   LD B, A
+  0x7C:i8                       \\   LD A, H
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xE6:i8 0x03:i8               \\   AND 3
+  0xF6:i8 0x58:i8               \\   OR 0x58
+  0x67:i8                       \\   LD H, A
+  0x7E:i8                       \\   LD A, (HL)
+  0xE6:i8 0xB8:i8               \\   AND 0xB8
+  0xB0:i8                       \\   OR B
+  0x77:i8                       \\   LD (HL), A
+  0xE1:i8                       \\   POP HL
+  0x7B:i8                       \\   LD A, E
+  0xB7:i8                       \\   OR A
+  0x28:i8 0x6F:i8               \\   JR Z, lx_done
+  0x47:i8                       \\   LD B, A             ; B = dx (1..255)
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0x08:i8                       \\   EX AF, AF'          ; A' = dx >> 1
                                 \\ lx_d_loop:
-  0xCB :i8 0x09 :i8             \\   RRC C
-  0x38 :i8 0x0B :i8             \\   JR C, lx_d_xwrap
-  0x08 :i8                      \\   EX AF, AF'
-  0x92 :i8                      \\   SUB D
-  0x30 :i8 0x5D :i8             \\   JR NC, lx_d_noattr
-  0x83 :i8                      \\   ADD A, E
-  0x08 :i8                      \\   EX AF, AF'
-  0xD9 :i8                      \\   EXX
-  0x06 :i8 0x00 :i8             \\   LD B, 0             ; B' = 0 (no x wrap)
-  0x18 :i8 0x0A :i8             \\   JR lx_d_ycommon
+  0xCB:i8 0x09:i8               \\   RRC C
+  0x38:i8 0x0B:i8               \\   JR C, lx_d_xwrap
+  0x08:i8                       \\   EX AF, AF'
+  0x92:i8                       \\   SUB D
+  0x30:i8 0x5D:i8               \\   JR NC, lx_d_noattr
+  0x83:i8                       \\   ADD A, E
+  0x08:i8                       \\   EX AF, AF'
+  0xD9:i8                       \\   EXX
+  0x06:i8 0x00:i8               \\   LD B, 0             ; B' = 0 (no x wrap)
+  0x18:i8 0x0A:i8               \\   JR lx_d_ycommon
                                 \\ lx_d_xwrap:
-  0x2C :i8                      \\   INC L
-  0x08 :i8                      \\   EX AF, AF'
-  0x92 :i8                      \\   SUB D
-  0x30 :i8 0x38 :i8             \\   JR NC, lx_d_xattr
-  0x83 :i8                      \\   ADD A, E
-  0x08 :i8                      \\   EX AF, AF'
-  0xD9 :i8                      \\   EXX
-  0x06 :i8 0x01 :i8             \\   LD B, 1             ; B' = 1 (x wrapped)
+  0x2C:i8                       \\   INC L
+  0x08:i8                       \\   EX AF, AF'
+  0x92:i8                       \\   SUB D
+  0x30:i8 0x38:i8               \\   JR NC, lx_d_xattr
+  0x83:i8                       \\   ADD A, E
+  0x08:i8                       \\   EX AF, AF'
+  0xD9:i8                       \\   EXX
+  0x06:i8 0x01:i8               \\   LD B, 1             ; B' = 1 (x wrapped)
                                 \\ lx_d_ycommon:
-  0xCB :i8 0x42 :i8             \\   BIT 0, D
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0x12 :i8             \\   JR NZ, lx_d_yup
-  0x24 :i8                      \\   INC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x20 :i8 0x20 :i8             \\   JR NZ, lx_d_chkx
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x23 :i8             \\   JR C, lx_d_attr
-  0x7C :i8                      \\   LD A, H
-  0xD6 :i8 0x08 :i8             \\   SUB 8
-  0x67 :i8                      \\   LD H, A
-  0x18 :i8 0x1D :i8             \\   JR lx_d_attr
+  0xCB:i8 0x42:i8               \\   BIT 0, D
+  0xD9:i8                       \\   EXX
+  0x20:i8 0x12:i8               \\   JR NZ, lx_d_yup
+  0x24:i8                       \\   INC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x20:i8 0x20:i8               \\   JR NZ, lx_d_chkx
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x23:i8               \\   JR C, lx_d_attr
+  0x7C:i8                       \\   LD A, H
+  0xD6:i8 0x08:i8               \\   SUB 8
+  0x67:i8                       \\   LD H, A
+  0x18:i8 0x1D:i8               \\   JR lx_d_attr
                                 \\ lx_d_yup:
-  0x25 :i8                      \\   DEC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xFE :i8 0x07 :i8             \\   CP 7
-  0x20 :i8 0x0C :i8             \\   JR NZ, lx_d_chkx
-  0x7D :i8                      \\   LD A, L
-  0xD6 :i8 0x20 :i8             \\   SUB 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x0F :i8             \\   JR C, lx_d_attr
-  0x7C :i8                      \\   LD A, H
-  0xC6 :i8 0x08 :i8             \\   ADD A, 8
-  0x67 :i8                      \\   LD H, A
-  0x18 :i8 0x09 :i8             \\   JR lx_d_attr
+  0x25:i8                       \\   DEC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xFE:i8 0x07:i8               \\   CP 7
+  0x20:i8 0x0C:i8               \\   JR NZ, lx_d_chkx
+  0x7D:i8                       \\   LD A, L
+  0xD6:i8 0x20:i8               \\   SUB 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x0F:i8               \\   JR C, lx_d_attr
+  0x7C:i8                       \\   LD A, H
+  0xC6:i8 0x08:i8               \\   ADD A, 8
+  0x67:i8                       \\   LD H, A
+  0x18:i8 0x09:i8               \\   JR lx_d_attr
                                 \\ lx_d_chkx:
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x40 :i8             \\   BIT 0, B
-  0xD9 :i8                      \\   EXX
-  0x28 :i8 0x1C :i8             \\   JR Z, lx_d_plot
-  0x18 :i8 0x01 :i8             \\   JR lx_d_attr
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x40:i8               \\   BIT 0, B
+  0xD9:i8                       \\   EXX
+  0x28:i8 0x1C:i8               \\   JR Z, lx_d_plot
+  0x18:i8 0x01:i8               \\   JR lx_d_attr
                                 \\ lx_d_xattr:
-  0x08 :i8                      \\   EX AF, AF'
+  0x08:i8                       \\   EX AF, AF'
                                 \\ lx_d_attr:
-  0xE5 :i8                      \\   PUSH HL
-  0xC5 :i8                      \\   PUSH BC
-  0xD9 :i8                      \\   EXX
-  0x7B :i8                      \\   LD A, E
-  0xD9 :i8                      \\   EXX
-  0x47 :i8                      \\   LD B, A
-  0x7C :i8                      \\   LD A, H
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xE6 :i8 0x03 :i8             \\   AND 3
-  0xF6 :i8 0x58 :i8             \\   OR 0x58
-  0x67 :i8                      \\   LD H, A
-  0x7E :i8                      \\   LD A, (HL)
-  0xE6 :i8 0xB8 :i8             \\   AND 0xB8
-  0xB0 :i8                      \\   OR B
-  0x77 :i8                      \\   LD (HL), A
-  0xC1 :i8                      \\   POP BC
-  0xE1 :i8                      \\   POP HL
-  0x18 :i8 0x01 :i8             \\   JR lx_d_plot
+  0xE5:i8                       \\   PUSH HL
+  0xC5:i8                       \\   PUSH BC
+  0xD9:i8                       \\   EXX
+  0x7B:i8                       \\   LD A, E
+  0xD9:i8                       \\   EXX
+  0x47:i8                       \\   LD B, A
+  0x7C:i8                       \\   LD A, H
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xE6:i8 0x03:i8               \\   AND 3
+  0xF6:i8 0x58:i8               \\   OR 0x58
+  0x67:i8                       \\   LD H, A
+  0x7E:i8                       \\   LD A, (HL)
+  0xE6:i8 0xB8:i8               \\   AND 0xB8
+  0xB0:i8                       \\   OR B
+  0x77:i8                       \\   LD (HL), A
+  0xC1:i8                       \\   POP BC
+  0xE1:i8                       \\   POP HL
+  0x18:i8 0x01:i8               \\   JR lx_d_plot
                                 \\ lx_d_noattr:
-  0x08 :i8                      \\   EX AF, AF'
+  0x08:i8                       \\   EX AF, AF'
                                 \\ lx_d_plot:
-  0x7E :i8                      \\   LD A, (HL)
-  0xB1 :i8                      \\   OR C
-  0x77 :i8                      \\   LD (HL), A
-  0x10 :i8 0x95 :i8             \\   DJNZ lx_d_loop
+  0x7E:i8                       \\   LD A, (HL)
+  0xB1:i8                       \\   OR C
+  0x77:i8                       \\   LD (HL), A
+  0x10:i8 0x95:i8               \\   DJNZ lx_d_loop
                                 \\ lx_done:
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 9e59
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 356e
 
 \ Incremental Y-major ULA line (y1<=y2, 0<=dx<dy<=191); dir_ink = (x_left<<8)|ink_set (bit7=erase).
 code spectrum __spec_line_y ( x1 :i y1 :i dy :i dx :i dir_ink :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE              ; D = x_left, E = ink_set
-  0xD9 :i8                      \\   EXX                 ; D' = x_left, E' = ink_set
-  0xC1 :i8                      \\   POP BC              ; C = dx
-  0xD1 :i8                      \\   POP DE              ; E = dy
-  0x51 :i8                      \\   LD D, C             ; D = dx, E = dy
-  0xC1 :i8                      \\   POP BC              ; C = y1
-  0xE1 :i8                      \\   POP HL              ; L = x1
-  0x65 :i8                      \\   LD H, L             ; H = x1
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x47 :i8                      \\   LD B, A
-  0x04 :i8                      \\   INC B
-  0x3E :i8 0x01 :i8             \\   LD A, 1
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xD1:i8                       \\   POP DE              ; D = x_left, E = ink_set
+  0xD9:i8                       \\   EXX                 ; D' = x_left, E' = ink_set
+  0xC1:i8                       \\   POP BC              ; C = dx
+  0xD1:i8                       \\   POP DE              ; E = dy
+  0x51:i8                       \\   LD D, C             ; D = dx, E = dy
+  0xC1:i8                       \\   POP BC              ; C = y1
+  0xE1:i8                       \\   POP HL              ; L = x1
+  0x65:i8                       \\   LD H, L             ; H = x1
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x47:i8                       \\   LD B, A
+  0x04:i8                       \\   INC B
+  0x3E:i8 0x01:i8               \\   LD A, 1
                                 \\ ly_mask:
-  0x0F :i8                      \\   RRCA
-  0x10 :i8 0xFD :i8             \\   DJNZ ly_mask
-  0x47 :i8                      \\   LD B, A
-  0x79 :i8                      \\   LD A, C             ; y1
-  0xE6 :i8 0x38 :i8             \\   AND 0x38
-  0x87 :i8                      \\   ADD A, A
-  0x87 :i8                      \\   ADD A, A
-  0x6F :i8                      \\   LD L, A
-  0x7C :i8                      \\   LD A, H             ; x1
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0xB5 :i8                      \\   OR L
-  0x6F :i8                      \\   LD L, A
-  0x79 :i8                      \\   LD A, C             ; y1
-  0xE6 :i8 0xC0 :i8             \\   AND 0xC0
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xF6 :i8 0x40 :i8             \\   OR 0x40
-  0x67 :i8                      \\   LD H, A
-  0x79 :i8                      \\   LD A, C
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0xB4 :i8                      \\   OR H
-  0x67 :i8                      \\   LD H, A             ; HL = $4000 addr
-  0x48 :i8                      \\   LD C, B             ; C = pixel mask
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x7B :i8             \\   BIT 7, E
-  0xD9 :i8                      \\   EXX
-  0x28 :i8 0x3C :i8             \\   JR Z, ly_draw_start
-  0x79 :i8                      \\   LD A, C
-  0x2F :i8                      \\   CPL
-  0xA6 :i8                      \\   AND (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x43 :i8                      \\   LD B, E
-  0x7B :i8                      \\   LD A, E
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0x08 :i8                      \\   EX AF, AF'
+  0x0F:i8                       \\   RRCA
+  0x10:i8 0xFD:i8               \\   DJNZ ly_mask
+  0x47:i8                       \\   LD B, A
+  0x79:i8                       \\   LD A, C             ; y1
+  0xE6:i8 0x38:i8               \\   AND 0x38
+  0x87:i8                       \\   ADD A, A
+  0x87:i8                       \\   ADD A, A
+  0x6F:i8                       \\   LD L, A
+  0x7C:i8                       \\   LD A, H             ; x1
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0xB5:i8                       \\   OR L
+  0x6F:i8                       \\   LD L, A
+  0x79:i8                       \\   LD A, C             ; y1
+  0xE6:i8 0xC0:i8               \\   AND 0xC0
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xF6:i8 0x40:i8               \\   OR 0x40
+  0x67:i8                       \\   LD H, A
+  0x79:i8                       \\   LD A, C
+  0xE6:i8 0x07:i8               \\   AND 7
+  0xB4:i8                       \\   OR H
+  0x67:i8                       \\   LD H, A             ; HL = $4000 addr
+  0x48:i8                       \\   LD C, B             ; C = pixel mask
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x7B:i8               \\   BIT 7, E
+  0xD9:i8                       \\   EXX
+  0x28:i8 0x3C:i8               \\   JR Z, ly_draw_start
+  0x79:i8                       \\   LD A, C
+  0x2F:i8                       \\   CPL
+  0xA6:i8                       \\   AND (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x43:i8                       \\   LD B, E
+  0x7B:i8                       \\   LD A, E
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0x08:i8                       \\   EX AF, AF'
                                 \\ ly_e_loop:
-  0x24 :i8                      \\   INC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x20 :i8 0x0A :i8             \\   JR NZ, ly_e_same
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x04 :i8             \\   JR C, ly_e_same
-  0x7C :i8                      \\   LD A, H
-  0xD6 :i8 0x08 :i8             \\   SUB 8
-  0x67 :i8                      \\   LD H, A
+  0x24:i8                       \\   INC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x20:i8 0x0A:i8               \\   JR NZ, ly_e_same
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x04:i8               \\   JR C, ly_e_same
+  0x7C:i8                       \\   LD A, H
+  0xD6:i8 0x08:i8               \\   SUB 8
+  0x67:i8                       \\   LD H, A
                                 \\ ly_e_same:
-  0x08 :i8                      \\   EX AF, AF'
-  0x92 :i8                      \\   SUB D
-  0x30 :i8 0x16 :i8             \\   JR NC, ly_e_nox
-  0x83 :i8                      \\   ADD A, E
-  0x08 :i8                      \\   EX AF, AF'
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x42 :i8             \\   BIT 0, D
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0x07 :i8             \\   JR NZ, ly_e_left
-  0xCB :i8 0x09 :i8             \\   RRC C
-  0x30 :i8 0x0B :i8             \\   JR NC, ly_e_plot
-  0x2C :i8                      \\   INC L
-  0x18 :i8 0x08 :i8             \\   JR ly_e_plot
+  0x08:i8                       \\   EX AF, AF'
+  0x92:i8                       \\   SUB D
+  0x30:i8 0x16:i8               \\   JR NC, ly_e_nox
+  0x83:i8                       \\   ADD A, E
+  0x08:i8                       \\   EX AF, AF'
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x42:i8               \\   BIT 0, D
+  0xD9:i8                       \\   EXX
+  0x20:i8 0x07:i8               \\   JR NZ, ly_e_left
+  0xCB:i8 0x09:i8               \\   RRC C
+  0x30:i8 0x0B:i8               \\   JR NC, ly_e_plot
+  0x2C:i8                       \\   INC L
+  0x18:i8 0x08:i8               \\   JR ly_e_plot
                                 \\ ly_e_left:
-  0xCB :i8 0x01 :i8             \\   RLC C
-  0x30 :i8 0x04 :i8             \\   JR NC, ly_e_plot
-  0x2D :i8                      \\   DEC L
-  0x18 :i8 0x01 :i8             \\   JR ly_e_plot
+  0xCB:i8 0x01:i8               \\   RLC C
+  0x30:i8 0x04:i8               \\   JR NC, ly_e_plot
+  0x2D:i8                       \\   DEC L
+  0x18:i8 0x01:i8               \\   JR ly_e_plot
                                 \\ ly_e_nox:
-  0x08 :i8                      \\   EX AF, AF'
+  0x08:i8                       \\   EX AF, AF'
                                 \\ ly_e_plot:
-  0x79 :i8                      \\   LD A, C
-  0x2F :i8                      \\   CPL
-  0xA6 :i8                      \\   AND (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x10 :i8 0xCF :i8             \\   DJNZ ly_e_loop
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
+  0x79:i8                       \\   LD A, C
+  0x2F:i8                       \\   CPL
+  0xA6:i8                       \\   AND (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x10:i8 0xCF:i8               \\   DJNZ ly_e_loop
+  0xFD:i8 0xE9:i8               \\   JP (IY)
                                 \\ ly_draw_start:
-  0x7E :i8                      \\   LD A, (HL)
-  0xB1 :i8                      \\   OR C
-  0x77 :i8                      \\   LD (HL), A
-  0xE5 :i8                      \\   PUSH HL
-  0xD9 :i8                      \\   EXX
-  0x7B :i8                      \\   LD A, E
-  0xD9 :i8                      \\   EXX
-  0x47 :i8                      \\   LD B, A
-  0x7C :i8                      \\   LD A, H
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xE6 :i8 0x03 :i8             \\   AND 3
-  0xF6 :i8 0x58 :i8             \\   OR 0x58
-  0x67 :i8                      \\   LD H, A
-  0x7E :i8                      \\   LD A, (HL)
-  0xE6 :i8 0xB8 :i8             \\   AND 0xB8
-  0xB0 :i8                      \\   OR B
-  0x77 :i8                      \\   LD (HL), A
-  0xE1 :i8                      \\   POP HL
-  0x43 :i8                      \\   LD B, E             ; B = dy (1..191)
-  0x7B :i8                      \\   LD A, E
-  0xCB :i8 0x3F :i8             \\   SRL A
-  0x08 :i8                      \\   EX AF, AF'          ; A' = dy >> 1
+  0x7E:i8                       \\   LD A, (HL)
+  0xB1:i8                       \\   OR C
+  0x77:i8                       \\   LD (HL), A
+  0xE5:i8                       \\   PUSH HL
+  0xD9:i8                       \\   EXX
+  0x7B:i8                       \\   LD A, E
+  0xD9:i8                       \\   EXX
+  0x47:i8                       \\   LD B, A
+  0x7C:i8                       \\   LD A, H
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xE6:i8 0x03:i8               \\   AND 3
+  0xF6:i8 0x58:i8               \\   OR 0x58
+  0x67:i8                       \\   LD H, A
+  0x7E:i8                       \\   LD A, (HL)
+  0xE6:i8 0xB8:i8               \\   AND 0xB8
+  0xB0:i8                       \\   OR B
+  0x77:i8                       \\   LD (HL), A
+  0xE1:i8                       \\   POP HL
+  0x43:i8                       \\   LD B, E             ; B = dy (1..191)
+  0x7B:i8                       \\   LD A, E
+  0xCB:i8 0x3F:i8               \\   SRL A
+  0x08:i8                       \\   EX AF, AF'          ; A' = dy >> 1
                                 \\ ly_d_loop:
-  0x24 :i8                      \\   INC H
-  0x7C :i8                      \\   LD A, H
-  0xE6 :i8 0x07 :i8             \\   AND 7
-  0x28 :i8 0x1A :i8             \\   JR Z, ly_d_ywrap
-  0x08 :i8                      \\   EX AF, AF'
-  0x92 :i8                      \\   SUB D
-  0x30 :i8 0x53 :i8             \\   JR NC, ly_d_noattr
-  0x83 :i8                      \\   ADD A, E
-  0x08 :i8                      \\   EX AF, AF'
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x42 :i8             \\   BIT 0, D
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0x07 :i8             \\   JR NZ, ly_d_l1
-  0xCB :i8 0x09 :i8             \\   RRC C
-  0x30 :i8 0x48 :i8             \\   JR NC, ly_d_plot
-  0x2C :i8                      \\   INC L
-  0x18 :i8 0x2C :i8             \\   JR ly_d_attr
+  0x24:i8                       \\   INC H
+  0x7C:i8                       \\   LD A, H
+  0xE6:i8 0x07:i8               \\   AND 7
+  0x28:i8 0x1A:i8               \\   JR Z, ly_d_ywrap
+  0x08:i8                       \\   EX AF, AF'
+  0x92:i8                       \\   SUB D
+  0x30:i8 0x53:i8               \\   JR NC, ly_d_noattr
+  0x83:i8                       \\   ADD A, E
+  0x08:i8                       \\   EX AF, AF'
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x42:i8               \\   BIT 0, D
+  0xD9:i8                       \\   EXX
+  0x20:i8 0x07:i8               \\   JR NZ, ly_d_l1
+  0xCB:i8 0x09:i8               \\   RRC C
+  0x30:i8 0x48:i8               \\   JR NC, ly_d_plot
+  0x2C:i8                       \\   INC L
+  0x18:i8 0x2C:i8               \\   JR ly_d_attr
                                 \\ ly_d_l1:
-  0xCB :i8 0x01 :i8             \\   RLC C
-  0x30 :i8 0x41 :i8             \\   JR NC, ly_d_plot
-  0x2D :i8                      \\   DEC L
-  0x18 :i8 0x25 :i8             \\   JR ly_d_attr
+  0xCB:i8 0x01:i8               \\   RLC C
+  0x30:i8 0x41:i8               \\   JR NC, ly_d_plot
+  0x2D:i8                       \\   DEC L
+  0x18:i8 0x25:i8               \\   JR ly_d_attr
                                 \\ ly_d_ywrap:
-  0x7D :i8                      \\   LD A, L
-  0xC6 :i8 0x20 :i8             \\   ADD A, 32
-  0x6F :i8                      \\   LD L, A
-  0x38 :i8 0x04 :i8             \\   JR C, ly_d_y3
-  0x7C :i8                      \\   LD A, H
-  0xD6 :i8 0x08 :i8             \\   SUB 8
-  0x67 :i8                      \\   LD H, A
+  0x7D:i8                       \\   LD A, L
+  0xC6:i8 0x20:i8               \\   ADD A, 32
+  0x6F:i8                       \\   LD L, A
+  0x38:i8 0x04:i8               \\   JR C, ly_d_y3
+  0x7C:i8                       \\   LD A, H
+  0xD6:i8 0x08:i8               \\   SUB 8
+  0x67:i8                       \\   LD H, A
                                 \\ ly_d_y3:
-  0x08 :i8                      \\   EX AF, AF'
-  0x92 :i8                      \\   SUB D
-  0x30 :i8 0x16 :i8             \\   JR NC, ly_d_yattr
-  0x83 :i8                      \\   ADD A, E
-  0x08 :i8                      \\   EX AF, AF'
-  0xD9 :i8                      \\   EXX
-  0xCB :i8 0x42 :i8             \\   BIT 0, D
-  0xD9 :i8                      \\   EXX
-  0x20 :i8 0x07 :i8             \\   JR NZ, ly_d_l2
-  0xCB :i8 0x09 :i8             \\   RRC C
-  0x30 :i8 0x0B :i8             \\   JR NC, ly_d_attr
-  0x2C :i8                      \\   INC L
-  0x18 :i8 0x08 :i8             \\   JR ly_d_attr
+  0x08:i8                       \\   EX AF, AF'
+  0x92:i8                       \\   SUB D
+  0x30:i8 0x16:i8               \\   JR NC, ly_d_yattr
+  0x83:i8                       \\   ADD A, E
+  0x08:i8                       \\   EX AF, AF'
+  0xD9:i8                       \\   EXX
+  0xCB:i8 0x42:i8               \\   BIT 0, D
+  0xD9:i8                       \\   EXX
+  0x20:i8 0x07:i8               \\   JR NZ, ly_d_l2
+  0xCB:i8 0x09:i8               \\   RRC C
+  0x30:i8 0x0B:i8               \\   JR NC, ly_d_attr
+  0x2C:i8                       \\   INC L
+  0x18:i8 0x08:i8               \\   JR ly_d_attr
                                 \\ ly_d_l2:
-  0xCB :i8 0x01 :i8             \\   RLC C
-  0x30 :i8 0x04 :i8             \\   JR NC, ly_d_attr
-  0x2D :i8                      \\   DEC L
-  0x18 :i8 0x01 :i8             \\   JR ly_d_attr
+  0xCB:i8 0x01:i8               \\   RLC C
+  0x30:i8 0x04:i8               \\   JR NC, ly_d_attr
+  0x2D:i8                       \\   DEC L
+  0x18:i8 0x01:i8               \\   JR ly_d_attr
                                 \\ ly_d_yattr:
-  0x08 :i8                      \\   EX AF, AF'
+  0x08:i8                       \\   EX AF, AF'
                                 \\ ly_d_attr:
-  0xE5 :i8                      \\   PUSH HL
-  0xC5 :i8                      \\   PUSH BC
-  0xD9 :i8                      \\   EXX
-  0x7B :i8                      \\   LD A, E
-  0xD9 :i8                      \\   EXX
-  0x47 :i8                      \\   LD B, A
-  0x7C :i8                      \\   LD A, H
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0x0F :i8                      \\   RRCA
-  0xE6 :i8 0x03 :i8             \\   AND 3
-  0xF6 :i8 0x58 :i8             \\   OR 0x58
-  0x67 :i8                      \\   LD H, A
-  0x7E :i8                      \\   LD A, (HL)
-  0xE6 :i8 0xB8 :i8             \\   AND 0xB8
-  0xB0 :i8                      \\   OR B
-  0x77 :i8                      \\   LD (HL), A
-  0xC1 :i8                      \\   POP BC
-  0xE1 :i8                      \\   POP HL
-  0x18 :i8 0x01 :i8             \\   JR ly_d_plot
+  0xE5:i8                       \\   PUSH HL
+  0xC5:i8                       \\   PUSH BC
+  0xD9:i8                       \\   EXX
+  0x7B:i8                       \\   LD A, E
+  0xD9:i8                       \\   EXX
+  0x47:i8                       \\   LD B, A
+  0x7C:i8                       \\   LD A, H
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0x0F:i8                       \\   RRCA
+  0xE6:i8 0x03:i8               \\   AND 3
+  0xF6:i8 0x58:i8               \\   OR 0x58
+  0x67:i8                       \\   LD H, A
+  0x7E:i8                       \\   LD A, (HL)
+  0xE6:i8 0xB8:i8               \\   AND 0xB8
+  0xB0:i8                       \\   OR B
+  0x77:i8                       \\   LD (HL), A
+  0xC1:i8                       \\   POP BC
+  0xE1:i8                       \\   POP HL
+  0x18:i8 0x01:i8               \\   JR ly_d_plot
                                 \\ ly_d_noattr:
-  0x08 :i8                      \\   EX AF, AF'
+  0x08:i8                       \\   EX AF, AF'
                                 \\ ly_d_plot:
-  0x7E :i8                      \\   LD A, (HL)
-  0xB1 :i8                      \\   OR C
-  0x77 :i8                      \\   LD (HL), A
-  0x10 :i8 0x9D :i8             \\   DJNZ ly_d_loop
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 4bd0
+  0x7E:i8                       \\   LD A, (HL)
+  0xB1:i8                       \\   OR C
+  0x77:i8                       \\   LD (HL), A
+  0x10:i8 0x9D:i8               \\   DJNZ ly_d_loop
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 63d8
 
 fn gfxmodes ( -> :a :i )
   __spec_modes 1

@@ -4,14 +4,14 @@ require "stdio.ir4"
 
 \ Read Kempston joystick port ($1F): bit0=R, bit1=L, bit2=D, bit3=U, bit4=Fire
 code spectrum __spec_kempston ( -> :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xDB :i8 0x1F :i8             \\   IN A, (0x1F)
-  0xE6 :i8 0x1F :i8             \\   AND 0x1F
-  0x6F :i8                      \\   LD L, A
-  0x26 :i8 0x00 :i8             \\   LD H, 0
-  0xE5 :i8                      \\   PUSH HL
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 67d8
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xDB:i8 0x1F:i8               \\   IN A, (0x1F)
+  0xE6:i8 0x1F:i8               \\   AND 0x1F
+  0x6F:i8                       \\   LD L, A
+  0x26:i8 0x00:i8               \\   LD H, 0
+  0xE5:i8                       \\   PUSH HL
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 630b
 
 fn joycount ( -> :i ) 1 end
 

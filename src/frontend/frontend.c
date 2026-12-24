@@ -1733,12 +1733,30 @@ static void raw_emit_u8(size_t *out_len, u8 b) {
     (*out_len)++;
 }
 
+/* If tok has an attached ':suffix' (not starting with ':'), split into num_buf and *out_suffix. */
+static int split_typed_lit(const char *tok, char *num_buf, const char **out_suffix) {
+    const char *colon;
+    size_t nlen;
+    if (!tok || tok[0] == ':')
+        return 0;
+    colon = strchr(tok, ':');
+    if (!colon || colon == tok || colon[1] == '\0')
+        return 0;
+    nlen = (size_t)(colon - tok);
+    if (nlen >= IR4_MAX_TOK)
+        return 0;
+    memcpy(num_buf, tok, nlen);
+    num_buf[nlen] = '\0';
+    *out_suffix = colon;
+    return 1;
+}
+
 static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_reloc_start,
                                 size_t *out_reloc_cnt) {
     const char *tok;
     i32 num_val;
-    i32 pending = 0;
-    int has_pending = 0;
+    char num_buf[IR4_MAX_TOK];
+    const char *suf;
 
     *out_start = ir_unit.raw_code_buf.len;
     *out_len = 0;
@@ -1748,65 +1766,17 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
 
     while ((tok = next_tok()) != NULL) {
         if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
-            if (has_pending)
-                ir4_die("missing width (:i8, :i16, :i32) in raw code");
             lex_finish_code_asm();
             return;
         }
         lex_feed_code_tok(tok);
-        if (strcmp(tok, ":i8") == 0) {
-            if (!has_pending)
-                ir4_die("expected integer before ':i8'");
-            if (pending < -128 || pending > 255)
-                ir4_die(":i8 value out of range");
-            raw_emit_u8(out_len, (u8)(pending & 0xFF));
-            has_pending = 0;
-        } else if (strcmp(tok, ":i16") == 0) {
-            u16 v;
-            if (!has_pending)
-                ir4_die("expected integer before ':i16'");
-            if (pending < -32768 || pending > 65535)
-                ir4_die(":i16 value out of range");
-            v = (u16)(pending & 0xFFFF);
-            raw_emit_u8(out_len, (u8)(v & 0xFF));
-            raw_emit_u8(out_len, (u8)((v >> 8) & 0xFF));
-            has_pending = 0;
-        } else if (strcmp(tok, ":i32") == 0) {
-            u32 v;
-            if (!has_pending)
-                ir4_die("expected integer before ':i32'");
-            v = (u32)pending;
-            raw_emit_u8(out_len, (u8)(v & 0xFF));
-            raw_emit_u8(out_len, (u8)((v >> 8) & 0xFF));
-            raw_emit_u8(out_len, (u8)((v >> 16) & 0xFF));
-            raw_emit_u8(out_len, (u8)((v >> 24) & 0xFF));
-            has_pending = 0;
-        } else if (strcmp(tok, ":ar") == 0 || strcmp(tok, ":as") == 0) {
-            CodeReloc *rel;
-            if (!has_pending)
-                ir4_die("expected offset before ':ar' or ':as'");
-            if (pending < 0 || pending > 0xFFFF)
-                ir4_die("relocation offset out of range");
-            rel = VEC_ADD(ir_unit.code_relocs);
-            rel->ir_off = *out_len;
-            rel->addend = (size_t)pending;
-            rel->kind = (strcmp(tok, ":ar") == 0) ? CODE_REL_SELF : CODE_REL_STACK;
-            if (rel->kind == CODE_REL_STACK && !be->stack_data_off) {
-                ir4_die("':as' is only supported on targets with a RAM data stack");
-            }
-            (*out_reloc_cnt)++;
-            raw_emit_u8(out_len, 0x00);
-            raw_emit_u8(out_len, 0x00);
-            has_pending = 0;
-        } else if (strcmp(tok, "&") == 0) {
+        if (strcmp(tok, "&") == 0) {
             CodeReloc *rel;
             const char *sym;
             const BufferSym *bs;
             u16 bunit = 0;
             u8 b;
             u8 raw_ab = (be->flags & BE_FL_CODE16) ? 2 : be->addr_bytes;
-            if (has_pending)
-                ir4_die("missing width (:i8, :i16, :i32) before '&' in raw code");
             if (be->addr_bytes != 2 && be->addr_bytes != 3)
                 ir4_die("'&' in raw code is only supported on 16-bit and 24-bit targets");
             tok = next_tok();
@@ -1843,11 +1813,41 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             for (b = 0; b < raw_ab; b++) {
                 raw_emit_u8(out_len, 0x00);
             }
-        } else if (parse_int(tok, &num_val)) {
-            if (has_pending)
-                ir4_die("missing width (:i8, :i16, :i32) before literal in raw code");
-            pending = num_val;
-            has_pending = 1;
+        } else if (split_typed_lit(tok, num_buf, &suf) && parse_int(num_buf, &num_val)) {
+            if (strcmp(suf, ":i8") == 0) {
+                if (num_val < -128 || num_val > 255)
+                    ir4_die(":i8 value out of range");
+                raw_emit_u8(out_len, (u8)(num_val & 0xFF));
+            } else if (strcmp(suf, ":i16") == 0) {
+                u16 v;
+                if (num_val < -32768 || num_val > 65535)
+                    ir4_die(":i16 value out of range");
+                v = (u16)(num_val & 0xFFFF);
+                raw_emit_u8(out_len, (u8)(v & 0xFF));
+                raw_emit_u8(out_len, (u8)((v >> 8) & 0xFF));
+            } else if (strcmp(suf, ":i32") == 0) {
+                u32 v = (u32)num_val;
+                raw_emit_u8(out_len, (u8)(v & 0xFF));
+                raw_emit_u8(out_len, (u8)((v >> 8) & 0xFF));
+                raw_emit_u8(out_len, (u8)((v >> 16) & 0xFF));
+                raw_emit_u8(out_len, (u8)((v >> 24) & 0xFF));
+            } else if (strcmp(suf, ":ar") == 0 || strcmp(suf, ":as") == 0) {
+                CodeReloc *rel;
+                if (num_val < 0 || num_val > 0xFFFF)
+                    ir4_die("relocation offset out of range");
+                rel = VEC_ADD(ir_unit.code_relocs);
+                rel->ir_off = *out_len;
+                rel->addend = (size_t)num_val;
+                rel->kind = (strcmp(suf, ":ar") == 0) ? CODE_REL_SELF : CODE_REL_STACK;
+                if (rel->kind == CODE_REL_STACK && !be->stack_data_off) {
+                    ir4_die("':as' is only supported on targets with a RAM data stack");
+                }
+                (*out_reloc_cnt)++;
+                raw_emit_u8(out_len, 0x00);
+                raw_emit_u8(out_len, 0x00);
+            } else {
+                ir4_die("invalid width suffix in raw code");
+            }
         } else {
             ir4_die("unexpected token in raw code");
         }
@@ -2522,8 +2522,6 @@ static void compile_body(IrVec *ir) {
     LabelVec labels;
     LabelRefVec label_refs;
     size_t jtab_start = ir_unit.jtab_targets.len;
-    size_t lit_ir_idx = (size_t)-1;
-    int lit_neg = 0;
 
     labels.data = NULL;
     labels.len = 0;
@@ -2536,10 +2534,6 @@ static void compile_body(IrVec *ir) {
 
     while ((tok = next_tok()) != NULL) {
         int idx;
-        size_t prev_lit_idx = lit_ir_idx;
-        int prev_lit_neg = lit_neg;
-        lit_ir_idx = (size_t)-1;
-        lit_neg = 0;
 
         if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             if (blocks.len != 0)
@@ -2561,49 +2555,53 @@ static void compile_body(IrVec *ir) {
         if (handle_control_flow(tok, ir, &unreachable, &labels, &label_refs))
             continue;
 
-        if (tok[0] == ':') {
-            StackType lty = parse_type_tok(tok);
-            if (lty != TY_NONE) {
-                IrInstr *p1;
-                if (prev_lit_idx == (size_t)-1 || prev_lit_idx + 1 != ir->len ||
-                    ir->len < fold_fence + 1) {
-                    ir4_die("expected literal before type suffix");
-                }
-                p1 = &ir->data[prev_lit_idx];
-                if (p1->kind == IR_PUSH_F) {
-                    if (lty != TY_F)
-                        ir4_die("expected integer literal before integer/address type suffix");
+        /* Typed literal (<num>:i, <num>:i32, <num>:a, <num>:f) */
+        {
+            char num_buf[IR4_MAX_TOK];
+            const char *suf = NULL;
+            if (split_typed_lit(tok, num_buf, &suf)) {
+                StackType lty = parse_type_tok(suf);
+                if (lty == TY_NONE)
+                    ir4_die("unknown literal type suffix");
+                if (lty == TY_F) {
+                    double fv;
+                    if (!parse_float(num_buf, &fv)) {
+                        if (!parse_int(num_buf, &num_val))
+                            ir4_die("expected numeric literal before ':f'");
+                        fv = (num_buf[0] == '-') ? (double)num_val : (double)(u32)num_val;
+                    }
+                    tpush(TY_F);
+                    ins = emit_build_ir(IR_PUSH_F, ir);
+                    ins->u.f = fv;
                     continue;
                 }
-                if (p1->kind != IR_PUSH_W)
-                    ir4_die("expected literal before type suffix");
-                if (lty == TY_W) {
-                    if (be->word_bytes == 2 && (p1->u.w < -32768L || p1->u.w > 65535L))
-                        ir4_die(":i literal out of 16-bit range");
-                    if (be->word_bytes == 3 && (p1->u.w < -8388608L || p1->u.w > 16777215L))
-                        ir4_die(":i literal out of 24-bit range");
-                } else if (lty == TY_I32) {
-                    tpop();
-                    tpush(TY_I32);
-                    p1->kind = IR_PUSH_I32;
-                } else if (lty == TY_A) {
-                    u32 av = (u32)p1->u.w;
-                    if (prev_lit_neg)
-                        ir4_die("expected unsigned address literal for ':a'");
+                if (lty == TY_A) {
+                    u32 av;
+                    if (!parse_addr(num_buf, &av))
+                        ir4_die("expected unsigned address literal before ':a'");
                     if (be->addr_bytes == 2 && av > 0xFFFFUL)
                         ir4_die(":a literal out of 16-bit range");
                     if (be->addr_bytes == 3 && av > 0xFFFFFFUL)
                         ir4_die(":a literal out of 24-bit range");
-                    tpop();
                     tpush(TY_A);
-                    p1->kind = IR_PUSH_A;
-                    p1->u.a = av;
-                } else if (lty == TY_F) {
-                    double fv = prev_lit_neg ? (double)p1->u.w : (double)(u32)p1->u.w;
-                    tpop();
-                    tpush(TY_F);
-                    p1->kind = IR_PUSH_F;
-                    p1->u.f = fv;
+                    ins = emit_build_ir(IR_PUSH_A, ir);
+                    ins->u.a = av;
+                    continue;
+                }
+                if (!parse_int(num_buf, &num_val))
+                    ir4_die("expected integer literal before type suffix");
+                if (lty == TY_W) {
+                    if (be->word_bytes == 2 && (num_val < -32768L || num_val > 65535L))
+                        ir4_die(":i literal out of 16-bit range");
+                    if (be->word_bytes == 3 && (num_val < -8388608L || num_val > 16777215L))
+                        ir4_die(":i literal out of 24-bit range");
+                    tpush(TY_W);
+                    ins = emit_build_ir(IR_PUSH_W, ir);
+                    ins->u.w = num_val;
+                } else {
+                    tpush(TY_I32);
+                    ins = emit_build_ir(IR_PUSH_I32, ir);
+                    ins->u.w = num_val;
                 }
                 continue;
             }
@@ -2611,8 +2609,6 @@ static void compile_body(IrVec *ir) {
 
         /* Bare integer literal defaults to :i, bare float literal defaults to :f */
         if (parse_int(tok, &num_val)) {
-            lit_ir_idx = ir->len;
-            lit_neg = (tok[0] == '-');
             tpush(TY_W);
             ins = emit_build_ir(IR_PUSH_W, ir);
             ins->u.w = num_val;
@@ -2621,7 +2617,6 @@ static void compile_body(IrVec *ir) {
         {
             double fval;
             if (parse_float(tok, &fval)) {
-                lit_ir_idx = ir->len;
                 tpush(TY_F);
                 ins = emit_build_ir(IR_PUSH_F, ir);
                 ins->u.f = fval;
@@ -2854,8 +2849,8 @@ static void compile_data(void) {
     const char *tok;
     const char *name;
     i32 num_val;
-    i32 pending = 0;
-    int has_pending = 0;
+    char num_buf[IR4_MAX_TOK];
+    const char *suf;
     int ch;
 
     BufferSym bs;
@@ -2875,10 +2870,6 @@ static void compile_data(void) {
 
     while ((ch = skip_ws_and_comments()) != EOF) {
         if (ch == '"') {
-            if (has_pending) {
-                flush_vals_word(pending);
-                has_pending = 0;
-            }
             emit_vals_string();
             continue;
         }
@@ -2887,29 +2878,15 @@ static void compile_data(void) {
         if (!tok)
             break;
         if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
-            if (has_pending)
-                flush_vals_word(pending);
             return;
         } else if (strcmp(tok, "align") == 0) {
-            if (has_pending) {
-                flush_vals_word(pending);
-                has_pending = 0;
-            }
             (void)cb_align_init_data(be->word_bytes);
         } else if (strcmp(tok, "incbin") == 0) {
-            if (has_pending) {
-                flush_vals_word(pending);
-                has_pending = 0;
-            }
             emit_incbin();
         } else if (strcmp(tok, "&") == 0) {
             const char *sym;
             int idx;
             size_t patch_off;
-            if (has_pending) {
-                flush_vals_word(pending);
-                has_pending = 0;
-            }
             tok = next_tok();
             if (!tok)
                 ir4_die("expected identifier after '&' in 'data'");
@@ -2951,35 +2928,24 @@ static void compile_data(void) {
                     }
                 }
             }
-        } else if (strcmp(tok, ":i8") == 0) {
-            if (!has_pending)
-                ir4_die("expected integer before ':i8'");
-            if (pending < -128 || pending > 255)
-                ir4_die(":i8 value out of range");
-            cb_emit_data_u8((u8)(pending & 0xFF));
-            has_pending = 0;
-        } else if (strcmp(tok, ":i16") == 0) {
-            if (!has_pending)
-                ir4_die("expected integer before ':i16'");
-            if (pending < -32768 || pending > 65535)
-                ir4_die(":i16 value out of range");
-            cb_emit_data_u16((u16)(pending & 0xFFFF));
-            has_pending = 0;
-        } else if (strcmp(tok, ":i32") == 0) {
-            if (!has_pending)
-                ir4_die("expected integer before ':i32'");
-            cb_emit_data_u32((u32)pending);
-            has_pending = 0;
-        } else if (strcmp(tok, ":i") == 0) {
-            if (!has_pending)
-                ir4_die("expected integer before ':i'");
-            flush_vals_word(pending);
-            has_pending = 0;
+        } else if (split_typed_lit(tok, num_buf, &suf) && parse_int(num_buf, &num_val)) {
+            if (strcmp(suf, ":i8") == 0) {
+                if (num_val < -128 || num_val > 255)
+                    ir4_die(":i8 value out of range");
+                cb_emit_data_u8((u8)(num_val & 0xFF));
+            } else if (strcmp(suf, ":i16") == 0) {
+                if (num_val < -32768 || num_val > 65535)
+                    ir4_die(":i16 value out of range");
+                cb_emit_data_u16((u16)(num_val & 0xFFFF));
+            } else if (strcmp(suf, ":i32") == 0) {
+                cb_emit_data_u32((u32)num_val);
+            } else if (strcmp(suf, ":i") == 0) {
+                flush_vals_word(num_val);
+            } else {
+                ir4_die("invalid width suffix in 'data'");
+            }
         } else if (parse_int(tok, &num_val)) {
-            if (has_pending)
-                flush_vals_word(pending);
-            pending = num_val;
-            has_pending = 1;
+            flush_vals_word(num_val);
         } else {
             ir4_die("unexpected token in 'data'");
         }
@@ -3014,14 +2980,12 @@ static void compile_const(int is_default) {
     val_tok = next_tok();
     if (!val_tok)
         ir4_die("expected literal value after constant name");
-    memcpy(val_buf, val_tok, (size_t)lex_tok_len() + 1);
-    val_tok = val_buf;
-    ty_tok = next_tok();
-    if (!ty_tok)
-        ir4_die("expected type token (:i, :i32, :a, :f) after constant value");
+    if (!split_typed_lit(val_tok, val_buf, &ty_tok))
+        ir4_die("expected type suffix (:i, :i32, :a, :f) on constant value");
     ty = parse_type_tok(ty_tok);
     if (ty == TY_NONE)
-        ir4_die("expected type token (:i, :i32, :a, :f) after constant value");
+        ir4_die("expected type suffix (:i, :i32, :a, :f) on constant value");
+    val_tok = val_buf;
 
     memset(&cs, 0, sizeof(ConstSym));
     cs.type = ty;

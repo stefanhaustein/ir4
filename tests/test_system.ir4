@@ -5,9 +5,9 @@ require "system.ir4"
 data str_alpha    "ALPHA" end
 data str_beta     "BETA"  end
 data env_path     "PATH"  end
-data env_path0    "PATH"  0 :i8 end
+data env_path0    "PATH"  0:i8 end
 data env_missing  "IR4TH_NO_SUCH_VAR_999" end
-data env_missing0 "IR4TH_NO_SUCH_VAR_999" 0 :i8 end
+data env_missing0 "IR4TH_NO_SUCH_VAR_999" 0:i8 end
 
 var sysbuf  :bytes 64
 var sysbuf2 :bytes 64

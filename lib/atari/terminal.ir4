@@ -5,38 +5,38 @@ require "atari/tos.ir4"
 
 \ Line-A $A000 -> D0 = (V_CEL_MX+1 << 16) | (V_CEL_MY+1)
 data __tos_linea_dims
-  0xA0 :i8 0x00 :i8
-  0x30 :i8 0x28 :i8 0xFF :i8 0xD4 :i8
-  0x52 :i8 0x40 :i8
-  0x48 :i8 0x40 :i8
-  0x30 :i8 0x28 :i8 0xFF :i8 0xD6 :i8
-  0x52 :i8 0x40 :i8
-  0x4E :i8 0x75 :i8
+  0xA0:i8 0x00:i8
+  0x30:i8 0x28:i8 0xFF:i8 0xD4:i8
+  0x52:i8 0x40:i8
+  0x48:i8 0x40:i8
+  0x30:i8 0x28:i8 0xFF:i8 0xD6:i8
+  0x52:i8 0x40:i8
+  0x4E:i8 0x75:i8
 end
 
 \ Line-A $A000 -> D0 = V_CUR_XY ((x << 16) | y)
 data __tos_linea_cur
-  0xA0 :i8 0x00 :i8
-  0x20 :i8 0x28 :i8 0xFF :i8 0xE4 :i8
-  0x4E :i8 0x75 :i8
+  0xA0:i8 0x00:i8
+  0x20:i8 0x28:i8 0xFF:i8 0xE4:i8
+  0x4E:i8 0x75:i8
 end
 
 \ Line-A $A000 -> D0 = V_PLANES (0(A0): 1=2col, 2=4col, 4+=16col)
 data __tos_linea_planes
-  0xA0 :i8 0x00 :i8
-  0x30 :i8 0x10 :i8
-  0x48 :i8 0xC0 :i8
-  0x4E :i8 0x75 :i8
+  0xA0:i8 0x00:i8
+  0x30:i8 0x10:i8
+  0x48:i8 0xC0:i8
+  0x4E:i8 0x75:i8
 end
 
 data __tos_ansi4
-  3 :i8 1 :i8 2 :i8 2 :i8 1 :i8 1 :i8 2 :i8 0 :i8
-  3 :i8 1 :i8 2 :i8 2 :i8 1 :i8 1 :i8 2 :i8 0 :i8
+  3:i8 1:i8 2:i8 2:i8 1:i8 1:i8 2:i8 0:i8
+  3:i8 1:i8 2:i8 2:i8 1:i8 1:i8 2:i8 0:i8
 end
 
 data __tos_ansi4_alt
-  0 :i8 3 :i8 3 :i8 0 :i8 3 :i8 3 :i8 0 :i8 3 :i8
-  0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 0 :i8 3 :i8
+  0:i8 3:i8 3:i8 0:i8 3:i8 3:i8 0:i8 3:i8
+  0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 3:i8
 end
 
 var __tos_planes_cache :i

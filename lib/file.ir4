@@ -9,16 +9,16 @@ require "i32.ir4"
 \   fsmode_append    (2): open existing file at EOF for writing (appending), or create if missing (reading may work on some targets, discouraged)
 \   fsmode_readwrite (3): open existing file for reading and writing at offset 0; fail (< 0) if missing
 \                         (sequential-only targets like C64 1541 return < 0)
-const fsmode_read      0 :i
-const fsmode_write     1 :i
-const fsmode_append    2 :i
-const fsmode_readwrite 3 :i
+const fsmode_read      0:i
+const fsmode_write     1:i
+const fsmode_append    2:i
+const fsmode_readwrite 3:i
 
-const fsattr_dir       1 :i
-const fsattr_readonly  2 :i
+const fsattr_dir       1:i
+const fsattr_readonly  2:i
 
 \ Byte granularity of fssize (1 on byte-exact filesystems, 128 on CP/M, 254 on C64 1541)
-default const fsgranularity 1 :i
+default const fsgranularity 1:i
 
 \ Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns fd >= 0 or < 0 on invalid mode / error
 default fn fsopen ( path :a len :i mode :i -> :i )

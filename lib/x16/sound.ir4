@@ -6,7 +6,7 @@ var __x16_sfx_tmr :bytes 64
 var __x16_sfx_active :i
 
 data __x16_sfx_waves
-  0x3F :i8 0x7F :i8 0xBF :i8 0xFF :i8
+  0x3F:i8 0x7F:i8 0xBF:i8 0xFF:i8
 end
 
 fn sfxcount ( -> :i ) 16 end

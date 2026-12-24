@@ -14,27 +14,27 @@ init
 end
 
 code zxnext __zxn_ay_wr ( reg :i val :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xD1 :i8                      \\   POP DE              ; E = val
-  0xE1 :i8                      \\   POP HL              ; L = reg
-  0x01 :i8 0xFD :i8 0xFF :i8    \\   LD BC, 0xFFFD
-  0x7D :i8                      \\   LD A, L
-  0xED :i8 0x79 :i8             \\   OUT (C), A
-  0x01 :i8 0xFD :i8 0xBF :i8    \\   LD BC, 0xBFFD
-  0x7B :i8                      \\   LD A, E
-  0xED :i8 0x79 :i8             \\   OUT (C), A
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 79cf
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xD1:i8                       \\   POP DE              ; E = val
+  0xE1:i8                       \\   POP HL              ; L = reg
+  0x01:i8 0xFD:i8 0xFF:i8       \\   LD BC, 0xFFFD
+  0x7D:i8                       \\   LD A, L
+  0xED:i8 0x79:i8               \\   OUT (C), A
+  0x01:i8 0xFD:i8 0xBF:i8       \\   LD BC, 0xBFFD
+  0x7B:i8                       \\   LD A, E
+  0xED:i8 0x79:i8               \\   OUT (C), A
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 5438
 
 code zxnext __zxn_ay_sel ( chip :i )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0xE1 :i8                      \\   POP HL              ; L = chip (0..2)
-  0x3E :i8 0xFF :i8             \\   LD A, 0xFF
-  0x95 :i8                      \\   SUB L               ; 0xFF, 0xFE, 0xFD
-  0x01 :i8 0xFD :i8 0xFF :i8    \\   LD BC, 0xFFFD
-  0xED :i8 0x79 :i8             \\   OUT (C), A
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ 7f44
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0xE1:i8                       \\   POP HL              ; L = chip (0..2)
+  0x3E:i8 0xFF:i8               \\   LD A, 0xFF
+  0x95:i8                       \\   SUB L               ; 0xFF, 0xFE, 0xFD
+  0x01:i8 0xFD:i8 0xFF:i8       \\   LD BC, 0xFFFD
+  0xED:i8 0x79:i8               \\   OUT (C), A
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ e3b7
 
 fn sfxcount ( -> :i ) 9 end
 

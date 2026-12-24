@@ -8,7 +8,7 @@ var probe_a :a
 var probe_b :a
 
 data msg_hi
-  "hi" 0 :i8
+  "hi" 0:i8
 end
 
 fn add2 ( a :i b :i -> :i )

@@ -1,4 +1,4 @@
-const X 10 :i
+const X 10:i
 fn main ( -> :a )
   & X
 end

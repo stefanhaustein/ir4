@@ -11,7 +11,7 @@ require "amiga/dos.ir4"
 \   __ami_w_fd:  fd owning dirty __ami_wbuf (-1 if empty)
 \   __ami_w_len: dirty bytes in __ami_wbuf
 \   __ami_opos:  tracked OS FileHandle offset per fd (>= 0, or -1 if unknown)
-const __ami_fbuf_sz 512 :i
+const __ami_fbuf_sz 512:i
 
 var __ami_fds     :bytes 64
 var __ami_opos    :bytes 64

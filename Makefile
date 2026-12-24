@@ -206,7 +206,7 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 		out=$$(cd $(BUILD)/i4o_e2e && tnylpo multi.com | tr -d '\r\n'); \
 		test "$$out" = "0" || exit 1; \
 	fi && \
-	printf 'var g_cv :i\nfwd c_fwd ( )\nfn ir4_add3 ( ) 3 +-> g_cv end\ncode z80 c_back ( ) 0x2A :i8 & g_cv 0x23 :i8 0x22 :i8 & g_cv end\nhot code z80 c_hot ( ) 0xCD :i8 & c_back end\ncode z80 c_chain ( ) 0xCD :i8 & c_back 0xCD :i8 & c_fwd 0xC3 :i8 & ir4_add3 end\ncode z80 c_fwd ( ) 0x2A :i8 & g_cv 0x23 :i8 0x23 :i8 0x22 :i8 & g_cv end\ncode z80 c_dead_b ( ) end\ncode z80 c_dead_a ( ) 0xCD :i8 & c_dead_b end\nfn main ( -> :i ) 35 -> g_cv c_chain c_hot g_cv 42 - end\n' > $(BUILD)/i4o_e2e/crel_z80.ir4 && \
+	printf 'var g_cv :i\nfwd c_fwd ( )\nfn ir4_add3 ( ) 3 +-> g_cv end\ncode z80 c_back ( ) 0x2A:i8 & g_cv 0x23:i8 0x22:i8 & g_cv end\nhot code z80 c_hot ( ) 0xCD:i8 & c_back end\ncode z80 c_chain ( ) 0xCD:i8 & c_back 0xCD:i8 & c_fwd 0xC3:i8 & ir4_add3 end\ncode z80 c_fwd ( ) 0x2A:i8 & g_cv 0x23:i8 0x23:i8 0x22:i8 & g_cv end\ncode z80 c_dead_b ( ) end\ncode z80 c_dead_a ( ) 0xCD:i8 & c_dead_b end\nfn main ( -> :i ) 35 -> g_cv c_chain c_hot g_cv 42 - end\n' > $(BUILD)/i4o_e2e/crel_z80.ir4 && \
 	./$(TARGET) -t cpm-ovl --rebuild -o $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_z80.ir4 >/dev/null && \
 	mv $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_c.com && \
 	mv $(BUILD)/i4o_e2e/crel.ovl $(BUILD)/i4o_e2e/crel_c.ovl && \
@@ -217,7 +217,7 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 		out=$$(cd $(BUILD)/i4o_e2e && tnylpo crel.com | tr -d '\r\n'); \
 		test "$$out" = "0" || exit 1; \
 	fi && \
-	printf 'code 6502 c65_nop ( ) end\ncode 6502 c65_call ( ) 0x20 :i8 & c65_nop end\nfn main ( -> :i ) c65_call 0 end\n' > $(BUILD)/i4o_e2e/crel_6502.ir4 && \
+	printf 'code 6502 c65_nop ( ) end\ncode 6502 c65_call ( ) 0x20:i8 & c65_nop end\nfn main ( -> :i ) c65_call 0 end\n' > $(BUILD)/i4o_e2e/crel_6502.ir4 && \
 	./$(TARGET) -t sim65 --rebuild -o $(BUILD)/i4o_e2e/crel65_c.bin $(BUILD)/i4o_e2e/crel_6502.ir4 >/dev/null && \
 	./$(TARGET) -t sim65 -o $(BUILD)/i4o_e2e/crel65_w.bin $(BUILD)/i4o_e2e/crel_6502.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/crel65_c.bin $(BUILD)/i4o_e2e/crel65_w.bin && \
@@ -225,7 +225,7 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 		out=$$(sim65 $(BUILD)/i4o_e2e/crel65_w.bin | tr -d '\r\n'); \
 		test "$$out" = "0" || exit 1; \
 	fi && \
-	printf 'fwd c816_inc ( x :i -> :i )\ncode 65816 c816_go ( x :i -> :i ) 0x22 :i8 & c816_inc end\ncode 65816 c816_inc ( x :i -> :i ) 0xE6 :i8 0x84 :i8 end\nfn main ( -> :i ) 41 c816_go 42 - end\n' > $(BUILD)/i4o_e2e/crel_816.ir4 && \
+	printf 'fwd c816_inc ( x :i -> :i )\ncode 65816 c816_go ( x :i -> :i ) 0x22:i8 & c816_inc end\ncode 65816 c816_inc ( x :i -> :i ) 0xE6:i8 0x84:i8 end\nfn main ( -> :i ) 41 c816_go 42 - end\n' > $(BUILD)/i4o_e2e/crel_816.ir4 && \
 	out=$$(./$(TARGET) -t sim65816 --rebuild -o $(BUILD)/i4o_e2e/crel816_c.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
 	test "$$out" = "0" && \
 	out=$$(./$(TARGET) -t sim65816 -o $(BUILD)/i4o_e2e/crel816_w.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
@@ -262,12 +262,12 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "exceeds SP limit" || { echo "FAIL: expected Agon SP limit error, got: $$msg"; rm -f $(BUILD)/agon_stack_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/agon_stack_err.ir4 $(BUILD)/agon_stack_err.i4o; \
 	echo "OK (rejected): Agon binary size / stack margin checks"
-	@printf "code z80 bad_ref ( ) 0xCD :i8 & no_such_fn end\nfn main ( ) bad_ref end\n" > $(BUILD)/code_rel_err.ir4; \
+	@printf "code z80 bad_ref ( ) 0xCD:i8 & no_such_fn end\nfn main ( ) bad_ref end\n" > $(BUILD)/code_rel_err.ir4; \
 	msg=$$(./$(TARGET) -t z80 -o $(BUILD)/err.bin $(BUILD)/code_rel_err.ir4 2>&1 || true); \
 	echo "$$msg" | grep -q "expected 'var', 'data', or function identifier" || { echo "FAIL: expected raw code '&' error, got: $$msg"; rm -f $(BUILD)/code_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/code_rel_err.ir4 $(BUILD)/code_rel_err.i4o; \
 	echo "OK (rejected): raw code unknown '&' symbol"
-	@printf "fn unpinned ( ) end\npinned code zxnext bad_pin ( ) 0xCD :i8 & unpinned end\nfn main ( ) bad_pin end\n" > $(BUILD)/pin_rel_err.ir4; \
+	@printf "fn unpinned ( ) end\npinned code zxnext bad_pin ( ) 0xCD:i8 & unpinned end\nfn main ( ) bad_pin end\n" > $(BUILD)/pin_rel_err.ir4; \
 	msg=$$(./$(TARGET) -t zxnext -o $(BUILD)/err.bin $(BUILD)/pin_rel_err.ir4 2>&1 || true); \
 	echo "$$msg" | grep -q "pinned 'code' block cannot reference non-pinned function" || { echo "FAIL: expected pinned raw code '&' error, got: $$msg"; rm -f $(BUILD)/pin_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/pin_rel_err.ir4 $(BUILD)/pin_rel_err.i4o; \

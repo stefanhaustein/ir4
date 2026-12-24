@@ -5,17 +5,17 @@ require "memory.ir4"
 
 \ Halt CPU until next 50 Hz IM2 frame interrupt
 code zxnext __zxn_halt ( )
-  0xFD :i8 0xE1 :i8             \\   POP IY
-  0x76 :i8                      \\   HALT
-  0xFD :i8 0xE9 :i8             \\   JP (IY)
-end \\ a214
+  0xFD:i8 0xE1:i8               \\   POP IY
+  0x76:i8                       \\   HALT
+  0xFD:i8 0xE9:i8               \\   JP (IY)
+end \\ 4f8f
 
 \ Terminate immediately with exit status code in BC via pinned $7F76 exit vector
 code zxnext __zxn_sysexit ( code :i )
-  0xD1 :i8                      \\   POP DE
-  0xC1 :i8                      \\   POP BC
-  0xC3 :i8 0x76 :i8 0x7F :i8    \\   JP 0x7F76
-end \\ 6d81
+  0xD1:i8                       \\   POP DE
+  0xC1:i8                       \\   POP BC
+  0xC3:i8 0x76:i8 0x7F:i8       \\   JP 0x7F76
+end \\ b06e
 
 fn sysexit ( code :i )
   __cleanup

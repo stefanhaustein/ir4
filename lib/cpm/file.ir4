@@ -6,7 +6,7 @@ require "i32.ir4"
 require "cpm/bdos.ir4"
 
 \ CP/M BDOS stores file lengths in 128-byte records
-const fsgranularity 128 :i
+const fsgranularity 128:i
 
 \ Slot layout (180 bytes per slot):
 \   +0..35:    FCB (36 bytes; +33..35 = random record r0, r1, r2)

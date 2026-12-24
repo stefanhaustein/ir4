@@ -6,10 +6,10 @@ require "i32.ir4"
 require "x16gs/kernal.ir4"
 
 \ CMDR-DOS $=L provides exact 1-byte file sizes
-const fsgranularity 1 :i
+const fsgranularity 1:i
 
 \ 8 open file slots (LFNs 2..9, SA 2..9) + 1 directory slot (LFN 10, SA 0) + lookup/cwd (LFN 11)
-const __X16GS_IO_BUF 0x0700 :a
+const __X16GS_IO_BUF 0x0700:a
 var __x16_fmode     :bytes 8
 var __x16_feof      :bytes 8
 var __x16_fclosed   :bytes 8

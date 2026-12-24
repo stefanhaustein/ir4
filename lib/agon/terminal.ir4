@@ -3,12 +3,12 @@
 require "stdio.ir4"
 require "agon/mos.ir4"
 
-const __agon_vdu_cls    12 :i
-const __agon_vdu_color  17 :i
-const __agon_vdu_sys    23 :i
-const __agon_vdu_rst_vp 26 :i
-const __agon_vdu_txt_vp 28 :i
-const __agon_vdu_tab    31 :i
+const __agon_vdu_cls    12:i
+const __agon_vdu_color  17:i
+const __agon_vdu_sys    23:i
+const __agon_vdu_rst_vp 26:i
+const __agon_vdu_txt_vp 28:i
+const __agon_vdu_tab    31:i
 
 fn __agon_term_query ( flag :i vdu :i -> :a )
   mos_sysvars -> var sv :a

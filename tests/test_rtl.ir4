@@ -6,12 +6,12 @@ require "memory.ir4"
 require "heap.ir4"
 require "string.ir4"
 
-data s_exp "HiWorld" 0 :i8 end
-data s_short "Hi" 0 :i8 end
-data s_hi 0xFF :i8 0 :i8 end
-data s_lo 0x01 :i8 0 :i8 end
-data s_empty 0 :i8 end
-data c_msg "RTL:" 0 :i8 end
+data s_exp "HiWorld" 0:i8 end
+data s_short "Hi" 0:i8 end
+data s_hi 0xFF:i8 0:i8 end
+data s_lo 0x01:i8 0:i8 end
+data s_empty 0:i8 end
+data c_msg "RTL:" 0:i8 end
 
 var buf1 :bytes 16
 var buf2 :bytes 16

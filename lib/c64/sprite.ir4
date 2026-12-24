@@ -7,18 +7,18 @@ var __c64_img_mc  :bytes 48
 var __c64_img_col :bytes 48
 
 data __c64_spr_bit_tbl
-  1 :i8 2 :i8 4 :i8 8 :i8 16 :i8 32 :i8 64 :i8 128 :i8
+  1:i8 2:i8 4:i8 8:i8 16:i8 32:i8 64:i8 128:i8
 end
 
 data __c64_spr_inv_tbl
-  254 :i8 253 :i8 251 :i8 247 :i8 239 :i8 223 :i8 191 :i8 127 :i8
+  254:i8 253:i8 251:i8 247:i8 239:i8 223:i8 191:i8 127:i8
 end
 
-const sprcount    8 :i
-const sprimgcount 48 :i
-const sprdepth    2 :i
-const sprmaxw     24 :i
-const sprmaxh     21 :i
+const sprcount    8:i
+const sprimgcount 48:i
+const sprdepth    2:i
+const sprmaxw     24:i
+const sprmaxh     21:i
 
 fn __c64_spr_bit ( reg :i bit :i on :i )
   reg i>a -> var r :a

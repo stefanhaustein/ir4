@@ -1,14 +1,14 @@
 \ lib/amiga/exec.ir4 - AmigaOS exec.library bindings
 
-const MEMF_PUBLIC 0x00000001 :i
-const MEMF_CHIP   0x00000002 :i
-const MEMF_FAST   0x00000004 :i
-const MEMF_CLEAR  0x00010000 :i
+const MEMF_PUBLIC 0x00000001:i
+const MEMF_CHIP   0x00000002:i
+const MEMF_FAST   0x00000004:i
+const MEMF_CLEAR  0x00010000:i
 
-const SIGBREAKF_CTRL_C 0x1000 :i
-const SIGBREAKF_CTRL_D 0x2000 :i
-const SIGBREAKF_CTRL_E 0x4000 :i
-const SIGBREAKF_CTRL_F 0x8000 :i
+const SIGBREAKF_CTRL_C 0x1000:i
+const SIGBREAKF_CTRL_D 0x2000:i
+const SIGBREAKF_CTRL_E 0x4000:i
+const SIGBREAKF_CTRL_F 0x8000:i
 
 extern __exec_openlib     0xFDD8 ( A6 :a A1 :a D0 :i -> D0 :a )
 extern __exec_closelib    0xFE62 ( A6 :a A1 :a )

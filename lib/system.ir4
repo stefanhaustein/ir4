@@ -51,7 +51,7 @@ default fn sysbinext ( buf :a max :i -> :i )
   n
 end
 
-const __SYS_POLL_MAX 8 :i
+const __SYS_POLL_MAX 8:i
 var __sys_poll_fns :bytes 64
 var __sys_poll_active :i
 

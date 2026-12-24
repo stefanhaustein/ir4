@@ -5,7 +5,7 @@ require "i32.ir4"
 require "c64/kernal.ir4"
 
 \ CBM 1541 DOS reports directory sizes in 254-byte blocks
-const fsgranularity 254 :i
+const fsgranularity 254:i
 
 \ 4 open file slots (LFNs 2..5, SA 2..5) + 1 directory slot (LFN 6, SA 0)
 var __c64_fmode   :bytes 4

@@ -14,32 +14,32 @@ var __x16_m_btn :i
 
 \ Call KERNAL MOUSE_GET ($FF6B, X = $02 -> ZP $02..$05 = x,y; A = buttons).
 pinned code x16 __x16_mouse_get ( -> :i :i :i )
-  0x8A :i8                      \\   TXA
-  0x48 :i8                      \\   PHA
-  0xA2 :i8 0x02 :i8             \\   LDX #$02
-  0x20 :i8 0x6B :i8 0xFF :i8    \\   JSR $FF6B
-  0x85 :i8 0x06 :i8             \\   STA $06
-  0x68 :i8                      \\   PLA
-  0xAA :i8                      \\   TAX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xCA :i8                      \\   DEX
-  0xA5 :i8 0x02 :i8             \\   LDA $02
-  0x9D :i8 4 :as                \\   STA STACK+4,X
-  0xA5 :i8 0x03 :i8             \\   LDA $03
-  0x9D :i8 5 :as                \\   STA STACK+5,X
-  0xA5 :i8 0x04 :i8             \\   LDA $04
-  0x9D :i8 2 :as                \\   STA STACK+2,X
-  0xA5 :i8 0x05 :i8             \\   LDA $05
-  0x9D :i8 3 :as                \\   STA STACK+3,X
-  0xA5 :i8 0x06 :i8             \\   LDA $06
-  0x9D :i8 0 :as                \\   STA STACK+0,X
-  0xA9 :i8 0x00 :i8             \\   LDA #$00
-  0x9D :i8 1 :as                \\   STA STACK+1,X
-end \\ e193
+  0x8A:i8                       \\   TXA
+  0x48:i8                       \\   PHA
+  0xA2:i8 0x02:i8               \\   LDX #$02
+  0x20:i8 0x6B:i8 0xFF:i8       \\   JSR $FF6B
+  0x85:i8 0x06:i8               \\   STA $06
+  0x68:i8                       \\   PLA
+  0xAA:i8                       \\   TAX
+  0xCA:i8                       \\   DEX
+  0xCA:i8                       \\   DEX
+  0xCA:i8                       \\   DEX
+  0xCA:i8                       \\   DEX
+  0xCA:i8                       \\   DEX
+  0xCA:i8                       \\   DEX
+  0xA5:i8 0x02:i8               \\   LDA $02
+  0x9D:i8 4:as                  \\   STA STACK+4,X
+  0xA5:i8 0x03:i8               \\   LDA $03
+  0x9D:i8 5:as                  \\   STA STACK+5,X
+  0xA5:i8 0x04:i8               \\   LDA $04
+  0x9D:i8 2:as                  \\   STA STACK+2,X
+  0xA5:i8 0x05:i8               \\   LDA $05
+  0x9D:i8 3:as                  \\   STA STACK+3,X
+  0xA5:i8 0x06:i8               \\   LDA $06
+  0x9D:i8 0:as                  \\   STA STACK+0,X
+  0xA9:i8 0x00:i8               \\   LDA #$00
+  0x9D:i8 1:as                  \\   STA STACK+1,X
+end \\ 0b5a
 
 fn __x16_poll_mouse ( -> :i )
   __x16_m_key 0 <> if 1 return then

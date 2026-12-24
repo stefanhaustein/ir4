@@ -2,164 +2,164 @@
 \ Uses SP-relative stack scratch; preserves IX, IY, and shadow registers (required by ZX81 SLOW mode).
 
 code z80_24 i32* ( a :i32 b :i32 -> :i32 )
-  0xE1 :i8                      \\   POP HL
-  0x11 :i8 0x00 :i8 0x00 :i8    \\   LD DE, 0
-  0xD5 :i8                      \\   PUSH DE
-  0xD5 :i8                      \\   PUSH DE
-  0xE5 :i8                      \\   PUSH HL
-  0x06 :i8 0x20 :i8             \\   LD B, 32
+  0xE1:i8                       \\   POP HL
+  0x11:i8 0x00:i8 0x00:i8       \\   LD DE, 0
+  0xD5:i8                       \\   PUSH DE
+  0xD5:i8                       \\   PUSH DE
+  0xE5:i8                       \\   PUSH HL
+  0x06:i8 0x20:i8               \\   LD B, 32
                                 \\ mul_loop:
-  0x21 :i8 0x09 :i8 0x00 :i8    \\   LD HL, 9
-  0x39 :i8                      \\   ADD HL, SP
-  0xCB :i8 0x3E :i8             \\   SRL (HL)
-  0x2B :i8                      \\   DEC HL
-  0xCB :i8 0x1E :i8             \\   RR (HL)
-  0x2B :i8                      \\   DEC HL
-  0xCB :i8 0x1E :i8             \\   RR (HL)
-  0x2B :i8                      \\   DEC HL
-  0xCB :i8 0x1E :i8             \\   RR (HL)
-  0x30 :i8 0x1C :i8             \\   JR NC, mul_noadd
-  0x21 :i8 0x0A :i8 0x00 :i8    \\   LD HL, 10
-  0x39 :i8                      \\   ADD HL, SP
-  0xEB :i8                      \\   EX DE, HL
-  0x21 :i8 0x02 :i8 0x00 :i8    \\   LD HL, 2
-  0x39 :i8                      \\   ADD HL, SP
-  0xB7 :i8                      \\   OR A
-  0x1A :i8                      \\   LD A, (DE)
-  0x8E :i8                      \\   ADC A, (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x23 :i8                      \\   INC HL
-  0x13 :i8                      \\   INC DE
-  0x1A :i8                      \\   LD A, (DE)
-  0x8E :i8                      \\   ADC A, (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x23 :i8                      \\   INC HL
-  0x13 :i8                      \\   INC DE
-  0x1A :i8                      \\   LD A, (DE)
-  0x8E :i8                      \\   ADC A, (HL)
-  0x77 :i8                      \\   LD (HL), A
-  0x23 :i8                      \\   INC HL
-  0x13 :i8                      \\   INC DE
-  0x1A :i8                      \\   LD A, (DE)
-  0x8E :i8                      \\   ADC A, (HL)
-  0x77 :i8                      \\   LD (HL), A
+  0x21:i8 0x09:i8 0x00:i8       \\   LD HL, 9
+  0x39:i8                       \\   ADD HL, SP
+  0xCB:i8 0x3E:i8               \\   SRL (HL)
+  0x2B:i8                       \\   DEC HL
+  0xCB:i8 0x1E:i8               \\   RR (HL)
+  0x2B:i8                       \\   DEC HL
+  0xCB:i8 0x1E:i8               \\   RR (HL)
+  0x2B:i8                       \\   DEC HL
+  0xCB:i8 0x1E:i8               \\   RR (HL)
+  0x30:i8 0x1C:i8               \\   JR NC, mul_noadd
+  0x21:i8 0x0A:i8 0x00:i8       \\   LD HL, 10
+  0x39:i8                       \\   ADD HL, SP
+  0xEB:i8                       \\   EX DE, HL
+  0x21:i8 0x02:i8 0x00:i8       \\   LD HL, 2
+  0x39:i8                       \\   ADD HL, SP
+  0xB7:i8                       \\   OR A
+  0x1A:i8                       \\   LD A, (DE)
+  0x8E:i8                       \\   ADC A, (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x23:i8                       \\   INC HL
+  0x13:i8                       \\   INC DE
+  0x1A:i8                       \\   LD A, (DE)
+  0x8E:i8                       \\   ADC A, (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x23:i8                       \\   INC HL
+  0x13:i8                       \\   INC DE
+  0x1A:i8                       \\   LD A, (DE)
+  0x8E:i8                       \\   ADC A, (HL)
+  0x77:i8                       \\   LD (HL), A
+  0x23:i8                       \\   INC HL
+  0x13:i8                       \\   INC DE
+  0x1A:i8                       \\   LD A, (DE)
+  0x8E:i8                       \\   ADC A, (HL)
+  0x77:i8                       \\   LD (HL), A
                                 \\ mul_noadd:
-  0x21 :i8 0x0A :i8 0x00 :i8    \\   LD HL, 10
-  0x39 :i8                      \\   ADD HL, SP
-  0xCB :i8 0x26 :i8             \\   SLA (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x10 :i8 0xC2 :i8             \\   DJNZ mul_loop
-  0xE1 :i8                      \\   POP HL
-  0xD1 :i8                      \\   POP DE
-  0xC1 :i8                      \\   POP BC
-  0xF1 :i8                      \\   POP AF
-  0xF1 :i8                      \\   POP AF
-  0xF1 :i8                      \\   POP AF
-  0xF1 :i8                      \\   POP AF
-  0xC5 :i8                      \\   PUSH BC
-  0xD5 :i8                      \\   PUSH DE
-  0xE9 :i8                      \\   JP (HL)
-end \\ d283
+  0x21:i8 0x0A:i8 0x00:i8       \\   LD HL, 10
+  0x39:i8                       \\   ADD HL, SP
+  0xCB:i8 0x26:i8               \\   SLA (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x10:i8 0xC2:i8               \\   DJNZ mul_loop
+  0xE1:i8                       \\   POP HL
+  0xD1:i8                       \\   POP DE
+  0xC1:i8                       \\   POP BC
+  0xF1:i8                       \\   POP AF
+  0xF1:i8                       \\   POP AF
+  0xF1:i8                       \\   POP AF
+  0xF1:i8                       \\   POP AF
+  0xC5:i8                       \\   PUSH BC
+  0xD5:i8                       \\   PUSH DE
+  0xE9:i8                       \\   JP (HL)
+end \\ d947
 
 code z80_24 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
-  0xE1 :i8                      \\   POP HL
-  0x11 :i8 0x00 :i8 0x00 :i8    \\   LD DE, 0
-  0xD5 :i8                      \\   PUSH DE
-  0xD5 :i8                      \\   PUSH DE
-  0xE5 :i8                      \\   PUSH HL
-  0x06 :i8 0x20 :i8             \\   LD B, 32
+  0xE1:i8                       \\   POP HL
+  0x11:i8 0x00:i8 0x00:i8       \\   LD DE, 0
+  0xD5:i8                       \\   PUSH DE
+  0xD5:i8                       \\   PUSH DE
+  0xE5:i8                       \\   PUSH HL
+  0x06:i8 0x20:i8               \\   LD B, 32
                                 \\ udiv_loop:
-  0x21 :i8 0x0A :i8 0x00 :i8    \\   LD HL, 10
-  0x39 :i8                      \\   ADD HL, SP
-  0xCB :i8 0x26 :i8             \\   SLA (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x0E :i8 0x00 :i8             \\   LD C, 0
-  0xCB :i8 0x11 :i8             \\   RL C
-  0x21 :i8 0x02 :i8 0x00 :i8    \\   LD HL, 2
-  0x39 :i8                      \\   ADD HL, SP
-  0xCB :i8 0x19 :i8             \\   RR C
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x23 :i8                      \\   INC HL
-  0xCB :i8 0x16 :i8             \\   RL (HL)
-  0x54 :i8                      \\   LD D, H
-  0x5D :i8                      \\   LD E, L
-  0x13 :i8                      \\   INC DE
-  0x13 :i8                      \\   INC DE
-  0x13 :i8                      \\   INC DE
-  0x13 :i8                      \\   INC DE
-  0x0E :i8 0x04 :i8             \\   LD C, 4
+  0x21:i8 0x0A:i8 0x00:i8       \\   LD HL, 10
+  0x39:i8                       \\   ADD HL, SP
+  0xCB:i8 0x26:i8               \\   SLA (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x0E:i8 0x00:i8               \\   LD C, 0
+  0xCB:i8 0x11:i8               \\   RL C
+  0x21:i8 0x02:i8 0x00:i8       \\   LD HL, 2
+  0x39:i8                       \\   ADD HL, SP
+  0xCB:i8 0x19:i8               \\   RR C
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x23:i8                       \\   INC HL
+  0xCB:i8 0x16:i8               \\   RL (HL)
+  0x54:i8                       \\   LD D, H
+  0x5D:i8                       \\   LD E, L
+  0x13:i8                       \\   INC DE
+  0x13:i8                       \\   INC DE
+  0x13:i8                       \\   INC DE
+  0x13:i8                       \\   INC DE
+  0x0E:i8 0x04:i8               \\   LD C, 4
                                 \\ udiv_cmp:
-  0x1A :i8                      \\   LD A, (DE)
-  0xBE :i8                      \\   CP (HL)
-  0x38 :i8 0x07 :i8             \\   JR C, udiv_sub
-  0x20 :i8 0x26 :i8             \\   JR NZ, udiv_skip
-  0x2B :i8                      \\   DEC HL
-  0x1B :i8                      \\   DEC DE
-  0x0D :i8                      \\   DEC C
-  0x20 :i8 0xF5 :i8             \\   JR NZ, udiv_cmp
+  0x1A:i8                       \\   LD A, (DE)
+  0xBE:i8                       \\   CP (HL)
+  0x38:i8 0x07:i8               \\   JR C, udiv_sub
+  0x20:i8 0x26:i8               \\   JR NZ, udiv_skip
+  0x2B:i8                       \\   DEC HL
+  0x1B:i8                       \\   DEC DE
+  0x0D:i8                       \\   DEC C
+  0x20:i8 0xF5:i8               \\   JR NZ, udiv_cmp
                                 \\ udiv_sub:
-  0x21 :i8 0x02 :i8 0x00 :i8    \\   LD HL, 2
-  0x39 :i8                      \\   ADD HL, SP
-  0xEB :i8                      \\   EX DE, HL
-  0x21 :i8 0x06 :i8 0x00 :i8    \\   LD HL, 6
-  0x39 :i8                      \\   ADD HL, SP
-  0xB7 :i8                      \\   OR A
-  0x1A :i8                      \\   LD A, (DE)
-  0x9E :i8                      \\   SBC A, (HL)
-  0x12 :i8                      \\   LD (DE), A
-  0x23 :i8                      \\   INC HL
-  0x13 :i8                      \\   INC DE
-  0x1A :i8                      \\   LD A, (DE)
-  0x9E :i8                      \\   SBC A, (HL)
-  0x12 :i8                      \\   LD (DE), A
-  0x23 :i8                      \\   INC HL
-  0x13 :i8                      \\   INC DE
-  0x1A :i8                      \\   LD A, (DE)
-  0x9E :i8                      \\   SBC A, (HL)
-  0x12 :i8                      \\   LD (DE), A
-  0x23 :i8                      \\   INC HL
-  0x13 :i8                      \\   INC DE
-  0x1A :i8                      \\   LD A, (DE)
-  0x9E :i8                      \\   SBC A, (HL)
-  0x12 :i8                      \\   LD (DE), A
-  0x21 :i8 0x0A :i8 0x00 :i8    \\   LD HL, 10
-  0x39 :i8                      \\   ADD HL, SP
-  0x34 :i8                      \\   INC (HL)
+  0x21:i8 0x02:i8 0x00:i8       \\   LD HL, 2
+  0x39:i8                       \\   ADD HL, SP
+  0xEB:i8                       \\   EX DE, HL
+  0x21:i8 0x06:i8 0x00:i8       \\   LD HL, 6
+  0x39:i8                       \\   ADD HL, SP
+  0xB7:i8                       \\   OR A
+  0x1A:i8                       \\   LD A, (DE)
+  0x9E:i8                       \\   SBC A, (HL)
+  0x12:i8                       \\   LD (DE), A
+  0x23:i8                       \\   INC HL
+  0x13:i8                       \\   INC DE
+  0x1A:i8                       \\   LD A, (DE)
+  0x9E:i8                       \\   SBC A, (HL)
+  0x12:i8                       \\   LD (DE), A
+  0x23:i8                       \\   INC HL
+  0x13:i8                       \\   INC DE
+  0x1A:i8                       \\   LD A, (DE)
+  0x9E:i8                       \\   SBC A, (HL)
+  0x12:i8                       \\   LD (DE), A
+  0x23:i8                       \\   INC HL
+  0x13:i8                       \\   INC DE
+  0x1A:i8                       \\   LD A, (DE)
+  0x9E:i8                       \\   SBC A, (HL)
+  0x12:i8                       \\   LD (DE), A
+  0x21:i8 0x0A:i8 0x00:i8       \\   LD HL, 10
+  0x39:i8                       \\   ADD HL, SP
+  0x34:i8                       \\   INC (HL)
                                 \\ udiv_skip:
-  0x10 :i8 0xA6 :i8             \\   DJNZ udiv_loop
-  0x21 :i8 0x0A :i8 0x00 :i8    \\   LD HL, 10
-  0x39 :i8                      \\   ADD HL, SP
-  0x54 :i8                      \\   LD D, H
-  0x5D :i8                      \\   LD E, L
-  0x1B :i8                      \\   DEC DE
-  0x1B :i8                      \\   DEC DE
-  0x1B :i8                      \\   DEC DE
-  0x1B :i8                      \\   DEC DE
-  0x01 :i8 0x04 :i8 0x00 :i8    \\   LD BC, 4
-  0xED :i8 0xB0 :i8             \\   LDIR
-  0x21 :i8 0x02 :i8 0x00 :i8    \\   LD HL, 2
-  0x39 :i8                      \\   ADD HL, SP
-  0x0E :i8 0x04 :i8             \\   LD C, 4
-  0xED :i8 0xB0 :i8             \\   LDIR
-  0xE1 :i8                      \\   POP HL
-  0xD1 :i8                      \\   POP DE
-  0xD1 :i8                      \\   POP DE
-  0xE9 :i8                      \\   JP (HL)
-end \\ bdab
+  0x10:i8 0xA6:i8               \\   DJNZ udiv_loop
+  0x21:i8 0x0A:i8 0x00:i8       \\   LD HL, 10
+  0x39:i8                       \\   ADD HL, SP
+  0x54:i8                       \\   LD D, H
+  0x5D:i8                       \\   LD E, L
+  0x1B:i8                       \\   DEC DE
+  0x1B:i8                       \\   DEC DE
+  0x1B:i8                       \\   DEC DE
+  0x1B:i8                       \\   DEC DE
+  0x01:i8 0x04:i8 0x00:i8       \\   LD BC, 4
+  0xED:i8 0xB0:i8               \\   LDIR
+  0x21:i8 0x02:i8 0x00:i8       \\   LD HL, 2
+  0x39:i8                       \\   ADD HL, SP
+  0x0E:i8 0x04:i8               \\   LD C, 4
+  0xED:i8 0xB0:i8               \\   LDIR
+  0xE1:i8                       \\   POP HL
+  0xD1:i8                       \\   POP DE
+  0xD1:i8                       \\   POP DE
+  0xE9:i8                       \\   JP (HL)
+end \\ 8f36
 
 fn u32/ ( a :i32 b :i32 -> :i32 )
   a b u32/mod swap drop
@@ -170,81 +170,81 @@ fn u32mod ( a :i32 b :i32 -> :i32 )
 end
 
 code z80_24 i32<< ( a :i32 cnt :i -> :i32 )
-  0xE1 :i8                      \\   POP HL
-  0xC1 :i8                      \\   POP BC
-  0x79 :i8                      \\   LD A, C
-  0xE6 :i8 0x1F :i8             \\   AND 31
-  0x28 :i8 0x0D :i8             \\   JR Z, shl_done
-  0x47 :i8                      \\   LD B, A
-  0xD1 :i8                      \\   POP DE
-  0xE3 :i8                      \\   EX (SP), HL
+  0xE1:i8                       \\   POP HL
+  0xC1:i8                       \\   POP BC
+  0x79:i8                       \\   LD A, C
+  0xE6:i8 0x1F:i8               \\   AND 31
+  0x28:i8 0x0D:i8               \\   JR Z, shl_done
+  0x47:i8                       \\   LD B, A
+  0xD1:i8                       \\   POP DE
+  0xE3:i8                       \\   EX (SP), HL
                                 \\ shl_loop:
-  0xCB :i8 0x23 :i8             \\   SLA E
-  0xCB :i8 0x12 :i8             \\   RL D
-  0xED :i8 0x6A :i8             \\   ADC HL, HL
-  0x10 :i8 0xF8 :i8             \\   DJNZ shl_loop
-  0xE3 :i8                      \\   EX (SP), HL
-  0xD5 :i8                      \\   PUSH DE
+  0xCB:i8 0x23:i8               \\   SLA E
+  0xCB:i8 0x12:i8               \\   RL D
+  0xED:i8 0x6A:i8               \\   ADC HL, HL
+  0x10:i8 0xF8:i8               \\   DJNZ shl_loop
+  0xE3:i8                       \\   EX (SP), HL
+  0xD5:i8                       \\   PUSH DE
                                 \\ shl_done:
-  0xE9 :i8                      \\   JP (HL)
-end \\ e709
+  0xE9:i8                       \\   JP (HL)
+end \\ 3e4a
 
 code z80_24 u32>> ( a :i32 cnt :i -> :i32 )
-  0xE1 :i8                      \\   POP HL
-  0xC1 :i8                      \\   POP BC
-  0x79 :i8                      \\   LD A, C
-  0xE6 :i8 0x1F :i8             \\   AND 31
-  0x28 :i8 0x0F :i8             \\   JR Z, shr_done
-  0x47 :i8                      \\   LD B, A
-  0xD1 :i8                      \\   POP DE
-  0xE3 :i8                      \\   EX (SP), HL
+  0xE1:i8                       \\   POP HL
+  0xC1:i8                       \\   POP BC
+  0x79:i8                       \\   LD A, C
+  0xE6:i8 0x1F:i8               \\   AND 31
+  0x28:i8 0x0F:i8               \\   JR Z, shr_done
+  0x47:i8                       \\   LD B, A
+  0xD1:i8                       \\   POP DE
+  0xE3:i8                       \\   EX (SP), HL
                                 \\ shr_loop:
-  0xCB :i8 0x3C :i8             \\   SRL H
-  0xCB :i8 0x1D :i8             \\   RR L
-  0xCB :i8 0x1A :i8             \\   RR D
-  0xCB :i8 0x1B :i8             \\   RR E
-  0x10 :i8 0xF6 :i8             \\   DJNZ shr_loop
-  0xE3 :i8                      \\   EX (SP), HL
-  0xD5 :i8                      \\   PUSH DE
+  0xCB:i8 0x3C:i8               \\   SRL H
+  0xCB:i8 0x1D:i8               \\   RR L
+  0xCB:i8 0x1A:i8               \\   RR D
+  0xCB:i8 0x1B:i8               \\   RR E
+  0x10:i8 0xF6:i8               \\   DJNZ shr_loop
+  0xE3:i8                       \\   EX (SP), HL
+  0xD5:i8                       \\   PUSH DE
                                 \\ shr_done:
-  0xE9 :i8                      \\   JP (HL)
-end \\ 7663
+  0xE9:i8                       \\   JP (HL)
+end \\ f86c
 
 code z80_24 i32>> ( a :i32 cnt :i -> :i32 )
-  0xE1 :i8                      \\   POP HL
-  0xC1 :i8                      \\   POP BC
-  0x79 :i8                      \\   LD A, C
-  0xE6 :i8 0x1F :i8             \\   AND 31
-  0x28 :i8 0x0F :i8             \\   JR Z, ashr_done
-  0x47 :i8                      \\   LD B, A
-  0xD1 :i8                      \\   POP DE
-  0xE3 :i8                      \\   EX (SP), HL
+  0xE1:i8                       \\   POP HL
+  0xC1:i8                       \\   POP BC
+  0x79:i8                       \\   LD A, C
+  0xE6:i8 0x1F:i8               \\   AND 31
+  0x28:i8 0x0F:i8               \\   JR Z, ashr_done
+  0x47:i8                       \\   LD B, A
+  0xD1:i8                       \\   POP DE
+  0xE3:i8                       \\   EX (SP), HL
                                 \\ ashr_loop:
-  0xCB :i8 0x2C :i8             \\   SRA H
-  0xCB :i8 0x1D :i8             \\   RR L
-  0xCB :i8 0x1A :i8             \\   RR D
-  0xCB :i8 0x1B :i8             \\   RR E
-  0x10 :i8 0xF6 :i8             \\   DJNZ ashr_loop
-  0xE3 :i8                      \\   EX (SP), HL
-  0xD5 :i8                      \\   PUSH DE
+  0xCB:i8 0x2C:i8               \\   SRA H
+  0xCB:i8 0x1D:i8               \\   RR L
+  0xCB:i8 0x1A:i8               \\   RR D
+  0xCB:i8 0x1B:i8               \\   RR E
+  0x10:i8 0xF6:i8               \\   DJNZ ashr_loop
+  0xE3:i8                       \\   EX (SP), HL
+  0xD5:i8                       \\   PUSH DE
                                 \\ ashr_done:
-  0xE9 :i8                      \\   JP (HL)
-end \\ 2efe
+  0xE9:i8                       \\   JP (HL)
+end \\ a800
 
 code z80_24 adiff32 ( a0 :a b0 :a -> :i32 )
-  0xE1 :i8                      \\   POP HL
-  0xC1 :i8                      \\   POP BC
-  0xD1 :i8                      \\   POP DE
-  0xE3 :i8                      \\   EX (SP), HL
-  0xB7 :i8                      \\   OR A
-  0xED :i8 0x42 :i8             \\   SBC HL, BC
-  0xC1 :i8                      \\   POP BC
-  0xE3 :i8                      \\   EX (SP), HL
-  0xED :i8 0x52 :i8             \\   SBC HL, DE
-  0xD1 :i8                      \\   POP DE
-  0xE5 :i8                      \\   PUSH HL
-  0xD5 :i8                      \\   PUSH DE
-  0xC5 :i8                      \\   PUSH BC
-  0xC9 :i8                      \\   RET
-end \\ 7216
+  0xE1:i8                       \\   POP HL
+  0xC1:i8                       \\   POP BC
+  0xD1:i8                       \\   POP DE
+  0xE3:i8                       \\   EX (SP), HL
+  0xB7:i8                       \\   OR A
+  0xED:i8 0x42:i8               \\   SBC HL, BC
+  0xC1:i8                       \\   POP BC
+  0xE3:i8                       \\   EX (SP), HL
+  0xED:i8 0x52:i8               \\   SBC HL, DE
+  0xD1:i8                       \\   POP DE
+  0xE5:i8                       \\   PUSH HL
+  0xD5:i8                       \\   PUSH DE
+  0xC5:i8                       \\   PUSH BC
+  0xC9:i8                       \\   RET
+end \\ 17a0
 

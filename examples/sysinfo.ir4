@@ -8,42 +8,42 @@ require "sound.ir4"
 require "joystick.ir4"
 require "mouse.ir4"
 
-data s_title  "IR4th SysInfo " 0 :i8 end
-data s_qopen  " (" 0 :i8 end
-data s_quit   ":quit)" 0 :i8 end
-data s_sfx    "Sfx:  " 0 :i8 end
-data s_joy    "  Joy: " 0 :i8 end
-data s_spr    "Spr:  " 0 :i8 end
-data s_slots  " slots " 0 :i8 end
-data s_bpp    "bpp" 0 :i8 end
-data s_modes  "Gfx Modes (" 0 :i8 end
-data s_rpar   "):" 0 :i8 end
-data s_hash   "  #" 0 :i8 end
-data s_colon  ": " 0 :i8 end
-data s_mid    "b (" 0 :i8 end
-data s_tick   "Tick: " 0 :i8 end
-data s_hexp   " ($" 0 :i8 end
-data s_pad4   ")    " 0 :i8 end
-data s_key    "Key:    $" 0 :i8 end
-data s_rawkey "RawKey: $" 0 :i8 end
-data s_cnt    " cnt=" 0 :i8 end
-data s_sp4    "    " 0 :i8 end
-data s_jkbd   "Joy Kbd: " 0 :i8 end
-data s_jhw    "Joy #" 0 :i8 end
-data s_jcol   " : " 0 :i8 end
-data s_jhdr   "         4321RLDU" 0 :i8 end
-data s_chdr   "   0123456789ABCDEF 0123456789ABCDEF" 0 :i8 end
-data s_chdr_n "0123456789ABCDEF0123456789ABCDEF" 0 :i8 end
-data s_raw    ":raw" 0 :i8 end
-data s_std    ":std" 0 :i8 end
-data s_nat    ":nat" 0 :i8 end
-data s_txt    ":txt" 0 :i8 end
-data s_colk   ":" 0 :i8 end
-data s_mouse  "Mouse: " 0 :i8 end
-data s_none   "-" 0 :i8 end
-data s_comma  "," 0 :i8 end
-data s_lparen " (" 0 :i8 end
-data s_rparb  ") b=" 0 :i8 end
+data s_title  "IR4th SysInfo " 0:i8 end
+data s_qopen  " (" 0:i8 end
+data s_quit   ":quit)" 0:i8 end
+data s_sfx    "Sfx:  " 0:i8 end
+data s_joy    "  Joy: " 0:i8 end
+data s_spr    "Spr:  " 0:i8 end
+data s_slots  " slots " 0:i8 end
+data s_bpp    "bpp" 0:i8 end
+data s_modes  "Gfx Modes (" 0:i8 end
+data s_rpar   "):" 0:i8 end
+data s_hash   "  #" 0:i8 end
+data s_colon  ": " 0:i8 end
+data s_mid    "b (" 0:i8 end
+data s_tick   "Tick: " 0:i8 end
+data s_hexp   " ($" 0:i8 end
+data s_pad4   ")    " 0:i8 end
+data s_key    "Key:    $" 0:i8 end
+data s_rawkey "RawKey: $" 0:i8 end
+data s_cnt    " cnt=" 0:i8 end
+data s_sp4    "    " 0:i8 end
+data s_jkbd   "Joy Kbd: " 0:i8 end
+data s_jhw    "Joy #" 0:i8 end
+data s_jcol   " : " 0:i8 end
+data s_jhdr   "         4321RLDU" 0:i8 end
+data s_chdr   "   0123456789ABCDEF 0123456789ABCDEF" 0:i8 end
+data s_chdr_n "0123456789ABCDEF0123456789ABCDEF" 0:i8 end
+data s_raw    ":raw" 0:i8 end
+data s_std    ":std" 0:i8 end
+data s_nat    ":nat" 0:i8 end
+data s_txt    ":txt" 0:i8 end
+data s_colk   ":" 0:i8 end
+data s_mouse  "Mouse: " 0:i8 end
+data s_none   "-" 0:i8 end
+data s_comma  "," 0:i8 end
+data s_lparen " (" 0:i8 end
+data s_rparb  ") b=" 0:i8 end
 
 fn print_key ( ch :i )
   3 termfg ch emit 7 termfg

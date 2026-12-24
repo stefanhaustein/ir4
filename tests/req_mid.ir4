@@ -8,7 +8,7 @@ data mid_ptrs
   & base_add_cnt
 end
 
-const uap_c_first 15 :i
+const uap_c_first 15:i
 default fn uap_c_first ( -> :i )
   99
 end
@@ -16,7 +16,7 @@ end
 fn uap_f_first ( -> :i )
   27
 end
-default const uap_f_first 99 :i
+default const uap_f_first 99:i
 
 fn inc2 ( n :i -> :i )
   n inc1 inc1

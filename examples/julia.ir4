@@ -5,8 +5,8 @@ require "stdio.ir4"
 require "graphics.ir4"
 
 \ c = 0.375 + 0.421875i (open Fatou-dust spirals, minimal interior)
-const JULIA_CR  24 :i
-const JULIA_CI  27 :i
+const JULIA_CR  24:i
+const JULIA_CI  27:i
 
 var pal :bytes 256
 

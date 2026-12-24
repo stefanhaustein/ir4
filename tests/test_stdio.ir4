@@ -2,7 +2,7 @@
 
 require "stdio.ir4"
 
-data s_abc "ABC" 0 :i8 end
+data s_abc "ABC" 0:i8 end
 data s_hi "Hi" end
 
 fn main ( -> :i )

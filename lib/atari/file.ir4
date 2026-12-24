@@ -9,7 +9,7 @@ require "atari/tos.ir4"
 \   __tos_r_len: valid bytes in __tos_rbuf
 \   __tos_w_fd:  GEMDOS handle owning dirty __tos_wbuf (-1 if empty)
 \   __tos_w_len: dirty bytes in __tos_wbuf
-const __tos_fbuf_sz 512 :i
+const __tos_fbuf_sz 512:i
 
 var __tos_path_buf :bytes 256
 var __tos_path_b2  :bytes 256
