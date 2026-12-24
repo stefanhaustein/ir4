@@ -1,6 +1,6 @@
-\ lib/zxnext24/rt.ir4 - ZX Spectrum Next 24-bit banked runtime helpers (pinned Bank 0)
+\ lib/zxnext/rt.ir4 - ZX Spectrum Next 24-bit banked runtime helpers (pinned Bank 0)
 \
-\ Resident pinned-RAM state emitted at $6006..$6197 by src/platform/zxnext24.c:
+\ Resident pinned-RAM state emitted at $6006..$6197 by src/platform/zxnext.c:
 \   $6006  ret_tmp (2B)     $6008  target_tmp (2B)   $600A  rsp (2B)
 \   $600C  rstack (288B)    $612C  code_tbl (108B)
 \ Fixed pinned-RAM MMU/system state at $7C00..$7E0D:
@@ -8,7 +8,7 @@
 \   $7E0C  cur_p0 (MMU6)        $7E0D  cur_p1 (MMU7)
 
 \ Map 16 KB IR4 code bank A (1..107) into MMU6..7 ($C000..$FFFF).
-pinned code zxnext24 __rt_map_code_bank ( )
+pinned code zxnext __rt_map_code_bank ( )
   0x32 :i8 0x03 :i8 0x7E :i8    \\   LD (0x7E03), A
   0x6F :i8                      \\   LD L, A
   0x26 :i8 0x00 :i8             \\   LD H, 0
@@ -24,7 +24,7 @@ pinned code zxnext24 __rt_map_code_bank ( )
 end \\ 0d2f
 
 \ Pop (prev_bank, caller_ret_addr) from rstack, restore MMU6..7 if needed, and return.
-pinned code zxnext24 __rt_bank_ret ( )
+pinned code zxnext __rt_bank_ret ( )
   0x2A :i8 0x0A :i8 0x60 :i8    \\   LD HL, (0x600A)
   0x2B :i8                      \\   DEC HL
   0x56 :i8                      \\   LD D, (HL)
@@ -46,7 +46,7 @@ pinned code zxnext24 __rt_bank_ret ( )
 end \\ 0689
 
 \ Enter banked callee: C = target_bank (>=1), DE = target_addr, [SP] = caller_ret_addr.
-pinned code zxnext24 __rt_far_enter ( )
+pinned code zxnext __rt_far_enter ( )
   0xE1 :i8                      \\   POP HL
   0xED :i8 0x53 :i8 0x08 :i8 0x60 :i8 \\ LD (0x6008), DE
   0xED :i8 0x5B :i8 0x0A :i8 0x60 :i8 \\ LD DE, (0x600A)
@@ -73,7 +73,7 @@ pinned code zxnext24 __rt_far_enter ( )
 end \\ ce0e
 
 \ Cross-bank 6-byte veneer trampoline (CALL __rt_bank_call; .db bank; .dw addr).
-pinned code zxnext24 __rt_bank_call ( )
+pinned code zxnext __rt_bank_call ( )
   0xE1 :i8                      \\   POP HL
   0x4E :i8                      \\   LD C, (HL)
   0x23 :i8                      \\   INC HL
@@ -84,7 +84,7 @@ pinned code zxnext24 __rt_bank_call ( )
 end \\ 8725
 
 \ 24-bit indirect call trampoline: E = target_bank, HL = target_addr16, [SP] = caller_ret_addr.
-pinned code zxnext24 __rt_icall ( )
+pinned code zxnext __rt_icall ( )
   0x7B :i8                      \\   LD A, E
   0xB7 :i8                      \\   OR A
   0x28 :i8 0x0B :i8             \\   JR Z, ic_direct
@@ -100,7 +100,7 @@ end \\ 5219
 
 \ Materialize 24-bit virtual address E:HL into MMU4..5 ($8000..$BFFF).
 \ Output: HL = $8000 | (addr & $1FFF). Preserves BC.
-pinned code zxnext24 __rt_materialize ( )
+pinned code zxnext __rt_materialize ( )
   0x7C :i8                      \\   LD A, H
   0x07 :i8                      \\   RLCA
   0xCB :i8 0x13 :i8             \\   RL E
@@ -133,7 +133,7 @@ end \\ acf1
 
 \ MMU6..7-borrowing 24-bit OP_BCOPY helper.
 \ Stack: [ret:2][rem:2][src_lo:2, src_hi:2][dst_lo:2, dst_hi:2]
-pinned code zxnext24 __rt_bcopy ( )
+pinned code zxnext __rt_bcopy ( )
   0x21 :i8 0x02 :i8 0x00 :i8    \\   LD HL, 2
   0x39 :i8                      \\   ADD HL, SP
   0x4E :i8                      \\   LD C, (HL)

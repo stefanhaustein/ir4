@@ -5,7 +5,7 @@ BUILD   = build
 TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/z80_24.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
-          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/zxnext24.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
+          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
           src/platform/macho.c src/platform/elf64.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs zxnext24 amiga amiga-pkg atari web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs zxnext amiga amiga-pkg atari web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -54,8 +54,7 @@ $(BUILD)/platform/bc.o: src/backend/bc.h src/codebuf.h src/frontend.h src/plat_w
 $(BUILD)/platform/cpm.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/zx81.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/spectrum.o: src/codebuf.h src/frontend.h src/backend/z80.h
-$(BUILD)/platform/zxnext.o: src/codebuf.h src/frontend.h src/backend/z80.h
-$(BUILD)/platform/zxnext24.o: src/codebuf.h src/frontend.h src/backend/z80.h src/backend/z80_24.h
+$(BUILD)/platform/zxnext.o: src/codebuf.h src/frontend.h src/backend/z80.h src/backend/z80_24.h
 $(BUILD)/platform/agon.o: src/codebuf.h src/frontend.h src/backend/ez80.h
 $(BUILD)/platform/sim65.o: src/codebuf.h src/frontend.h src/backend/6502.h
 $(BUILD)/platform/c64.o: src/codebuf.h src/frontend.h src/backend/6502.h
@@ -189,9 +188,9 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t zxnext --rebuild -o $(BUILD)/i4o_e2e/zxn_c.nex examples/spheres.ir4 >/dev/null && \
 	./$(TARGET) -t zxnext -o $(BUILD)/i4o_e2e/zxn_w.nex examples/spheres.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/zxn_c.nex $(BUILD)/i4o_e2e/zxn_w.nex && \
-	./$(TARGET) -t zxnext24 --rebuild -o $(BUILD)/i4o_e2e/zxn24_c.nex tests/test_math.ir4 >/dev/null && \
-	./$(TARGET) -t zxnext24 -o $(BUILD)/i4o_e2e/zxn24_w.nex tests/test_math.ir4 >/dev/null && \
-	cmp -s $(BUILD)/i4o_e2e/zxn24_c.nex $(BUILD)/i4o_e2e/zxn24_w.nex && \
+	./$(TARGET) -t zxnext --rebuild -o $(BUILD)/i4o_e2e/zxn_m_c.nex tests/test_math.ir4 >/dev/null && \
+	./$(TARGET) -t zxnext -o $(BUILD)/i4o_e2e/zxn_m_w.nex tests/test_math.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/zxn_m_c.nex $(BUILD)/i4o_e2e/zxn_m_w.nex && \
 	./$(TARGET) -t x16-cart --rebuild -o $(BUILD)/i4o_e2e/crt_c.bin examples/hello.ir4 >/dev/null && \
 	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_w.bin examples/hello.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_w.bin && \
@@ -268,8 +267,8 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "expected 'var', 'data', or function identifier" || { echo "FAIL: expected raw code '&' error, got: $$msg"; rm -f $(BUILD)/code_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/code_rel_err.ir4 $(BUILD)/code_rel_err.i4o; \
 	echo "OK (rejected): raw code unknown '&' symbol"
-	@printf "fn unpinned ( ) end\npinned code zxnext24 bad_pin ( ) 0xCD :i8 & unpinned end\nfn main ( ) bad_pin end\n" > $(BUILD)/pin_rel_err.ir4; \
-	msg=$$(./$(TARGET) -t zxnext24 -o $(BUILD)/err.bin $(BUILD)/pin_rel_err.ir4 2>&1 || true); \
+	@printf "fn unpinned ( ) end\npinned code zxnext bad_pin ( ) 0xCD :i8 & unpinned end\nfn main ( ) bad_pin end\n" > $(BUILD)/pin_rel_err.ir4; \
+	msg=$$(./$(TARGET) -t zxnext -o $(BUILD)/err.bin $(BUILD)/pin_rel_err.ir4 2>&1 || true); \
 	echo "$$msg" | grep -q "pinned 'code' block cannot reference non-pinned function" || { echo "FAIL: expected pinned raw code '&' error, got: $$msg"; rm -f $(BUILD)/pin_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/pin_rel_err.ir4 $(BUILD)/pin_rel_err.i4o; \
 	echo "OK (rejected): pinned raw code referencing non-pinned '&' symbol"
@@ -673,18 +672,19 @@ $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h sr
 	./$(TARGET) -t x16gs -I lcc/lib -I $(BUILD)/x16gs-build -o $(BUILD)/x16gs/ir4c.prg $(BUILD)/x16gs-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/x16gs/ir4c.prg + $(BUILD)/x16gs/IR4C.BIN"
 
-ZXNEXT24_SRCS = src/collections.c src/path.c src/codebuf.c \
-                src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
-                src/backend/z80_24.c \
-                src/frontend/ir_emit.c src/platform/zxnext24.c src/ir4c.c
+ZXNEXT_SRCS = src/collections.c src/path.c src/codebuf.c \
+              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
+              src/backend/z80_24.c \
+              src/frontend/ir_emit.c src/platform/zxnext.c src/ir4c.c
 
-ZXNEXT24_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
-                     -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_ZXNEXT -DIR4_TARGETED \
-                     -DIR4_TARGET_ZXNEXT24=1
+ZXNEXT_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
+                   -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_ZXNEXT -DIR4_TARGETED \
+                   -DIR4_TARGET_ZXNEXT=1
 
-zxnext24: $(BUILD)/zxnext24/ir4c.nex $(BUILD)/zxnext24/dolce.nex
+zxnext: $(BUILD)/zxnext/ir4c.nex
+	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/zxnext/dolce.nex; fi
 
-$(BUILD)/zxnext24/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT24_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext24/*.ir4
+$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
@@ -692,26 +692,26 @@ $(BUILD)/zxnext24/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT24_SRCS) src/ir
 			echo "$(LCC_RCC) not found (build lcc or set LCC_RCC=...)"; exit 1; \
 		fi; \
 	fi
-	@mkdir -p $(BUILD)/zxnext24-build $(BUILD)/zxnext24
+	@mkdir -p $(BUILD)/zxnext-build $(BUILD)/zxnext
 	@if [ ! -f lcc/lib/libc16x24.ir4 ] || [ lcc/lib/libc.c -nt lcc/lib/libc16x24.ir4 ] || [ "$(LCC_RCC)" -nt lcc/lib/libc16x24.ir4 ]; then \
-		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_16__ -D__IR4_16X24__ lcc/lib/libc.c -o $(BUILD)/zxnext24-build/libc16x24.i && \
-		"$(LCC_RCC)" -target=ir4/16x24 $(BUILD)/zxnext24-build/libc16x24.i lcc/lib/libc16x24.ir4; \
+		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_16__ -D__IR4_16X24__ lcc/lib/libc.c -o $(BUILD)/zxnext-build/libc16x24.i && \
+		"$(LCC_RCC)" -target=ir4/16x24 $(BUILD)/zxnext-build/libc16x24.i lcc/lib/libc16x24.ir4; \
 	fi
-	@rm -f $(BUILD)/zxnext24-build/ir4c_all.i4g; \
+	@rm -f $(BUILD)/zxnext-build/ir4c_all.i4g; \
 	i=0; \
-	for s in $(ZXNEXT24_SRCS); do \
-		$(CC) $(ZXNEXT24_CPP_FLAGS) "$$s" -o "$(BUILD)/zxnext24-build/m$$i.i" || exit 1; \
-		"$(LCC_RCC)" -target=ir4/16x24 -prefix="p$${i}_" "$(BUILD)/zxnext24-build/m$$i.i" "$(BUILD)/zxnext24-build/m$$i.i4g" || exit 1; \
-		echo "require \"m$$i.i4g\"" >> $(BUILD)/zxnext24-build/ir4c_all.i4g; \
+	for s in $(ZXNEXT_SRCS); do \
+		$(CC) $(ZXNEXT_CPP_FLAGS) "$$s" -o "$(BUILD)/zxnext-build/m$$i.i" || exit 1; \
+		"$(LCC_RCC)" -target=ir4/16x24 -prefix="p$${i}_" "$(BUILD)/zxnext-build/m$$i.i" "$(BUILD)/zxnext-build/m$$i.i4g" || exit 1; \
+		echo "require \"m$$i.i4g\"" >> $(BUILD)/zxnext-build/ir4c_all.i4g; \
 		i=$$((i + 1)); \
 	done
-	./$(TARGET) -t zxnext24 -I lcc/lib -I $(BUILD)/zxnext24-build -o $(BUILD)/zxnext24/ir4c.nex $(BUILD)/zxnext24-build/ir4c_all.i4g
-	@echo "Built $(BUILD)/zxnext24/ir4c.nex"
+	./$(TARGET) -t zxnext -I lcc/lib -I $(BUILD)/zxnext-build -o $(BUILD)/zxnext/ir4c.nex $(BUILD)/zxnext-build/ir4c_all.i4g
+	@echo "Built $(BUILD)/zxnext/ir4c.nex"
 
-$(BUILD)/zxnext24/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext24/*.ir4
-	@mkdir -p $(BUILD)/zxnext24
-	./$(TARGET) -t zxnext24 -I lib -o $(BUILD)/zxnext24/dolce.nex pasta84/ide/dolce.ir4
-	@echo "Built $(BUILD)/zxnext24/dolce.nex"
+$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+	@mkdir -p $(BUILD)/zxnext
+	./$(TARGET) -t zxnext -I lib -o $(BUILD)/zxnext/dolce.nex pasta84/ide/dolce.ir4
+	@echo "Built $(BUILD)/zxnext/dolce.nex"
 
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
@@ -813,7 +813,7 @@ WEB_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fronte
 
 web: $(BUILD)/web/ir4c.bc $(BUILD)/web/pasta80.bc
 
-selfhost: x16gs amiga atari web
+selfhost: x16gs zxnext amiga atari web
 
 $(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/bc32/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \

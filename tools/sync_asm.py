@@ -26,7 +26,6 @@ CPU_FAMILY = {
     "zx81": "z80",
     "spectrum": "z80",
     "zxnext": "z80",
-    "zxnext24": "z80",
     "ez80": "ez80",
     "agon": "ez80",
 }

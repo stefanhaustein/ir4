@@ -23,10 +23,7 @@ static const Platform *const platforms[] = {
     &plat_z80_spectrum,
 #endif
 #if IR4_TARGET_ZXNEXT
-    &plat_z80_zxnext,
-#endif
-#if IR4_TARGET_ZXNEXT24
-    &plat_z80_24_zxnext24,
+    &plat_z80_24_zxnext,
 #endif
 #if IR4_TARGET_AGON
     &plat_ez80_agon,
@@ -74,7 +71,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|zxnext24|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] <input.ir4>\n");
 }
@@ -238,12 +235,7 @@ int main(int argc, char **argv) {
             } else {
                 const Platform *matched = NULL;
                 for (j = 0; platforms[j]; j++) {
-                    if (strcmp(argv[i], platforms[j]->flag + 2) == 0
-#if IR4_TARGET_ZXNEXT24 && !IR4_TARGET_ZXNEXT
-                        || (strcmp(argv[i], "zxnext") == 0 &&
-                            platforms[j] == &plat_z80_24_zxnext24)
-#endif
-                    ) {
+                    if (strcmp(argv[i], platforms[j]->flag + 2) == 0) {
                         matched = platforms[j];
                         break;
                     }

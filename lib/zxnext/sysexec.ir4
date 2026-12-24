@@ -1,11 +1,11 @@
-\ lib/zxnext24/sysexec.ir4 - ZX Spectrum Next in-RAM .nex child execution with high-page parent snapshot
+\ lib/zxnext/sysexec.ir4 - ZX Spectrum Next in-RAM .nex child execution with high-page parent snapshot
 
 require "system.ir4"
 require "string.ir4"
 require "stdio.ir4"
 require "file.ir4"
 
-code zxnext24 __zxn_probe_ram ( -> :i )
+code zxnext __zxn_probe_ram ( -> :i )
   0xFD :i8 0xE1 :i8                    \\   POP IY
   0xF3 :i8                             \\   DI
   0xED :i8 0x91 :i8 0x54 :i8 0x5F :i8  \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
@@ -70,7 +70,7 @@ code zxnext24 __zxn_probe_ram ( -> :i )
   0xFD :i8 0xE9 :i8                    \\   JP (IY)
 end \\ cbf2
 
-pinned code zxnext24 __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
+pinned code zxnext __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC ; BC = len
   0xE1 :i8                      \\   POP HL ; HL = src lo16
@@ -115,7 +115,7 @@ pinned code zxnext24 __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ d4b9
 
-pinned code zxnext24 __zxn_exec_enter ( ret_page :i -> :i )
+pinned code zxnext __zxn_exec_enter ( ret_page :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL ; L = ret_page
   0xFD :i8 0xE5 :i8             \\   PUSH IY
