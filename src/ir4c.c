@@ -90,7 +90,7 @@ int main(void) {
     int argc = 1;
     char *argv_buf[2];
     char **argv = argv_buf;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_WEB)
 extern int sysargc(void);
 extern int sysargv(int idx, char *buf, int max);
 
@@ -171,7 +171,7 @@ int main(int argc, char **argv) {
 #ifdef IR4_HOST_X16GS
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_WEB)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_WEB)
     argc = path_collect_sysargv(argc, sysargv, ami_argv, 32, ami_argbuf, (int)sizeof(ami_argbuf));
 #endif
     path_set_exe(argc > 0 ? argv[0] : NULL);
@@ -238,7 +238,12 @@ int main(int argc, char **argv) {
             } else {
                 const Platform *matched = NULL;
                 for (j = 0; platforms[j]; j++) {
-                    if (strcmp(argv[i], platforms[j]->flag + 2) == 0) {
+                    if (strcmp(argv[i], platforms[j]->flag + 2) == 0
+#if IR4_TARGET_ZXNEXT24 && !IR4_TARGET_ZXNEXT
+                        || (strcmp(argv[i], "zxnext") == 0 &&
+                            platforms[j] == &plat_z80_24_zxnext24)
+#endif
+                    ) {
                         matched = platforms[j];
                         break;
                     }
@@ -341,7 +346,7 @@ int main(int argc, char **argv) {
         }
     }
 
-#ifdef IR4_HOST_X16GS
+#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT)
     if (!plat && !target_set && platforms[0] != NULL) {
         plat = platforms[0];
         be = plat->be;
@@ -371,7 +376,7 @@ int main(int argc, char **argv) {
     }
 
     if (!in_path) {
-#ifdef IR4_HOST_X16GS
+#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT)
         static char in_buf[128];
         static char out_buf[128];
         size_t len;

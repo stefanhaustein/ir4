@@ -12,10 +12,18 @@
 #include "codebuf.h"
 #include "backend/z80_24.h"
 
-VEC_OF(U16Vec, u16);
+VEC_OF(SizeVec, size_t);
+VEC_OF(ByteVec, u8);
 
-static U16Vec z24_local_off;
+enum { Z24_SLOT_SP = 0, Z24_SLOT_STATIC = 1, Z24_SLOT_BFRAME = 2 };
+
+#define Z24_BSTACK_BYTES 49152UL
+
+static SizeVec z24_local_off;
+static ByteVec z24_slot_kind;
+static size_t z24_static_base = 0;
 static u16 z24_local_bytes = 0;
+static u16 z24_bframe_bytes = 0;
 static size_t z24_last_push_pc = 0;
 static u8 z24_last_push_op = 0;
 static BeZ80_24Config z24_cfg = {0, 0, 0, 0, 0, 0x7FFF, 0};
@@ -26,8 +34,21 @@ static u16 rt_mul_addr = 0;
 static u16 rt_udivmod_addr = 0;
 static u16 rt_sdivmod_addr = 0;
 static u16 rt_icall_addr = 0;
+static u16 rt_bframe_addr = 0;
 static size_t rt_scratch_off = 0;
 static int rt_scratch_inited = 0;
+static size_t rt_bstack_off = 0;
+static int rt_bstack_inited = 0;
+
+enum {
+    HZ24_MAT = 0,
+    HZ24_BCOPY,
+    HZ24_MUL,
+    HZ24_UDIVMOD,
+    HZ24_SDIVMOD,
+    HZ24_ICALL,
+    HZ24_BFRAME
+};
 
 void be_z80_24_configure(const BeZ80_24Config *cfg) {
     if (cfg) {
@@ -42,14 +63,21 @@ void be_z80_24_configure(const BeZ80_24Config *cfg) {
     rt_udivmod_addr = 0;
     rt_sdivmod_addr = 0;
     rt_icall_addr = 0;
+    rt_bframe_addr = 0;
     rt_scratch_off = 0;
     rt_scratch_inited = 0;
+    rt_bstack_off = 0;
+    rt_bstack_inited = 0;
 }
 
 static void z24_alloc_rt_bss(void) {
     if (z24_cfg.ret_scratch_addr == 0 && !rt_scratch_inited) {
         rt_scratch_off = cb_alloc_rt_bss(10, 2);
         rt_scratch_inited = 1;
+    }
+    if (cb_helper_needed(HZ24_BFRAME) && !rt_bstack_inited) {
+        rt_bstack_off = cb_alloc_rt_bss(Z24_BSTACK_BYTES, 2);
+        rt_bstack_inited = 1;
     }
 }
 
@@ -162,15 +190,6 @@ static void z24_neg_de(void) {
     cb_emit8(Z80_LD_D_A);
 }
 
-enum {
-    HZ24_MAT = 0,
-    HZ24_BCOPY,
-    HZ24_MUL,
-    HZ24_UDIVMOD,
-    HZ24_SDIVMOD,
-    HZ24_ICALL
-};
-
 static size_t z24_cur_addr(void) { return cb_cur_addr(); }
 
 static void z24_call(size_t target_addr) {
@@ -193,8 +212,9 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
                          int total_locals, Bool is_recursive) {
     int i;
     u16 off = 0;
+    size_t static_bytes = 0;
+    int can_static = (!is_recursive && ir4_has_opt(IR4_OPT_FAST_FRM));
     (void)name;
-    (void)is_recursive;
     z24_peep_barrier();
 
     if (cb_pc() <= 3) {
@@ -204,24 +224,51 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
         rt_udivmod_addr = 0;
         rt_sdivmod_addr = 0;
         rt_icall_addr = 0;
+        rt_bframe_addr = 0;
     }
 
     VEC_ENSURE(z24_local_off, (size_t)total_locals);
+    VEC_ENSURE(z24_slot_kind, (size_t)total_locals);
+    z24_static_base = 0;
     z24_local_bytes = 0;
+    z24_bframe_bytes = 0;
     for (i = param_cnt; i < total_locals; i++) {
-        u16 sz = (locals[i].size > 0) ? (u16)((locals[i].size + 1) & ~1)
-                                      : (u16)z24_slot_bytes((StackType)locals[i].type);
-        z24_local_off.data[i] = z24_local_bytes;
-        z24_local_bytes += sz;
+        if (locals[i].size > 0) {
+            size_t bsz = (locals[i].size + 1U) & ~(size_t)1U;
+            if (can_static) {
+                z24_slot_kind.data[i] = Z24_SLOT_STATIC;
+                z24_local_off.data[i] = static_bytes;
+                static_bytes += bsz;
+            } else {
+                if (z24_bframe_bytes + bsz > 0xFFFFUL)
+                    ir4_die("Z80_24 recursive ':bytes' frame exceeds 64 KB");
+                z24_slot_kind.data[i] = Z24_SLOT_BFRAME;
+                z24_local_off.data[i] = z24_bframe_bytes;
+                z24_bframe_bytes = (u16)(z24_bframe_bytes + bsz);
+            }
+        } else {
+            u16 sz = (u16)z24_slot_bytes((StackType)locals[i].type);
+            z24_slot_kind.data[i] = Z24_SLOT_SP;
+            z24_local_off.data[i] = z24_local_bytes;
+            z24_local_bytes += sz;
+        }
     }
+    if (static_bytes > 0)
+        z24_static_base = cb_alloc_data(static_bytes, 2);
 
     /* Parameters sit above [z24_local_bytes] + [2-byte return addr] */
     off = (u16)(z24_local_bytes + 2);
     for (i = param_cnt; i > 0; i--) {
         int idx = i - 1;
         u8 sz = z24_slot_bytes((StackType)locals[idx].type);
+        z24_slot_kind.data[idx] = Z24_SLOT_SP;
         z24_local_off.data[idx] = off;
         off += sz;
+    }
+
+    if (z24_bframe_bytes > 0) {
+        cb_emit8_16(Z80_LD_BC_NN, z24_bframe_bytes);
+        z24_call_helper(HZ24_BFRAME, 0);
     }
 
     if (z24_local_bytes > 0) {
@@ -237,7 +284,7 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
             for (i = param_cnt; i < total_locals; i++) {
                 if (locals[i].size == 0) {
                     u8 sz = z24_slot_bytes((StackType)locals[i].type);
-                    cb_emit8_16(Z80_LD_HL_NN, z24_local_off.data[i]);
+                    cb_emit8_16(Z80_LD_HL_NN, (u16)z24_local_off.data[i]);
                     cb_emit8(Z80_ADD_HL_SP);
                     z24_zero_hl_bytes(sz);
                 }
@@ -262,6 +309,12 @@ static void z24_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
     out_words = (u8)(out_bytes / 2);
     if (out_words > 8)
         ir4_die("Z80_24 return values exceed 16 bytes");
+
+    if (z24_bframe_bytes > 0) {
+        z24_peep_barrier();
+        cb_emit8_16(Z80_LD_BC_NN, z24_bframe_bytes);
+        z24_call_helper(HZ24_BFRAME, 6);
+    }
 
     if (out_words >= 1)
         z24_pop(Z80_POP_DE);
@@ -338,7 +391,7 @@ static int z24_tail_call(size_t target_addr, const FnSig *sig, const FnSig *call
     if (cb_is_banked() && callee != sig)
         return 0;
     if (sig->in_cnt != 0 || callee->in_cnt != 0 || sig->out_cnt != callee->out_cnt ||
-        z24_local_bytes > 0)
+        z24_local_bytes > 0 || z24_bframe_bytes > 0)
         return 0;
     z24_peep_barrier();
     cb_emit8_16(Z80_JP, (u16)target_addr);
@@ -529,12 +582,25 @@ static void z24_local_set(size_t slot, StackType type, u16 stack_bytes) {
 }
 
 static void z24_local_addr(size_t slot, u16 stack_bytes) {
-    u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
-    cb_emit8_16(Z80_LD_HL_NN, off);
-    cb_emit8(Z80_ADD_HL_SP);
-    cb_emit8_16(Z80_LD_DE_NN, 0x0000);
-    cb_emit8(Z80_PUSH_DE);
-    z24_push(Z80_PUSH_HL);
+    u8 kind = z24_slot_kind.data[slot];
+    if (kind == Z24_SLOT_STATIC) {
+        z24_push_data(z24_static_base + z24_local_off.data[slot]);
+        return;
+    }
+    if (kind == Z24_SLOT_BFRAME) {
+        z24_peep_barrier();
+        cb_emit8_16(Z80_LD_BC_NN, (u16)z24_local_off.data[slot]);
+        z24_call_helper(HZ24_BFRAME, 3);
+        return;
+    }
+    {
+        u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
+        cb_emit8_16(Z80_LD_HL_NN, off);
+        cb_emit8(Z80_ADD_HL_SP);
+        cb_emit8_16(Z80_LD_DE_NN, 0x0000);
+        cb_emit8(Z80_PUSH_DE);
+        z24_push(Z80_PUSH_HL);
+    }
 }
 
 static void z24_local_add(size_t slot, StackType type, u16 stack_bytes) {
@@ -1022,7 +1088,16 @@ static int z24_mem_imm(IrOp op, i32 off) {
 }
 
 static int z24_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
-    i32 disp = (i32)z24_local_off.data[slot] + (i32)stack_bytes + off;
+    u8 kind = z24_slot_kind.data[slot];
+    i32 disp;
+    if (kind == Z24_SLOT_STATIC) {
+        if (off < 0)
+            return 0;
+        return z24_data_mem(op, z24_static_base + z24_local_off.data[slot] + (size_t)off);
+    }
+    if (kind != Z24_SLOT_SP)
+        return 0;
+    disp = (i32)z24_local_off.data[slot] + (i32)stack_bytes + off;
     if (disp < 0 || disp > 0x7FFF)
         return 0;
     if (op < OP_I8FETCH || op > OP_I32STORE)
@@ -1885,6 +1960,64 @@ static void z24_emit_helpers(void) {
         rt_icall_addr = (u16)cb_cur_addr();
         cb_set_helper_addr(HZ24_ICALL, rt_icall_addr);
         cb_emit8(Z80_JP_HL);
+        cb_end_sec();
+    }
+    if (cb_helper_needed(HZ24_BFRAME) && cb_helper_addr(HZ24_BFRAME) == 0) {
+        size_t p_enter, p_addr, p_leave;
+        u16 bsp_addr;
+        z24_alloc_rt_bss();
+        cb_begin_sec(cb_cur_addr());
+        rt_bframe_addr = (u16)cb_cur_addr();
+        cb_set_helper_addr(HZ24_BFRAME, rt_bframe_addr);
+        cb_emit8(Z80_JP);
+        p_enter = cb_pc();
+        cb_emit16(0);
+        cb_emit8(Z80_JP);
+        p_addr = cb_pc();
+        cb_emit16(0);
+        cb_emit8(Z80_JP);
+        p_leave = cb_pc();
+        cb_emit16(0);
+        bsp_addr = (u16)cb_cur_addr();
+        cb_set_data_target(0, CB_DATA_RT_BSS);
+        cb_add_data_reloc24(cb_pc(), rt_bstack_off + Z24_BSTACK_BYTES);
+        cb_reset_data_target();
+        cb_emit24(0);
+
+        /* +0: enter (BC = frame_size): bsp -= BC */
+        cb_patch_locally16(p_enter, (u16)cb_cur_addr());
+        cb_emit8_16(Z80_LD_HL_MNN, bsp_addr);
+        cb_emit8(Z80_OR_A);
+        z24_sbc_hl_bc();
+        cb_emit8_16(Z80_LD_NN_HL, bsp_addr);
+        cb_emit8(0xD0); /* RET NC */
+        cb_emit8_16(Z80_LD_HL_NN, (u16)(bsp_addr + 2));
+        cb_emit8(Z80_DEC_MHL);
+        cb_emit8(Z80_RET);
+
+        /* +3: addr (BC = slot_off): push 24-bit :a (bsp + BC) */
+        cb_patch_locally16(p_addr, (u16)cb_cur_addr());
+        cb_emit8(Z80_POP_DE);
+        cb_emit8_16(Z80_LD_HL_MNN, bsp_addr);
+        cb_emit8(Z80_ADD_HL_BC);
+        cb_emit8_16(Z80_LD_A_MNN, (u16)(bsp_addr + 2));
+        cb_emit8_8(0xCE, 0x00); /* ADC A, 0 */
+        cb_emit8(0x4F);         /* LD C, A */
+        cb_emit8_8(Z80_LD_B_N, 0x00);
+        cb_emit8(Z80_PUSH_BC);
+        cb_emit8(Z80_PUSH_HL);
+        cb_emit8(Z80_EX_DE_HL);
+        cb_emit8(Z80_JP_HL);
+
+        /* +6: leave (BC = frame_size): bsp += BC */
+        cb_patch_locally16(p_leave, (u16)cb_cur_addr());
+        cb_emit8_16(Z80_LD_HL_MNN, bsp_addr);
+        cb_emit8(Z80_ADD_HL_BC);
+        cb_emit8_16(Z80_LD_NN_HL, bsp_addr);
+        cb_emit8(0xD0); /* RET NC */
+        cb_emit8_16(Z80_LD_HL_NN, (u16)(bsp_addr + 2));
+        cb_emit8(Z80_INC_MHL);
+        cb_emit8(Z80_RET);
         cb_end_sec();
     }
 }

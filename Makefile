@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs amiga amiga-pkg atari web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs zxnext24 amiga amiga-pkg atari web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -672,6 +672,46 @@ $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h sr
 	done
 	./$(TARGET) -t x16gs -I lcc/lib -I $(BUILD)/x16gs-build -o $(BUILD)/x16gs/ir4c.prg $(BUILD)/x16gs-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/x16gs/ir4c.prg + $(BUILD)/x16gs/IR4C.BIN"
+
+ZXNEXT24_SRCS = src/collections.c src/path.c src/codebuf.c \
+                src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
+                src/backend/z80_24.c \
+                src/frontend/ir_emit.c src/platform/zxnext24.c src/ir4c.c
+
+ZXNEXT24_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
+                     -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_ZXNEXT -DIR4_TARGETED \
+                     -DIR4_TARGET_ZXNEXT24=1
+
+zxnext24: $(BUILD)/zxnext24/ir4c.nex $(BUILD)/zxnext24/dolce.nex
+
+$(BUILD)/zxnext24/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT24_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext24/*.ir4
+	@if [ ! -x "$(LCC_RCC)" ]; then \
+		if [ -d lcc ]; then \
+			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
+		else \
+			echo "$(LCC_RCC) not found (build lcc or set LCC_RCC=...)"; exit 1; \
+		fi; \
+	fi
+	@mkdir -p $(BUILD)/zxnext24-build $(BUILD)/zxnext24
+	@if [ ! -f lcc/lib/libc16x24.ir4 ] || [ lcc/lib/libc.c -nt lcc/lib/libc16x24.ir4 ] || [ "$(LCC_RCC)" -nt lcc/lib/libc16x24.ir4 ]; then \
+		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_16__ -D__IR4_16X24__ lcc/lib/libc.c -o $(BUILD)/zxnext24-build/libc16x24.i && \
+		"$(LCC_RCC)" -target=ir4/16x24 $(BUILD)/zxnext24-build/libc16x24.i lcc/lib/libc16x24.ir4; \
+	fi
+	@rm -f $(BUILD)/zxnext24-build/ir4c_all.i4g; \
+	i=0; \
+	for s in $(ZXNEXT24_SRCS); do \
+		$(CC) $(ZXNEXT24_CPP_FLAGS) "$$s" -o "$(BUILD)/zxnext24-build/m$$i.i" || exit 1; \
+		"$(LCC_RCC)" -target=ir4/16x24 -prefix="p$${i}_" "$(BUILD)/zxnext24-build/m$$i.i" "$(BUILD)/zxnext24-build/m$$i.i4g" || exit 1; \
+		echo "require \"m$$i.i4g\"" >> $(BUILD)/zxnext24-build/ir4c_all.i4g; \
+		i=$$((i + 1)); \
+	done
+	./$(TARGET) -t zxnext24 -I lcc/lib -I $(BUILD)/zxnext24-build -o $(BUILD)/zxnext24/ir4c.nex $(BUILD)/zxnext24-build/ir4c_all.i4g
+	@echo "Built $(BUILD)/zxnext24/ir4c.nex"
+
+$(BUILD)/zxnext24/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext24/*.ir4
+	@mkdir -p $(BUILD)/zxnext24
+	./$(TARGET) -t zxnext24 -I lib -o $(BUILD)/zxnext24/dolce.nex pasta84/ide/dolce.ir4
+	@echo "Built $(BUILD)/zxnext24/dolce.nex"
 
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \

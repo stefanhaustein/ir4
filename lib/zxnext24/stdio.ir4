@@ -10,8 +10,12 @@ var __zxn_cur_drawn :i
 var __zxn_last_k    :i
 
 init
-  0 -> __zxn_tx
-  0 -> __zxn_ty
+  0x7E0E i>a u8@ -> var tx :i
+  0x7E0F i>a u8@ -> var ty :i
+  tx 32 >= if 0 -> tx then
+  ty 24 >= if 0 -> ty then
+  tx -> __zxn_tx
+  ty -> __zxn_ty
   0x38 -> __zxn_attr
   1 -> __zxn_cur_vis
   0 -> __zxn_cur_drawn
@@ -139,6 +143,12 @@ fn __zxn_cur_hide ( )
     __zxn_tx __zxn_ty __zxn_cur_xor
     0 -> __zxn_cur_drawn
   then
+end
+
+cleanup
+  __zxn_cur_hide
+  __zxn_tx 0x7E0E i>a i8!
+  __zxn_ty 0x7E0F i>a i8!
 end
 
 fn __zxn_cur_show ( )

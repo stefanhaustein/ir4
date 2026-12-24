@@ -16,9 +16,13 @@
 #define ZXN24_HEAP_END      0x7E08U /* u32: 24-bit dynamic __heap_end */
 #define ZXN24_CUR_P0        0x7E0CU /* u8: active physical 8 KB page in MMU6 ($56) */
 #define ZXN24_CUR_P1        0x7E0DU /* u8: active physical 8 KB page in MMU7 ($57) */
+#define ZXN24_CON_TX        0x7E0EU /* u8: shared ULA console cursor column across sysexec */
+#define ZXN24_CON_TY        0x7E0FU /* u8: shared ULA console cursor row across sysexec */
 #define ZXN24_RET_SCRATCH   0x7E10U /* 10-byte scratch for >8-byte multi-value fn returns */
 #define ZXN24_ARG_MAILBOX   0x7E1AU /* 230-byte "IR4A" command-line argument mailbox */
-#define ZXN24_EXIT_VEC      0x7F76U /* LD SP, $7AFE; JP zxn_park_addr (for sysexit) */
+#define ZXN24_EXEC_MAGIC    0x7F70U /* "NX" (0x4E, 0x58) when launched by sysexec */
+#define ZXN24_EXEC_LIMIT    0x7F72U /* u8: child physical 8 KB page ceiling under sysexec */
+#define ZXN24_EXIT_VEC      0x7F76U /* 8-byte exit vector (LD SP,$7AFE; JP park, or sysexec hook) */
 #define ZXN24_IM2_VEC       0x7F7FU /* JP ZXN24_ISR_ADDR */
 #define ZXN24_ISR_ADDR      0x7F84U /* 25-byte IM2 50 Hz ISR */
 
@@ -48,6 +52,7 @@ static u16 zxn_bss_len2_pc = 0;
 static u16 zxn_main_bank_pc = 0;
 static u16 zxn_main_call_pc = 0;
 static u16 zxn_after_main_jp_pc = 0;
+static u16 zxn_no_out_exit_addr = 0;
 static u16 zxn_park_addr = 0;
 static u16 zxn_pop_park_addr = 0;
 
@@ -254,7 +259,8 @@ static void zxnext24_begin(size_t base) {
     u16 zxn_ret_addr, zxn_far_enter_addr, zero_hl_bc_addr, entry_addr, isr_src_addr;
     u16 zxn_bank_call_addr, zxn_icall_addr, zxn_mat_addr, zxn_bcopy_addr;
     size_t p_ret1, p_ret2, p_same, p_ic1, p_ic2;
-    size_t p_1m_a, p_1m_b, p_1m_c, p_scan_loop, p_scan_done;
+    size_t p_1m_a, p_1m_b, p_1m_c, p_1m_d, p_1m_e, p_1m_f, p_scan_loop, p_scan_done;
+    size_t p_keep_frames, p_no_clamp, p_keep_exit;
     size_t p_no_full_pages, p_bss_page_loop, p_skip_main_bank, p_exit_park_pc;
     (void)base;
 
@@ -422,19 +428,33 @@ static void zxnext24_begin(size_t base) {
     cb_emit8_16(Z80_LD_NN_A, ZXN24_CUR_P0);
     cb_emit8(0x3C); /* INC A -> 1 */
     cb_emit8_16(Z80_LD_NN_A, ZXN24_CUR_P1);
+
+    /* Preserve ZXN24_FRAMES & console cursor when launched via sysexec ("NX" at $7F70) */
+    cb_emit8_16(Z80_LD_HL_MNN, ZXN24_EXEC_MAGIC);
+    cb_emit8_16(Z80_LD_DE_NN, 0x584EU); /* "NX" */
+    cb_emit8(Z80_OR_A);
+    cb_emit8_8(0xED, 0x52); /* SBC HL, DE */
+    cb_emit8(Z80_JR_Z);
+    p_keep_frames = cb_pc();
+    cb_emit8(0);
     cb_emit8_16(Z80_LD_HL_NN, 0x0000);
     cb_emit8_16(Z80_LD_NN_HL, ZXN24_FRAMES);
     cb_emit8_16(Z80_LD_NN_HL, ZXN24_FRAMES + 2);
+    cb_emit8_16(Z80_LD_NN_HL, ZXN24_CON_TX);
+    cb_patch_locally8(p_keep_frames, (u8)(cb_pc() - (p_keep_frames + 1)));
 
-    /* Non-destructive 1 MB (96 pages) vs 2 MB (224 pages) physical RAM probe */
-    zxn24_nextreg_imm(0x54, 0x00);
+    /* Non-destructive 1 MB (96 pages) vs 2 MB (224 pages) physical RAM probe:
+     * verify page 0xDF (223) is writable RAM and aliases neither 0xDE (clamp) nor 0x5F (wrap). */
+    zxn24_nextreg_imm(0x54, 0x5F);
     cb_emit8_16(Z80_LD_A_MNN, 0x8000);
     cb_emit8(0x47); /* LD B, A */
-    zxn24_nextreg_imm(0x54, 0x80);
+    zxn24_nextreg_imm(0x54, 0xDE);
+    cb_emit8_16(Z80_LD_A_MNN, 0x8000);
+    cb_emit8(0x67); /* LD H, A */
+    zxn24_nextreg_imm(0x54, 0xDF);
     cb_emit8_16(Z80_LD_A_MNN, 0x8000);
     cb_emit8(0x4F); /* LD C, A */
 
-    cb_emit8(Z80_LD_A_B);
     cb_emit8_8(Z80_XOR_N, 0x55);
     cb_emit8(Z80_LD_D_A);
     cb_emit8_16(Z80_LD_NN_A, 0x8000);
@@ -443,22 +463,40 @@ static void zxnext24_begin(size_t base) {
     cb_emit8(Z80_JR_NZ);
     p_1m_a = cb_pc();
     cb_emit8(0);
+    zxn24_nextreg_imm(0x54, 0xDE);
+    cb_emit8_16(Z80_LD_A_MNN, 0x8000);
+    cb_emit8(0xBC); /* CP H */
+    cb_emit8(Z80_JR_NZ);
+    p_1m_b = cb_pc();
+    cb_emit8(0);
+    zxn24_nextreg_imm(0x54, 0x5F);
+    cb_emit8_16(Z80_LD_A_MNN, 0x8000);
+    cb_emit8(0xB8); /* CP B */
+    cb_emit8(Z80_JR_NZ);
+    p_1m_c = cb_pc();
+    cb_emit8(0);
 
-    cb_emit8(Z80_LD_A_B);
+    zxn24_nextreg_imm(0x54, 0xDF);
+    cb_emit8(Z80_LD_A_C);
     cb_emit8_8(Z80_XOR_N, 0xAA);
     cb_emit8(Z80_LD_D_A);
     cb_emit8_16(Z80_LD_NN_A, 0x8000);
     cb_emit8_16(Z80_LD_A_MNN, 0x8000);
     cb_emit8(0xBA); /* CP D */
     cb_emit8(Z80_JR_NZ);
-    p_1m_b = cb_pc();
+    p_1m_d = cb_pc();
     cb_emit8(0);
-
-    zxn24_nextreg_imm(0x54, 0x00);
+    zxn24_nextreg_imm(0x54, 0xDE);
+    cb_emit8_16(Z80_LD_A_MNN, 0x8000);
+    cb_emit8(0xBC); /* CP H */
+    cb_emit8(Z80_JR_NZ);
+    p_1m_e = cb_pc();
+    cb_emit8(0);
+    zxn24_nextreg_imm(0x54, 0x5F);
     cb_emit8_16(Z80_LD_A_MNN, 0x8000);
     cb_emit8(0xB8); /* CP B */
     cb_emit8(Z80_JR_NZ);
-    p_1m_c = cb_pc();
+    p_1m_f = cb_pc();
     cb_emit8(0);
 
     cb_emit8_8(Z80_LD_E_N, 224);
@@ -466,14 +504,34 @@ static void zxnext24_begin(size_t base) {
     cb_patch_locally8(p_1m_a, (u8)(cb_pc() - (p_1m_a + 1)));
     cb_patch_locally8(p_1m_b, (u8)(cb_pc() - (p_1m_b + 1)));
     cb_patch_locally8(p_1m_c, (u8)(cb_pc() - (p_1m_c + 1)));
+    cb_patch_locally8(p_1m_d, (u8)(cb_pc() - (p_1m_d + 1)));
+    cb_patch_locally8(p_1m_e, (u8)(cb_pc() - (p_1m_e + 1)));
+    cb_patch_locally8(p_1m_f, (u8)(cb_pc() - (p_1m_f + 1)));
     cb_emit8_8(Z80_LD_E_N, 96);
 
-    zxn24_nextreg_imm(0x54, 0x80);
+    zxn24_nextreg_imm(0x54, 0xDF);
     cb_emit8(Z80_LD_A_C);
     cb_emit8_16(Z80_LD_NN_A, 0x8000);
-    zxn24_nextreg_imm(0x54, 0x00);
+    zxn24_nextreg_imm(0x54, 0xDE);
+    cb_emit8(Z80_LD_A_H);
+    cb_emit8_16(Z80_LD_NN_A, 0x8000);
+    zxn24_nextreg_imm(0x54, 0x5F);
     cb_emit8(Z80_LD_A_B);
     cb_emit8_16(Z80_LD_NN_A, 0x8000);
+
+    /* Clamp physical page ceiling E if launched by sysexec ("NX" at $7F70) */
+    cb_emit8_16(Z80_LD_HL_MNN, ZXN24_EXEC_MAGIC);
+    cb_emit8_16(Z80_LD_BC_NN, 0x584EU);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_8(0xED, 0x42); /* SBC HL, BC */
+    cb_emit8(Z80_JR_NZ);
+    p_no_clamp = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_A_MNN, ZXN24_EXEC_LIMIT);
+    cb_emit8(0xBB); /* CP E */
+    cb_emit8_8(Z80_JR_NC, 1);
+    cb_emit8(Z80_LD_E_A);
+    cb_patch_locally8(p_no_clamp, (u8)(cb_pc() - (p_no_clamp + 1)));
 
     cb_emit8_16(Z80_LD_HL_NN, ZXN24_VPAGE_TBL + 4);
     p_scan_loop = cb_pc();
@@ -578,7 +636,14 @@ static void zxnext24_begin(size_t base) {
     cb_emit8_8(0xED, 0x5E); /* IM 2 */
     cb_emit8(0xFB);         /* EI */
 
-    /* Install sysexit vector at $7F76: LD SP, $7AFE; JP zxn_park_addr */
+    /* Install default sysexit vector at $7F76 unless sysexec ("NX") hooked it */
+    cb_emit8_16(Z80_LD_HL_MNN, ZXN24_EXEC_MAGIC);
+    cb_emit8_16(Z80_LD_DE_NN, 0x584EU);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_8(0xED, 0x52); /* SBC HL, DE */
+    cb_emit8(Z80_JR_Z);
+    p_keep_exit = cb_pc();
+    cb_emit8(0);
     cb_emit8_8(Z80_LD_A_N, 0x31);
     cb_emit8_16(Z80_LD_NN_A, ZXN24_EXIT_VEC);
     cb_emit8_16(Z80_LD_HL_NN, ZXN24_STACK_TOP);
@@ -589,6 +654,7 @@ static void zxnext24_begin(size_t base) {
     p_exit_park_pc = cb_pc();
     cb_emit16(0x0000);
     cb_emit8_16(Z80_LD_NN_HL, ZXN24_EXIT_VEC + 4);
+    cb_patch_locally8(p_keep_exit, (u8)(cb_pc() - (p_keep_exit + 1)));
 
     /* Map main's bank if banked, then CALL main */
     cb_emit8(Z80_LD_A_N);
@@ -608,8 +674,13 @@ static void zxnext24_begin(size_t base) {
     zxn_after_main_jp_pc = (u16)cb_pc();
     cb_emit16(0x0000);
 
+    zxn_no_out_exit_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_BC_NN, 0x0000);
+    cb_emit8_16(Z80_JP, ZXN24_EXIT_VEC);
+
     zxn_pop_park_addr = (u16)cb_cur_addr();
     cb_emit8(0xC1); /* POP BC */
+    cb_emit8_16(Z80_JP, ZXN24_EXIT_VEC);
 
     zxn_park_addr = (u16)cb_cur_addr();
     cb_patch_globally16(p_exit_park_pc, zxn_park_addr);
@@ -644,7 +715,7 @@ static void zxnext24_end(int main_idx) {
     cb_patch_globally8(zxn_main_bank_pc, (u8)sig->bank);
     cb_patch_globally16(zxn_main_call_pc, (u16)sig->addr);
     cb_patch_globally16(zxn_after_main_jp_pc,
-                        (sig->out_cnt == 1) ? zxn_pop_park_addr : zxn_park_addr);
+                        (sig->out_cnt == 1) ? zxn_pop_park_addr : zxn_no_out_exit_addr);
 }
 
 /* Canonical .nex bank emission order: 5, 2, 0, 1, 3, 4, 6..111 */
@@ -670,10 +741,10 @@ static int zxnext24_write(FILE *fp, size_t base) {
     size_t bss_sz = (total_data_sz > init_sz) ? (total_data_sz - init_sz) : 0;
     size_t num_banks = cb_bank_count();
     const u8 *init_ptr = cb_init_data();
-    u8 hdr[512];
-    u8 vpage_tbl[256];
-    u8 nex_kind[112];
-    u16 nex_idx_map[112];
+    static u8 hdr[512];
+    static u8 vpage_tbl[256];
+    static u8 nex_kind[112];
+    static u16 nex_idx_map[112];
     size_t next_order_idx = 1;
     size_t v_cur = 4;
     size_t init_nex_banks = (init_sz + 16383U) / 16384U;

@@ -1041,6 +1041,146 @@ static void init_builtin_ht(void) {
     builtin_ht_init = 1;
 }
 
+static int try_peephole_builtin(IrOp op, IrVec *ir) {
+    IrInstr *ins;
+    if (op == OP_INVERT && ir->len >= fold_fence + 1) {
+        IrInstr *p1 = &ir->data[ir->len - 1];
+        if (p1->kind == IR_PUSH_W) {
+            p1->u.w = ~p1->u.w;
+            return 1;
+        }
+    }
+    if ((op == OP_W2A || op == OP_W2I32 || op == OP_U2I32) && ir->len >= fold_fence + 1) {
+        IrInstr *p1 = &ir->data[ir->len - 1];
+        if (p1->kind == IR_PUSH_W) {
+            if (op == OP_W2A) {
+                p1->kind = IR_PUSH_A;
+                p1->u.a = (u32)p1->u.w;
+            } else {
+                u32 bits = (u32)p1->u.w;
+                if (be->word_bytes == 2) {
+                    if (op == OP_U2I32) {
+                        if (p1->u.w >= -32768L && p1->u.w <= 65535L)
+                            bits &= 0xFFFFUL;
+                    } else if (p1->u.w >= -32768L && p1->u.w <= 65535L) {
+                        bits &= 0xFFFFUL;
+                        if (bits & 0x8000UL)
+                            bits |= 0xFFFF0000UL;
+                    }
+                } else if (be->word_bytes == 3) {
+                    if (op == OP_U2I32) {
+                        if (p1->u.w >= -8388608L && p1->u.w <= 16777215L)
+                            bits &= 0xFFFFFFUL;
+                    } else if (p1->u.w >= -8388608L && p1->u.w <= 16777215L) {
+                        bits &= 0xFFFFFFUL;
+                        if (bits & 0x800000UL)
+                            bits |= 0xFF000000UL;
+                    }
+                }
+                p1->kind = IR_PUSH_I32;
+                p1->u.w = (i32)bits;
+            }
+            return 1;
+        }
+    }
+    if (ir->len >= fold_fence + 1) {
+        IrOp sop = swapped_store_op(op);
+        if (sop != op) {
+            IrInstr *p1 = &ir->data[ir->len - 1];
+            if (p1->kind == IR_STACK_OP && p1->u.stk.op == OP_SWAP) {
+                p1->kind = IR_ALU_OP;
+                p1->u.op = (u8)sop;
+                return 1;
+            }
+        }
+    }
+    if (ir->len >= fold_fence + 2) {
+        IrInstr *p1 = &ir->data[ir->len - 2];
+        IrInstr *p2 = &ir->data[ir->len - 1];
+        i32 folded;
+        if (p1->kind == IR_PUSH_W && p2->kind == IR_PUSH_W &&
+            try_fold_const_w(op, p1->u.w, p2->u.w, &folded)) {
+            p1->u.w = folded;
+            ir->len--;
+            return 1;
+        }
+        if (p1->kind == IR_PUSH_DATA && p2->kind == IR_PUSH_W &&
+            (op == OP_AADD || op == OP_ASUB)) {
+            i32 delta = (op == OP_ASUB) ? (i32)(0UL - (u32)p2->u.w) : p2->u.w;
+            if (delta >= 0) {
+                if ((u32)delta <= 0xFFFFUL) {
+                    p1->u.offset += (size_t)delta;
+                    ir->len--;
+                    return 1;
+                }
+            } else {
+                size_t mag = (size_t)(0UL - (u32)delta);
+                if (mag <= p1->u.offset) {
+                    p1->u.offset -= mag;
+                    ir->len--;
+                    return 1;
+                }
+            }
+        }
+    }
+    if (ir->len >= fold_fence + 1) {
+        IrInstr *p1 = &ir->data[ir->len - 1];
+        if (p1->kind == IR_PUSH_W) {
+            if ((p1->u.w == 0 &&
+                 (op == OP_ADD || op == OP_SUB || op == OP_AADD || op == OP_ASUB || op == OP_OR ||
+                  op == OP_XOR || op == OP_LSHIFT || op == OP_RSHIFT || op == OP_ARSHIFT)) ||
+                (p1->u.w == -1 && op == OP_AND)) {
+                ir->len--;
+                return 1;
+            }
+            if (p1->u.w == 0 && (op == OP_MUL || op == OP_AND)) {
+                p1->kind = IR_STACK_OP;
+                p1->u.stk.op = OP_DROP;
+                p1->u.stk.t1 = TY_W;
+                p1->u.stk.t2 = TY_NONE;
+                ins = emit_build_ir(IR_PUSH_W, ir);
+                ins->u.w = 0;
+                return 1;
+            }
+        }
+        if (op == OP_MUL || op == OP_UDIV || op == OP_UMOD || op == OP_MUL32 || op == OP_UDIV32 ||
+            op == OP_UMOD32) {
+            u8 is32 = (op == OP_MUL32 || op == OP_UDIV32 || op == OP_UMOD32);
+            if ((!is32 && p1->kind == IR_PUSH_W) || (is32 && p1->kind == IR_PUSH_I32)) {
+                u32 mask = (be->word_bytes == 2)   ? 0xFFFFUL
+                           : (be->word_bytes == 3) ? 0xFFFFFFUL
+                                                   : 0xFFFFFFFFUL;
+                u32 v = (!is32 && be->word_bytes < 4) ? ((u32)p1->u.w & mask) : (u32)p1->u.w;
+                if (v == 1 &&
+                    (op == OP_MUL || op == OP_UDIV || op == OP_MUL32 || op == OP_UDIV32)) {
+                    ir->len--;
+                    return 1;
+                }
+                if (v >= 2 && (v & (v - 1)) == 0 && (is32 || be->word_bytes < 4 || p1->u.w > 0)) {
+                    u8 sh = 0;
+                    while ((v >> sh) > 1)
+                        sh++;
+                    if (op == OP_UMOD || op == OP_UMOD32) {
+                        p1->u.w = (i32)(v - 1);
+                        ins = emit_build_ir(IR_ALU_OP, ir);
+                        ins->u.op = is32 ? OP_AND32 : OP_AND;
+                        return 1;
+                    }
+                    p1->kind = IR_PUSH_W;
+                    p1->u.w = (i32)sh;
+                    ins = emit_build_ir(IR_ALU_OP, ir);
+                    ins->u.op = (op == OP_MUL)     ? OP_LSHIFT
+                                : (op == OP_UDIV)  ? OP_RSHIFT
+                                : (op == OP_MUL32) ? OP_SHL32
+                                                   : OP_RSHR32;
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 static int handle_builtin(const char *tok, IrVec *ir) {
     StackType a, b;
     size_t i;
@@ -1139,150 +1279,8 @@ static int handle_builtin(const char *tok, IrVec *ir) {
                     builtins[i].op == OP_DIVMOD32 || builtins[i].op == OP_UDIVMOD32)
                     tpush(builtins[i].out);
             }
-            if (ir4_has_opt(IR4_OPT_PEEPHOLE)) {
-                if (builtins[i].op == OP_INVERT && ir->len >= fold_fence + 1) {
-                    IrInstr *p1 = &ir->data[ir->len - 1];
-                    if (p1->kind == IR_PUSH_W) {
-                        p1->u.w = ~p1->u.w;
-                        return 1;
-                    }
-                }
-                if ((builtins[i].op == OP_W2A || builtins[i].op == OP_W2I32 ||
-                     builtins[i].op == OP_U2I32) &&
-                    ir->len >= fold_fence + 1) {
-                    IrInstr *p1 = &ir->data[ir->len - 1];
-                    if (p1->kind == IR_PUSH_W) {
-                        if (builtins[i].op == OP_W2A) {
-                            p1->kind = IR_PUSH_A;
-                            p1->u.a = (u32)p1->u.w;
-                        } else {
-                            u32 bits = (u32)p1->u.w;
-                            if (be->word_bytes == 2) {
-                                if (builtins[i].op == OP_U2I32) {
-                                    bits &= 0xFFFFUL;
-                                } else if (p1->u.w >= -32768L && p1->u.w <= 65535L) {
-                                    bits &= 0xFFFFUL;
-                                    if (bits & 0x8000UL)
-                                        bits |= 0xFFFF0000UL;
-                                }
-                            } else if (be->word_bytes == 3) {
-                                if (builtins[i].op == OP_U2I32) {
-                                    bits &= 0xFFFFFFUL;
-                                } else if (p1->u.w >= -8388608L && p1->u.w <= 16777215L) {
-                                    bits &= 0xFFFFFFUL;
-                                    if (bits & 0x800000UL)
-                                        bits |= 0xFF000000UL;
-                                }
-                            }
-                            p1->kind = IR_PUSH_I32;
-                            p1->u.w = (i32)bits;
-                        }
-                        return 1;
-                    }
-                }
-                if (ir->len >= fold_fence + 1) {
-                    IrOp sop = swapped_store_op(builtins[i].op);
-                    if (sop != builtins[i].op) {
-                        IrInstr *p1 = &ir->data[ir->len - 1];
-                        if (p1->kind == IR_STACK_OP && p1->u.stk.op == OP_SWAP) {
-                            p1->kind = IR_ALU_OP;
-                            p1->u.op = (u8)sop;
-                            return 1;
-                        }
-                    }
-                }
-                if (ir->len >= fold_fence + 2) {
-                    IrInstr *p1 = &ir->data[ir->len - 2];
-                    IrInstr *p2 = &ir->data[ir->len - 1];
-                    i32 folded;
-                    if (p1->kind == IR_PUSH_W && p2->kind == IR_PUSH_W &&
-                        try_fold_const_w(builtins[i].op, p1->u.w, p2->u.w, &folded)) {
-                        p1->u.w = folded;
-                        ir->len--;
-                        return 1;
-                    }
-                    if (p1->kind == IR_PUSH_DATA && p2->kind == IR_PUSH_W &&
-                        (builtins[i].op == OP_AADD || builtins[i].op == OP_ASUB)) {
-                        i32 delta =
-                            (builtins[i].op == OP_ASUB) ? (i32)(0UL - (u32)p2->u.w) : p2->u.w;
-                        if (delta >= 0) {
-                            if ((u32)delta <= 0xFFFFUL) {
-                                p1->u.offset += (size_t)delta;
-                                ir->len--;
-                                return 1;
-                            }
-                        } else {
-                            size_t mag = (size_t)(0UL - (u32)delta);
-                            if (mag <= p1->u.offset) {
-                                p1->u.offset -= mag;
-                                ir->len--;
-                                return 1;
-                            }
-                        }
-                    }
-                }
-                if (ir->len >= fold_fence + 1) {
-                    IrOp rop = builtins[i].op;
-                    IrInstr *p1 = &ir->data[ir->len - 1];
-                    if (p1->kind == IR_PUSH_W) {
-                        if ((p1->u.w == 0 &&
-                             (rop == OP_ADD || rop == OP_SUB || rop == OP_AADD || rop == OP_ASUB ||
-                              rop == OP_OR || rop == OP_XOR || rop == OP_LSHIFT ||
-                              rop == OP_RSHIFT || rop == OP_ARSHIFT)) ||
-                            (p1->u.w == -1 && rop == OP_AND)) {
-                            ir->len--;
-                            return 1;
-                        }
-                        if (p1->u.w == 0 && (rop == OP_MUL || rop == OP_AND)) {
-                            p1->kind = IR_STACK_OP;
-                            p1->u.stk.op = OP_DROP;
-                            p1->u.stk.t1 = TY_W;
-                            p1->u.stk.t2 = TY_NONE;
-                            ins = emit_build_ir(IR_PUSH_W, ir);
-                            ins->u.w = 0;
-                            return 1;
-                        }
-                    }
-                    if (rop == OP_MUL || rop == OP_UDIV || rop == OP_UMOD || rop == OP_MUL32 ||
-                        rop == OP_UDIV32 || rop == OP_UMOD32) {
-                        IrInstr *p1 = &ir->data[ir->len - 1];
-                        u8 is32 = (rop == OP_MUL32 || rop == OP_UDIV32 || rop == OP_UMOD32);
-                        if ((!is32 && p1->kind == IR_PUSH_W) ||
-                            (is32 && p1->kind == IR_PUSH_I32)) {
-                            u32 mask = (be->word_bytes == 2)   ? 0xFFFFUL
-                                       : (be->word_bytes == 3) ? 0xFFFFFFUL
-                                                               : 0xFFFFFFFFUL;
-                            u32 v = (!is32 && be->word_bytes < 4) ? ((u32)p1->u.w & mask)
-                                                                  : (u32)p1->u.w;
-                            if (v == 1 && (rop == OP_MUL || rop == OP_UDIV || rop == OP_MUL32 ||
-                                           rop == OP_UDIV32)) {
-                                ir->len--;
-                                return 1;
-                            }
-                            if (v >= 2 && (v & (v - 1)) == 0 &&
-                                (is32 || be->word_bytes < 4 || p1->u.w > 0)) {
-                                u8 sh = 0;
-                                while ((v >> sh) > 1)
-                                    sh++;
-                                if (rop == OP_UMOD || rop == OP_UMOD32) {
-                                    p1->u.w = (i32)(v - 1);
-                                    ins = emit_build_ir(IR_ALU_OP, ir);
-                                    ins->u.op = is32 ? OP_AND32 : OP_AND;
-                                    return 1;
-                                }
-                                p1->kind = IR_PUSH_W;
-                                p1->u.w = (i32)sh;
-                                ins = emit_build_ir(IR_ALU_OP, ir);
-                                ins->u.op = (rop == OP_MUL)     ? OP_LSHIFT
-                                            : (rop == OP_UDIV)  ? OP_RSHIFT
-                                            : (rop == OP_MUL32) ? OP_SHL32
-                                                                : OP_RSHR32;
-                                return 1;
-                            }
-                        }
-                    }
-                }
-            }
+            if (ir4_has_opt(IR4_OPT_PEEPHOLE) && try_peephole_builtin(builtins[i].op, ir))
+                return 1;
             ins = emit_build_ir(IR_ALU_OP, ir);
             ins->u.op = builtins[i].op;
             return 1;
@@ -2524,6 +2522,8 @@ static void compile_body(IrVec *ir) {
     LabelVec labels;
     LabelRefVec label_refs;
     size_t jtab_start = ir_unit.jtab_targets.len;
+    size_t lit_ir_idx = (size_t)-1;
+    int lit_neg = 0;
 
     labels.data = NULL;
     labels.len = 0;
@@ -2536,6 +2536,10 @@ static void compile_body(IrVec *ir) {
 
     while ((tok = next_tok()) != NULL) {
         int idx;
+        size_t prev_lit_idx = lit_ir_idx;
+        int prev_lit_neg = lit_neg;
+        lit_ir_idx = (size_t)-1;
+        lit_neg = 0;
 
         if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             if (blocks.len != 0)
@@ -2557,8 +2561,58 @@ static void compile_body(IrVec *ir) {
         if (handle_control_flow(tok, ir, &unreachable, &labels, &label_refs))
             continue;
 
+        if (tok[0] == ':') {
+            StackType lty = parse_type_tok(tok);
+            if (lty != TY_NONE) {
+                IrInstr *p1;
+                if (prev_lit_idx == (size_t)-1 || prev_lit_idx + 1 != ir->len ||
+                    ir->len < fold_fence + 1) {
+                    ir4_die("expected literal before type suffix");
+                }
+                p1 = &ir->data[prev_lit_idx];
+                if (p1->kind == IR_PUSH_F) {
+                    if (lty != TY_F)
+                        ir4_die("expected integer literal before integer/address type suffix");
+                    continue;
+                }
+                if (p1->kind != IR_PUSH_W)
+                    ir4_die("expected literal before type suffix");
+                if (lty == TY_W) {
+                    if (be->word_bytes == 2 && (p1->u.w < -32768L || p1->u.w > 65535L))
+                        ir4_die(":i literal out of 16-bit range");
+                    if (be->word_bytes == 3 && (p1->u.w < -8388608L || p1->u.w > 16777215L))
+                        ir4_die(":i literal out of 24-bit range");
+                } else if (lty == TY_I32) {
+                    tpop();
+                    tpush(TY_I32);
+                    p1->kind = IR_PUSH_I32;
+                } else if (lty == TY_A) {
+                    u32 av = (u32)p1->u.w;
+                    if (prev_lit_neg)
+                        ir4_die("expected unsigned address literal for ':a'");
+                    if (be->addr_bytes == 2 && av > 0xFFFFUL)
+                        ir4_die(":a literal out of 16-bit range");
+                    if (be->addr_bytes == 3 && av > 0xFFFFFFUL)
+                        ir4_die(":a literal out of 24-bit range");
+                    tpop();
+                    tpush(TY_A);
+                    p1->kind = IR_PUSH_A;
+                    p1->u.a = av;
+                } else if (lty == TY_F) {
+                    double fv = prev_lit_neg ? (double)p1->u.w : (double)(u32)p1->u.w;
+                    tpop();
+                    tpush(TY_F);
+                    p1->kind = IR_PUSH_F;
+                    p1->u.f = fv;
+                }
+                continue;
+            }
+        }
+
         /* Bare integer literal defaults to :i, bare float literal defaults to :f */
         if (parse_int(tok, &num_val)) {
+            lit_ir_idx = ir->len;
+            lit_neg = (tok[0] == '-');
             tpush(TY_W);
             ins = emit_build_ir(IR_PUSH_W, ir);
             ins->u.w = num_val;
@@ -2567,6 +2621,7 @@ static void compile_body(IrVec *ir) {
         {
             double fval;
             if (parse_float(tok, &fval)) {
+                lit_ir_idx = ir->len;
                 tpush(TY_F);
                 ins = emit_build_ir(IR_PUSH_F, ir);
                 ins->u.f = fval;

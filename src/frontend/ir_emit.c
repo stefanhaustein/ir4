@@ -1066,8 +1066,22 @@ static void load_unit_secs(IrUnit *all_units, size_t num_units) {
     }
 }
 
-static void link_live_unit_data(IrUnit *all_units, size_t num_units, const u8 *unit_data_live) {
-    size_t u;
+static void link_live_unit_data(IrUnit *all_units, size_t num_units, u8 **sec_alive,
+                                const u8 *unit_data_live) {
+    size_t u, c;
+    u16 hmask = 0, hid;
+
+    for (u = 0; u < num_units; u++) {
+        const CbUnitCode *uc = &all_units[u].cb;
+        for (c = 0; c < uc->secs_len; c++) {
+            if (sec_alive[u][c])
+                hmask |= uc->secs[c].helpers_mask;
+        }
+    }
+    for (hid = 0; hid < CB_MAX_HELPERS; hid++) {
+        if (hmask & (u16)(1U << hid))
+            cb_require_helper(hid);
+    }
 
     ensure_rt_heap_alloc(all_units, num_units);
     ensure_rt_bss_allocs();
@@ -1288,51 +1302,15 @@ static size_t uf_find_fn(size_t *parent, size_t x) {
     return r;
 }
 
-static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_idx, u8 **alive,
-                                  UnitFwdCallVec *sec_fwd, size_t **out_fn_base) {
-    size_t *base;
-    size_t *comp_parent, *comp_head, *comp_tail, *comp_next;
-    u16 *gid_u;
-    u32 *gid_f;
-    u16 *bank_stamp;
-    u32 *fn_stamp;
-    size_t total_fns, alloc_fns, i, u, f, c, cur_bytes = 0, bank_size;
-    u32 cur_tag = 0;
-    u16 cur_bank = 1;
+static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **alive,
+                                    const size_t *base, size_t alloc_fns, UnitFwdCallVec *sec_fwd,
+                                    size_t *comp_parent, size_t *comp_head, size_t *comp_next) {
+    size_t *comp_tail = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    size_t i, u, f, c;
     int changed;
 
-    *out_fn_base = NULL;
-    if (!cb_is_banked() || !be->emit_bank_veneer)
-        return 0;
-
-    base = (size_t *)malloc((num_units + 1) * sizeof(size_t));
-    if (!base)
-        ir4_die("out of memory in assign_live_code_banks");
-    base[0] = 0;
-    for (u = 0; u < num_units; u++)
-        base[u + 1] = base[u] + all_units[u].fn_sigs.len;
-    total_fns = base[num_units];
-    alloc_fns = total_fns > 0 ? total_fns : 1;
-
-    gid_u = (u16 *)vec_calloc(alloc_fns, sizeof(u16));
-    gid_f = (u32 *)vec_calloc(alloc_fns, sizeof(u32));
-
-    for (u = 0; u < num_units; u++) {
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            FnSig *s = &all_units[u].fn_sigs.data[f];
-            size_t gid = base[u] + f;
-            gid_u[gid] = (u16)u;
-            gid_f[gid] = (u32)f;
-            s->bank = (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
-                       s->sec_id == CB_NO_SEC ||
-                       (!(be->flags & BE_FL_BANK_MAIN) && main_idx >= 0 && u == 0 &&
-                        (int)f == main_idx) ||
-                       FN_FLAG(s, FN_FL_PINNED))
-                          ? 0
-                          : 0xFFFFU;
-        }
-    }
-
+    if (!comp_tail)
+        ir4_die("out of memory in build_raw_fn_components");
     do {
         changed = 0;
         for (u = 0; u < num_units; u++) {
@@ -1364,12 +1342,6 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
         }
     } while (changed);
 
-    comp_parent = (size_t *)malloc(alloc_fns * sizeof(size_t));
-    comp_head = (size_t *)malloc(alloc_fns * sizeof(size_t));
-    comp_tail = (size_t *)malloc(alloc_fns * sizeof(size_t));
-    comp_next = (size_t *)malloc(alloc_fns * sizeof(size_t));
-    if (!comp_parent || !comp_head || !comp_tail || !comp_next)
-        ir4_die("out of memory in assign_live_code_banks");
     for (i = 0; i < alloc_fns; i++) {
         comp_parent[i] = i;
         comp_head[i] = (size_t)-1;
@@ -1412,6 +1384,60 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
             }
         }
     }
+    free(comp_tail);
+}
+
+static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_idx, u8 **alive,
+                                  UnitFwdCallVec *sec_fwd, size_t **out_fn_base) {
+    size_t *base;
+    size_t *comp_parent, *comp_head, *comp_next;
+    u16 *gid_u;
+    u32 *gid_f;
+    u16 *bank_stamp;
+    u32 *fn_stamp;
+    size_t total_fns, alloc_fns, u, f, c, cur_bytes = 0, bank_size;
+    u32 cur_tag = 0;
+    u16 cur_bank = 1;
+
+    *out_fn_base = NULL;
+    if (!cb_is_banked() || !be->emit_bank_veneer)
+        return 0;
+
+    base = (size_t *)malloc((num_units + 1) * sizeof(size_t));
+    if (!base)
+        ir4_die("out of memory in assign_live_code_banks");
+    base[0] = 0;
+    for (u = 0; u < num_units; u++)
+        base[u + 1] = base[u] + all_units[u].fn_sigs.len;
+    total_fns = base[num_units];
+    alloc_fns = total_fns > 0 ? total_fns : 1;
+
+    gid_u = (u16 *)vec_calloc(alloc_fns, sizeof(u16));
+    gid_f = (u32 *)vec_calloc(alloc_fns, sizeof(u32));
+
+    for (u = 0; u < num_units; u++) {
+        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+            FnSig *s = &all_units[u].fn_sigs.data[f];
+            size_t gid = base[u] + f;
+            gid_u[gid] = (u16)u;
+            gid_f[gid] = (u32)f;
+            s->bank = (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
+                       s->sec_id == CB_NO_SEC ||
+                       (!(be->flags & BE_FL_BANK_MAIN) && main_idx >= 0 && u == 0 &&
+                        (int)f == main_idx) ||
+                       FN_FLAG(s, FN_FL_PINNED))
+                          ? 0
+                          : 0xFFFFU;
+        }
+    }
+
+    comp_parent = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    comp_head = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    comp_next = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    if (!comp_parent || !comp_head || !comp_next)
+        ir4_die("out of memory in assign_live_code_banks");
+    build_raw_fn_components(all_units, num_units, alive, base, alloc_fns, sec_fwd, comp_parent,
+                            comp_head, comp_next);
 
     bank_stamp = (u16 *)vec_calloc(alloc_fns, sizeof(u16));
     fn_stamp = (u32 *)vec_calloc(alloc_fns, sizeof(u32));
@@ -1430,8 +1456,13 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
                 u32 mf = gid_f[m];
                 slen += all_units[mu].cb.secs[all_units[mu].fn_sigs.data[mf].sec_id].len;
             }
-            if (slen > bank_size)
-                ir4_die("raw-code relocation cluster exceeds code bank size");
+            if (slen > bank_size) {
+                char msg[160];
+                const char *fnm = (const char *)(all_units[u].str_pool.data + s->name_off);
+                sprintf(msg, "function '%.64s' (%lu bytes) exceeds code bank size (%lu bytes)",
+                        fnm, (unsigned long)slen, (unsigned long)bank_size);
+                ir4_die(msg);
+            }
 
             for (attempt = 0; attempt < 2; attempt++) {
                 cur_tag++;
@@ -1501,7 +1532,6 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
     }
 
     free(comp_next);
-    free(comp_tail);
     free(comp_head);
     free(comp_parent);
     free(gid_f);
@@ -1854,7 +1884,7 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
     load_unit_secs(all_units, num_units);
     resolve_fwd_imports(all_units, num_units);
     mark_live_functions(all_units, num_units, main_idx, alive, sec_alive, unit_data_live, &sec_fwd);
-    link_live_unit_data(all_units, num_units, unit_data_live);
+    link_live_unit_data(all_units, num_units, sec_alive, unit_data_live);
 #if IR4_HAS_BANK_BE
     max_bank = assign_live_code_banks(all_units, num_units, main_idx, alive, &sec_fwd, &fn_base);
     if (max_bank > 0)
