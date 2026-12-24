@@ -12,6 +12,8 @@ typedef struct {
     u16 ret_scratch_addr; /* 10-byte pinned scratch for >8-byte multi-value returns */
     u16 max_win_off;      /* Max inline post-materialize offset (e.g. 8188 Next, 16380 MSX2) */
     u8 has_z80n_mul;      /* 1 = emit Z80N MUL D, E (0xED 0x30); 0 = standard Z80 shift-add */
+    u8 page_shift;        /* Optional: log2(vpage size), e.g. 13 for Next 8 KB pages (0 = off) */
+    u8 win_base_hi;       /* High byte of data window base, e.g. 0x80 for $8000 */
 } BeZ80_24Config;
 
 void be_z80_24_configure(const BeZ80_24Config *cfg);

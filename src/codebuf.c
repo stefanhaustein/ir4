@@ -799,6 +799,10 @@ void cb_reset_data_target(void) {
     reloc_target_region = default_reloc_region;
 }
 
+u16 cb_get_data_target_unit(void) { return reloc_target_unit; }
+
+u8 cb_get_data_target_region(void) { return reloc_target_region; }
+
 static CbReloc *alloc_reloc(u8 kind) {
     CbReloc *r = VEC_ADD(relocs);
     memset(r, 0, sizeof(*r));
@@ -845,6 +849,16 @@ void cb_add_data_reloc_bank(size_t patch_offset, size_t data_offset) {
 void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_offset) {
     (void)alloc_data_reloc(1, CB_DREL_LO8, lo_offset - cur_sec_start, 0, data_offset);
     (void)alloc_data_reloc(1, CB_DREL_HI8, hi_offset - cur_sec_start, 0, data_offset);
+}
+
+void cb_add_data_reloc_vpage(size_t patch_offset, u8 page_shift, size_t data_offset) {
+    (void)alloc_data_reloc(1, CB_DREL_VPAGE, patch_offset - cur_sec_start, page_shift, data_offset);
+}
+
+void cb_add_data_reloc_win16(size_t patch_offset, u8 page_shift, u8 win_base_hi,
+                             size_t data_offset) {
+    (void)alloc_data_reloc(win_base_hi, CB_DREL_WIN16, patch_offset - cur_sec_start, page_shift,
+                           data_offset);
 }
 
 void cb_add_data_reloc_kind(u8 rel_kind, size_t off1, size_t off2, size_t data_offset) {
@@ -915,7 +929,8 @@ static void patch_one_abs_data_reloc(const CbReloc *r, size_t data_base, size_t 
     if (r->kind != CB_REL_DATA)
         return;
     sk = r->u.data.sub_kind;
-    if (sk != CB_DREL_ABS && sk != CB_DREL_LO8 && sk != CB_DREL_HI8)
+    if (sk != CB_DREL_ABS && sk != CB_DREL_LO8 && sk != CB_DREL_HI8 &&
+        sk != CB_DREL_VPAGE && sk != CB_DREL_WIN16)
         return;
     off = r->u.data.data_off;
     if (off != CB_HEAP_START_OFF) {
@@ -930,6 +945,16 @@ static void patch_one_abs_data_reloc(const CbReloc *r, size_t data_base, size_t 
         cb_patch_globally8(p1, (u8)(addr & 0xFF));
     } else if (sk == CB_DREL_HI8) {
         cb_patch_globally8(p1, (u8)((addr >> 8) & 0xFF));
+    } else if (sk == CB_DREL_VPAGE) {
+        cb_patch_globally8(p1, (u8)(((u32)addr >> r->u.data.reg) & 0xFFU));
+    } else if (sk == CB_DREL_WIN16) {
+        u8 add_b[2];
+        u16 delta, win_mask, win_base;
+        cb_read_code(add_b, p1, 2);
+        delta = (u16)((u16)add_b[0] | ((u16)add_b[1] << 8));
+        win_mask = (u16)((1U << r->u.data.reg) - 1U);
+        win_base = (u16)((u16)r->u.data.width << 8);
+        cb_patch_globally16(p1, (u16)((win_base | ((u16)addr & win_mask)) + delta));
     } else if (r->u.data.width == 1) {
         cb_patch_globally8(p1, (u8)(((u32)addr >> 16) & 0xFF));
     } else if (r->u.data.width == 4) {
@@ -1305,7 +1330,8 @@ void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32
             u8 sk = r->u.data.sub_kind;
             if (r->u.data.target_region == CB_DATA_RT_INIT)
                 unit_has_rt_init_relocs = true;
-            if (sk == CB_DREL_ABS || sk == CB_DREL_LO8 || sk == CB_DREL_HI8)
+            if (sk == CB_DREL_ABS || sk == CB_DREL_LO8 || sk == CB_DREL_HI8 ||
+                sk == CB_DREL_VPAGE || sk == CB_DREL_WIN16)
                 has_abs = 1;
         }
     }

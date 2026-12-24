@@ -77,7 +77,9 @@ enum {
     CB_DREL_ARM64_OFF32 = 2,
     CB_DREL_RV32_OFF32 = 3,
     CB_DREL_LO8 = 4,
-    CB_DREL_HI8 = 5
+    CB_DREL_HI8 = 5,
+    CB_DREL_VPAGE = 6,
+    CB_DREL_WIN16 = 7
 };
 
 size_t cb_alloc_data(size_t size, u8 align);
@@ -102,6 +104,8 @@ u16 cb_get_cur_unit(void);
 void cb_set_data_default(u16 unit_id, u8 region);
 void cb_set_data_target(u16 unit_id, u8 region);
 void cb_reset_data_target(void);
+u16 cb_get_data_target_unit(void);
+u8 cb_get_data_target_region(void);
 
 void cb_add_data_reloc(size_t patch_offset, size_t data_offset);
 void cb_add_rt_bss_reloc(size_t patch_offset, size_t data_offset);
@@ -109,6 +113,9 @@ void cb_add_data_reloc24(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc32(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc_bank(size_t patch_offset, size_t data_offset);
 void cb_add_data_reloc_split(size_t lo_offset, size_t hi_offset, size_t data_offset);
+void cb_add_data_reloc_vpage(size_t patch_offset, u8 page_shift, size_t data_offset);
+void cb_add_data_reloc_win16(size_t patch_offset, u8 page_shift, u8 win_base_hi,
+                             size_t data_offset);
 void cb_add_data_reloc_kind(u8 rel_kind, size_t off1, size_t off2, size_t data_offset);
 void cb_patch_rel_data_relocs(void);
 void cb_patch_data_relocs(size_t data_base);

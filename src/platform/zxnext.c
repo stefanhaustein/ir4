@@ -422,6 +422,8 @@ static void zxnext_begin(size_t base) {
     cfg.ret_scratch_addr = ZXN_RET_SCRATCH;
     cfg.max_win_off = ZXN_MAX_WIN_OFF;
     cfg.has_z80n_mul = 1;
+    cfg.page_shift = 13;
+    cfg.win_base_hi = 0x80;
     be_z80_24_configure(&cfg);
 }
 

@@ -286,6 +286,8 @@ static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
     if (can_inline_hot_code(target, &inl_len)) {
         emit_raw_code_block(ir_unit.fn_irs.data[target].raw_start, inl_len,
                             ir_unit.fn_irs.data[target].reloc_start, ir_unit.fn_irs.data[target].reloc_cnt);
+        if (be->peep_fence)
+            be->peep_fence();
         return;
     }
     if (ir4_has_opt(IR4_OPT_TAIL_CALL) &&
