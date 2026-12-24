@@ -37,7 +37,7 @@ Have your frontend emit a minimal program (`hello.i4g`) that uses IR4(th)'s buil
 require "stdio.ir4"
 
 data msg
-  "Hello from my-lang!\n" 0 :i8
+  "Hello from my-lang!\n" 0:i8
 end
 
 fn main ( -> :i )

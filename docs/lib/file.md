@@ -166,4 +166,4 @@ Commander X16GS KERNAL / CMDR-DOS file & directory I/O
 
 ### zxnext
 
-ZX Spectrum Next ESXDOS / NextZXOS (RST $08) file & directory I/O
+ZX Spectrum Next 24-bit ESXDOS / NextZXOS (RST $08) file & directory I/O

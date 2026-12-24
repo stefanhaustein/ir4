@@ -4,8 +4,8 @@
 
 The architecture is structured around three tiers of targets:
 
-- **8-bit execution targets (Z80, 6502):** Code generation for classic 64 KB machines (CP/M, ZX81, ZX Spectrum, ZX Spectrum Next, Commodore 64, Commander X16).
-- **24-bit retro host & toolchain targets (eZ80, W65C816):** Flat 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
+- **8-bit execution targets (Z80, 6502):** Code generation for classic 64 KB machines (CP/M, ZX81, ZX Spectrum, Commodore 64, Commander X16).
+- **24-bit retro host & toolchain targets (eZ80, W65C816, Z80-24):** 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS, ZX Spectrum Next) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
 - **32-bit targets (m68k, RISC-V RV32IM):** Flat 32-bit addressing for classic 32-bit systems (Amiga, Atari ST) and modern minimalistic hardware (RISC-V).
 
 Furthermore, IR4(th) includes native ARM64 executables (`-t macos`, `-t linux`) and a built-in bytecode VM (`bc`) for fast host-side development, web demos and verification.
@@ -44,7 +44,7 @@ Hello world:
 require "stdio.ir4"
 
 data msg
-  "Hello, world!\n" 0 :i8
+  "Hello, world!\n" 0:i8
 end
 
 fn main ( -> :i )
@@ -79,6 +79,7 @@ make test-ez80    # Build Agon MOS binaries and run them via fab-agon-emulator (
 make test-web     # Build 32-bit Web VM binaries and run them via Node.js or JavaScriptCore
 make agon         # Cross-compile self-hosted build/ir4c_agon.bin via agondev
 make x16gs        # Cross-compile self-hosted build/x16gs/ir4c.prg via LCC (ir4/16x24)
+make zxnext       # Cross-compile self-hosted build/zxnext/ir4c.nex via LCC (ir4/16x24)
 ```
 
 ## Usage
@@ -86,7 +87,7 @@ make x16gs        # Cross-compile self-hosted build/x16gs/ir4c.prg via LCC (ir4/
 Compile with `ir4c`:
 
 ```sh
-./build/ir4c [-t z80|ez80|6502|65816|m68k|arm64|macos|linux|rv32|bc|bc32|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|sim65816|x16gs|c64|x16|x16-cart|amiga|atari|virt|virt-m68k|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--rebuild] [--progress] <input.ir4>
+./build/ir4c [-t z80|z80_24|ez80|6502|65816|m68k|arm64|macos|linux|rv32|bc|bc32|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|sim65816|x16gs|c64|x16|x16-cart|amiga|atari|virt|virt-m68k|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--rebuild] [--progress] <input.ir4>
 ```
 
 Pass `-I dir` (repeatable) to add library search directories ahead of the built-in `lib/` directory.
@@ -111,11 +112,11 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
 - **RISC-V RV32IM** (-t rv32)
   - obj (-t obj) — relocatable ELF32 object files (linking extern symbols and libgcc soft-float)
   - virt (-t virt) — standalone QEMU virt ELF32
-- **[Z80](docs/target/z80/README.md)** (-t z80)
+- **[Z80 & Z80-24](docs/target/z80/README.md)** (-t z80, -t z80_24)
   - [cpm](docs/target/cpm/README.md) (-t cpm, -t cpm-ovl) — CP/M COM executables (and overlaid binaries)
   - spectrum (-t spectrum) — Sinclair ZX Spectrum 48K `.tap` tape images
   - [zx81](docs/target/zx81/README.md) (-t zx81) — Sinclair ZX81 `.p` snapshots
-  - zxnext (-t zxnext) — Sinclair ZX Spectrum Next `.nex` banked executables
+  - [zxnext](docs/target/zxnext/README.md) (-t zxnext) — Sinclair ZX Spectrum Next 24-bit banked `.nex` executables
 
 If your favourite obscure platform is missing, please file an issue or send a PR
 (if the backend needs changes that are not isolated to the backend, please

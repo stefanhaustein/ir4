@@ -17,7 +17,7 @@ PLATFORMS = sorted(
 FN_RE = re.compile(r"^((?:(?:default|hot|pinned)\s+)*)fn\s+(\S+)\s*\(([^)]*)\)")
 CODE_RE = re.compile(r"^(?:(?:default|hot|pinned)\s+)*code\s+\S+\s+(\S+)\s*\(([^)]*)\)")
 EXTERN_RE = re.compile(r"^extern\s+(\S+)\s+(\S+)\s*\(([^)]*)\)")
-CONST_RE = re.compile(r"^(?:default\s+)?const\s+(\S+)\s+\S+\s+(:\S+)")
+CONST_RE = re.compile(r"^(?:default\s+)?const\s+(\S+)\s+\S+(:\S+)")
 
 
 def parse_lib(path: Path):
@@ -195,6 +195,8 @@ def main():
             if p.name in top_names:
                 continue
             hdr, ents = parse_lib(p)
+            if not ents:
+                continue
             native_mods.append((plat, p, hdr, ents))
 
     if native_mods:

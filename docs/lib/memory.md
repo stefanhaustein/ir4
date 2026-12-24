@@ -32,3 +32,10 @@ Preserves D, DBR, M=0, X=0; uses scratch DP $04/$08.
 
 Z80 memory primitives for IR4th.
 Preserves IX, IY, and shadow registers (required by ZX81 SLOW mode); zero relocations.
+
+### zxnext
+
+ZX Spectrum Next 24-bit banked memory primitives for IR4th (ZX Spectrum Next).
+Maps src/a into MMU4..5 ($8000..$BFFF) and dst/b into MMU6..7 ($C000..$FFFF)
+via page-aligned vpage_to_phys[256] at $7C00, restoring ($7E0C, $7E0D) on exit.
+Preserves IX, IY, and shadow registers; zero BSS scratch.

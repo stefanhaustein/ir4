@@ -12,6 +12,7 @@
 ## Modules
 
 - [file](file.md) — Sequential file I/O (fallback stubs + convenience wrappers)
+- [fp32](fp32.md) — Portable IEEE-754 binary32 wrapper fallbacks
 - [graphics](graphics.md) — Pixel graphics (default: ANSI 16-color VGA / 256-color UTF-8 half-block backend)
 - [heap](heap.md) — First-fit dynamic memory allocator starting at __heap_start
 - [i32](i32.md) — 32-bit signed division and modulo fallbacks

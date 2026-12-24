@@ -59,7 +59,6 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *agon:* Read pixel color index at (*x*, *y*) via VDP `VDU 23, 0, $84`; returns -1 if out of bounds or unsupported.
   - *c64:* Read color index at (*x*, *y*): foreground nibble when bitmap bit is set, cell background nibble when clear; -1 if out of bounds.
   - *spectrum:* Read pixel color index at (*x*, *y*): cell ink+bright when set, screen background when clear, -1 if out of bounds.
-  - *zxnext:* Read pixel color index at (*x*, *y*) in Layer 2, or -1 if out of bounds.
 
 - **gfxheight** ( -> :i ) — Current graphics screen height in pixels
 - **gfxinit** ( w :i h :i depth :i )
@@ -105,7 +104,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *x16:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *x16gs:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *zx81:* Snaps (*x*, *y*) to the nearest 2x2 cell (`x/2, y/2`) in `D_FILE` via `type`.
-  - *zxnext:* Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) on Layer 2
+  - *zxnext:* Pixel-positioned 8x8 text from pinned Spectrum ROM font ($3D00) on Layer 2
 
 - **gfxticks** ( -> :i ) — Return platform tick counter (wraps monotonically; default: 0)
 - **gfxvsync** ( ) — Wait for vertical blank / next frame sync and run cooperative poll hooks
@@ -175,4 +174,4 @@ Sinclair ZX81 64x48 block-mosaic pixel graphics in D_FILE
 
 ### zxnext
 
-ZX Spectrum Next Layer 2 256x192 8-bpp RGB332 graphics
+ZX Spectrum Next 24-bit Layer 2 256x192 8-bpp RGB332 graphics

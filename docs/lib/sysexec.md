@@ -39,3 +39,7 @@ Web VM synchronous child execution
 ### x16gs
 
 Commander X16GS resident Bank $F0 child execution
+
+### zxnext
+
+ZX Spectrum Next in-RAM .nex child execution with high-page parent snapshot
