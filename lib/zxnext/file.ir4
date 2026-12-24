@@ -15,7 +15,7 @@ init
   0 -> __zxn_drv
 end
 
-code zxnext __zxn_esx_getdrv ( -> :i )
+pinned code zxnext __zxn_esx_getdrv ( -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xFD :i8 0xE5 :i8             \\   PUSH IY
   0xAF :i8                      \\   XOR A
@@ -33,7 +33,7 @@ code zxnext __zxn_esx_getdrv ( -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ f012
 
-code zxnext __zxn_esx_open ( drv :i path0 :a mode :i -> :i )
+pinned code zxnext __zxn_esx_open ( drv :i path0 :a mode :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC              ; C = mode
   0xE1 :i8                      \\   POP HL              ; HL = path0
@@ -55,7 +55,7 @@ code zxnext __zxn_esx_open ( drv :i path0 :a mode :i -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 8fa2
 
-code zxnext __zxn_esx_close ( fh :i -> :i )
+pinned code zxnext __zxn_esx_close ( fh :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; L = fh
   0xFD :i8 0xE5 :i8             \\   PUSH IY
@@ -73,7 +73,7 @@ code zxnext __zxn_esx_close ( fh :i -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 4da5
 
-code zxnext __zxn_esx_sync ( fh :i -> :i )
+pinned code zxnext __zxn_esx_sync ( fh :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; L = fh
   0xFD :i8 0xE5 :i8             \\   PUSH IY
@@ -91,7 +91,7 @@ code zxnext __zxn_esx_sync ( fh :i -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 044b
 
-code zxnext __zxn_esx_read ( fh :i buf :a len :i -> :i )
+pinned code zxnext __zxn_esx_read ( fh :i buf :a len :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC              ; BC = len
   0xE1 :i8                      \\   POP HL              ; HL = buf
@@ -112,7 +112,7 @@ code zxnext __zxn_esx_read ( fh :i buf :a len :i -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 4c2f
 
-code zxnext __zxn_esx_write ( fh :i buf :a len :i -> :i )
+pinned code zxnext __zxn_esx_write ( fh :i buf :a len :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC              ; BC = len
   0xE1 :i8                      \\   POP HL              ; HL = buf
@@ -133,7 +133,7 @@ code zxnext __zxn_esx_write ( fh :i buf :a len :i -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ bdc2
 
-code zxnext __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
+pinned code zxnext __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC              ; BC = hi
   0xD1 :i8                      \\   POP DE              ; DE = lo
@@ -153,7 +153,7 @@ code zxnext __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ a9eb
 
-code zxnext __zxn_esx_getpos ( fh :i out4 :a -> :i )
+pinned code zxnext __zxn_esx_getpos ( fh :i out4 :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = out4
   0xD1 :i8                      \\   POP DE              ; E = fh
@@ -181,7 +181,7 @@ code zxnext __zxn_esx_getpos ( fh :i out4 :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ cc6e
 
-code zxnext __zxn_esx_fstat ( fh :i buf :a -> :i )
+pinned code zxnext __zxn_esx_fstat ( fh :i buf :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = buf
   0xD1 :i8                      \\   POP DE              ; E = fh
@@ -200,7 +200,7 @@ code zxnext __zxn_esx_fstat ( fh :i buf :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ d325
 
-code zxnext __zxn_esx_stat ( drv :i path0 :a buf :a -> :i )
+pinned code zxnext __zxn_esx_stat ( drv :i path0 :a buf :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xD1 :i8                      \\   POP DE              ; DE = buf
   0xE1 :i8                      \\   POP HL              ; HL = path0
@@ -220,7 +220,7 @@ code zxnext __zxn_esx_stat ( drv :i path0 :a buf :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 9fbb
 
-code zxnext __zxn_esx_unlink ( drv :i path0 :a -> :i )
+pinned code zxnext __zxn_esx_unlink ( drv :i path0 :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = path0
   0xD1 :i8                      \\   POP DE              ; E = drv
@@ -239,7 +239,7 @@ code zxnext __zxn_esx_unlink ( drv :i path0 :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 6f5a
 
-code zxnext __zxn_esx_rename ( drv :i old0 :a new0 :a -> :i )
+pinned code zxnext __zxn_esx_rename ( drv :i old0 :a new0 :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xD1 :i8                      \\   POP DE              ; DE = new0
   0xE1 :i8                      \\   POP HL              ; HL = old0
@@ -259,7 +259,7 @@ code zxnext __zxn_esx_rename ( drv :i old0 :a new0 :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 8efb
 
-code zxnext __zxn_esx_opendir ( drv :i path0 :a -> :i )
+pinned code zxnext __zxn_esx_opendir ( drv :i path0 :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = path0
   0xD1 :i8                      \\   POP DE              ; E = drv
@@ -280,7 +280,7 @@ code zxnext __zxn_esx_opendir ( drv :i path0 :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ a94e
 
-code zxnext __zxn_esx_readdir ( dd :i buf :a -> :i )
+pinned code zxnext __zxn_esx_readdir ( dd :i buf :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = buf
   0xD1 :i8                      \\   POP DE              ; E = dd
@@ -300,7 +300,7 @@ code zxnext __zxn_esx_readdir ( dd :i buf :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ f559
 
-code zxnext __zxn_esx_mkdir ( drv :i path0 :a -> :i )
+pinned code zxnext __zxn_esx_mkdir ( drv :i path0 :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = path0
   0xD1 :i8                      \\   POP DE              ; E = drv
@@ -319,7 +319,7 @@ code zxnext __zxn_esx_mkdir ( drv :i path0 :a -> :i )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ d0e9
 
-code zxnext __zxn_esx_rmdir ( drv :i path0 :a -> :i )
+pinned code zxnext __zxn_esx_rmdir ( drv :i path0 :a -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL              ; HL = path0
   0xD1 :i8                      \\   POP DE              ; E = drv

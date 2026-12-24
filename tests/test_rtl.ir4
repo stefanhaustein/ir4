@@ -26,7 +26,7 @@ fn test_rtl_bank_cross ( -> :i )
   var bndry :a
   var lo :i
   var rem :i
-  target_65816 0 = if 0 return then
+  target_65816 target_z80_24 or 0 = if 0 return then
   __heap_start 256 a+ -> base
   base a>i -> lo
   0 lo - 0x7FFF and -> rem

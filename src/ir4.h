@@ -224,6 +224,7 @@ typedef struct {
 #define FN_FL_DOES_ICALL 0x0200
 #define FN_FL_INIT       0x0400
 #define FN_FL_CLEANUP    0x0800
+#define FN_FL_PINNED     0x1000
 
 VEC_OF(TypeVec, StackType);
 VEC_OF(StrVec, const char *);

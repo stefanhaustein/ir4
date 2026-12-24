@@ -18,6 +18,7 @@
 #define ZXN24_CUR_P1        0x7E0DU /* u8: active physical 8 KB page in MMU7 ($57) */
 #define ZXN24_RET_SCRATCH   0x7E10U /* 10-byte scratch for >8-byte multi-value fn returns */
 #define ZXN24_ARG_MAILBOX   0x7E1AU /* 230-byte "IR4A" command-line argument mailbox */
+#define ZXN24_EXIT_VEC      0x7F76U /* LD SP, $7AFE; JP zxn_park_addr (for sysexit) */
 #define ZXN24_IM2_VEC       0x7F7FU /* JP ZXN24_ISR_ADDR */
 #define ZXN24_ISR_ADDR      0x7F84U /* 25-byte IM2 50 Hz ISR */
 
@@ -254,7 +255,7 @@ static void zxnext24_begin(size_t base) {
     u16 zxn_bank_call_addr, zxn_icall_addr, zxn_mat_addr, zxn_bcopy_addr;
     size_t p_ret1, p_ret2, p_same, p_ic1, p_ic2;
     size_t p_1m_a, p_1m_b, p_1m_c, p_scan_loop, p_scan_done;
-    size_t p_no_full_pages, p_bss_page_loop, p_skip_main_bank;
+    size_t p_no_full_pages, p_bss_page_loop, p_skip_main_bank, p_exit_park_pc;
     (void)base;
 
     cb_set_bank_config(ZXN24_WIN_CODE, ZXN24_WIN_SIZE);
@@ -577,6 +578,18 @@ static void zxnext24_begin(size_t base) {
     cb_emit8_8(0xED, 0x5E); /* IM 2 */
     cb_emit8(0xFB);         /* EI */
 
+    /* Install sysexit vector at $7F76: LD SP, $7AFE; JP zxn_park_addr */
+    cb_emit8_8(Z80_LD_A_N, 0x31);
+    cb_emit8_16(Z80_LD_NN_A, ZXN24_EXIT_VEC);
+    cb_emit8_16(Z80_LD_HL_NN, ZXN24_STACK_TOP);
+    cb_emit8_16(Z80_LD_NN_HL, ZXN24_EXIT_VEC + 1);
+    cb_emit8_8(Z80_LD_A_N, Z80_JP);
+    cb_emit8_16(Z80_LD_NN_A, ZXN24_EXIT_VEC + 3);
+    cb_emit8(Z80_LD_HL_NN);
+    p_exit_park_pc = cb_pc();
+    cb_emit16(0x0000);
+    cb_emit8_16(Z80_LD_NN_HL, ZXN24_EXIT_VEC + 4);
+
     /* Map main's bank if banked, then CALL main */
     cb_emit8(Z80_LD_A_N);
     zxn_main_bank_pc = (u16)cb_pc();
@@ -599,6 +612,7 @@ static void zxnext24_begin(size_t base) {
     cb_emit8(0xC1); /* POP BC */
 
     zxn_park_addr = (u16)cb_cur_addr();
+    cb_patch_globally16(p_exit_park_pc, zxn_park_addr);
     cb_emit8(0xFB);         /* EI */
     cb_emit8(0x76);         /* HALT */
     cb_emit8_8(0x18, 0xFD); /* JR -3 */
@@ -607,6 +621,8 @@ static void zxnext24_begin(size_t base) {
     cb_patch_globally16(isr_ref_off, isr_src_addr);
     for (i = 0; i < sizeof(isr_code); i++)
         cb_emit8(isr_code[i]);
+
+    /* Populate ZXN24_EXIT_VEC ($7F76: LD SP, $7AFE; JP zxn_park_addr) right before main */
 
     cfg.bank_call_addr = zxn_bank_call_addr;
     cfg.icall_addr = zxn_icall_addr;

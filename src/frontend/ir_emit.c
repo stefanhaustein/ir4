@@ -82,7 +82,7 @@ static int can_inline_hot_code(size_t fidx, size_t *out_len) {
     FnSig *sig = &ir_unit.fn_sigs.data[fidx];
     FnIR *cw = &ir_unit.fn_irs.data[fidx];
     if (!ir4_has_opt(IR4_OPT_CODE_INL) || !cw->is_code || !FN_FLAG(sig, FN_FL_HOT) ||
-        cw->raw_len == 0 || cw->raw_len > HOT_CODE_INLINE_MAX)
+        FN_FLAG(sig, FN_FL_PINNED) || cw->raw_len == 0 || cw->raw_len > HOT_CODE_INLINE_MAX)
         return 0;
     if (!(be->flags & BE_FL_RAW_CODE))
         return 0;
@@ -1276,14 +1276,30 @@ typedef struct {
 
 VEC_OF(BankVeneerVec, BankVeneer);
 
+static size_t uf_find_fn(size_t *parent, size_t x) {
+    size_t r = x;
+    while (parent[r] != r)
+        r = parent[r];
+    while (parent[x] != r) {
+        size_t nxt = parent[x];
+        parent[x] = r;
+        x = nxt;
+    }
+    return r;
+}
+
 static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_idx, u8 **alive,
                                   UnitFwdCallVec *sec_fwd, size_t **out_fn_base) {
     size_t *base;
+    size_t *comp_parent, *comp_head, *comp_tail, *comp_next;
+    u16 *gid_u;
+    u32 *gid_f;
     u16 *bank_stamp;
     u32 *fn_stamp;
-    size_t total_fns, u, f, c, cur_bytes = 0, bank_size;
+    size_t total_fns, alloc_fns, i, u, f, c, cur_bytes = 0, bank_size;
     u32 cur_tag = 0;
     u16 cur_bank = 1;
+    int changed;
 
     *out_fn_base = NULL;
     if (!cb_is_banked() || !be->emit_bank_veneer)
@@ -1296,58 +1312,160 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
     for (u = 0; u < num_units; u++)
         base[u + 1] = base[u] + all_units[u].fn_sigs.len;
     total_fns = base[num_units];
+    alloc_fns = total_fns > 0 ? total_fns : 1;
+
+    gid_u = (u16 *)vec_calloc(alloc_fns, sizeof(u16));
+    gid_f = (u32 *)vec_calloc(alloc_fns, sizeof(u32));
 
     for (u = 0; u < num_units; u++) {
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
             FnSig *s = &all_units[u].fn_sigs.data[f];
+            size_t gid = base[u] + f;
+            gid_u[gid] = (u16)u;
+            gid_f[gid] = (u32)f;
             s->bank = (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
                        s->sec_id == CB_NO_SEC ||
                        (!(be->flags & BE_FL_BANK_MAIN) && main_idx >= 0 && u == 0 &&
                         (int)f == main_idx) ||
-                       FN_FLAG(s, FN_FL_HOT) || FN_FLAG(s, FN_FL_IS_CODE))
+                       FN_FLAG(s, FN_FL_PINNED))
                           ? 0
                           : 0xFFFFU;
         }
     }
 
-    bank_stamp = (u16 *)vec_calloc(total_fns > 0 ? total_fns : 1, sizeof(u16));
-    fn_stamp = (u32 *)vec_calloc(total_fns > 0 ? total_fns : 1, sizeof(u32));
+    do {
+        changed = 0;
+        for (u = 0; u < num_units; u++) {
+            const CbUnitCode *uc = &all_units[u].cb;
+            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+                const FnSig *s = &all_units[u].fn_sigs.data[f];
+                if (!alive[u][f] || s->sec_id == CB_NO_SEC || s->bank != 0 ||
+                    uc->secs[s->sec_id].fwd_len == 0)
+                    continue;
+                read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
+                for (c = 0; c < sec_fwd->len; c++) {
+                    const UnitFwdCall *fc = &sec_fwd->data[c];
+                    u16 tu;
+                    u32 tf;
+                    FnSig *ts;
+                    if (fc->is_fn_ptr != FWD_RAW_FN)
+                        continue;
+                    resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
+                                       &tf);
+                    ts = &all_units[tu].fn_sigs.data[tf];
+                    if (ts->bank == 0xFFFFU) {
+                        if (FN_FLAG(s, FN_FL_PINNED))
+                            ir4_die("pinned 'code' block cannot reference non-pinned function");
+                        ts->bank = 0;
+                        changed = 1;
+                    }
+                }
+            }
+        }
+    } while (changed);
+
+    comp_parent = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    comp_head = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    comp_tail = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    comp_next = (size_t *)malloc(alloc_fns * sizeof(size_t));
+    if (!comp_parent || !comp_head || !comp_tail || !comp_next)
+        ir4_die("out of memory in assign_live_code_banks");
+    for (i = 0; i < alloc_fns; i++) {
+        comp_parent[i] = i;
+        comp_head[i] = (size_t)-1;
+        comp_tail[i] = (size_t)-1;
+        comp_next[i] = (size_t)-1;
+    }
+    for (u = 0; u < num_units; u++) {
+        const CbUnitCode *uc = &all_units[u].cb;
+        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+            const FnSig *s = &all_units[u].fn_sigs.data[f];
+            if (s->bank != 0xFFFFU || uc->secs[s->sec_id].fwd_len == 0)
+                continue;
+            read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
+            for (c = 0; c < sec_fwd->len; c++) {
+                const UnitFwdCall *fc = &sec_fwd->data[c];
+                u16 tu;
+                u32 tf;
+                if (fc->is_fn_ptr != FWD_RAW_FN)
+                    continue;
+                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
+                if (all_units[tu].fn_sigs.data[tf].bank == 0xFFFFU) {
+                    size_t ra = uf_find_fn(comp_parent, base[u] + f);
+                    size_t rb = uf_find_fn(comp_parent, base[tu] + tf);
+                    if (ra != rb)
+                        comp_parent[rb] = ra;
+                }
+            }
+        }
+    }
+    for (u = num_units; u-- > 0;) {
+        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+            if (all_units[u].fn_sigs.data[f].bank == 0xFFFFU) {
+                size_t gid = base[u] + f;
+                size_t root = uf_find_fn(comp_parent, gid);
+                if (comp_head[root] == (size_t)-1)
+                    comp_head[root] = gid;
+                else
+                    comp_next[comp_tail[root]] = gid;
+                comp_tail[root] = gid;
+            }
+        }
+    }
+
+    bank_stamp = (u16 *)vec_calloc(alloc_fns, sizeof(u16));
+    fn_stamp = (u32 *)vec_calloc(alloc_fns, sizeof(u32));
     bank_size = cb_bank_size();
 
     for (u = num_units; u-- > 0;) {
         for (f = 0; f < all_units[u].fn_sigs.len; f++) {
             FnSig *s = &all_units[u].fn_sigs.data[f];
-            size_t self_id, slen, new_v = 0, reclaim = 0;
+            size_t root, m, slen = 0, new_v = 0, reclaim = 0;
             int attempt;
             if (s->bank != 0xFFFFU)
                 continue;
-            self_id = base[u] + f;
-            slen = all_units[u].cb.secs[s->sec_id].len;
-            read_unit_sec_fwd(&all_units[u].cb, s->sec_id, sec_fwd);
+            root = uf_find_fn(comp_parent, base[u] + f);
+            for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m]) {
+                u16 mu = gid_u[m];
+                u32 mf = gid_f[m];
+                slen += all_units[mu].cb.secs[all_units[mu].fn_sigs.data[mf].sec_id].len;
+            }
+            if (slen > bank_size)
+                ir4_die("raw-code relocation cluster exceeds code bank size");
 
             for (attempt = 0; attempt < 2; attempt++) {
                 cur_tag++;
                 new_v = 0;
-                for (c = 0; c < sec_fwd->len; c++) {
-                    const UnitFwdCall *fc = &sec_fwd->data[c];
-                    u16 tu, tb;
-                    u32 tf;
-                    size_t tid;
-                    if (fc->is_fn_ptr == FWD_FN_PTR)
+                reclaim = 0;
+                for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m]) {
+                    u16 mu = gid_u[m];
+                    u32 mf = gid_f[m];
+                    const FnSig *ms = &all_units[mu].fn_sigs.data[mf];
+                    if (bank_stamp[m] == cur_bank)
+                        reclaim += IR4_BANK_VENEER_BYTES;
+                    if (all_units[mu].cb.secs[ms->sec_id].fwd_len == 0)
                         continue;
-                    resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
-                                       &tf);
-                    if (tu == (u16)u && tf == (u32)f)
-                        continue;
-                    tb = all_units[tu].fn_sigs.data[tf].bank;
-                    tid = base[tu] + tf;
-                    if (tb != 0 && tb != cur_bank && bank_stamp[tid] != cur_bank &&
-                        fn_stamp[tid] != cur_tag) {
-                        fn_stamp[tid] = cur_tag;
-                        new_v++;
+                    read_unit_sec_fwd(&all_units[mu].cb, ms->sec_id, sec_fwd);
+                    for (c = 0; c < sec_fwd->len; c++) {
+                        const UnitFwdCall *fc = &sec_fwd->data[c];
+                        u16 tu, tb;
+                        u32 tf;
+                        size_t tid;
+                        if (fc->is_fn_ptr != FWD_CALL)
+                            continue;
+                        resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn,
+                                           &tu, &tf);
+                        tid = base[tu] + tf;
+                        if (uf_find_fn(comp_parent, tid) == root)
+                            continue;
+                        tb = all_units[tu].fn_sigs.data[tf].bank;
+                        if (tb != 0 && tb != cur_bank && bank_stamp[tid] != cur_bank &&
+                            fn_stamp[tid] != cur_tag) {
+                            fn_stamp[tid] = cur_tag;
+                            new_v++;
+                        }
                     }
                 }
-                reclaim = (bank_stamp[self_id] == cur_bank) ? IR4_BANK_VENEER_BYTES : 0;
                 if (attempt == 1 || cur_bytes == 0 ||
                     cur_bytes + slen + new_v * IR4_BANK_VENEER_BYTES <= bank_size + reclaim)
                     break;
@@ -1356,22 +1474,38 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
                 cur_bank++;
                 cur_bytes = 0;
             }
-            s->bank = cur_bank;
+            for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m])
+                all_units[gid_u[m]].fn_sigs.data[gid_f[m]].bank = cur_bank;
             cur_bytes = cur_bytes + slen + new_v * IR4_BANK_VENEER_BYTES - reclaim;
-            for (c = 0; c < sec_fwd->len; c++) {
-                const UnitFwdCall *fc = &sec_fwd->data[c];
-                u16 tu, tb;
-                u32 tf;
-                if (fc->is_fn_ptr == FWD_FN_PTR)
+            for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m]) {
+                u16 mu = gid_u[m];
+                u32 mf = gid_f[m];
+                const FnSig *ms = &all_units[mu].fn_sigs.data[mf];
+                if (all_units[mu].cb.secs[ms->sec_id].fwd_len == 0)
                     continue;
-                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
-                tb = all_units[tu].fn_sigs.data[tf].bank;
-                if (tb != 0 && tb != cur_bank)
-                    bank_stamp[base[tu] + tf] = cur_bank;
+                read_unit_sec_fwd(&all_units[mu].cb, ms->sec_id, sec_fwd);
+                for (c = 0; c < sec_fwd->len; c++) {
+                    const UnitFwdCall *fc = &sec_fwd->data[c];
+                    u16 tu, tb;
+                    u32 tf;
+                    if (fc->is_fn_ptr != FWD_CALL)
+                        continue;
+                    resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
+                                       &tf);
+                    tb = all_units[tu].fn_sigs.data[tf].bank;
+                    if (tb != 0 && tb != cur_bank)
+                        bank_stamp[base[tu] + tf] = cur_bank;
+                }
             }
         }
     }
 
+    free(comp_next);
+    free(comp_tail);
+    free(comp_head);
+    free(comp_parent);
+    free(gid_f);
+    free(gid_u);
     free(fn_stamp);
     free(bank_stamp);
     if (cur_bytes == 0) {
@@ -1415,7 +1549,7 @@ static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16
                 u16 tu;
                 u32 tf;
                 if ((fc->is_fn_ptr == FWD_FN_PTR && b == 0 && be->addr_bytes < 3) ||
-                    (fc->is_fn_ptr != FWD_FN_PTR && s->bank == b)) {
+                    (fc->is_fn_ptr == FWD_CALL && s->bank == b)) {
                     resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu,
                                        &tf);
                     add_bank_veneer(veneers, vstamp, fn_base, all_units, b, tu, tf);
@@ -1592,7 +1726,10 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
 #if IR4_HAS_BANK_BE
                 if (bank_vstart) {
                     u16 tbank = all_units[tu].fn_sigs.data[tf].bank;
-                    if (fc->is_fn_ptr == FWD_FN_PTR && be->addr_bytes >= 3) {
+                    if (fc->is_fn_ptr == FWD_RAW_FN) {
+                        if (tbank != 0 && tbank != csig->bank)
+                            ir4_die("raw 'code' '&' target is in a different code bank");
+                    } else if (fc->is_fn_ptr == FWD_FN_PTR && be->addr_bytes >= 3) {
                         target_addr |= ((size_t)tbank << 16);
                     } else {
                         u16 vbank = (fc->is_fn_ptr == FWD_FN_PTR) ? 0 : csig->bank;

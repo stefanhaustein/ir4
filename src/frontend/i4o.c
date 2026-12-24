@@ -51,7 +51,7 @@ static u32 compute_build_tag(void) {
 
 #define FN_IFACE_FLAGS \
     (FN_FL_EXTERN | FN_FL_DEFINED | FN_FL_DEFAULT | FN_FL_HOT | FN_FL_IS_CODE | \
-     FN_FL_DOES_ICALL | FN_FL_INIT | FN_FL_CLEANUP)
+     FN_FL_DOES_ICALL | FN_FL_INIT | FN_FL_CLEANUP | FN_FL_PINNED)
 
 #define hash_u8 ir4_hash_u8
 #define hash_bytes ir4_hash_bytes

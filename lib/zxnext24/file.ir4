@@ -43,7 +43,7 @@ code zxnext24 __zxn_fs_map_a ( ptr :a -> :i )
 end \\ e65c
 
 \ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
-code zxnext24 __zxn_esx_tail ( )
+pinned code zxnext24 __zxn_esx_tail ( )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE5 :i8                      \\   PUSH HL
   0x3E :i8 0xFF :i8             \\   LD A, 0xFF
@@ -55,7 +55,7 @@ code zxnext24 __zxn_esx_tail ( )
   0xFD :i8 0xE9 :i8             \\   JP (IY)
 end \\ 1018
 
-code zxnext24 __zxn_esx_getdrv ( -> :i )
+pinned code zxnext24 __zxn_esx_getdrv ( -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xFD :i8 0xE5 :i8             \\   PUSH IY
   0xAF :i8                      \\   XOR A
@@ -70,7 +70,7 @@ code zxnext24 __zxn_esx_getdrv ( -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 51fd
 
-code zxnext24 __zxn_esx_open ( drv :i path16 :i mode :i -> :i )
+pinned code zxnext24 __zxn_esx_open ( drv :i path16 :i mode :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC                      ; C = mode
   0xE1 :i8                      \\   POP HL                      ; HL = path16
@@ -91,7 +91,7 @@ code zxnext24 __zxn_esx_open ( drv :i path16 :i mode :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ bc3f
 
-code zxnext24 __zxn_esx_close ( fh :i -> :i )
+pinned code zxnext24 __zxn_esx_close ( fh :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xFD :i8 0xE5 :i8             \\   PUSH IY
@@ -106,7 +106,7 @@ code zxnext24 __zxn_esx_close ( fh :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 372e
 
-code zxnext24 __zxn_esx_sync ( fh :i -> :i )
+pinned code zxnext24 __zxn_esx_sync ( fh :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xFD :i8 0xE5 :i8             \\   PUSH IY
@@ -121,7 +121,7 @@ code zxnext24 __zxn_esx_sync ( fh :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ abf0
 
-code zxnext24 __zxn_esx_read ( fh :i buf16 :i len :i -> :i )
+pinned code zxnext24 __zxn_esx_read ( fh :i buf16 :i len :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC
   0xE1 :i8                      \\   POP HL
@@ -141,7 +141,7 @@ code zxnext24 __zxn_esx_read ( fh :i buf16 :i len :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 8d07
 
-code zxnext24 __zxn_esx_write ( fh :i buf16 :i len :i -> :i )
+pinned code zxnext24 __zxn_esx_write ( fh :i buf16 :i len :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC
   0xE1 :i8                      \\   POP HL
@@ -161,7 +161,7 @@ code zxnext24 __zxn_esx_write ( fh :i buf16 :i len :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ bd95
 
-code zxnext24 __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
+pinned code zxnext24 __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC
   0xD1 :i8                      \\   POP DE
@@ -181,7 +181,7 @@ code zxnext24 __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 79cc
 
-code zxnext24 __zxn_esx_getpos ( fh :i out16 :i -> :i )
+pinned code zxnext24 __zxn_esx_getpos ( fh :i out16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE
@@ -211,7 +211,7 @@ code zxnext24 __zxn_esx_getpos ( fh :i out16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 5180
 
-code zxnext24 __zxn_esx_fstat ( fh :i buf16 :i -> :i )
+pinned code zxnext24 __zxn_esx_fstat ( fh :i buf16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE
@@ -229,7 +229,7 @@ code zxnext24 __zxn_esx_fstat ( fh :i buf16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 551c
 
-code zxnext24 __zxn_esx_stat ( drv :i path16 :i buf16 :i -> :i )
+pinned code zxnext24 __zxn_esx_stat ( drv :i path16 :i buf16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xD1 :i8                      \\   POP DE
   0xE1 :i8                      \\   POP HL
@@ -248,7 +248,7 @@ code zxnext24 __zxn_esx_stat ( drv :i path16 :i buf16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 39ef
 
-code zxnext24 __zxn_esx_unlink ( drv :i path16 :i -> :i )
+pinned code zxnext24 __zxn_esx_unlink ( drv :i path16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE
@@ -266,7 +266,7 @@ code zxnext24 __zxn_esx_unlink ( drv :i path16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 4554
 
-code zxnext24 __zxn_esx_rename ( drv :i old16 :i new16 :i -> :i )
+pinned code zxnext24 __zxn_esx_rename ( drv :i old16 :i new16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xD1 :i8                      \\   POP DE
   0xE1 :i8                      \\   POP HL
@@ -285,7 +285,7 @@ code zxnext24 __zxn_esx_rename ( drv :i old16 :i new16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ be71
 
-code zxnext24 __zxn_esx_opendir ( drv :i path16 :i -> :i )
+pinned code zxnext24 __zxn_esx_opendir ( drv :i path16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE
@@ -305,7 +305,7 @@ code zxnext24 __zxn_esx_opendir ( drv :i path16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 7860
 
-code zxnext24 __zxn_esx_readdir ( dd :i buf16 :i -> :i )
+pinned code zxnext24 __zxn_esx_readdir ( dd :i buf16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE
@@ -324,7 +324,7 @@ code zxnext24 __zxn_esx_readdir ( dd :i buf16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ e388
 
-code zxnext24 __zxn_esx_mkdir ( drv :i path16 :i -> :i )
+pinned code zxnext24 __zxn_esx_mkdir ( drv :i path16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE
@@ -342,7 +342,7 @@ code zxnext24 __zxn_esx_mkdir ( drv :i path16 :i -> :i )
   0xC3 :i8 & __zxn_esx_tail     \\   JP __zxn_esx_tail
 end \\ 88a5
 
-code zxnext24 __zxn_esx_rmdir ( drv :i path16 :i -> :i )
+pinned code zxnext24 __zxn_esx_rmdir ( drv :i path16 :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xE1 :i8                      \\   POP HL
   0xD1 :i8                      \\   POP DE

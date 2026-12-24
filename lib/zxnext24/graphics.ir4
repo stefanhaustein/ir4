@@ -16,7 +16,7 @@ init
 end
 
 \ Shared Layer 2 epilogue: restore MMU7 ($57) from ($7E0D) and return via IY
-code zxnext24 __zxn_l2_tail ( )
+pinned code zxnext24 __zxn_l2_tail ( )
   0x3A :i8 0x0D :i8 0x7E :i8    \\   LD A, (0x7E0D)
   0xED :i8 0x92 :i8 0x57 :i8    \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
   0xFD :i8 0xE9 :i8             \\   JP (IY)
@@ -47,7 +47,7 @@ code zxnext24 __zxn_l2_off ( )
 end \\ ae43
 
 \ Fill *len* (> 0) bytes in Layer 2 *page* (18..23) at *off16* ($E000..$FFFF) with *col*, restoring MMU7
-code zxnext24 __zxn_l2_fillrow ( page :i off16 :i len :i col :i )
+pinned code zxnext24 __zxn_l2_fillrow ( page :i off16 :i len :i col :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xD1 :i8                      \\   POP DE                      ; E = col
   0xC1 :i8                      \\   POP BC                      ; BC = len
@@ -82,7 +82,7 @@ code zxnext24 __zxn_rom_u8 ( addr16 :i -> :i )
 end \\ 6e1f
 
 \ Plot RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
-code zxnext24 __zxn_l2_px ( x :i y :i col :i )
+pinned code zxnext24 __zxn_l2_px ( x :i y :i col :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC                      ; C = col
   0xD1 :i8                      \\   POP DE                      ; E = y
@@ -105,7 +105,7 @@ code zxnext24 __zxn_l2_px ( x :i y :i col :i )
 end \\ f586
 
 \ Read RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
-code zxnext24 __zxn_l2_getpx ( x :i y :i -> :i )
+pinned code zxnext24 __zxn_l2_getpx ( x :i y :i -> :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xD1 :i8                      \\   POP DE                      ; E = y
   0xE1 :i8                      \\   POP HL                      ; L = x
@@ -131,7 +131,7 @@ code zxnext24 __zxn_l2_getpx ( x :i y :i -> :i )
 end \\ e4dd
 
 \ Draw clipped Layer 2 Bresenham line from (x1, y1) to (x2, y2) in RGB332 color col
-code zxnext24 __zxn_l2_line ( x1 :i y1 :i x2 :i y2 :i col :i )
+pinned code zxnext24 __zxn_l2_line ( x1 :i y1 :i x2 :i y2 :i col :i )
   0xFD :i8 0xE1 :i8             \\   POP IY
   0xC1 :i8                      \\   POP BC                      ; C = col
   0xD1 :i8                      \\   POP DE                      ; E = y2

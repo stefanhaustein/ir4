@@ -13,7 +13,7 @@ var __x16_m_y :i
 var __x16_m_btn :i
 
 \ Call KERNAL MOUSE_GET ($FF6B, X = $02 -> ZP $02..$05 = x,y; A = buttons).
-code x16 __x16_mouse_get ( -> :i :i :i )
+pinned code x16 __x16_mouse_get ( -> :i :i :i )
   0x8A :i8                      \\   TXA
   0x48 :i8                      \\   PHA
   0xA2 :i8 0x02 :i8             \\   LDX #$02

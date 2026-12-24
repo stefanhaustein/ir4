@@ -1,0 +1,4 @@
+pinned const X 10 :i
+fn main ( -> :i )
+  X
+end

@@ -268,6 +268,11 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "expected 'var', 'data', or function identifier" || { echo "FAIL: expected raw code '&' error, got: $$msg"; rm -f $(BUILD)/code_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/code_rel_err.ir4 $(BUILD)/code_rel_err.i4o; \
 	echo "OK (rejected): raw code unknown '&' symbol"
+	@printf "fn unpinned ( ) end\npinned code zxnext24 bad_pin ( ) 0xCD :i8 & unpinned end\nfn main ( ) bad_pin end\n" > $(BUILD)/pin_rel_err.ir4; \
+	msg=$$(./$(TARGET) -t zxnext24 -o $(BUILD)/err.bin $(BUILD)/pin_rel_err.ir4 2>&1 || true); \
+	echo "$$msg" | grep -q "pinned 'code' block cannot reference non-pinned function" || { echo "FAIL: expected pinned raw code '&' error, got: $$msg"; rm -f $(BUILD)/pin_rel_err.ir4; exit 1; }; \
+	rm -f $(BUILD)/pin_rel_err.ir4 $(BUILD)/pin_rel_err.i4o; \
+	echo "OK (rejected): pinned raw code referencing non-pinned '&' symbol"
 
 test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/fib.com      tests/test_fib.ir4

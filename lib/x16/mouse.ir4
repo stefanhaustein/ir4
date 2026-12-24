@@ -3,7 +3,7 @@
 require "stdio.ir4"
 
 \ Call KERNAL MOUSE_CONFIG ($FF68: A = mode, X = width_chars, Y = height_chars).
-code x16 __x16_mouse_cfg ( mode :i cols :i rows :i )
+pinned code x16 __x16_mouse_cfg ( mode :i cols :i rows :i )
   0xBD :i8 0 :as                \\   LDA STACK+0,X
   0x85 :i8 0x04 :i8             \\   STA $04
   0xBD :i8 2 :as                \\   LDA STACK+2,X

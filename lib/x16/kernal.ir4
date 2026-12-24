@@ -10,7 +10,7 @@ extern kernal_rdtim       0xFFDE ( -> A :i )
 extern kernal_getin       0xFFE4 ( -> A :i )
 
 \ kernal_setlfs ( lfn :i dev :i sa :i ) -> SETLFS $FFBA (A=lfn, X=dev, Y=sa)
-code x16 kernal_setlfs ( lfn :i dev :i sa :i )
+pinned code x16 kernal_setlfs ( lfn :i dev :i sa :i )
   0xBD :i8 0 :as                \\   LDA STACK+0,X
   0xA8 :i8                      \\   TAY
   0xBD :i8 2 :as                \\   LDA STACK+2,X
@@ -33,7 +33,7 @@ code x16 kernal_setlfs ( lfn :i dev :i sa :i )
 end \\ 854a
 
 \ kernal_setnam ( addr :a len :i ) -> SETNAM $FFBD (A=len, X=lo, Y=hi)
-code x16 kernal_setnam ( addr :a len :i )
+pinned code x16 kernal_setnam ( addr :a len :i )
   0xBD :i8 0 :as                \\   LDA STACK+0,X
   0x85 :i8 0x02 :i8             \\   STA $02
   0xBD :i8 2 :as                \\   LDA STACK+2,X
@@ -54,7 +54,7 @@ code x16 kernal_setnam ( addr :a len :i )
 end \\ 9e10
 
 \ kernal_open ( -> :i ) -> OPEN $FFC0 (0 ok, -1 on C=1)
-code x16 kernal_open ( -> :i )
+pinned code x16 kernal_open ( -> :i )
   0x8A :i8                      \\   TXA
   0x48 :i8                      \\   PHA
   0x20 :i8 0xC0 :i8 0xFF :i8    \\   JSR $FFC0
@@ -71,7 +71,7 @@ code x16 kernal_open ( -> :i )
 end \\ 6557
 
 \ kernal_chkin ( lfn :i -> :i ) -> CHKIN $FFC6 (0 ok, -1 on C=1)
-code x16 kernal_chkin ( lfn :i -> :i )
+pinned code x16 kernal_chkin ( lfn :i -> :i )
   0xBD :i8 0 :as                \\   LDA STACK+0,X
   0x85 :i8 0x02 :i8             \\   STA $02
   0x8A :i8                      \\   TXA
@@ -92,7 +92,7 @@ code x16 kernal_chkin ( lfn :i -> :i )
 end \\ 69ca
 
 \ kernal_ckout ( lfn :i -> :i ) -> CKOUT $FFC9 (0 ok, -1 on C=1)
-code x16 kernal_ckout ( lfn :i -> :i )
+pinned code x16 kernal_ckout ( lfn :i -> :i )
   0xBD :i8 0 :as                \\   LDA STACK+0,X
   0x85 :i8 0x02 :i8             \\   STA $02
   0x8A :i8                      \\   TXA
@@ -113,7 +113,7 @@ code x16 kernal_ckout ( lfn :i -> :i )
 end \\ 3eed
 
 \ kernal_rdtim32 ( -> :i32 )  RDTIM $FFDE: A=LSB, X=mid, Y=MSB -> 4-byte :i32
-code x16 kernal_rdtim32 ( -> :i32 )
+pinned code x16 kernal_rdtim32 ( -> :i32 )
   0x8A :i8                      \\   TXA
   0x48 :i8                      \\   PHA
   0x20 :i8 0xDE :i8 0xFF :i8    \\   JSR $FFDE
@@ -136,7 +136,7 @@ code x16 kernal_rdtim32 ( -> :i32 )
 end \\ 49a0
 
 \ kernal_screen ( -> :i )  SCREEN $FFED: X=cols, Y=rows -> (rows<<8)|cols
-code x16 kernal_screen ( -> :i )
+pinned code x16 kernal_screen ( -> :i )
   0x8A :i8                      \\   TXA
   0x48 :i8                      \\   PHA
   0x20 :i8 0xED :i8 0xFF :i8    \\   JSR $FFED
@@ -153,7 +153,7 @@ code x16 kernal_screen ( -> :i )
 end \\ 2358
 
 \ kernal_plot ( x :i y :i )  PLOT $FFF0, C=0: X=row, Y=col
-code x16 kernal_plot ( x :i y :i )
+pinned code x16 kernal_plot ( x :i y :i )
   0xBD :i8 0 :as                \\   LDA STACK+0,X
   0x85 :i8 0x02 :i8             \\   STA $02
   0xBD :i8 2 :as                \\   LDA STACK+2,X
@@ -172,7 +172,7 @@ code x16 kernal_plot ( x :i y :i )
 end \\ a99f
 
 \ kernal_plot_get ( -> :i )  PLOT $FFF0, C=1 -> X=row, Y=col -> (col<<8)|row
-code x16 kernal_plot_get ( -> :i )
+pinned code x16 kernal_plot_get ( -> :i )
   0x8A :i8                      \\   TXA
   0x48 :i8                      \\   PHA
   0x38 :i8                      \\   SEC

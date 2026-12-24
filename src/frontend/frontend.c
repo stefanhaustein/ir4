@@ -1589,7 +1589,7 @@ size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
     return idx;
 }
 
-static void compile_fn(int is_default, int is_hot) {
+static void compile_fn(int is_default, int is_hot, int is_pinned) {
     const char *tok;
     const char *name;
     FnSig *sig;
@@ -1655,6 +1655,7 @@ static void compile_fn(int is_default, int is_hot) {
                 register_fn_sym(name, fidx);
             if (is_default) FN_SET_FLAG(ex, FN_FL_DEFAULT);
             if (is_hot) FN_SET_FLAG(ex, FN_FL_HOT);
+            if (is_pinned) FN_SET_FLAG(ex, FN_FL_PINNED);
             ex->req_group = cur_grp;
             ex->req_rank = cur_rank;
             sig = ex;
@@ -1695,6 +1696,7 @@ static void compile_fn(int is_default, int is_hot) {
                 FN_SET_FLAG(sig, FN_FL_DEFINED);
                 if (is_default) FN_SET_FLAG(sig, FN_FL_DEFAULT);
                 if (is_hot) FN_SET_FLAG(sig, FN_FL_HOT);
+                if (is_pinned) FN_SET_FLAG(sig, FN_FL_PINNED);
                 sig->req_group = cur_grp;
                 sig->req_rank = cur_rank;
                 register_fn_sym(intern_str(name), fidx);
@@ -1706,6 +1708,7 @@ static void compile_fn(int is_default, int is_hot) {
             FN_SET_FLAG(sig, FN_FL_DEFINED);
             if (is_default) FN_SET_FLAG(sig, FN_FL_DEFAULT);
             if (is_hot) FN_SET_FLAG(sig, FN_FL_HOT);
+            if (is_pinned) FN_SET_FLAG(sig, FN_FL_PINNED);
             sig->req_group = cur_grp;
             sig->req_rank = cur_rank;
             register_fn_sym(iname, fidx);
@@ -1854,7 +1857,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
     ir4_die("unexpected EOF in raw code (missing 'end')");
 }
 
-static void compile_code(int is_hot) {
+static void compile_code(int is_hot, int is_pinned) {
     const char *tok;
     const char *name;
     FnSig *sig;
@@ -1899,6 +1902,7 @@ static void compile_code(int is_hot) {
             register_fn_sym(name, fidx);
         FN_CLR_FLAG(ex, FN_FL_DEFAULT);
         if (is_hot) FN_SET_FLAG(ex, FN_FL_HOT);
+        if (is_pinned) FN_SET_FLAG(ex, FN_FL_PINNED);
         ex->req_group = cur_grp;
         ex->req_rank = cur_rank;
         sig = ex;
@@ -1912,6 +1916,7 @@ static void compile_code(int is_hot) {
         sig->name_off = ir_unit_add_str(name);
         FN_SET_FLAG(sig, FN_FL_DEFINED);
         if (is_hot) FN_SET_FLAG(sig, FN_FL_HOT);
+        if (is_pinned) FN_SET_FLAG(sig, FN_FL_PINNED);
         register_fn_sym(name, fidx);
         sig->req_group = cur_grp;
         sig->req_rank = cur_rank;
@@ -3155,17 +3160,21 @@ static void parse_toplevel(void) {
 
     while ((tok = next_tok()) != NULL) {
         if (strcmp(tok, "fn") == 0) {
-            compile_fn(0, 0);
+            compile_fn(0, 0, 0);
         } else if (strcmp(tok, "const") == 0) {
             compile_const(0);
-        } else if (strcmp(tok, "default") == 0 || strcmp(tok, "hot") == 0) {
+        } else if (strcmp(tok, "default") == 0 || strcmp(tok, "hot") == 0 ||
+                   strcmp(tok, "pinned") == 0) {
             int is_default = 0;
             int is_hot = 0;
+            int is_pinned = 0;
             for (;;) {
                 if (strcmp(tok, "default") == 0 && !is_default) {
                     is_default = 1;
                 } else if (strcmp(tok, "hot") == 0 && !is_hot) {
                     is_hot = 1;
+                } else if (strcmp(tok, "pinned") == 0 && !is_pinned) {
+                    is_pinned = 1;
                 } else {
                     break;
                 }
@@ -3176,19 +3185,21 @@ static void parse_toplevel(void) {
             if (tok && strcmp(tok, "code") == 0) {
                 if (is_default)
                     ir4_die("'default' is not supported on 'code'");
-                compile_code(is_hot);
+                compile_code(is_hot, is_pinned);
             } else if (tok && strcmp(tok, "const") == 0) {
                 if (is_hot)
                     ir4_die("'hot' is not supported on 'const'");
+                if (is_pinned)
+                    ir4_die("'pinned' is not supported on 'const'");
                 compile_const(is_default);
             } else {
                 if (!tok || strcmp(tok, "fn") != 0) {
                     ir4_die("expected 'fn', 'const', or 'code' after function modifier");
                 }
-                compile_fn(is_default, is_hot);
+                compile_fn(is_default, is_hot, is_pinned);
             }
         } else if (strcmp(tok, "code") == 0) {
-            compile_code(0);
+            compile_code(0, 0);
         } else if (strcmp(tok, "init") == 0) {
             compile_lifecycle_fn("__init", FN_FL_INIT, &all_init_fns);
         } else if (strcmp(tok, "cleanup") == 0) {

@@ -352,6 +352,10 @@ int main(void) {
         CHECK(i4o_compute_iface_hash(&ir_w) != h0);
         ir_w.fn_sigs.data[0].flags = orig_flags;
 
+        ir_w.fn_sigs.data[0].flags ^= FN_FL_PINNED;
+        CHECK(i4o_compute_iface_hash(&ir_w) != h0);
+        ir_w.fn_sigs.data[0].flags = orig_flags;
+
         ir_w.buffers.data[0].offset += 4;
         CHECK(i4o_compute_iface_hash(&ir_w) != h0);
         ir_w.buffers.data[0].offset = orig_off;

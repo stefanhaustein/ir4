@@ -17,7 +17,7 @@ init
   15 -> __x16_col
 end
 
-code x16 __x16_mode_gfx ( )
+pinned code x16 __x16_mode_gfx ( )
   0xDA :i8                      \\   PHX
   0xA9 :i8 0x80 :i8             \\   LDA #$80
   0x18 :i8                      \\   CLC
@@ -25,7 +25,7 @@ code x16 __x16_mode_gfx ( )
   0xFA :i8                      \\   PLX
 end \\ 3a57
 
-code x16 __x16_mode_txt ( )
+pinned code x16 __x16_mode_txt ( )
   0xDA :i8                      \\   PHX
   0xA9 :i8 0x00 :i8             \\   LDA #$00
   0x18 :i8                      \\   CLC
