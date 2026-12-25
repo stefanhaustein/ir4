@@ -2,7 +2,7 @@
 
 The on-device PASTA/80 IDE combines the `dolce` resident build/run orchestrator with the `pano` full-screen editor (`pasta84/ide/`) to provide a self-hosted Pascal and IR4th edit-compile-run loop directly on target hardware.
 
-For target-specific toolchain builds, disk/SD staging, and memory maps, see [Agon](agon.md), [X16GS](x16gs.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md), or try it directly in the browser via the [Web IDE Demo](https://stefanhaustein.github.io/ir4/web/ide.html). For PASTA/84 Pascal RTL additions beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
+For target-specific toolchain builds, disk/SD staging, and memory maps, see [Agon](agon.md), [X16GS](x16gs.md), [ZX Spectrum Next](zxnext.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md), or try it directly in the browser via the [Web IDE Demo](https://stefanhaustein.github.io/ir4/web/ide.html). For PASTA/84 Pascal RTL additions beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
 
 ## Editor & Build Loop
 

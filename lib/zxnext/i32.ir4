@@ -1,5 +1,5 @@
-\ lib/zxnext/i32.ir4 - ZX Spectrum Next Z80N hardware MUL D,E 32-bit multiply
-\ Uses 16x16->32 fast path (4 MULs) when a_hi|b_hi == 0, and 10-MUL full 32x32->32 path.
+\ lib/zxnext/i32.ir4 - ZX Spectrum Next pinned 32-bit integer primitives
+\ Hardware MUL D,E for i32*, 16-bit/8-bit fast path for u32/mod, pinned shifts and adiff32.
 \ Preserves IX, IY, and shadow registers; zero BSS scratch.
 
 pinned code zxnext i32* ( a :i32 b :i32 -> :i32 )
@@ -157,3 +157,236 @@ pinned code zxnext i32* ( a :i32 b :i32 -> :i32 )
   $"C5"             \\   PUSH BC
   $"E9"             \\   JP (HL)
 end \\ 0162
+
+pinned code zxnext u32/mod ( a :i32 b :i32 -> :i32 :i32 )
+  $"E1"             \\   POP HL
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"20 34"          \\   JR NZ, udiv32_s1
+  $"E3"             \\   EX (SP), HL
+  $"C1"             \\   POP BC
+  $"E3"             \\   EX (SP), HL
+  $"7C"             \\   LD A, H
+  $"B5"             \\   OR L
+  $"20 32"          \\   JR NZ, udiv32_s2
+  $"E3"             \\   EX (SP), HL
+  $"C5"             \\   PUSH BC
+  $"44"             \\   LD B, H
+  $"4D"             \\   LD C, L
+  $"21 00 00"       \\   LD HL, 0
+  $"78"             \\   LD A, B
+  $"B7"             \\   OR A
+  $"28 04"          \\   JR Z, u16_8bit
+  $"3E 10"          \\   LD A, 16
+  $"18 04"          \\   JR u16_loop
+                    \\ u16_8bit:
+  $"41"             \\   LD B, C
+  $"4D"             \\   LD C, L
+  $"3E 08"          \\   LD A, 8
+                    \\ u16_loop:
+  $"CB 21"          \\   SLA C
+  $"CB 10"          \\   RL B
+  $"ED 6A"          \\   ADC HL, HL
+  $"B7"             \\   OR A
+  $"ED 52"          \\   SBC HL, DE
+  $"0C"             \\   INC C
+  $"30 02"          \\   JR NC, u16_ok
+  $"19"             \\   ADD HL, DE
+  $"0D"             \\   DEC C
+                    \\ u16_ok:
+  $"3D"             \\   DEC A
+  $"20 EF"          \\   JR NZ, u16_loop
+  $"EB"             \\   EX DE, HL
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"11 00 00"       \\   LD DE, 0
+  $"D5"             \\   PUSH DE
+  $"C5"             \\   PUSH BC
+  $"E9"             \\   JP (HL)
+                    \\ udiv32_s1:
+  $"C5"             \\   PUSH BC
+  $"D5"             \\   PUSH DE
+  $"E5"             \\   PUSH HL
+  $"18 08"          \\   JR udiv32_full
+                    \\ udiv32_s2:
+  $"E3"             \\   EX (SP), HL
+  $"E5"             \\   PUSH HL
+  $"21 00 00"       \\   LD HL, 0
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+  $"C5"             \\   PUSH BC
+                    \\ udiv32_full:
+  $"E1"             \\   POP HL
+  $"11 00 00"       \\   LD DE, 0
+  $"D5"             \\   PUSH DE
+  $"D5"             \\   PUSH DE
+  $"E5"             \\   PUSH HL
+  $"06 20"          \\   LD B, 32
+                    \\ udiv_loop:
+  $"21 0A 00"       \\   LD HL, 10
+  $"39"             \\   ADD HL, SP
+  $"CB 26"          \\   SLA (HL)
+  $"23"             \\   INC HL
+  $"CB 16"          \\   RL (HL)
+  $"23"             \\   INC HL
+  $"CB 16"          \\   RL (HL)
+  $"23"             \\   INC HL
+  $"CB 16"          \\   RL (HL)
+  $"0E 00"          \\   LD C, 0
+  $"CB 11"          \\   RL C
+  $"21 02 00"       \\   LD HL, 2
+  $"39"             \\   ADD HL, SP
+  $"CB 19"          \\   RR C
+  $"CB 16"          \\   RL (HL)
+  $"23"             \\   INC HL
+  $"CB 16"          \\   RL (HL)
+  $"23"             \\   INC HL
+  $"CB 16"          \\   RL (HL)
+  $"23"             \\   INC HL
+  $"CB 16"          \\   RL (HL)
+  $"54"             \\   LD D, H
+  $"5D"             \\   LD E, L
+  $"13"             \\   INC DE
+  $"13"             \\   INC DE
+  $"13"             \\   INC DE
+  $"13"             \\   INC DE
+  $"0E 04"          \\   LD C, 4
+                    \\ udiv_cmp:
+  $"1A"             \\   LD A, (DE)
+  $"BE"             \\   CP (HL)
+  $"38 07"          \\   JR C, udiv_sub
+  $"20 26"          \\   JR NZ, udiv_skip
+  $"2B"             \\   DEC HL
+  $"1B"             \\   DEC DE
+  $"0D"             \\   DEC C
+  $"20 F5"          \\   JR NZ, udiv_cmp
+                    \\ udiv_sub:
+  $"21 02 00"       \\   LD HL, 2
+  $"39"             \\   ADD HL, SP
+  $"EB"             \\   EX DE, HL
+  $"21 06 00"       \\   LD HL, 6
+  $"39"             \\   ADD HL, SP
+  $"B7"             \\   OR A
+  $"1A"             \\   LD A, (DE)
+  $"9E"             \\   SBC A, (HL)
+  $"12"             \\   LD (DE), A
+  $"23"             \\   INC HL
+  $"13"             \\   INC DE
+  $"1A"             \\   LD A, (DE)
+  $"9E"             \\   SBC A, (HL)
+  $"12"             \\   LD (DE), A
+  $"23"             \\   INC HL
+  $"13"             \\   INC DE
+  $"1A"             \\   LD A, (DE)
+  $"9E"             \\   SBC A, (HL)
+  $"12"             \\   LD (DE), A
+  $"23"             \\   INC HL
+  $"13"             \\   INC DE
+  $"1A"             \\   LD A, (DE)
+  $"9E"             \\   SBC A, (HL)
+  $"12"             \\   LD (DE), A
+  $"21 0A 00"       \\   LD HL, 10
+  $"39"             \\   ADD HL, SP
+  $"34"             \\   INC (HL)
+                    \\ udiv_skip:
+  $"10 A6"          \\   DJNZ udiv_loop
+  $"21 0A 00"       \\   LD HL, 10
+  $"39"             \\   ADD HL, SP
+  $"54"             \\   LD D, H
+  $"5D"             \\   LD E, L
+  $"1B"             \\   DEC DE
+  $"1B"             \\   DEC DE
+  $"1B"             \\   DEC DE
+  $"1B"             \\   DEC DE
+  $"01 04 00"       \\   LD BC, 4
+  $"ED B0"          \\   LDIR
+  $"21 02 00"       \\   LD HL, 2
+  $"39"             \\   ADD HL, SP
+  $"0E 04"          \\   LD C, 4
+  $"ED B0"          \\   LDIR
+  $"E1"             \\   POP HL
+  $"D1"             \\   POP DE
+  $"D1"             \\   POP DE
+  $"E9"             \\   JP (HL)
+end \\ 7617
+
+pinned code zxnext i32<< ( a :i32 cnt :i -> :i32 )
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"79"             \\   LD A, C
+  $"E6 1F"          \\   AND 31
+  $"28 0D"          \\   JR Z, shl_done
+  $"47"             \\   LD B, A
+  $"D1"             \\   POP DE
+  $"E3"             \\   EX (SP), HL
+                    \\ shl_loop:
+  $"CB 23"          \\   SLA E
+  $"CB 12"          \\   RL D
+  $"ED 6A"          \\   ADC HL, HL
+  $"10 F8"          \\   DJNZ shl_loop
+  $"E3"             \\   EX (SP), HL
+  $"D5"             \\   PUSH DE
+                    \\ shl_done:
+  $"E9"             \\   JP (HL)
+end \\ 3258
+
+pinned code zxnext u32>> ( a :i32 cnt :i -> :i32 )
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"79"             \\   LD A, C
+  $"E6 1F"          \\   AND 31
+  $"28 0F"          \\   JR Z, shr_done
+  $"47"             \\   LD B, A
+  $"D1"             \\   POP DE
+  $"E3"             \\   EX (SP), HL
+                    \\ shr_loop:
+  $"CB 3C"          \\   SRL H
+  $"CB 1D"          \\   RR L
+  $"CB 1A"          \\   RR D
+  $"CB 1B"          \\   RR E
+  $"10 F6"          \\   DJNZ shr_loop
+  $"E3"             \\   EX (SP), HL
+  $"D5"             \\   PUSH DE
+                    \\ shr_done:
+  $"E9"             \\   JP (HL)
+end \\ b793
+
+pinned code zxnext i32>> ( a :i32 cnt :i -> :i32 )
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"79"             \\   LD A, C
+  $"E6 1F"          \\   AND 31
+  $"28 0F"          \\   JR Z, ashr_done
+  $"47"             \\   LD B, A
+  $"D1"             \\   POP DE
+  $"E3"             \\   EX (SP), HL
+                    \\ ashr_loop:
+  $"CB 2C"          \\   SRA H
+  $"CB 1D"          \\   RR L
+  $"CB 1A"          \\   RR D
+  $"CB 1B"          \\   RR E
+  $"10 F6"          \\   DJNZ ashr_loop
+  $"E3"             \\   EX (SP), HL
+  $"D5"             \\   PUSH DE
+                    \\ ashr_done:
+  $"E9"             \\   JP (HL)
+end \\ 4a9c
+
+pinned code zxnext adiff32 ( a0 :a b0 :a -> :i32 )
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E3"             \\   EX (SP), HL
+  $"B7"             \\   OR A
+  $"ED 42"          \\   SBC HL, BC
+  $"C1"             \\   POP BC
+  $"E3"             \\   EX (SP), HL
+  $"ED 52"          \\   SBC HL, DE
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+  $"C5"             \\   PUSH BC
+  $"C9"             \\   RET
+end \\ 1a18

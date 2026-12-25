@@ -59,4 +59,4 @@ zesarux --noconfigfile --machine tbblue --allowturbotbbluerom \
 make zxnext
 ```
 
-Running the full on-device toolchain (`dolce.nex` → `pano.nex` → `pasta80.nex` → `ir4c.nex`) requires a 2 MB ZX Spectrum Next (1,792 KB RAM) so `dolce.nex` can launch `ir4c.nex` with room for parent snapshots and compiler heap; `dolce.nex` + `pano.nex` editing also runs on 1 MB (768 KB) Next configurations.
+Running the full on-device toolchain (`dolce.nex` → `pano.nex` → `pasta80.nex` → `ir4c.nex`) requires a 2 MB ZX Spectrum Next (1,792 KB RAM) so `dolce.nex` can launch `ir4c.nex` with room for parent snapshots and compiler heap; `dolce.nex` + `pano.nex` editing also runs on 1 MB (768 KB) Next configurations. For full on-device Pascal self-hosting, SD staging, and benchmarks, see [../../frontend/pasta80/zxnext.md](../../frontend/pasta80/zxnext.md).

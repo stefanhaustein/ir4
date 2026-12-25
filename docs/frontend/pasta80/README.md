@@ -91,6 +91,7 @@ If you need a cartridge ROM image instead of a `.prg`, use `-t x16-cart`.
 | CP/M-80 | `-t cpm` | `.com` (`0x0100`) | Run with `tnylpo` or on CP/M hardware |
 | ZX81 | `-t zx81` | `.p` | 32×22 display |
 | Commander X16GS | `-t x16gs` | `.prg` | 24-bit W65C816 |
+| ZX Spectrum Next | `-t zxnext` | `.nex` | 24-bit banked Z80N (28 MHz) |
 | QEMU RISC-V `virt` | `-t virt` | `.elf` | Run with `qemu-system-riscv32` |
 | Bytecode VM | `-t bc` | `.ir4b` | Portable bytecode |
 
@@ -117,4 +118,4 @@ For PASTA/84's additional includes (`graph.pas`, `sprites.pas`, `sound.pas`, `sy
 
 ## Self-Hosted Targets
 
-For the shared `dolce`/`pano` IDE workflow see [IDE](ide.md), and for target-specific toolchain builds, staging, and test results see [Agon](agon.md), [X16GS](x16gs.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md).
+For the shared `dolce`/`pano` IDE workflow see [IDE](ide.md), and for target-specific toolchain builds, staging, and test results see [Agon](agon.md), [X16GS](x16gs.md), [ZX Spectrum Next](zxnext.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md).

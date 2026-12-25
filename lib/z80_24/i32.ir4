@@ -70,7 +70,7 @@ default fn i32* ( a :i32 b :i32 -> :i32 )
   a b __z24_i32_mul
 end
 
-code z80_24 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
+code z80_24 __z24_u32_divmod ( a :i32 b :i32 -> :i32 :i32 )
   $"E1"             \\   POP HL
   $"11 00 00"       \\   LD DE, 0
   $"D5"             \\   PUSH DE
@@ -165,6 +165,10 @@ code z80_24 u32/mod ( a :i32 b :i32 -> :i32 :i32 )
   $"E9"             \\   JP (HL)
 end \\ 1cdc
 
+default fn u32/mod ( a :i32 b :i32 -> :i32 :i32 )
+  a b __z24_u32_divmod
+end
+
 fn u32/ ( a :i32 b :i32 -> :i32 )
   a b u32/mod swap drop
 end
@@ -173,7 +177,7 @@ fn u32mod ( a :i32 b :i32 -> :i32 )
   a b u32/mod drop
 end
 
-code z80_24 i32<< ( a :i32 cnt :i -> :i32 )
+code z80_24 __z24_i32_shl ( a :i32 cnt :i -> :i32 )
   $"E1"             \\   POP HL
   $"C1"             \\   POP BC
   $"79"             \\   LD A, C
@@ -193,7 +197,11 @@ code z80_24 i32<< ( a :i32 cnt :i -> :i32 )
   $"E9"             \\   JP (HL)
 end \\ 3258
 
-code z80_24 u32>> ( a :i32 cnt :i -> :i32 )
+default fn i32<< ( a :i32 cnt :i -> :i32 )
+  a cnt __z24_i32_shl
+end
+
+code z80_24 __z24_u32_shr ( a :i32 cnt :i -> :i32 )
   $"E1"             \\   POP HL
   $"C1"             \\   POP BC
   $"79"             \\   LD A, C
@@ -214,7 +222,11 @@ code z80_24 u32>> ( a :i32 cnt :i -> :i32 )
   $"E9"             \\   JP (HL)
 end \\ b793
 
-code z80_24 i32>> ( a :i32 cnt :i -> :i32 )
+default fn u32>> ( a :i32 cnt :i -> :i32 )
+  a cnt __z24_u32_shr
+end
+
+code z80_24 __z24_i32_asr ( a :i32 cnt :i -> :i32 )
   $"E1"             \\   POP HL
   $"C1"             \\   POP BC
   $"79"             \\   LD A, C
@@ -235,7 +247,11 @@ code z80_24 i32>> ( a :i32 cnt :i -> :i32 )
   $"E9"             \\   JP (HL)
 end \\ 4a9c
 
-code z80_24 adiff32 ( a0 :a b0 :a -> :i32 )
+default fn i32>> ( a :i32 cnt :i -> :i32 )
+  a cnt __z24_i32_asr
+end
+
+code z80_24 __z24_adiff32 ( a0 :a b0 :a -> :i32 )
   $"E1"             \\   POP HL
   $"C1"             \\   POP BC
   $"D1"             \\   POP DE
@@ -251,4 +267,8 @@ code z80_24 adiff32 ( a0 :a b0 :a -> :i32 )
   $"C5"             \\   PUSH BC
   $"C9"             \\   RET
 end \\ 1a18
+
+default fn adiff32 ( a0 :a b0 :a -> :i32 )
+  a0 b0 __z24_adiff32
+end
 

@@ -856,18 +856,7 @@ static void z24_int_alu(IrOp op) {
     z24_push(Z80_PUSH_HL);
 }
 
-static void z24_int_cmp16(IrOp op) {
-    if (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE) {
-        z24_pop(Z80_POP_HL);
-        cb_emit8(Z80_POP_DE);
-    } else {
-        z24_pop(Z80_POP_DE);
-        cb_emit8(Z80_POP_HL);
-    }
-
-    cb_emit8(Z80_OR_A);
-    z24_sbc_hl_de();
-
+static void z24_emit_cmp16_flags_to_bool(IrOp op) {
     switch (op) {
     case OP_EQ:
         cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
@@ -903,6 +892,64 @@ static void z24_int_cmp16(IrOp op) {
         ir4_die("unimplemented Z80_24 16-bit cmp");
     }
     z24_push(Z80_PUSH_HL);
+}
+
+static void z24_int_cmp16(IrOp op) {
+    if (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE) {
+        z24_pop(Z80_POP_HL);
+        cb_emit8(Z80_POP_DE);
+    } else {
+        z24_pop(Z80_POP_DE);
+        cb_emit8(Z80_POP_HL);
+    }
+
+    cb_emit8(Z80_OR_A);
+    z24_sbc_hl_de();
+    z24_emit_cmp16_flags_to_bool(op);
+}
+
+static int z24_cmp_imm(IrOp op, i32 imm) {
+    u16 v = (u16)imm;
+    u8 swap_ops;
+
+    if (op < OP_EQ || op > OP_UGE)
+        return 0;
+
+    if (v == 0) {
+        if (op == OP_EQ || op == OP_NE) {
+            z24_pop(Z80_POP_HL);
+            cb_emit8(Z80_LD_A_H);
+            cb_emit8(Z80_OR_L);
+            z24_emit_cmp16_flags_to_bool(op);
+            return 1;
+        }
+        if (op == OP_LT || op == OP_GE) {
+            z24_pop(Z80_POP_HL);
+            cb_emit8(Z80_LD_A_H);
+            if (op == OP_GE)
+                cb_emit8(Z80_CPL);
+            cb_emit8(Z80_RLA);
+            cb_emit8(Z80_SBC_A_A);
+            cb_emit8(Z80_LD_H_A);
+            cb_emit8(Z80_LD_L_A);
+            z24_push(Z80_PUSH_HL);
+            return 1;
+        }
+    }
+
+    swap_ops = (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE);
+    if (swap_ops) {
+        z24_pop(Z80_POP_DE);
+        cb_emit8_16(Z80_LD_HL_NN, v);
+    } else {
+        z24_pop(Z80_POP_HL);
+        cb_emit8_16(Z80_LD_DE_NN, v);
+    }
+
+    cb_emit8(Z80_OR_A);
+    z24_sbc_hl_de();
+    z24_emit_cmp16_flags_to_bool(op);
+    return 1;
 }
 
 static void z24_emit_deref_hl(IrOp op) {
@@ -1153,6 +1200,46 @@ static int z24_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
     z24_peep_barrier();
     cb_emit8_16(Z80_LD_HL_NN, (u16)disp);
     cb_emit8(Z80_ADD_HL_SP);
+    z24_emit_deref_hl(op);
+    return 1;
+}
+
+static int z24_local_deref(int slot, i32 off, IrOp op, size_t stack_bytes) {
+    u16 sp_off;
+    if (z24_slot_kind.data[slot] != Z24_SLOT_SP)
+        return 0;
+    if (op < OP_I8FETCH || op > OP_I32STORE)
+        return 0;
+    sp_off = (u16)(z24_local_off.data[slot] + stack_bytes);
+    z24_peep_barrier();
+    cb_emit8_16(Z80_LD_HL_NN, sp_off);
+    cb_emit8(Z80_ADD_HL_SP);
+    cb_emit8(Z80_LD_E_MHL);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_LD_D_MHL);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8(Z80_EX_DE_HL);
+    if (off >= 0 && off <= (i32)z24_cfg.max_win_off) {
+        cb_emit8(Z80_LD_E_A);
+        z24_emit_mat_call();
+        if (off >= 1 && off <= 3) {
+            i32 k;
+            for (k = 0; k < off; k++)
+                cb_emit8(Z80_INC_HL);
+        } else if (off > 3) {
+            cb_emit8_16(Z80_LD_DE_NN, (u16)off);
+            cb_emit8(Z80_ADD_HL_DE);
+        }
+    } else {
+        u32 u = (u32)off & 0xFFFFFFUL;
+        u8 hi8 = (u8)((u >> 16) & 0xFFU);
+        cb_emit8_16(Z80_LD_DE_NN, (u16)(u & 0xFFFFU));
+        cb_emit8(Z80_ADD_HL_DE);
+        cb_emit8_8(Z80_ADC_A_N, hi8);
+        cb_emit8(Z80_LD_E_A);
+        z24_emit_mat_call();
+    }
     z24_emit_deref_hl(op);
     return 1;
 }
@@ -2132,13 +2219,13 @@ const Backend be_z80_24 = {"z80_24",
                            z24_stack_op,
                            z24_op,
                            z24_add_imm,
-                           NULL,
+                           z24_cmp_imm,
                            z24_shift_imm,
                            z24_bit_imm,
                            z24_mem_imm,
                            z24_data_mem,
                            z24_local_mem,
-                           NULL,
+                           z24_local_deref,
                            z24_emit_br_fwd,
                            z24_emit_br_back,
                            z24_cmp_br_fwd,
