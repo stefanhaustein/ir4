@@ -1151,9 +1151,17 @@ static int z24_mem_imm(IrOp op, i32 off) {
 
     if (swapped) {
         if (op == OP_SASTORE) {
-            z24_stack_op(OP_SWAP, TY_A, TY_A);
+            z24_pop(Z80_POP_BC);
+            cb_emit8(Z80_POP_DE);
+            cb_emit8(Z80_LD_A_E);
+            cb_emit8(Z80_EX_AF_AF);
             z24_pop_and_materialize(off);
-            z24_emit_deref_hl(OP_ASTORE);
+            cb_emit8(Z80_LD_MHL_C);
+            cb_emit8(Z80_INC_HL);
+            cb_emit8(Z80_LD_MHL_B);
+            cb_emit8(Z80_INC_HL);
+            cb_emit8(Z80_EX_AF_AF);
+            cb_emit8(Z80_LD_MHL_A);
             return 1;
         }
         if (op == OP_SFSTORE) {

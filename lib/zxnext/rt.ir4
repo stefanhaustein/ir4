@@ -99,7 +99,7 @@ pinned code zxnext __rt_icall ( )
 end \\ b87d
 
 \ Materialize 24-bit virtual address E:HL into MMU4..5 ($8000..$BFFF).
-\ Output: HL = $8000 | (addr & $1FFF). Preserves BC.
+\ Output: HL = $8000 | (addr & $1FFF). Preserves BC, AF'.
 pinned code zxnext __rt_materialize ( )
   $"7C"             \\   LD A, H
   $"07"             \\   RLCA
