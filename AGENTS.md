@@ -7,8 +7,9 @@
 - Keep project agent instructions in AGENTS.md, not GEMINI.md.
 
 ## Verification & Engineering Rigor
-- Verify facts directly before answering: open actual image files with `read_file` for visual questions or captures (never infer visuals from source), check docs/`git log` instead of defending current code as spec, check `--help` instead of guessing CLI flags, and state clearly if something was not verified.
+- Verify facts directly before answering: open actual image files with `read_file` for visual questions or captures (never infer visuals from source), check docs/`git log` and all peer implementations instead of defending current code as spec (never extrapolate an exclusive rule like "only for X" from a terse comment or one target, and watch for truncated grep output), check `--help` instead of guessing CLI flags, and state clearly if something was not verified.
 - Implement the exact agreed design — if a blocker or missing detail arises, stop and propose concrete options with a recommendation instead of silently substituting another approach, adding workarounds, or leaking target-specific hacks into shared libraries (lib/, RTL, IDE). Never propose app or library workarounds to mask an emulator, OS, or tooling bug; isolate and fix the actual root cause.
+- Respect abstraction boundaries and fix from the bottom up: never push higher-level behavior into a lower-level primitive (e.g. cooked translation or control handling in a raw hook), and do not patch only a caller symptom while leaving a contract violation underneath. Before copying a target module as a template or fixing a contract mismatch on one target, audit all sibling targets for the same flaw, fix lower layers before callers, and tighten contract comments/docs whenever ambiguity contributed to the mistake.
 - Before reporting a task done, verify every requirement in the prompt is 100% met (no "mostly fixed" handoffs or uninspected screenshots).
 
 ## Cross-Platform & 8/16-Bit Discipline
