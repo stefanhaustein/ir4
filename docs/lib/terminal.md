@@ -111,4 +111,4 @@ Sinclair ZX81 D_FILE text screen & cursor control
 
 ### zxnext
 
-ZX Spectrum Next 32x24 ULA text screen & attribute control
+ZX Spectrum Next 80x32 hardware tilemap text & ANSI color control

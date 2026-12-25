@@ -1,6 +1,4 @@
-\ lib/zxnext/stdio.ir4 - ZX Spectrum Next 32x24 ULA ROM-font text, software cursor & Next keyboard I/O
-
-require "memory.ir4"
+\ lib/zxnext/stdio.ir4 - ZX Spectrum Next 80x32 hardware tilemap text, cursor & Next keyboard I/O
 
 var __zxn_tx        :i
 var __zxn_ty        :i
@@ -9,20 +7,84 @@ var __zxn_cur_vis   :i
 var __zxn_cur_drawn :i
 var __zxn_last_k    :i
 
-init
-  $7E0E i>a u8@ -> var tx :i
-  $7E0F i>a u8@ -> var ty :i
-  tx 32 >= if 0 -> tx then
-  ty 24 >= if 0 -> ty then
-  tx -> __zxn_tx
-  ty -> __zxn_ty
-  $38 -> __zxn_attr
-  1 -> __zxn_cur_vis
-  0 -> __zxn_cur_drawn
-  0 -> __zxn_last_k
+\ 16 ANSI colors in RGB332 (bright magenta uses $E7 to avoid $E3 transparency)
+data __zxn_ansi_rgb
+  $00:i8 $A0:i8 $14:i8 $B4:i8 $02:i8 $A2:i8 $16:i8 $B6:i8
+  $6D:i8 $E0:i8 $1C:i8 $FC:i8 $4B:i8 $E7:i8 $1F:i8 $FF:i8
 end
 
-\ Draw 8x8 ROM glyph ($3D00) at ULA text cell (col, row) and set attribute byte at $5800.
+\ Write *val* to NextREG *reg* via I/O ports $243B / $253B.
+code zxnext __zxn_nreg_wr ( reg :i val :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE              ; E = val
+  $"E1"             \\   POP HL              ; L = reg
+  $"01 3B 24"       \\   LD BC, 0x243B
+  $"7D"             \\   LD A, L
+  $"ED 79"          \\   OUT (C), A
+  $"04"             \\   INC B               ; BC = 0x253B
+  $"7B"             \\   LD A, E
+  $"ED 79"          \\   OUT (C), A
+  $"FD E9"          \\   JP (IY)
+end \\ 0706
+
+\ Set black border, zero tiles 0..31 ($5400..$54FF), copy 48K ROM font ($3D00) to tiles 32..127 ($5500..$57FF).
+code zxnext __zxn_tm_copy_font ( )
+  $"FD E1"          \\   POP IY
+  $"AF"             \\   XOR A
+  $"D3 FE"          \\   OUT (0xFE), A       ; black border
+  $"21 00 54"       \\   LD HL, 0x5400       ; zero tiles 0..31 (256 bytes)
+  $"11 01 54"       \\   LD DE, 0x5401
+  $"01 FF 00"       \\   LD BC, 255
+  $"36 00"          \\   LD (HL), 0
+  $"ED B0"          \\   LDIR
+  $"21 00 3D"       \\   LD HL, 0x3D00       ; copy 96 ASCII glyphs 32..127 -> 0x5500
+  $"11 00 55"       \\   LD DE, 0x5500
+  $"01 00 03"       \\   LD BC, 768
+  $"ED B0"          \\   LDIR
+  $"FD E9"          \\   JP (IY)
+end \\ 7b80
+
+\ Fill *count* 2-byte tilemap cells starting at Bank 5 address *dst16* with [ch, attr].
+code zxnext __zxn_tm_fill ( dst16 :i count :i ch :i attr :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE              ; E = attr
+  $"C1"             \\   POP BC              ; C = ch
+  $"53"             \\   LD D, E             ; D = attr
+  $"59"             \\   LD E, C             ; E = ch
+  $"C1"             \\   POP BC              ; BC = count
+  $"E1"             \\   POP HL              ; HL = dst16
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"28 12"          \\   JR Z, tf_done
+  $"73"             \\   LD (HL), E
+  $"23"             \\   INC HL
+  $"72"             \\   LD (HL), D
+  $"0B"             \\   DEC BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"28 0A"          \\   JR Z, tf_done
+  $"CB 21"          \\   SLA C
+  $"CB 10"          \\   RL B
+  $"54"             \\   LD D, H
+  $"5D"             \\   LD E, L
+  $"13"             \\   INC DE
+  $"2B"             \\   DEC HL
+  $"ED B0"          \\   LDIR
+                    \\ tf_done:
+  $"FD E9"          \\   JP (IY)
+end \\ 78b1
+
+\ Scroll 80x32 tilemap rows 1..31 ($40A0..$53FF) up to rows 0..30 ($4000..$535F).
+code zxnext __zxn_tm_scroll_up ( )
+  $"FD E1"          \\   POP IY
+  $"21 A0 40"       \\   LD HL, 0x40A0
+  $"11 00 40"       \\   LD DE, 0x4000
+  $"01 60 13"       \\   LD BC, 4960
+  $"ED B0"          \\   LDIR
+  $"FD E9"          \\   JP (IY)
+end \\ 98d3
+
+\ Write 80x32 tilemap cell at (col, row): tile_idx = ch (32..127, else '?'), attribute = attr.
 code zxnext __zxn_draw_glyph ( col :i row :i ch :i attr :i )
   $"FD E1"          \\   POP IY
   $"C1"             \\   POP BC              ; C = attr
@@ -31,82 +93,60 @@ code zxnext __zxn_draw_glyph ( col :i row :i ch :i attr :i )
   $"D6 20"          \\   SUB 32
   $"FE 60"          \\   CP 96
   $"38 02"          \\   JR C, ch_ok
-  $"3E 1F"          \\   LD A, 31            ; '?'
+  $"2E 3F"          \\   LD L, 63            ; "?"
                     \\ ch_ok:
-  $"6F"             \\   LD L, A
+  $"45"             \\   LD B, L             ; B = ch, C = attr
+  $"E1"             \\   POP HL              ; L = row (0..31)
   $"26 00"          \\   LD H, 0
+  $"54"             \\   LD D, H
+  $"5D"             \\   LD E, L
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
-  $"29"             \\   ADD HL, HL
-  $"11 00 3D"       \\   LD DE, 0x3D00
-  $"19"             \\   ADD HL, DE
-  $"EB"             \\   EX DE, HL           ; DE = glyph ptr
-  $"E1"             \\   POP HL              ; L = row
-  $"45"             \\   LD B, L             ; B = row
-  $"E1"             \\   POP HL              ; L = col
-  $"7D"             \\   LD A, L             ; A = col
-  $"26 00"          \\   LD H, 0
-  $"68"             \\   LD L, B             ; HL = row
+  $"19"             \\   ADD HL, DE          ; HL = 5 * row
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
-  $"29"             \\   ADD HL, HL          ; HL = row * 32
-  $"B5"             \\   OR L
-  $"6F"             \\   LD L, A             ; L = (row & 7)*32 + col
-  $"7C"             \\   LD A, H
-  $"C6 58"          \\   ADD A, 0x58
-  $"67"             \\   LD H, A             ; HL = 0x5800 + row*32 + col
-  $"71"             \\   LD (HL), C          ; store attribute
-  $"7C"             \\   LD A, H
-  $"E6 03"          \\   AND 3
-  $"07"             \\   RLCA
-  $"07"             \\   RLCA
-  $"07"             \\   RLCA
-  $"F6 40"          \\   OR 0x40
-  $"67"             \\   LD H, A             ; HL = 0x4000 screen cell
-  $"06 08"          \\   LD B, 8
-                    \\ g_loop:
-  $"1A"             \\   LD A, (DE)
-  $"77"             \\   LD (HL), A
-  $"13"             \\   INC DE
-  $"24"             \\   INC H
-  $"10 FA"          \\   DJNZ g_loop
+  $"29"             \\   ADD HL, HL          ; HL = 160 * row
+  $"D1"             \\   POP DE              ; E = col (0..79)
+  $"7B"             \\   LD A, E
+  $"87"             \\   ADD A, A            ; A = col * 2
+  $"5F"             \\   LD E, A
+  $"16 40"          \\   LD D, 0x40          ; DE = 0x4000 + col * 2
+  $"19"             \\   ADD HL, DE          ; HL = 0x4000 + row * 160 + col * 2
+  $"70"             \\   LD (HL), B          ; tile_idx
+  $"23"             \\   INC HL
+  $"71"             \\   LD (HL), C          ; attr
   $"FD E9"          \\   JP (IY)
-end \\ e107
+end \\ 842d
 
-\ Invert 8x8 pixel cell at ULA (col, row) for software cursor toggle.
+\ Toggle software cursor at tilemap cell (col, row) by inverting bg3 and fg3 attribute bits.
 code zxnext __zxn_cur_xor ( col :i row :i )
   $"FD E1"          \\   POP IY
-  $"E1"             \\   POP HL              ; L = row
-  $"45"             \\   LD B, L
-  $"E1"             \\   POP HL              ; L = col
-  $"7D"             \\   LD A, L
+  $"E1"             \\   POP HL              ; L = row (0..31)
   $"26 00"          \\   LD H, 0
-  $"68"             \\   LD L, B
+  $"54"             \\   LD D, H
+  $"5D"             \\   LD E, L
+  $"29"             \\   ADD HL, HL
+  $"29"             \\   ADD HL, HL
+  $"19"             \\   ADD HL, DE          ; HL = 5 * row
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
   $"29"             \\   ADD HL, HL
-  $"29"             \\   ADD HL, HL
-  $"B5"             \\   OR L
-  $"6F"             \\   LD L, A
-  $"7C"             \\   LD A, H
-  $"E6 03"          \\   AND 3
-  $"07"             \\   RLCA
-  $"07"             \\   RLCA
-  $"07"             \\   RLCA
-  $"F6 40"          \\   OR 0x40
-  $"67"             \\   LD H, A
-  $"06 08"          \\   LD B, 8
-                    \\ cx_loop:
+  $"29"             \\   ADD HL, HL          ; HL = 160 * row
+  $"D1"             \\   POP DE              ; E = col (0..79)
+  $"7B"             \\   LD A, E
+  $"87"             \\   ADD A, A            ; A = col * 2
+  $"3C"             \\   INC A               ; A = col * 2 + 1 (attr byte)
+  $"5F"             \\   LD E, A
+  $"16 40"          \\   LD D, 0x40
+  $"19"             \\   ADD HL, DE
   $"7E"             \\   LD A, (HL)
-  $"2F"             \\   CPL
+  $"EE EE"          \\   XOR 0xEE            ; invert bg3 (bits 7..5) and fg3 (bits 3..1)
   $"77"             \\   LD (HL), A
-  $"24"             \\   INC H
-  $"10 FA"          \\   DJNZ cx_loop
   $"FD E9"          \\   JP (IY)
-end \\ 66c5
+end \\ 039a
 
 \ Read Spectrum keyboard half-row (high byte A15..A8 on port $FE); returns 5 active-high bits.
 code zxnext __zxn_kb_row ( mask :i -> :i )
@@ -123,7 +163,7 @@ code zxnext __zxn_kb_row ( mask :i -> :i )
   $"FD E9"          \\   JP (IY)
 end \\ b276
 
-\ Read NextREG *reg* (used for extended keyboard NextREGs $B0 / $B1).
+\ Read NextREG *reg* (used for extended keyboard NextREGs $B0 / $B1 and tilemap state $6B).
 code zxnext __zxn_nreg_rd ( reg :i -> :i )
   $"FD E1"          \\   POP IY
   $"E1"             \\   POP HL              ; L = reg
@@ -137,6 +177,56 @@ code zxnext __zxn_nreg_rd ( reg :i -> :i )
   $"E5"             \\   PUSH HL
   $"FD E9"          \\   JP (IY)
 end \\ 1133
+
+\ Initialize 80x32 tilemap text mode in Bank 5 ($4000..$53FF map, $5400..$57FF font) on cold start.
+\ When NEXTREG $6B is already $C9 (child .nex via sysexec), preserve screen, font, and palette.
+fn __zxn_tm_init ( )
+  $6B __zxn_nreg_rd $C9 = if return then
+  __zxn_tm_copy_font
+  $43 $30 __zxn_nreg_wr
+  $40 0 __zxn_nreg_wr
+  0 -> var bg :i
+  begin bg 8 < while
+    __zxn_ansi_rgb bg a+ u8@ -> var bc :i
+    0 -> var fg :i
+    begin fg 16 < while
+      $41 bc __zxn_nreg_wr
+      $41 __zxn_ansi_rgb fg a+ u8@ __zxn_nreg_wr
+      1 +-> fg
+    repeat
+    1 +-> bg
+  repeat
+  $1C $08 __zxn_nreg_wr
+  $1B 0 __zxn_nreg_wr
+  $1B 159 __zxn_nreg_wr
+  $1B 0 __zxn_nreg_wr
+  $1B 255 __zxn_nreg_wr
+  $2F 0 __zxn_nreg_wr
+  $30 0 __zxn_nreg_wr
+  $31 0 __zxn_nreg_wr
+  $4C $0F __zxn_nreg_wr
+  $14 $E3 __zxn_nreg_wr
+  $4A 0 __zxn_nreg_wr
+  $6E $00 __zxn_nreg_wr
+  $6F $14 __zxn_nreg_wr
+  $68 $80 __zxn_nreg_wr
+  $4000 2560 32 $0E __zxn_tm_fill
+  $6B $C9 __zxn_nreg_wr
+end
+
+init
+  __zxn_tm_init
+  $7E0E i>a u8@ -> var tx :i
+  $7E0F i>a u8@ -> var ty :i
+  tx 80 >= if 0 -> tx then
+  ty 32 >= if 0 -> ty then
+  tx -> __zxn_tx
+  ty -> __zxn_ty
+  $0E -> __zxn_attr
+  1 -> __zxn_cur_vis
+  0 -> __zxn_cur_drawn
+  0 -> __zxn_last_k
+end
 
 fn __zxn_cur_hide ( )
   __zxn_cur_drawn 0 <> if
@@ -158,27 +248,10 @@ fn __zxn_cur_show ( )
   then
 end
 
-\ Scroll 32x24 ULA text screen up by 1 character row (8 scanlines) and clear row 23.
+\ Scroll 80x32 tilemap text screen up by 1 row and clear row 31.
 fn __zxn_scroll ( )
-  0 -> var r :i
-  begin r 23 < while
-    r 1 + -> var sr :i
-    0 -> var sl :i
-    begin sl 8 < while
-      $4000 sr $18 and 8 << + sl 8 << + sr 7 and 5 << + i>a -> var src :a
-      $4000 r  $18 and 8 << + sl 8 << + r  7 and 5 << + i>a -> var dst :a
-      dst src 32 memcpy
-      1 +-> sl
-    repeat
-    1 +-> r
-  repeat
-  0 -> var sl2 :i
-  begin sl2 8 < while
-    $50E0 sl2 8 << + i>a 32 0 memfill
-    1 +-> sl2
-  repeat
-  $5800 i>a $5820 i>a 736 memcpy
-  $5AE0 i>a 32 __zxn_attr memfill
+  __zxn_tm_scroll_up
+  $5360 80 32 __zxn_attr __zxn_tm_fill
 end
 
 fn rawemit ( c :i )
@@ -191,9 +264,9 @@ fn rawemit ( c :i )
   c 10 = if
     0 -> __zxn_tx
     1 +-> __zxn_ty
-    __zxn_ty 24 >= if
+    __zxn_ty 32 >= if
       __zxn_scroll
-      23 -> __zxn_ty
+      31 -> __zxn_ty
     then
     __zxn_cur_show
     return
@@ -208,12 +281,12 @@ fn rawemit ( c :i )
   then
   __zxn_tx __zxn_ty c __zxn_attr __zxn_draw_glyph
   1 +-> __zxn_tx
-  __zxn_tx 32 >= if
+  __zxn_tx 80 >= if
     0 -> __zxn_tx
     1 +-> __zxn_ty
-    __zxn_ty 24 >= if
+    __zxn_ty 32 >= if
       __zxn_scroll
-      23 -> __zxn_ty
+      31 -> __zxn_ty
     then
   then
   __zxn_cur_show

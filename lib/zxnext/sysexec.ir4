@@ -327,8 +327,8 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
 
   $7E0E i>a u8@ -> var ntx :i
   $7E0F i>a u8@ -> var nty :i
-  ntx 32 < if ntx -> __zxn_tx then
-  nty 24 < if nty -> __zxn_ty then
+  ntx 80 < if ntx -> __zxn_tx then
+  nty 32 < if nty -> __zxn_ty then
   0 -> __zxn_cur_drawn
   0 -> __zxn_last_k
   rc

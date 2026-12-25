@@ -17,7 +17,7 @@
 The Z80N runs at 28 MHz with 8 KB MMU slots (`NEXTREG $50..$57`) arranged into contiguous windows:
 
 - MMU0..1 (`$0000..$3FFF`): 48K ROM / ESXDOS / NextZXOS (`RST $08`)
-- MMU2 (`$4000..$5FFF`, Physical Page 10): Standard ULA screen and attributes
+- MMU2 (`$4000..$5FFF`, Physical Page 10): 80x32 hardware tilemap text mode (`$4000..$53FF`: 5,120-byte 2-byte/cell tilemap via `NEXTREG $6E = $00`; `$5400..$57FF`: 128 x 8-byte 1-bpp font tiles via `NEXTREG $6F = $14`, populated from 48K ROM `$3D00`)
 - MMU3 (`$6000..$7FFF`, Physical Page 11): Pinned Bank 0 (always mapped)
   - `$6000..$6005`: Entry jump (`LD SP, $7AFE; JP entry`)
   - `$6006..$6197`: Resident banking scratch, 96-entry return-bank stack (`rstack`), and 108-byte code-bank-to-physical-page table (`code_tbl`)
@@ -26,7 +26,7 @@ The Z80N runs at 28 MHz with 8 KB MMU slots (`NEXTREG $50..$57`) arranged into c
   - `$7B00..$7BFF`: 256-byte pinned ESXDOS bounce buffer
   - `$7C00..$7CFF`: Page-aligned `vpage_to_phys[256]` virtual-to-physical 8 KB page table
   - `$7D00..$7E00`: 257-byte IM 2 vector table (all `$7F` → `$7F7F`)
-  - `$7E02..$7F7F`: Active MMU shadow state (`cur_vpage`, `cur_bank`, `cur_p0`, `cur_p1`), 50 Hz frame counter (`$7E04`), dynamic `__heap_end` (`$7E08`), shared ULA console cursor (`$7E0E..$7E0F`), 10-byte multi-value return scratch (`$7E10..$7E19`), 230-byte `"IR4A"` command-line argument mailbox (`$7E1A`), `sysexec` handoff magic (`"NX"` at `$7F70`), child RAM ceiling (`$7F72`), and `sysexit` hook vector (`$7F76`)
+  - `$7E02..$7F7F`: Active MMU shadow state (`cur_vpage`, `cur_bank`, `cur_p0`, `cur_p1`), 50 Hz frame counter (`$7E04`), dynamic `__heap_end` (`$7E08`), shared 80x32 console cursor (`$7E0E..$7E0F`), 10-byte multi-value return scratch (`$7E10..$7E19`), 230-byte `"IR4A"` command-line argument mailbox (`$7E1A`), `sysexec` handoff magic (`"NX"` at `$7F70`), child RAM ceiling (`$7F72`), and `sysexit` hook vector (`$7F76`)
   - `$7F84`: 25-byte 50 Hz IM 2 interrupt service routine
 - MMU4..5 (`$8000..$BFFF`): 16 KB contiguous sliding 24-bit data window mapped on demand by `__rt_materialize` (`$008000+` = virtual page 4 onward, spanning up to ~768 KB on 1 MB Next or ~1,792 KB on 2 MB Next)
 - MMU6..7 (`$C000..$FFFF`): 16 KB contiguous code bank window (up to 107 code banks; cross-bank calls go through 6-byte veneers into pinned Bank 0 trampolines; temporarily borrowed as a second 16 KB data window by `memcpy`, `memcmp`, and `__rt_bcopy`, then restored)
@@ -36,7 +36,7 @@ The Z80N runs at 28 MHz with 8 KB MMU slots (`NEXTREG $50..$57`) arranged into c
 All standard companion modules are implemented in lib/zxnext/ (with `i32` and IEEE-754 `fp32` in lib/z80_24/):
 
 - Runtime (rt.ir4): Auto-loaded pinned Bank 0 implementations of `__rt_materialize`, `__rt_bcopy`, `__rt_map_code_bank`, `__rt_bank_ret`, `__rt_far_enter`, `__rt_bank_call`, and `__rt_icall`
-- Console and Terminal (stdio.ir4, terminal.ir4): 32x24 ULA ROM-font text with software cursor (preserved across `sysexec`), Next keyboard scanning, and ANSI 0..15 attribute mapping
+- Console and Terminal (stdio.ir4, terminal.ir4): 80x32 hardware tilemap text (`NEXTREG $6B = $C9`, 640x256, 8x8 48K ROM font in `$5400..$57FF`) with 16 foreground x 8 background ANSI RGB332 palette pairs, attribute-inversion software cursor (preserved across `sysexec`), and Next keyboard scanning (`$FE` matrix + extended NextREGs `$B0`/`$B1`)
 - File I/O (file.ir4): ESXDOS / NextZXOS `RST $08` file and directory I/O via pinned bounce buffer
 - Memory (memory.ir4): Bank-aware 24-bit `memfill`, `memcpy`, and `memcmp` borrowing MMU6..7 as a dual data aperture
 - Graphics, Sprites, Sound, and Joystick (graphics.ir4, sprite.ir4, sound.ir4, joystick.ir4): Layer 2 256x192 8-bpp RGB332 graphics, 128 hardware 16x16 4-bpp sprites, TurboSound 9-channel AY-3-8910 audio, and Kempston/keyboard input

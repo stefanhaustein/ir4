@@ -153,4 +153,4 @@ Sinclair ZX81 console I/O (ROM RST `$10` / CLS `$0A2A`)
 
 ### zxnext
 
-ZX Spectrum Next 32x24 ULA ROM-font text, software cursor & Next keyboard I/O
+ZX Spectrum Next 80x32 hardware tilemap text, cursor & Next keyboard I/O

@@ -1,22 +1,15 @@
-\ lib/zxnext/terminal.ir4 - ZX Spectrum Next 32x24 ULA text screen & attribute control
+\ lib/zxnext/terminal.ir4 - ZX Spectrum Next 80x32 hardware tilemap text & ANSI color control
 
 require "stdio.ir4"
 
-\ Map ANSI color 0..15 to ZX Spectrum ink/paper 0..7 + bright bit ($40)
-data __zxn_ansi_col
-  0:i8 2:i8 4:i8 6:i8 1:i8 3:i8 5:i8 7:i8
-  64:i8 66:i8 68:i8 70:i8 65:i8 67:i8 69:i8 71:i8
-end
-
-fn termwidth ( -> :i ) 32 end
-fn termheight ( -> :i ) 24 end
+fn termwidth ( -> :i ) 80 end
+fn termheight ( -> :i ) 32 end
 fn termx ( -> :i ) __zxn_tx end
 fn termy ( -> :i ) __zxn_ty end
 
 fn termclear ( )
   __zxn_cur_hide
-  $4000 i>a 6144 0 memfill
-  $5800 i>a 768 __zxn_attr memfill
+  $4000 2560 32 __zxn_attr __zxn_tm_fill
   0 -> __zxn_tx
   0 -> __zxn_ty
   __zxn_cur_show
@@ -25,9 +18,9 @@ end
 fn termgoto ( x :i y :i )
   __zxn_cur_hide
   x 0 < if 0 -> x then
-  x 31 > if 31 -> x then
+  x 79 > if 79 -> x then
   y 0 < if 0 -> y then
-  y 23 > if 23 -> y then
+  y 31 > if 31 -> y then
   x -> __zxn_tx
   y -> __zxn_ty
   __zxn_cur_show
@@ -35,30 +28,14 @@ end
 
 fn termcleareol ( )
   __zxn_cur_hide
-  __zxn_tx -> var x :i
-  begin x 32 < while
-    x __zxn_ty 32 __zxn_attr __zxn_draw_glyph
-    1 +-> x
-  repeat
+  $4000 __zxn_ty 160 * + __zxn_tx 1 << + 80 __zxn_tx - 32 __zxn_attr __zxn_tm_fill
   __zxn_cur_show
 end
 
 fn termcleareos ( )
   __zxn_cur_hide
-  __zxn_tx -> var x0 :i
-  begin x0 32 < while
-    x0 __zxn_ty 32 __zxn_attr __zxn_draw_glyph
-    1 +-> x0
-  repeat
-  __zxn_ty 1 + -> var y :i
-  begin y 24 < while
-    0 -> var x :i
-    begin x 32 < while
-      x y 32 __zxn_attr __zxn_draw_glyph
-      1 +-> x
-    repeat
-    1 +-> y
-  repeat
+  __zxn_ty 80 * __zxn_tx + -> var pos :i
+  $4000 pos 1 << + 2560 pos - 32 __zxn_attr __zxn_tm_fill
   __zxn_cur_show
 end
 
@@ -73,15 +50,13 @@ fn termcursor ( visible :i )
 end
 
 fn termfg ( c :i )
-  __zxn_ansi_col c 15 and a+ u8@ -> var sc :i
-  __zxn_attr $38 and sc or -> __zxn_attr
+  __zxn_attr $E0 and c 15 and 1 << or -> __zxn_attr
 end
 
 fn termbg ( c :i )
-  __zxn_ansi_col c 15 and a+ u8@ -> var sc :i
-  __zxn_attr $47 and sc 7 and 3 << or -> __zxn_attr
+  __zxn_attr $1E and c 7 and 5 << or -> __zxn_attr
 end
 
 fn termreset ( )
-  $38 -> __zxn_attr
+  $0E -> __zxn_attr
 end

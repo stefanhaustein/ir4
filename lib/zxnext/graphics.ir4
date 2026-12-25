@@ -25,6 +25,7 @@ end \\ fb65
 \ Enable Layer 2 (256x192x8 RGB332 at banks 9..11 = 8K pages 18..23)
 code zxnext __zxn_l2_on ( )
   $"FD E1"          \\   POP IY
+  $"ED 91 6B 00"    \\   DEFB 0xED, 0x91, 0x6B, 0x00 ; NEXTREG 0x6B, 0x00 (disable tilemap)
   $"ED 91 12 09"    \\   DEFB 0xED, 0x91, 0x12, 0x09 ; NEXTREG 0x12, 9
   $"ED 91 14 E2"    \\   DEFB 0xED, 0x91, 0x14, 0xE2 ; NEXTREG 0x14, 0xE2
   $"ED 91 4A E2"    \\   DEFB 0xED, 0x91, 0x4A, 0xE2 ; NEXTREG 0x4A, 0xE2
@@ -33,18 +34,20 @@ code zxnext __zxn_l2_on ( )
   $"3E 02"          \\   LD A, 2
   $"ED 79"          \\   OUT (C), A
   $"FD E9"          \\   JP (IY)
-end \\ 85c3
+end \\ 4f49
 
-\ Disable Layer 2 and return to ULA display
+\ Disable Layer 2 and return to 80x32 tilemap text display
 code zxnext __zxn_l2_off ( )
   $"FD E1"          \\   POP IY
   $"01 3B 12"       \\   LD BC, 0x123B
   $"AF"             \\   XOR A
   $"ED 79"          \\   OUT (C), A
-  $"ED 91 68 00"    \\   DEFB 0xED, 0x91, 0x68, 0x00 ; NEXTREG 0x68, 0
+  $"ED 91 14 E3"    \\   DEFB 0xED, 0x91, 0x14, 0xE3 ; NEXTREG 0x14, 0xE3
   $"ED 91 4A 00"    \\   DEFB 0xED, 0x91, 0x4A, 0x00 ; NEXTREG 0x4A, 0
+  $"ED 91 68 80"    \\   DEFB 0xED, 0x91, 0x68, 0x80 ; NEXTREG 0x68, 0x80 (keep ULA off)
+  $"ED 91 6B C9"    \\   DEFB 0xED, 0x91, 0x6B, 0xC9 ; NEXTREG 0x6B, 0xC9 (re-enable 80x32 tilemap)
   $"FD E9"          \\   JP (IY)
-end \\ c2d7
+end \\ a222
 
 \ Fill *len* (> 0) bytes in Layer 2 *page* (18..23) at *off16* ($E000..$FFFF) with *col*, restoring MMU7
 pinned code zxnext __zxn_l2_fillrow ( page :i off16 :i len :i col :i )
@@ -311,8 +314,7 @@ end
 
 fn gfxdone ( )
   __zxn_l2_off
-  $4000 i>a 6144 0 memfill
-  $5800 i>a 768 $38 memfill
+  $4000 2560 32 __zxn_attr __zxn_tm_fill
   0 -> __zxn_tx
   0 -> __zxn_ty
   0 -> __zxn_cur_drawn
