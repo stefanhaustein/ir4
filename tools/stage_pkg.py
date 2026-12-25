@@ -29,7 +29,7 @@ TARGETS = {
         "dolce_subdir": "mos",
         "tool_subdir": "bin",
         "lib_subdirs": ["agon"],
-        "tools": ["pasta80", "pano", "selftest"],
+        "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
         "excluded_examples": set(),
@@ -54,7 +54,7 @@ TARGETS = {
         "dolce_subdir": "",
         "tool_subdir": "",
         "lib_subdirs": ["atari"],
-        "tools": ["pasta80", "pano", "selftest"],
+        "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
         "excluded_examples": set(),
@@ -66,7 +66,7 @@ TARGETS = {
         "dolce_subdir": "",
         "tool_subdir": "",
         "lib_subdirs": ["65816", "x16gs"],
-        "tools": ["pasta80", "pano", "selftest"],
+        "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": True,
         "sidecar_bin": True,
         "excluded_examples": set(),
@@ -78,7 +78,7 @@ TARGETS = {
         "dolce_subdir": "",
         "tool_subdir": "",
         "lib_subdirs": ["z80_24", "zxnext"],
-        "tools": ["pasta80", "pano", "selftest"],
+        "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
         "excluded_examples": set(),
@@ -317,16 +317,29 @@ def main():
     if os.path.isdir(tests_src):
         shutil.copytree(tests_src, dst_tests)
 
-    # 5. Stage curated Pascal examples + IR4th examples & assets (e.g. sphere.tga)
+    # 5. Stage curated Pascal examples (including asset/project subdirs like galagish/ and mc/)
+    #    plus IR4th examples & assets (e.g. sphere.tga)
     excluded = EXCLUDED_EXAMPLES_COMMON | cfg["excluded_examples"]
+    subdir_exts = (".pas", ".inc", ".tga", ".hlp", ".mcs", ".txt", ".ir4")
     copied_ex = 0
     pas_ex_src = os.path.join(pasta_dir, "examples")
     if os.path.isdir(pas_ex_src):
         for f in sorted(os.listdir(pas_ex_src)):
-            if not f.endswith(".pas") or f in excluded:
+            if f in excluded:
                 continue
             p = os.path.join(pas_ex_src, f)
-            if os.path.isfile(p):
+            if os.path.isdir(p):
+                dst_sub = os.path.join(dst_ex, f)
+                for cur, _, files in os.walk(p):
+                    rel_dir = os.path.relpath(cur, p)
+                    out_sub = dst_sub if rel_dir == "." else os.path.join(dst_sub, rel_dir)
+                    for fn in sorted(files):
+                        if not fn.lower().endswith(subdir_exts):
+                            continue
+                        os.makedirs(out_sub, exist_ok=True)
+                        shutil.copy2(os.path.join(cur, fn), os.path.join(out_sub, fn))
+                        copied_ex += 1
+            elif os.path.isfile(p) and (f.endswith(".pas") or f.endswith(".tga")):
                 shutil.copy2(p, os.path.join(dst_ex, f))
                 copied_ex += 1
     ir4_ex_src = os.path.join(root, "examples")

@@ -248,25 +248,30 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
     z24_static_base = 0;
     z24_local_bytes = 0;
     z24_bframe_bytes = 0;
-    for (i = param_cnt; i < total_locals; i++) {
-        if (locals[i].size > 0) {
-            size_t bsz = (locals[i].size + 1U) & ~(size_t)1U;
-            if (can_static) {
-                z24_slot_kind.data[i] = Z24_SLOT_STATIC;
-                z24_local_off.data[i] = static_bytes;
-                static_bytes += bsz;
+    {
+        const LocalVar *lv = locals + param_cnt;
+        u8 *sk = z24_slot_kind.data + param_cnt;
+        size_t *lo = z24_local_off.data + param_cnt;
+        for (i = param_cnt; i < total_locals; i++, lv++, sk++, lo++) {
+            if (lv->size > 0) {
+                size_t bsz = (lv->size + 1U) & ~(size_t)1U;
+                if (can_static) {
+                    *sk = Z24_SLOT_STATIC;
+                    *lo = static_bytes;
+                    static_bytes += bsz;
+                } else {
+                    if (z24_bframe_bytes + bsz > 0xFFFFUL)
+                        ir4_die("Z80_24 recursive ':bytes' frame exceeds 64 KB");
+                    *sk = Z24_SLOT_BFRAME;
+                    *lo = z24_bframe_bytes;
+                    z24_bframe_bytes = (u16)(z24_bframe_bytes + bsz);
+                }
             } else {
-                if (z24_bframe_bytes + bsz > 0xFFFFUL)
-                    ir4_die("Z80_24 recursive ':bytes' frame exceeds 64 KB");
-                z24_slot_kind.data[i] = Z24_SLOT_BFRAME;
-                z24_local_off.data[i] = z24_bframe_bytes;
-                z24_bframe_bytes = (u16)(z24_bframe_bytes + bsz);
+                u16 sz = (u16)z24_slot_bytes((StackType)lv->type);
+                *sk = Z24_SLOT_SP;
+                *lo = z24_local_bytes;
+                z24_local_bytes += sz;
             }
-        } else {
-            u16 sz = (u16)z24_slot_bytes((StackType)locals[i].type);
-            z24_slot_kind.data[i] = Z24_SLOT_SP;
-            z24_local_off.data[i] = z24_local_bytes;
-            z24_local_bytes += sz;
         }
     }
     if (static_bytes > 0)
@@ -274,12 +279,20 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
 
     /* Parameters sit above [z24_local_bytes] + [2-byte return addr] */
     off = (u16)(z24_local_bytes + 2);
-    for (i = param_cnt; i > 0; i--) {
-        int idx = i - 1;
-        u8 sz = z24_slot_bytes((StackType)locals[idx].type);
-        z24_slot_kind.data[idx] = Z24_SLOT_SP;
-        z24_local_off.data[idx] = off;
-        off += sz;
+    {
+        const LocalVar *lv = locals + param_cnt;
+        u8 *sk = z24_slot_kind.data + param_cnt;
+        size_t *lo = z24_local_off.data + param_cnt;
+        for (i = param_cnt; i > 0; i--) {
+            u8 sz;
+            lv--;
+            sk--;
+            lo--;
+            sz = z24_slot_bytes((StackType)lv->type);
+            *sk = Z24_SLOT_SP;
+            *lo = off;
+            off += sz;
+        }
     }
 
     if (z24_bframe_bytes > 0) {
@@ -294,13 +307,15 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
             for (off = 0; off < words; off++)
                 cb_emit8(Z80_PUSH_HL);
         } else {
+            const LocalVar *lv = locals + param_cnt;
+            const size_t *lo = z24_local_off.data + param_cnt;
             cb_emit8_16(Z80_LD_HL_NN, (u16)(0 - z24_local_bytes));
             cb_emit8(Z80_ADD_HL_SP);
             cb_emit8(Z80_LD_SP_HL);
-            for (i = param_cnt; i < total_locals; i++) {
-                if (locals[i].size == 0) {
-                    u8 sz = z24_slot_bytes((StackType)locals[i].type);
-                    cb_emit8_16(Z80_LD_HL_NN, (u16)z24_local_off.data[i]);
+            for (i = param_cnt; i < total_locals; i++, lv++, lo++) {
+                if (lv->size == 0) {
+                    u8 sz = z24_slot_bytes((StackType)lv->type);
+                    cb_emit8_16(Z80_LD_HL_NN, (u16)*lo);
                     cb_emit8(Z80_ADD_HL_SP);
                     z24_zero_hl_bytes(sz);
                 }

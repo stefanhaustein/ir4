@@ -80,62 +80,68 @@ u32 i4o_compute_iface_hash(const IrUnit *ir) {
         return 1UL;
 
     h = hash_u8(h, 1);
-    for (i = 0; i < ir->fn_sigs.len; i++) {
-        const FnSig *s = &ir->fn_sigs.data[i];
-        size_t ntypes;
-        if (FN_FLAG(s, FN_FL_IMPORT))
-            continue;
-        h = hash_u32(h, (u32)i);
-        h = hash_pool_str(h, ir, s->name_off);
-        h = hash_u32(h, (u32)(s->flags & FN_IFACE_FLAGS));
-        h = hash_u8(h, s->req_rank);
-        h = hash_u8(h, s->in_cnt);
-        h = hash_u8(h, s->out_cnt);
-        ntypes = (size_t)s->in_cnt + (size_t)s->out_cnt;
-        if (ntypes > 0 && ir->type_pool.data && (size_t)s->type_off + ntypes <= ir->type_pool.len)
-            h = hash_bytes(h, ir->type_pool.data + s->type_off, ntypes);
-        if (s->ext_off != 0 && ir->ext_pool.data) {
-            size_t k, ext_len = ir->ext_pool.len;
-            u32 out_r = ((size_t)s->ext_off < ext_len) ? ir->ext_pool.data[s->ext_off] : 0;
-            h = hash_u8(h, 1);
-            h = hash_pool_str(h, ir, out_r);
-            for (k = 0; k < (size_t)s->in_cnt; k++) {
-                size_t idx = (size_t)s->ext_off + 1 + k;
-                u32 in_r = (idx < ext_len) ? ir->ext_pool.data[idx] : 0;
-                h = hash_pool_str(h, ir, in_r);
+    {
+        const FnSig *s = ir->fn_sigs.data;
+        for (i = 0; i < ir->fn_sigs.len; i++, s++) {
+            size_t ntypes;
+            if (FN_FLAG(s, FN_FL_IMPORT))
+                continue;
+            h = hash_u32(h, (u32)i);
+            h = hash_pool_str(h, ir, s->name_off);
+            h = hash_u32(h, (u32)(s->flags & FN_IFACE_FLAGS));
+            h = hash_u8(h, s->req_rank);
+            h = hash_u8(h, s->in_cnt);
+            h = hash_u8(h, s->out_cnt);
+            ntypes = (size_t)s->in_cnt + (size_t)s->out_cnt;
+            if (ntypes > 0 && ir->type_pool.data && (size_t)s->type_off + ntypes <= ir->type_pool.len)
+                h = hash_bytes(h, ir->type_pool.data + s->type_off, ntypes);
+            if (s->ext_off != 0 && ir->ext_pool.data) {
+                size_t k, ext_len = ir->ext_pool.len;
+                u32 out_r = ((size_t)s->ext_off < ext_len) ? ir->ext_pool.data[s->ext_off] : 0;
+                h = hash_u8(h, 1);
+                h = hash_pool_str(h, ir, out_r);
+                for (k = 0; k < (size_t)s->in_cnt; k++) {
+                    size_t idx = (size_t)s->ext_off + 1 + k;
+                    u32 in_r = (idx < ext_len) ? ir->ext_pool.data[idx] : 0;
+                    h = hash_pool_str(h, ir, in_r);
+                }
+            } else {
+                h = hash_u8(h, 0);
             }
-        } else {
-            h = hash_u8(h, 0);
         }
     }
 
     h = hash_u8(h, 2);
-    for (i = 0; i < ir->buffers.len; i++) {
-        const BufferSym *b = &ir->buffers.data[i];
-        if (!b->name_off)
-            continue;
-        h = hash_u32(h, (u32)i);
-        h = hash_pool_str(h, ir, b->name_off);
-        h = hash_u32(h, (u32)b->offset);
-        h = hash_u8(h, (u8)b->type);
-        h = hash_u8(h, b->is_bss);
+    {
+        const BufferSym *b = ir->buffers.data;
+        for (i = 0; i < ir->buffers.len; i++, b++) {
+            if (!b->name_off)
+                continue;
+            h = hash_u32(h, (u32)i);
+            h = hash_pool_str(h, ir, b->name_off);
+            h = hash_u32(h, (u32)b->offset);
+            h = hash_u8(h, (u8)b->type);
+            h = hash_u8(h, b->is_bss);
+        }
     }
 
     h = hash_u8(h, 3);
-    for (i = 0; i < ir->consts.len; i++) {
-        const ConstSym *c = &ir->consts.data[i];
-        if (!c->name_off)
-            continue;
-        h = hash_pool_str(h, ir, c->name_off);
-        h = hash_u8(h, (u8)c->type);
-        h = hash_u8(h, c->req_rank);
-        h = hash_u8(h, c->is_default);
-        if (c->type == TY_F) {
-            h = hash_bytes(h, &c->f_val, sizeof(c->f_val));
-        } else if (c->type == TY_A) {
-            h = hash_u32(h, c->a_val);
-        } else {
-            h = hash_u32(h, (u32)c->w_val);
+    {
+        const ConstSym *c = ir->consts.data;
+        for (i = ir->consts.len; i > 0; i--, c++) {
+            if (!c->name_off)
+                continue;
+            h = hash_pool_str(h, ir, c->name_off);
+            h = hash_u8(h, (u8)c->type);
+            h = hash_u8(h, c->req_rank);
+            h = hash_u8(h, c->is_default);
+            if (c->type == TY_F) {
+                h = hash_bytes(h, &c->f_val, sizeof(c->f_val));
+            } else if (c->type == TY_A) {
+                h = hash_u32(h, c->a_val);
+            } else {
+                h = hash_u32(h, (u32)c->w_val);
+            }
         }
     }
 
@@ -282,25 +288,31 @@ I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, 
         wr_raw(fp, plat, w->plat_len) != 0)
         goto io_err;
 
-    for (i = 0; i < src_stats_len; i++) {
-        const char *sp = src_stats[i].path ? src_stats[i].path : "";
-        u16 slen = (u16)strlen(sp);
-        u32 meta[3];
-        meta[0] = src_stats[i].file_size;
-        meta[1] = src_stats[i].mtime_lo;
-        meta[2] = src_stats[i].mtime_hi;
-        if (wr_raw(fp, &slen, sizeof(slen)) != 0 || wr_raw(fp, sp, slen) != 0 ||
-            wr_raw(fp, meta, sizeof(meta)) != 0)
-            goto io_err;
+    {
+        const I4oSrcStat *ss = src_stats;
+        for (i = src_stats_len; i > 0; i--, ss++) {
+            const char *sp = ss->path ? ss->path : "";
+            u16 slen = (u16)strlen(sp);
+            u32 meta[3];
+            meta[0] = ss->file_size;
+            meta[1] = ss->mtime_lo;
+            meta[2] = ss->mtime_hi;
+            if (wr_raw(fp, &slen, sizeof(slen)) != 0 || wr_raw(fp, sp, slen) != 0 ||
+                wr_raw(fp, meta, sizeof(meta)) != 0)
+                goto io_err;
+        }
     }
 
-    for (i = 0; i < deps_len; i++) {
-        const char *dp = deps[i].path ? deps[i].path : "";
-        u16 dlen = (u16)strlen(dp);
-        if (wr_raw(fp, &deps[i].saved_uid, sizeof(u16)) != 0 ||
-            wr_raw(fp, &deps[i].iface_hash, sizeof(u32)) != 0 ||
-            wr_raw(fp, &dlen, sizeof(dlen)) != 0 || wr_raw(fp, dp, dlen) != 0)
-            goto io_err;
+    {
+        const I4oDep *dp = deps;
+        for (i = deps_len; i > 0; i--, dp++) {
+            const char *dp_path = dp->path ? dp->path : "";
+            u16 dlen = (u16)strlen(dp_path);
+            if (wr_raw(fp, &dp->saved_uid, sizeof(u16)) != 0 ||
+                wr_raw(fp, &dp->iface_hash, sizeof(u32)) != 0 ||
+                wr_raw(fp, &dlen, sizeof(dlen)) != 0 || wr_raw(fp, dp_path, dlen) != 0)
+                goto io_err;
+        }
     }
 
     if (wr_arr(fp, ir->deps.data, sizeof(u16), ir->deps.len) != 0)
@@ -490,17 +502,19 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expe
     }
 
     if (dh.dep_count > 0) {
+        I4oDep *dp;
         deps = (I4oDep *)calloc(dh.dep_count, sizeof(I4oDep));
         if (!deps)
             goto fail;
-        for (i = 0; i < dh.dep_count; i++) {
+        dp = deps;
+        for (i = dh.dep_count; i > 0; i--, dp++) {
             u16 dlen;
-            if (rd_raw(fp, &deps[i].saved_uid, sizeof(u16)) != 0 ||
-                rd_raw(fp, &deps[i].iface_hash, sizeof(u32)) != 0 ||
+            if (rd_raw(fp, &dp->saved_uid, sizeof(u16)) != 0 ||
+                rd_raw(fp, &dp->iface_hash, sizeof(u32)) != 0 ||
                 rd_raw(fp, &dlen, sizeof(dlen)) != 0)
                 goto fail;
-            deps[i].path = rd_str16(fp, dlen);
-            if (!deps[i].path)
+            dp->path = rd_str16(fp, dlen);
+            if (!dp->path)
                 goto fail;
         }
     }
@@ -580,10 +594,11 @@ void i4o_free_unit(IrUnit *ir) {
 
 void i4o_free_deps(I4oDep *deps, size_t deps_len) {
     size_t i;
+    I4oDep *dp = deps;
     if (!deps)
         return;
-    for (i = 0; i < deps_len; i++)
-        free(deps[i].path);
+    for (i = deps_len; i > 0; i--, dp++)
+        free(dp->path);
     free(deps);
 }
 
@@ -621,10 +636,12 @@ int i4o_load_unit_data(CbUnitCode *cb) {
     }
     fclose(fp);
     if (cb->unit_remap) {
-        for (i = 0; i < cb->data_init_relocs_len; i++) {
-            if (cb->data_init_relocs[i].target_unit < cb->unit_remap_len)
-                cb->data_init_relocs[i].target_unit =
-                    cb->unit_remap[cb->data_init_relocs[i].target_unit];
+        CbDataInitReloc *dr = cb->data_init_relocs;
+        const u16 *rm = cb->unit_remap;
+        size_t rmlen = cb->unit_remap_len;
+        for (i = cb->data_init_relocs_len; i > 0; i--, dr++) {
+            if (dr->target_unit < rmlen)
+                dr->target_unit = rm[dr->target_unit];
         }
     }
     return 0;

@@ -166,9 +166,10 @@ static size_t tstack_type_bytes(StackType t) {
 
 static size_t tstack_bytes(void) {
     size_t bytes = 0;
-    size_t i;
-    for (i = 0; i < tstack.len; i++) {
-        bytes += tstack_type_bytes(tstack.data[i]);
+    size_t rem = tstack.len;
+    const StackType *p = tstack.data;
+    for (; rem > 0; rem--, p++) {
+        bytes += tstack_type_bytes(*p);
     }
     return bytes;
 }
@@ -220,10 +221,15 @@ static void free_block(BlockInfo *b) {
 
 static int find_local(const char *name) {
     size_t i;
+    const char *const *p;
+    char c0;
     if (!name)
         return -1;
-    for (i = 0; i < locals.len; i++) {
-        if (local_names.data[i] && strcmp(local_names.data[i], name) == 0)
+    c0 = name[0];
+    p = local_names.data;
+    for (i = 0; i < locals.len; i++, p++) {
+        const char *ln = *p;
+        if (ln && ln[0] == c0 && strcmp(ln, name) == 0)
             return (int)i;
     }
     return -1;
@@ -369,14 +375,19 @@ static int find_fn_ref(const char *p, SymRef *out) {
 
 static int find_local_fwd(const char *p) {
     size_t i;
+    const FnSig *s;
+    char c0;
     if (!p)
         return -1;
-    for (i = 0; i < ir_unit.fn_sigs.len; i++) {
-        const FnSig *s = &ir_unit.fn_sigs.data[i];
+    c0 = p[0];
+    s = ir_unit.fn_sigs.data;
+    for (i = 0; i < ir_unit.fn_sigs.len; i++, s++) {
         if (!FN_FLAG(s, FN_FL_IMPORT) && !FN_FLAG(s, FN_FL_DEFINED) &&
-            !FN_FLAG(s, FN_FL_EXTERN) && s->name_off &&
-            strcmp((const char *)(ir_unit.str_pool.data + s->name_off), p) == 0)
-            return (int)i;
+            !FN_FLAG(s, FN_FL_EXTERN) && s->name_off) {
+            const char *nm = (const char *)(ir_unit.str_pool.data + s->name_off);
+            if (nm[0] == c0 && strcmp(nm, p) == 0)
+                return (int)i;
+        }
     }
     return -1;
 }
@@ -1183,7 +1194,6 @@ static int try_peephole_builtin(IrOp op, IrVec *ir) {
 
 static int handle_builtin(const char *tok, IrVec *ir) {
     StackType a, b;
-    size_t i;
     IrInstr *ins;
 
     /* Stack manipulation (polymorphic) */
@@ -1222,67 +1232,73 @@ static int handle_builtin(const char *tok, IrVec *ir) {
         int matched_name = 0;
         unsigned int slot;
         short cur_bi;
+        char c0 = tok[0];
         if (!builtin_ht_init)
             init_builtin_ht();
         slot = builtin_hash(tok) & (BUILTIN_HT_SIZE - 1);
-        while (builtin_ht[slot] != 0 &&
-               (builtins[builtin_ht[slot] - 1].name[0] != tok[0] ||
-                strcmp(builtins[builtin_ht[slot] - 1].name, tok) != 0)) {
+        for (;;) {
+            short entry = builtin_ht[slot];
+            const char *bn;
+            if (entry == 0) {
+                cur_bi = -1;
+                break;
+            }
+            cur_bi = (short)(entry - 1);
+            bn = builtins[cur_bi].name;
+            if (bn[0] == c0 && strcmp(bn, tok) == 0)
+                break;
             slot = (slot + 1) & (BUILTIN_HT_SIZE - 1);
         }
-        cur_bi = (builtin_ht[slot] != 0) ? (short)(builtin_ht[slot] - 1) : -1;
         for (; cur_bi >= 0; cur_bi = builtin_next[cur_bi]) {
+            const BuiltinDef *bd = &builtins[cur_bi];
+            IrOp op = bd->op;
+            StackType in1 = bd->in1;
+            StackType in2 = bd->in2;
+            StackType out = bd->out;
             int need;
-            i = (size_t)cur_bi;
-            if (builtins[i].op == OP_AADD32 && !(be->flags & BE_FL_AADD32))
+            if (op == OP_AADD32 && !(be->flags & BE_FL_AADD32))
                 continue;
             if ((be->flags & BE_FL_LIB_FP) &&
-                (builtins[i].op == OP_FADD || builtins[i].op == OP_FSUB ||
-                 builtins[i].op == OP_FMUL || builtins[i].op == OP_FDIV ||
-                 builtins[i].op == OP_FEQ || builtins[i].op == OP_FNE ||
-                 builtins[i].op == OP_FLT || builtins[i].op == OP_FGT ||
-                 builtins[i].op == OP_W2F || builtins[i].op == OP_F2W ||
-                 builtins[i].op == OP_I322F || builtins[i].op == OP_F2I32))
+                (op == OP_FADD || op == OP_FSUB || op == OP_FMUL || op == OP_FDIV ||
+                 op == OP_FEQ || op == OP_FNE || op == OP_FLT || op == OP_FGT ||
+                 op == OP_W2F || op == OP_F2W || op == OP_I322F || op == OP_F2I32))
                 continue;
             if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32) &&
-                (builtins[i].op == OP_MUL32 || builtins[i].op == OP_DIV32 ||
-                 builtins[i].op == OP_MOD32 || builtins[i].op == OP_DIVMOD32 ||
-                 builtins[i].op == OP_UDIV32 || builtins[i].op == OP_UMOD32 ||
-                 builtins[i].op == OP_UDIVMOD32 || builtins[i].op == OP_SHL32 ||
-                 builtins[i].op == OP_ASHR32 || builtins[i].op == OP_RSHR32)) {
+                (op == OP_MUL32 || op == OP_DIV32 || op == OP_MOD32 || op == OP_DIVMOD32 ||
+                 op == OP_UDIV32 || op == OP_UMOD32 || op == OP_UDIVMOD32 || op == OP_SHL32 ||
+                 op == OP_ASHR32 || op == OP_RSHR32)) {
                 int allow_816_imm = 0;
                 if (ir4_has_opt(IR4_OPT_PEEPHOLE) && (be->flags & BE_FL_AADD32) &&
-                    (builtins[i].op == OP_SHL32 || builtins[i].op == OP_RSHR32 ||
-                     builtins[i].op == OP_ASHR32) &&
+                    (op == OP_SHL32 || op == OP_RSHR32 || op == OP_ASHR32) &&
                     ir->len >= fold_fence + 1 && ir->data[ir->len - 1].kind == IR_PUSH_W) {
                     i32 sh = ir->data[ir->len - 1].u.w;
                     if (sh == 0 || sh == 1 ||
-                        (builtins[i].op != OP_ASHR32 && (sh == 2 || sh == 16)))
+                        (op != OP_ASHR32 && (sh == 2 || sh == 16)))
                         allow_816_imm = 1;
                 }
                 if (!allow_816_imm)
                     continue;
             }
             matched_name = 1;
-            need = (builtins[i].in2 != TY_NONE) ? 2 : 1;
+            need = (in2 != TY_NONE) ? 2 : 1;
             if (tstack.len < (size_t)need)
                 continue;
-            if (tstack.data[tstack.len - 1] != builtins[i].in1)
+            if (tstack.data[tstack.len - 1] != in1)
                 continue;
-            if (builtins[i].in2 != TY_NONE && tstack.data[tstack.len - 2] != builtins[i].in2)
+            if (in2 != TY_NONE && tstack.data[tstack.len - 2] != in2)
                 continue;
 
             tstack.len -= need;
-            if (builtins[i].out != TY_NONE) {
-                tpush(builtins[i].out);
-                if (builtins[i].op == OP_DIVMOD || builtins[i].op == OP_UDIVMOD ||
-                    builtins[i].op == OP_DIVMOD32 || builtins[i].op == OP_UDIVMOD32)
-                    tpush(builtins[i].out);
+            if (out != TY_NONE) {
+                tpush(out);
+                if (op == OP_DIVMOD || op == OP_UDIVMOD ||
+                    op == OP_DIVMOD32 || op == OP_UDIVMOD32)
+                    tpush(out);
             }
-            if (ir4_has_opt(IR4_OPT_PEEPHOLE) && try_peephole_builtin(builtins[i].op, ir))
+            if (ir4_has_opt(IR4_OPT_PEEPHOLE) && try_peephole_builtin(op, ir))
                 return 1;
             ins = emit_build_ir(IR_ALU_OP, ir);
-            ins->u.op = builtins[i].op;
+            ins->u.op = op;
             return 1;
         }
         if (matched_name) {
@@ -1307,20 +1323,22 @@ static BytesCopyVec cur_bytes_copies;
 
 static void flush_bytes_params(u8 *params_flushed) {
     size_t k;
+    BytesParamCopy *bp;
     if (*params_flushed)
         return;
     *params_flushed = 1;
-    for (k = 0; k < cur_bytes_copies.len; k++) {
+    bp = cur_bytes_copies.data;
+    for (k = cur_bytes_copies.len; k > 0; k--, bp++) {
         size_t slot = locals.len;
         LocalVar *lv;
         if (slot >= IR4_MAX_LOCALS)
             ir4_die("too many local variables/parameters");
         lv = VEC_ADD(locals);
-        VEC_PUSH(local_names, cur_bytes_copies.data[k].name);
+        VEC_PUSH(local_names, bp->name);
         lv->type = (u8)TY_A;
         lv->slot = (u16)slot;
-        lv->size = cur_bytes_copies.data[k].size;
-        cur_bytes_copies.data[k].dst_slot = slot;
+        lv->size = bp->size;
+        bp->dst_slot = (int)slot;
     }
 }
 
@@ -2018,9 +2036,10 @@ static size_t global_type_bytes(StackType ty) {
 
 static size_t find_or_add_label(LabelVec *labels, const char *name) {
     size_t i;
-    LabelInfo *li;
-    for (i = 0; i < labels->len; i++) {
-        if (strcmp(labels->data[i].name, name) == 0)
+    LabelInfo *li = labels->data;
+    char c0 = name[0];
+    for (i = 0; i < labels->len; i++, li++) {
+        if (li->name[0] == c0 && strcmp(li->name, name) == 0)
             return i;
     }
     li = VEC_ADD(*labels);
@@ -2319,8 +2338,11 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
             ins = emit_build_ir(IR_BR_BACK, ir);
             ins->u.br.cond = BR_JMP;
             ins->u.br.target = b->loop_addr;
-            for (k = 0; k < b->while_patches.len; k++)
-                ir->data[b->while_patches.data[k]].u.br.target = ir->len;
+            {
+                const size_t *wp = b->while_patches.data;
+                for (k = b->while_patches.len; k > 0; k--, wp++)
+                    ir->data[*wp].u.br.target = ir->len;
+            }
             if (b->while_patches.len > 0) {
                 stack_copy(&tstack, &b->saved_stack);
                 *unreachable = 0;
@@ -2439,10 +2461,13 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
             tstack.len = 0;
             *unreachable = 0;
             lidx = find_or_add_label(labels, tok);
-            if (labels->data[lidx].defined)
-                ir4_die("duplicate label");
-            labels->data[lidx].defined = 1;
-            labels->data[lidx].target_ir = ir->len;
+            {
+                LabelInfo *li = &labels->data[lidx];
+                if (li->defined)
+                    ir4_die("duplicate label");
+                li->defined = 1;
+                li->target_ir = ir->len;
+            }
             fold_fence = ir->len;
             return 1;
         }
@@ -2513,22 +2538,26 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
 static void resolve_word_labels(IrVec *ir, LabelVec *labels, LabelRefVec *label_refs,
                                 size_t jtab_start) {
     size_t r;
+    const LabelRef *lr = label_refs->data;
+    size_t *jt;
+    LabelInfo *li;
 
-    for (r = 0; r < label_refs->len; r++) {
-        size_t lidx = label_refs->data[r].label_idx;
-        if (!labels->data[lidx].defined)
+    for (r = label_refs->len; r > 0; r--, lr++) {
+        const LabelInfo *lbl = &labels->data[lr->label_idx];
+        if (!lbl->defined)
             ir4_die("undefined label");
-        ir->data[label_refs->data[r].ir_idx].u.br.target =
-            labels->data[lidx].target_ir;
+        ir->data[lr->ir_idx].u.br.target = lbl->target_ir;
     }
-    for (r = jtab_start; r < ir_unit.jtab_targets.len; r++) {
-        size_t lidx = ir_unit.jtab_targets.data[r];
-        if (!labels->data[lidx].defined)
+    jt = ir_unit.jtab_targets.data + jtab_start;
+    for (r = ir_unit.jtab_targets.len - jtab_start; r > 0; r--, jt++) {
+        const LabelInfo *lbl = &labels->data[*jt];
+        if (!lbl->defined)
             ir4_die("undefined label");
-        ir_unit.jtab_targets.data[r] = labels->data[lidx].target_ir;
+        *jt = lbl->target_ir;
     }
-    for (r = 0; r < labels->len; r++)
-        free((void *)labels->data[r].name);
+    li = labels->data;
+    for (r = labels->len; r > 0; r--, li++)
+        free((void *)li->name);
     free(labels->data);
     free(label_refs->data);
 }
@@ -3536,33 +3565,41 @@ static void begin_unit_i4o(u16 uid, I4oWriter *w, I4oHeader *hdr) {
     }
 
     if (nstats > 0) {
+        I4oSrcStat *st_p;
+        const u32 *sp_off;
         stats = (I4oSrcStat *)calloc(nstats, sizeof(I4oSrcStat));
         if (!stats)
             ir4_die("out of memory");
-        for (i = 0; i < nstats; i++) {
-            const char *sp = (const char *)(ir_unit.str_pool.data + ir_unit.src_paths.data[i]);
-            stats[i].path = sp;
-            if (i4o_stat_file(sp, &stats[i].file_size, &stats[i].mtime_lo, &stats[i].mtime_hi) != 0) {
-                stats[i].file_size = 0;
-                stats[i].mtime_lo = 0;
-                stats[i].mtime_hi = 0;
+        st_p = stats;
+        sp_off = ir_unit.src_paths.data;
+        for (i = nstats; i > 0; i--, st_p++, sp_off++) {
+            const char *sp = (const char *)(ir_unit.str_pool.data + *sp_off);
+            st_p->path = sp;
+            if (i4o_stat_file(sp, &st_p->file_size, &st_p->mtime_lo, &st_p->mtime_hi) != 0) {
+                st_p->file_size = 0;
+                st_p->mtime_lo = 0;
+                st_p->mtime_hi = 0;
             }
         }
     }
     if (ndeps > 0) {
+        I4oDep *dp;
+        const u16 *du_p;
         deps = (I4oDep *)calloc(ndeps, sizeof(I4oDep));
         if (!deps) {
             free(stats);
             ir4_die("out of memory");
         }
-        for (i = 0; i < ndeps; i++) {
-            u16 duid = ir_unit.deps.data[i];
+        dp = deps;
+        du_p = ir_unit.deps.data;
+        for (i = ndeps; i > 0; i--, dp++, du_p++) {
+            u16 duid = *du_p;
             const IrUnit *du = unit_ptr(duid);
-            deps[i].saved_uid = duid;
-            deps[i].iface_hash = du->iface_hash;
-            deps[i].path = (du->src_paths.len > 0)
-                               ? (char *)(du->str_pool.data + du->src_paths.data[0])
-                               : (char *)"";
+            dp->saved_uid = duid;
+            dp->iface_hash = du->iface_hash;
+            dp->path = (du->src_paths.len > 0)
+                           ? (char *)(du->str_pool.data + du->src_paths.data[0])
+                           : (char *)"";
         }
     }
 
@@ -3606,20 +3643,26 @@ static void finish_unit_i4o(I4oWriter *w, I4oHeader *hdr) {
 }
 
 static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
-    size_t i;
-    for (i = 0; i < u->deps.len; i++) {
-        if (u->deps.data[i] < remap_len)
-            u->deps.data[i] = remap[u->deps.data[i]];
+    size_t rem;
+    {
+        u16 *dp = u->deps.data;
+        for (rem = u->deps.len; rem > 0; rem--, dp++) {
+            if (*dp < remap_len)
+                *dp = remap[*dp];
+        }
     }
-    for (i = 0; i < u->fn_sigs.len; i++) {
-        FnSig *s = &u->fn_sigs.data[i];
-        if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit < remap_len)
-            s->import_unit = remap[s->import_unit];
+    {
+        FnSig *s = u->fn_sigs.data;
+        for (rem = u->fn_sigs.len; rem > 0; rem--, s++) {
+            if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit < remap_len)
+                s->import_unit = remap[s->import_unit];
+        }
     }
     if (u->fwd_calls) {
-        for (i = 0; i < u->fwd_calls_len; i++) {
-            if (u->fwd_calls[i].target_unit < remap_len)
-                u->fwd_calls[i].target_unit = remap[u->fwd_calls[i].target_unit];
+        UnitFwdCall *fc = u->fwd_calls;
+        for (rem = u->fwd_calls_len; rem > 0; rem--, fc++) {
+            if (fc->target_unit < remap_len)
+                fc->target_unit = remap[fc->target_unit];
         }
     }
     if (!u->cb.relocs || !u->fwd_calls || !u->cb.data_init_relocs) {
@@ -3633,16 +3676,17 @@ static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
         }
     }
     if (u->cb.relocs) {
-        for (i = 0; i < u->cb.relocs_len; i++) {
-            CbReloc *r = &u->cb.relocs[i];
+        CbReloc *r = u->cb.relocs;
+        for (rem = u->cb.relocs_len; rem > 0; rem--, r++) {
             if (r->kind == CB_REL_DATA && r->u.data.target_unit < remap_len)
                 r->u.data.target_unit = remap[r->u.data.target_unit];
         }
     }
     if (u->cb.data_init_relocs) {
-        for (i = 0; i < u->cb.data_init_relocs_len; i++) {
-            if (u->cb.data_init_relocs[i].target_unit < remap_len)
-                u->cb.data_init_relocs[i].target_unit = remap[u->cb.data_init_relocs[i].target_unit];
+        CbDataInitReloc *dr = u->cb.data_init_relocs;
+        for (rem = u->cb.data_init_relocs_len; rem > 0; rem--, dr++) {
+            if (dr->target_unit < remap_len)
+                dr->target_unit = remap[dr->target_unit];
         }
     }
 }
@@ -3650,11 +3694,14 @@ static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
 static void register_loaded_unit_syms(u16 uid, const IrUnit *u) {
     u16 saved_active = active_unit_id;
     size_t i;
+    const FnSig *s;
+    const BufferSym *b;
+    const ConstSym *c;
     ensure_units_vec();
     units.data[saved_active] = ir_unit;
     active_unit_id = uid;
-    for (i = 0; i < u->fn_sigs.len; i++) {
-        const FnSig *s = &u->fn_sigs.data[i];
+    s = u->fn_sigs.data;
+    for (i = 0; i < u->fn_sigs.len; i++, s++) {
         const char *nm;
         if (FN_FLAG(s, FN_FL_INIT)) {
             UnitFnRef *r = VEC_ADD(all_init_fns);
@@ -3680,15 +3727,15 @@ static void register_loaded_unit_syms(u16 uid, const IrUnit *u) {
         }
         register_fn_sym(nm, i);
     }
-    for (i = 0; i < u->buffers.len; i++) {
-        const BufferSym *b = &u->buffers.data[i];
+    b = u->buffers.data;
+    for (i = 0; i < u->buffers.len; i++, b++) {
         if (b->name_off) {
             const char *nm = intern_str((const char *)(u->str_pool.data + b->name_off));
             register_buf_sym(nm, i);
         }
     }
-    for (i = 0; i < u->consts.len; i++) {
-        const ConstSym *c = &u->consts.data[i];
+    c = u->consts.data;
+    for (i = 0; i < u->consts.len; i++, c++) {
         if (c->name_off) {
             const char *nm = intern_str((const char *)(u->str_pool.data + c->name_off));
             if (c->is_default) {
@@ -3712,14 +3759,17 @@ VEC_OF(StagedVec, StagedUnit);
 static int find_staged_unit(const StagedVec *staged, const char *path, u16 *uid_out,
                             u32 *hash_out) {
     size_t i, j;
+    const StagedUnit *su;
     if (!path)
         return 0;
-    for (i = 0; i < staged->len; i++) {
-        const IrUnit *u = &staged->data[i].ir;
-        for (j = 0; j < u->src_paths.len; j++) {
-            const char *sp = (const char *)(u->str_pool.data + u->src_paths.data[j]);
+    su = staged->data;
+    for (i = staged->len; i > 0; i--, su++) {
+        const IrUnit *u = &su->ir;
+        const u32 *sp_off = u->src_paths.data;
+        for (j = u->src_paths.len; j > 0; j--, sp_off++) {
+            const char *sp = (const char *)(u->str_pool.data + *sp_off);
             if (strcmp(sp, path) == 0) {
-                *uid_out = staged->data[i].uid;
+                *uid_out = su->uid;
                 *hash_out = u->iface_hash;
                 return 1;
             }
@@ -3755,9 +3805,12 @@ static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *has
     }
 
     max_uid = saved_uid;
-    for (i = 0; i < ndeps; i++) {
-        if (deps[i].saved_uid > max_uid)
-            max_uid = deps[i].saved_uid;
+    {
+        const I4oDep *dp = deps;
+        for (i = ndeps; i > 0; i--, dp++) {
+            if (dp->saved_uid > max_uid)
+                max_uid = dp->saved_uid;
+        }
     }
     remap = (u16 *)calloc((size_t)max_uid + 1, sizeof(u16));
     if (!remap) {
@@ -3787,33 +3840,36 @@ static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *has
         su->ir = loaded;
     }
 
-    for (i = 0; i < ndeps; i++) {
-        u16 cur_dep = 0;
-        u32 cur_hash = 0;
-        if (deps[i].saved_uid == 0 || deps[i].iface_hash == 0) {
-            free(remap);
-            i4o_free_deps(deps, ndeps);
-            return 0;
-        }
-        cur_dep = lex_find_seen_group(deps[i].path);
-        if (cur_dep != 0) {
-            cur_hash = unit_ptr(cur_dep)->iface_hash;
-        } else if (!find_staged_unit(staged, deps[i].path, &cur_dep, &cur_hash)) {
-            if (!stage_cached_unit_depth(deps[i].path, &cur_dep, &cur_hash, staged, post_order,
-                                         depth + 1)) {
+    {
+        const I4oDep *dp = deps;
+        for (i = ndeps; i > 0; i--, dp++) {
+            u16 cur_dep = 0;
+            u32 cur_hash = 0;
+            if (dp->saved_uid == 0 || dp->iface_hash == 0) {
                 free(remap);
                 i4o_free_deps(deps, ndeps);
                 return 0;
             }
+            cur_dep = lex_find_seen_group(dp->path);
+            if (cur_dep != 0) {
+                cur_hash = unit_ptr(cur_dep)->iface_hash;
+            } else if (!find_staged_unit(staged, dp->path, &cur_dep, &cur_hash)) {
+                if (!stage_cached_unit_depth(dp->path, &cur_dep, &cur_hash, staged, post_order,
+                                             depth + 1)) {
+                    free(remap);
+                    i4o_free_deps(deps, ndeps);
+                    return 0;
+                }
+            }
+            if (cur_hash != dp->iface_hash) {
+                free(remap);
+                i4o_free_deps(deps, ndeps);
+                return 0;
+            }
+            remap[dp->saved_uid] = cur_dep;
+            if (cur_dep != dp->saved_uid)
+                need_remap = 1;
         }
-        if (cur_hash != deps[i].iface_hash) {
-            free(remap);
-            i4o_free_deps(deps, ndeps);
-            return 0;
-        }
-        remap[deps[i].saved_uid] = cur_dep;
-        if (cur_dep != deps[i].saved_uid)
-            need_remap = 1;
     }
 
     if (new_uid != saved_uid)
@@ -3848,8 +3904,9 @@ int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
     post_order.cap = 0;
 
     if (!stage_cached_unit_depth(root_path, &out_uid, &out_hash, &staged, &post_order, 0)) {
-        for (i = 0; i < staged.len; i++)
-            i4o_free_unit(&staged.data[i].ir);
+        StagedUnit *su = staged.data;
+        for (i = staged.len; i > 0; i--, su++)
+            i4o_free_unit(&su->ir);
         free(staged.data);
         free(post_order.data);
         lex_set_next_unit_id(saved_next_uid);
@@ -3857,22 +3914,31 @@ int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
     }
 
     ensure_units_vec();
-    for (i = 0; i < staged.len; i++) {
-        u16 uid = staged.data[i].uid;
-        while (units.len <= (size_t)uid) {
-            IrUnit *nu = VEC_ADD(units);
-            memset(nu, 0, sizeof(*nu));
-        }
-        units.data[uid] = staged.data[i].ir;
-        for (j = 0; j < units.data[uid].src_paths.len; j++) {
-            const char *sp =
-                (const char *)(units.data[uid].str_pool.data + units.data[uid].src_paths.data[j]);
-            lex_mark_seen_file(sp, uid);
+    {
+        const StagedUnit *su = staged.data;
+        for (i = staged.len; i > 0; i--, su++) {
+            u16 uid = su->uid;
+            IrUnit *dst_u;
+            const u32 *sp_off;
+            while (units.len <= (size_t)uid) {
+                IrUnit *nu = VEC_ADD(units);
+                memset(nu, 0, sizeof(*nu));
+            }
+            dst_u = &units.data[uid];
+            *dst_u = su->ir;
+            sp_off = dst_u->src_paths.data;
+            for (j = dst_u->src_paths.len; j > 0; j--, sp_off++) {
+                const char *sp = (const char *)(dst_u->str_pool.data + *sp_off);
+                lex_mark_seen_file(sp, uid);
+            }
         }
     }
-    for (i = 0; i < post_order.len; i++) {
-        u16 uid = staged.data[post_order.data[i]].uid;
-        register_loaded_unit_syms(uid, &units.data[uid]);
+    {
+        const u16 *po = post_order.data;
+        for (i = post_order.len; i > 0; i--, po++) {
+            u16 uid = staged.data[*po].uid;
+            register_loaded_unit_syms(uid, &units.data[uid]);
+        }
     }
 
     free(staged.data);

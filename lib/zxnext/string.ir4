@@ -68,13 +68,11 @@ pinned code zxnext strcmp0 ( a0 :a b0 :a -> :i )
   $"60"                     \\   LD H, B
   $"69"                     \\   LD L, C
   $"7C"                     \\   LD A, H
+  $"E6 E0"                  \\   AND 0xE0
+  $"B3"                     \\   OR E
   $"07"                     \\   RLCA
-  $"CB 13"                  \\   RL E
   $"07"                     \\   RLCA
-  $"CB 13"                  \\   RL E
   $"07"                     \\   RLCA
-  $"7B"                     \\   LD A, E
-  $"17"                     \\   RLA
   $"57"                     \\   LD D, A
   $"7C"                     \\   LD A, H
   $"E6 1F"                  \\   AND 0x1F
@@ -162,4 +160,4 @@ pinned code zxnext strcmp0 ( a0 :a b0 :a -> :i )
   $"C5"                     \\   PUSH BC
   $"EB"                     \\   EX DE, HL
   $"E9"                     \\   JP (HL)
-end \\ ab72
+end \\ e738

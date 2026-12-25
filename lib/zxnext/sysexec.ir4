@@ -76,13 +76,11 @@ pinned code zxnext __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
   $"E1"             \\   POP HL ; HL = src lo16
   $"D1"             \\   POP DE ; E = src bank8
   $"7C"             \\   LD A, H
+  $"E6 E0"          \\   AND 0xE0
+  $"B3"             \\   OR E
   $"07"             \\   RLCA
-  $"CB 13"          \\   RL E
   $"07"             \\   RLCA
-  $"CB 13"          \\   RL E
   $"07"             \\   RLCA
-  $"7B"             \\   LD A, E
-  $"17"             \\   RLA
   $"32 02 7E"       \\   LD (0x7E02), A
   $"16 7C"          \\   LD D, 0x7C
   $"5F"             \\   LD E, A
@@ -113,7 +111,7 @@ pinned code zxnext __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
   $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
   $"FB"             \\   EI
   $"FD E9"          \\   JP (IY)
-end \\ 992a
+end \\ f6c8
 
 pinned code zxnext __zxn_exec_enter ( ret_page :i -> :i )
   $"FD E1"          \\   POP IY

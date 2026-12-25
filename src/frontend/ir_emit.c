@@ -161,12 +161,11 @@ static int ir_can_fuse(const FnIR *w, size_t i, size_t extra) {
     return 1;
 }
 
-static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
+static void emit_push_w_instr(const FnIR *w, const IrInstr *ins, size_t *ip, PendingBrVec *pending,
                               const SizeVec *ir_addr) {
     size_t i = *ip;
-    const IrInstr *ins = &FN_IR_PTR(w)[i];
-    if (ir_can_fuse(w, i, 1) && FN_IR_PTR(w)[i + 1].kind == IR_LOCAL_OP) {
-        const IrInstr *nins = &FN_IR_PTR(w)[i + 1];
+    if (ir_can_fuse(w, i, 1) && ins[1].kind == IR_LOCAL_OP) {
+        const IrInstr *nins = ins + 1;
         if (nins->u.loc.op == LOCAL_ADD && be->local_add_imm &&
             be->local_add_imm(nins->u.loc.slot, nins->u.loc.type, nins->u.loc.stack_bytes,
                               ins->u.w)) {
@@ -174,10 +173,9 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
             return;
         }
     }
-    if (ir_can_fuse(w, i, 2) && FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP &&
-        FN_IR_PTR(w)[i + 2].kind == IR_ALU_OP) {
-        IrOp aop = FN_IR_PTR(w)[i + 1].u.op;
-        IrOp mop = FN_IR_PTR(w)[i + 2].u.op;
+    if (ir_can_fuse(w, i, 2) && ins[1].kind == IR_ALU_OP && ins[2].kind == IR_ALU_OP) {
+        IrOp aop = ins[1].u.op;
+        IrOp mop = ins[2].u.op;
         if ((aop == OP_AADD || aop == OP_ASUB) && mop >= OP_I8FETCH && mop <= OP_I32STORE &&
             be->mem_imm) {
             i32 w_imm = (be->word_bytes == 2) ? (i32)(i16)(u16)ins->u.w : ins->u.w;
@@ -188,8 +186,8 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
             }
         }
     }
-    if (ir_can_fuse(w, i, 1) && FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP) {
-        IrOp aop = FN_IR_PTR(w)[i + 1].u.op;
+    if (ir_can_fuse(w, i, 1) && ins[1].kind == IR_ALU_OP) {
+        IrOp aop = ins[1].u.op;
         i32 imm = ins->u.w;
         if (aop == OP_ADD || aop == OP_SUB || aop == OP_AADD || aop == OP_ASUB) {
             int is_addr = (aop == OP_AADD || aop == OP_ASUB);
@@ -201,7 +199,7 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
             }
         } else if (aop >= OP_EQ && aop <= OP_AGT) {
             if (ir4_has_opt(IR4_OPT_CMP_BR) && ir_can_fuse(w, i, 2)) {
-                const IrInstr *bins = &FN_IR_PTR(w)[i + 2];
+                const IrInstr *bins = ins + 2;
                 if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
                     size_t patch_off = 0;
                     if (be->cmp_br_fwd(aop, 1, imm, &patch_off)) {
@@ -242,20 +240,19 @@ static void emit_push_w_instr(const FnIR *w, size_t *ip, PendingBrVec *pending,
     be->push_w(ins->u.w);
 }
 
-static void emit_local_instr(const FnIR *w, size_t *ip) {
+static void emit_local_instr(const FnIR *w, const IrInstr *ins, size_t *ip) {
     size_t i = *ip;
-    const IrInstr *ins = &FN_IR_PTR(w)[i];
     int is_addr = (ins->u.loc.op == LOCAL_ADDR && be->local_mem != NULL);
     int is_deref = (ins->u.loc.op == LOCAL_GET && ins->u.loc.type == TY_A &&
                     be->local_deref != NULL);
     if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && (is_addr || is_deref)) {
         int (*fn)(int, i32, IrOp, size_t) = is_addr ? be->local_mem : be->local_deref;
-        if (ir_can_fuse(w, i, 3) && FN_IR_PTR(w)[i + 1].kind == IR_PUSH_W &&
-            FN_IR_PTR(w)[i + 2].kind == IR_ALU_OP && FN_IR_PTR(w)[i + 3].kind == IR_ALU_OP) {
-            IrOp aop = FN_IR_PTR(w)[i + 2].u.op;
-            IrOp mop = FN_IR_PTR(w)[i + 3].u.op;
+        if (ir_can_fuse(w, i, 3) && ins[1].kind == IR_PUSH_W &&
+            ins[2].kind == IR_ALU_OP && ins[3].kind == IR_ALU_OP) {
+            IrOp aop = ins[2].u.op;
+            IrOp mop = ins[3].u.op;
             if ((aop == OP_AADD || aop == OP_ASUB) && mop >= OP_I8FETCH && mop <= OP_I32STORE) {
-                i32 imm = FN_IR_PTR(w)[i + 1].u.w;
+                i32 imm = ins[1].u.w;
                 i32 w_imm = (be->word_bytes == 2) ? (i32)(i16)(u16)imm : imm;
                 i32 off = (aop == OP_ASUB) ? (i32)(0UL - (u32)w_imm) : w_imm;
                 if (fn(ins->u.loc.slot, off, mop, ins->u.loc.stack_bytes)) {
@@ -263,8 +260,8 @@ static void emit_local_instr(const FnIR *w, size_t *ip) {
                     return;
                 }
             }
-        } else if (ir_can_fuse(w, i, 1) && FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP) {
-            IrOp mop = FN_IR_PTR(w)[i + 1].u.op;
+        } else if (ir_can_fuse(w, i, 1) && ins[1].kind == IR_ALU_OP) {
+            IrOp mop = ins[1].u.op;
             if (mop >= OP_I8FETCH && mop <= OP_I32STORE &&
                 fn(ins->u.loc.slot, 0, mop, ins->u.loc.stack_bytes)) {
                 *ip = i + 1;
@@ -275,29 +272,29 @@ static void emit_local_instr(const FnIR *w, size_t *ip) {
     be->local_op(ins->u.loc.op, ins->u.loc.slot, ins->u.loc.type, ins->u.loc.stack_bytes);
 }
 
-static void emit_call_instr(const FnIR *w, const FnSig *sig, size_t *ip) {
+static void emit_call_instr(const FnIR *w, const FnSig *sig, const IrInstr *ins, size_t *ip) {
     size_t i = *ip;
-    size_t target = FN_IR_PTR(w)[i].u.fn_idx;
+    size_t target = ins->u.fn_idx;
+    const FnSig *tsig = &ir_unit.fn_sigs.data[target];
     size_t inl_len = 0;
-    if (FN_FLAG(&ir_unit.fn_sigs.data[target], FN_FL_EXTERN)) {
-        be->call_extern(&ir_unit.fn_sigs.data[target]);
+    if (FN_FLAG(tsig, FN_FL_EXTERN)) {
+        be->call_extern(tsig);
         return;
     }
     if (can_inline_hot_code(target, &inl_len)) {
-        emit_raw_code_block(ir_unit.fn_irs.data[target].raw_start, inl_len,
-                            ir_unit.fn_irs.data[target].reloc_start, ir_unit.fn_irs.data[target].reloc_cnt);
+        const FnIR *tw = &ir_unit.fn_irs.data[target];
+        emit_raw_code_block(tw->raw_start, inl_len, tw->reloc_start, tw->reloc_cnt);
         if (be->peep_fence)
             be->peep_fence();
         return;
     }
     if (ir4_has_opt(IR4_OPT_TAIL_CALL) &&
         be->tail_call && ir_can_fuse(w, i, 1) &&
-        FN_IR_PTR(w)[i + 1].kind == IR_FN_END &&
-        sig->out_cnt == ir_unit.fn_sigs.data[target].out_cnt) {
+        ins[1].kind == IR_FN_END &&
+        sig->out_cnt == tsig->out_cnt) {
         size_t call_addr = be->cur_addr();
         size_t call_pc = cb_pc();
-        if (be->tail_call(0, sig, &ir_unit.fn_sigs.data[target], FN_LOCALS_PTR(w),
-                          (int)w->loc_len)) {
+        if (be->tail_call(0, sig, tsig, FN_LOCALS_PTR(w), (int)w->loc_len)) {
             u32 sec = cb_cur_sec_id();
             push_fwd_call(sec, call_pc - cb_sec_pc(sec), call_addr - cb_sec_addr(sec), target, 0);
             *ip = i + 1;
@@ -395,10 +392,12 @@ static u32 emit_fn(size_t fidx) {
 #endif
             }
             cb_end_sec();
-            for (rf = 0; rf < reg_fwd.len; rf++) {
-                push_fwd_call(reg_fwd.data[rf].sec_id, reg_fwd.data[rf].call_pc,
-                              reg_fwd.data[rf].call_addr, reg_fwd.data[rf].fn_idx,
-                              reg_fwd.data[rf].is_fn_ptr);
+            {
+                const RegFwdCall *rfp = reg_fwd.data;
+                for (rf = reg_fwd.len; rf > 0; rf--, rfp++) {
+                    push_fwd_call(rfp->sec_id, rfp->call_pc, rfp->call_addr, rfp->fn_idx,
+                                  rfp->is_fn_ptr);
+                }
             }
             free(reg_fwd.data);
             return sec_id;
@@ -410,16 +409,20 @@ static u32 emit_fn(size_t fidx) {
     VEC_ENSURE(ir_addr, w->ir_len + 1);
     VEC_ENSURE(br_tgt, w->ir_len + 1);
     memset(br_tgt.data, 0, w->ir_len + 1);
-    for (i = 0; i < w->ir_len; i++) {
-        const IrInstr *bi = &FN_IR_PTR(w)[i];
-        if ((bi->kind == IR_BR_FWD || bi->kind == IR_BR_BACK) && (size_t)bi->u.br.target <= w->ir_len) {
-            br_tgt.data[bi->u.br.target] = 1;
-        } else if (bi->kind == IR_JTAB) {
-            size_t k;
-            for (k = 0; k < (size_t)bi->u.jtab.count; k++) {
-                size_t tir = ir_unit.jtab_targets.data[bi->u.jtab.start + k];
-                if (tir <= w->ir_len)
-                    br_tgt.data[tir] = 1;
+    {
+        const IrInstr *bi = FN_IR_PTR(w);
+        for (i = w->ir_len; i > 0; i--, bi++) {
+            if ((bi->kind == IR_BR_FWD || bi->kind == IR_BR_BACK) &&
+                (size_t)bi->u.br.target <= w->ir_len) {
+                br_tgt.data[bi->u.br.target] = 1;
+            } else if (bi->kind == IR_JTAB) {
+                size_t k;
+                const size_t *jt = ir_unit.jtab_targets.data + bi->u.jtab.start;
+                for (k = (size_t)bi->u.jtab.count; k > 0; k--, jt++) {
+                    size_t tir = *jt;
+                    if (tir <= w->ir_len)
+                        br_tgt.data[tir] = 1;
+                }
             }
         }
     }
@@ -427,139 +430,159 @@ static u32 emit_fn(size_t fidx) {
     be->fn_begin(FN_NAME(sig), w->param_cnt, FN_LOCALS_PTR(w), (int)w->loc_len,
                  FN_FLAG(sig, FN_FL_RECURSIVE));
 
-    for (i = 0; i <= w->ir_len; i++) {
-        if (be->peep_fence && ir_is_br_target(w, i))
-            be->peep_fence();
-        p = 0;
-        while (p < pending.len) {
-            if (pending.data[p].target_ir == i) {
-                be->patch_fwd(pending.data[p].patch_offset);
-                pending.data[p] = pending.data[--pending.len];
-            } else {
-                p++;
+    {
+        const IrInstr *ins = FN_IR_PTR(w);
+        size_t *ira = ir_addr.data;
+        for (i = 0; i <= w->ir_len; i++, ins++, ira++) {
+            if (be->peep_fence && ir_is_br_target(w, i))
+                be->peep_fence();
+            if (pending.len > 0) {
+                PendingBr *pb = pending.data;
+                p = pending.len;
+                while (p > 0) {
+                    if (pb->target_ir == i) {
+                        be->patch_fwd(pb->patch_offset);
+                        pending.len--;
+                        *pb = pending.data[pending.len];
+                    } else {
+                        pb++;
+                    }
+                    p--;
+                }
             }
-        }
-        p = 0;
-        while (p < pending_jtab.len) {
-            if (pending_jtab.data[p].target_ir == i) {
-                be->patch_jtab(pending_jtab.data[p].patch_offset, pending_jtab.data[p].idx,
-                               pending_jtab.data[p].count, be->cur_addr());
-                pending_jtab.data[p] = pending_jtab.data[--pending_jtab.len];
-            } else {
-                p++;
+            if (pending_jtab.len > 0) {
+                PendingJtab *pj = pending_jtab.data;
+                p = pending_jtab.len;
+                while (p > 0) {
+                    if (pj->target_ir == i) {
+                        be->patch_jtab(pj->patch_offset, pj->idx, pj->count, be->cur_addr());
+                        pending_jtab.len--;
+                        *pj = pending_jtab.data[pending_jtab.len];
+                    } else {
+                        pj++;
+                    }
+                    p--;
+                }
             }
-        }
-        if (i == w->ir_len)
-            break;
-        ir_addr.data[i] = be->cur_addr();
-        {
-            const IrInstr *ins = &FN_IR_PTR(w)[i];
-            switch (ins->kind) {
-            case IR_FN_END:
-                be->fn_end(sig, FN_LOCALS_PTR(w), (int)w->loc_len);
+            if (i == w->ir_len)
                 break;
-            case IR_PUSH_W:
-                emit_push_w_instr(w, &i, &pending, &ir_addr);
-                break;
-            case IR_PUSH_A:
-                be->push_a(ins->u.a);
-                break;
-            case IR_PUSH_F:
-                be->push_f(ins->u.f);
-                break;
-            case IR_PUSH_I32:
-                be->push_i32(ins->u.w);
-                break;
-            case IR_PUSH_DATA:
-                cb_set_data_target(ins->data_unit, ins->data_region);
-                if (ir4_has_opt(IR4_OPT_DATA_MEM) && ir_can_fuse(w, i, 1) &&
-                    FN_IR_PTR(w)[i + 1].kind == IR_ALU_OP &&
-                    be->data_mem &&
-                    be->data_mem(FN_IR_PTR(w)[i + 1].u.op, ins->u.offset)) {
+            *ira = be->cur_addr();
+            {
+                size_t prev_i = i;
+                switch (ins->kind) {
+                case IR_FN_END:
+                    be->fn_end(sig, FN_LOCALS_PTR(w), (int)w->loc_len);
+                    break;
+                case IR_PUSH_W:
+                    emit_push_w_instr(w, ins, &i, &pending, &ir_addr);
+                    break;
+                case IR_PUSH_A:
+                    be->push_a(ins->u.a);
+                    break;
+                case IR_PUSH_F:
+                    be->push_f(ins->u.f);
+                    break;
+                case IR_PUSH_I32:
+                    be->push_i32(ins->u.w);
+                    break;
+                case IR_PUSH_DATA:
+                    cb_set_data_target(ins->data_unit, ins->data_region);
+                    if (ir4_has_opt(IR4_OPT_DATA_MEM) && ir_can_fuse(w, i, 1) &&
+                        ins[1].kind == IR_ALU_OP &&
+                        be->data_mem &&
+                        be->data_mem(ins[1].u.op, ins->u.offset)) {
+                        cb_reset_data_target();
+                        i++;
+                        break;
+                    }
+                    be->push_data(ins->u.offset);
                     cb_reset_data_target();
-                    i++;
+                    break;
+                case IR_PUSH_HEAP_START:
+                    be->push_data(CB_HEAP_START_OFF);
+                    break;
+                case IR_LOCAL_OP:
+                    emit_local_instr(w, ins, &i);
+                    break;
+                case IR_STACK_OP:
+                    be->stack_op(ins->u.stk.op, ins->u.stk.t1, ins->u.stk.t2);
+                    break;
+                case IR_ALU_OP:
+                    if (ir4_has_opt(IR4_OPT_CMP_BR) && ins->u.op >= OP_EQ && ins->u.op <= OP_AGT &&
+                        ir_can_fuse(w, i, 1)) {
+                        const IrInstr *bins = ins + 1;
+                        if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
+                            size_t patch_off = 0;
+                            if (be->cmp_br_fwd(ins->u.op, 0, 0, &patch_off)) {
+                                PendingBr *pb = VEC_ADD(pending);
+                                pb->patch_offset = patch_off;
+                                pb->target_ir = bins->u.br.target;
+                                i++;
+                                break;
+                            }
+                        } else if (bins->kind == IR_BR_BACK && bins->u.br.cond == BR_JZ &&
+                                   be->cmp_br_back) {
+                            if (be->cmp_br_back(ins->u.op, 0, 0, ir_addr.data[bins->u.br.target])) {
+                                i++;
+                                break;
+                            }
+                        }
+                    }
+                    be->op(ins->u.op);
+                    break;
+                case IR_CALL:
+                    emit_call_instr(w, sig, ins, &i);
+                    break;
+                case IR_PUSH_FN: {
+                    size_t target = ins->u.fn_idx;
+                    size_t fn_addr = be->cur_addr();
+                    size_t fn_pc = be->push_fn(0);
+                    u32 sec = cb_cur_sec_id();
+                    push_fwd_call(sec, fn_pc - cb_sec_pc(sec), fn_addr - cb_sec_addr(sec), target, 1);
                     break;
                 }
-                be->push_data(ins->u.offset);
-                cb_reset_data_target();
-                break;
-            case IR_PUSH_HEAP_START:
-                be->push_data(CB_HEAP_START_OFF);
-                break;
-            case IR_LOCAL_OP:
-                emit_local_instr(w, &i);
-                break;
-            case IR_STACK_OP:
-                be->stack_op(ins->u.stk.op, ins->u.stk.t1, ins->u.stk.t2);
-                break;
-            case IR_ALU_OP:
-                if (ir4_has_opt(IR4_OPT_CMP_BR) && ins->u.op >= OP_EQ && ins->u.op <= OP_AGT &&
-                    ir_can_fuse(w, i, 1)) {
-                    const IrInstr *bins = &FN_IR_PTR(w)[i + 1];
-                    if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
-                        size_t patch_off = 0;
-                        if (be->cmp_br_fwd(ins->u.op, 0, 0, &patch_off)) {
-                            PendingBr *pb = VEC_ADD(pending);
-                            pb->patch_offset = patch_off;
-                            pb->target_ir = bins->u.br.target;
-                            i++;
-                            break;
-                        }
-                    } else if (bins->kind == IR_BR_BACK && bins->u.br.cond == BR_JZ &&
-                               be->cmp_br_back) {
-                        if (be->cmp_br_back(ins->u.op, 0, 0, ir_addr.data[bins->u.br.target])) {
-                            i++;
-                            break;
+                case IR_ICALL:
+                    be->icall();
+                    break;
+                case IR_CALL_EXTERN:
+                    be->call_extern(&ir_unit.fn_sigs.data[ins->u.fn_idx]);
+                    break;
+                case IR_BR_FWD: {
+                    PendingBr *pb = VEC_ADD(pending);
+                    pb->patch_offset = be->emit_br_fwd(ins->u.br.cond);
+                    pb->target_ir = ins->u.br.target;
+                    break;
+                }
+                case IR_BR_BACK:
+                    be->emit_br_back(ins->u.br.cond, ir_addr.data[ins->u.br.target]);
+                    break;
+                case IR_JTAB: {
+                    size_t tbl_off, k;
+                    const size_t *jt;
+                    if (!be->emit_jtab || !be->patch_jtab)
+                        ir4_die("'jtab' is not supported on this backend");
+                    tbl_off = be->emit_jtab(ins->u.jtab.count);
+                    jt = ir_unit.jtab_targets.data + ins->u.jtab.start;
+                    for (k = 0; k < (size_t)ins->u.jtab.count; k++, jt++) {
+                        size_t tir = *jt;
+                        if (tir <= i) {
+                            be->patch_jtab(tbl_off, k, ins->u.jtab.count, ir_addr.data[tir]);
+                        } else {
+                            PendingJtab *pj = VEC_ADD(pending_jtab);
+                            pj->patch_offset = tbl_off;
+                            pj->idx = k;
+                            pj->count = ins->u.jtab.count;
+                            pj->target_ir = tir;
                         }
                     }
+                    break;
                 }
-                be->op(ins->u.op);
-                break;
-            case IR_CALL:
-                emit_call_instr(w, sig, &i);
-                break;
-            case IR_PUSH_FN: {
-                size_t target = ins->u.fn_idx;
-                size_t fn_addr = be->cur_addr();
-                size_t fn_pc = be->push_fn(0);
-                u32 sec = cb_cur_sec_id();
-                push_fwd_call(sec, fn_pc - cb_sec_pc(sec), fn_addr - cb_sec_addr(sec), target, 1);
-                break;
-            }
-            case IR_ICALL:
-                be->icall();
-                break;
-            case IR_CALL_EXTERN:
-                be->call_extern(&ir_unit.fn_sigs.data[ins->u.fn_idx]);
-                break;
-            case IR_BR_FWD: {
-                PendingBr *pb = VEC_ADD(pending);
-                pb->patch_offset = be->emit_br_fwd(ins->u.br.cond);
-                pb->target_ir = ins->u.br.target;
-                break;
-            }
-            case IR_BR_BACK:
-                be->emit_br_back(ins->u.br.cond, ir_addr.data[ins->u.br.target]);
-                break;
-            case IR_JTAB: {
-                size_t tbl_off, k;
-                if (!be->emit_jtab || !be->patch_jtab)
-                    ir4_die("'jtab' is not supported on this backend");
-                tbl_off = be->emit_jtab(ins->u.jtab.count);
-                for (k = 0; k < (size_t)ins->u.jtab.count; k++) {
-                    size_t tir = ir_unit.jtab_targets.data[ins->u.jtab.start + k];
-                    if (tir <= i) {
-                        be->patch_jtab(tbl_off, k, ins->u.jtab.count, ir_addr.data[tir]);
-                    } else {
-                        PendingJtab *pj = VEC_ADD(pending_jtab);
-                        pj->patch_offset = tbl_off;
-                        pj->idx = k;
-                        pj->count = ins->u.jtab.count;
-                        pj->target_ir = tir;
-                    }
                 }
-                break;
-            }
+                while (prev_i < i) {
+                    prev_i++;
+                    ins++;
+                    ira++;
+                }
             }
         }
     }
@@ -610,56 +633,61 @@ static void compute_unit_recursion(u16 uid, const IrUnit *all_units) {
             if (is_c && cb_get_data_init_reloc_unit(di) == uid && tv < n_fns)
                 addr_taken[tv] = true;
         }
-        for (f = 0; f < n_fns; f++) {
-            const FnSig *fs = &ir_unit.fn_sigs.data[f];
-            FnIR *w = &ir_unit.fn_irs.data[f];
-            u32 stamp = (u32)(f + 1);
-            const IrInstr *ins, *end;
-            if (FN_FLAG(fs, FN_FL_EXTERN) || FN_FLAG(fs, FN_FL_IMPORT) ||
-                !FN_FLAG(fs, FN_FL_DEFINED) || w->is_code)
-                continue;
-            ins = FN_IR_PTR(w);
-            end = ins + w->ir_len;
-            for (; ins < end; ins++) {
-                if (ins->kind == IR_PUSH_FN) {
-                    if ((size_t)ins->u.fn_idx < n_fns)
-                        addr_taken[ins->u.fn_idx] = true;
-                } else if (ins->kind == IR_CALL) {
-                    size_t callee = ins->u.fn_idx;
-                    if (callee == f) {
-                        self_loop[f] = true;
-                    } else if (callee < n_fns) {
-                        const FnSig *cs = &ir_unit.fn_sigs.data[callee];
-                        if (FN_FLAG(cs, FN_FL_IMPORT)) {
-                            if (FN_FLAG(&all_units[cs->import_unit].fn_sigs.data[cs->import_idx],
-                                        FN_FL_DOES_ICALL)) {
-                                if (seen_stamp[icall_hub] != stamp) {
-                                    seen_stamp[icall_hub] = stamp;
-                                    add_cg_edge(&fwd_to, &fwd_next, fwd_head,
-                                                &rev_to, &rev_next, rev_head, f, icall_hub);
+        {
+            const FnSig *fs = ir_unit.fn_sigs.data;
+            FnIR *w = ir_unit.fn_irs.data;
+            for (f = 0; f < n_fns; f++, fs++, w++) {
+                u32 stamp = (u32)(f + 1);
+                const IrInstr *ins, *end;
+                if (FN_FLAG(fs, FN_FL_EXTERN) || FN_FLAG(fs, FN_FL_IMPORT) ||
+                    !FN_FLAG(fs, FN_FL_DEFINED) || w->is_code)
+                    continue;
+                ins = FN_IR_PTR(w);
+                end = ins + w->ir_len;
+                for (; ins < end; ins++) {
+                    if (ins->kind == IR_PUSH_FN) {
+                        if ((size_t)ins->u.fn_idx < n_fns)
+                            addr_taken[ins->u.fn_idx] = true;
+                    } else if (ins->kind == IR_CALL) {
+                        size_t callee = ins->u.fn_idx;
+                        if (callee == f) {
+                            self_loop[f] = true;
+                        } else if (callee < n_fns) {
+                            const FnSig *cs = &ir_unit.fn_sigs.data[callee];
+                            if (FN_FLAG(cs, FN_FL_IMPORT)) {
+                                if (FN_FLAG(&all_units[cs->import_unit].fn_sigs.data[cs->import_idx],
+                                            FN_FL_DOES_ICALL)) {
+                                    if (seen_stamp[icall_hub] != stamp) {
+                                        seen_stamp[icall_hub] = stamp;
+                                        add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                                    &rev_to, &rev_next, rev_head, f, icall_hub);
+                                    }
                                 }
+                            } else if (seen_stamp[callee] != stamp) {
+                                seen_stamp[callee] = stamp;
+                                add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                            &rev_to, &rev_next, rev_head, f, callee);
                             }
-                        } else if (seen_stamp[callee] != stamp) {
-                            seen_stamp[callee] = stamp;
-                            add_cg_edge(&fwd_to, &fwd_next, fwd_head,
-                                        &rev_to, &rev_next, rev_head, f, callee);
                         }
-                    }
-                } else if (ins->kind == IR_ICALL) {
-                    if (seen_stamp[icall_hub] != stamp) {
-                        seen_stamp[icall_hub] = stamp;
-                        add_cg_edge(&fwd_to, &fwd_next, fwd_head,
-                                    &rev_to, &rev_next, rev_head, f, icall_hub);
+                    } else if (ins->kind == IR_ICALL) {
+                        if (seen_stamp[icall_hub] != stamp) {
+                            seen_stamp[icall_hub] = stamp;
+                            add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                        &rev_to, &rev_next, rev_head, f, icall_hub);
+                        }
                     }
                 }
             }
         }
-        for (f = 0; f < n_fns; f++) {
-            const FnSig *fs = &ir_unit.fn_sigs.data[f];
-            if (addr_taken[f] && !FN_FLAG(fs, FN_FL_EXTERN) && !FN_FLAG(fs, FN_FL_IMPORT) &&
-                FN_FLAG(fs, FN_FL_DEFINED)) {
-                add_cg_edge(&fwd_to, &fwd_next, fwd_head,
-                            &rev_to, &rev_next, rev_head, icall_hub, f);
+        {
+            const FnSig *fs = ir_unit.fn_sigs.data;
+            const Bool *at = addr_taken;
+            for (f = 0; f < n_fns; f++, fs++, at++) {
+                if (*at && !FN_FLAG(fs, FN_FL_EXTERN) && !FN_FLAG(fs, FN_FL_IMPORT) &&
+                    FN_FLAG(fs, FN_FL_DEFINED)) {
+                    add_cg_edge(&fwd_to, &fwd_next, fwd_head,
+                                &rev_to, &rev_next, rev_head, icall_hub, f);
+                }
             }
         }
 
@@ -1120,28 +1148,35 @@ static void link_live_unit_data(IrUnit *all_units, size_t num_units, u8 **sec_al
 
 static void resolve_fwd_imports(IrUnit *all_units, size_t num_units) {
     size_t u, f;
+    IrUnit *uu = all_units;
 
-    for (u = 0; u < num_units; u++) {
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            FnSig *s = &all_units[u].fn_sigs.data[f];
+    for (u = 0; u < num_units; u++, uu++) {
+        FnSig *s = uu->fn_sigs.data;
+        for (f = uu->fn_sigs.len; f > 0; f--, s++) {
             const char *nm;
+            char c0;
             size_t du, df;
+            IrUnit *duu;
             if (FN_FLAG(s, FN_FL_DEFINED) || FN_FLAG(s, FN_FL_IMPORT) ||
                 FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
                 continue;
-            nm = (const char *)(all_units[u].str_pool.data + s->name_off);
-            for (du = 0; du < num_units; du++) {
-                for (df = 0; df < all_units[du].fn_sigs.len; df++) {
-                    FnSig *ds = &all_units[du].fn_sigs.data[df];
-                    if (FN_FLAG(ds, FN_FL_DEFINED) && !FN_FLAG(ds, FN_FL_IMPORT) && ds->name_off &&
-                        strcmp(nm, (const char *)(all_units[du].str_pool.data + ds->name_off)) == 0) {
-                        s->flags |= FN_FL_IMPORT;
-                        s->import_unit = (u16)du;
-                        s->import_idx = (u32)df;
-                        if (FN_FLAG(s, FN_FL_ADDR_TAKEN))
-                            FN_SET_FLAG(ds, FN_FL_ADDR_TAKEN);
-                        du = num_units;
-                        break;
+            nm = (const char *)(uu->str_pool.data + s->name_off);
+            c0 = nm[0];
+            duu = all_units;
+            for (du = 0; du < num_units; du++, duu++) {
+                FnSig *ds = duu->fn_sigs.data;
+                for (df = 0; df < duu->fn_sigs.len; df++, ds++) {
+                    if (FN_FLAG(ds, FN_FL_DEFINED) && !FN_FLAG(ds, FN_FL_IMPORT) && ds->name_off) {
+                        const char *dnm = (const char *)(duu->str_pool.data + ds->name_off);
+                        if (dnm[0] == c0 && strcmp(nm, dnm) == 0) {
+                            s->flags |= FN_FL_IMPORT;
+                            s->import_unit = (u16)du;
+                            s->import_idx = (u32)df;
+                            if (FN_FLAG(s, FN_FL_ADDR_TAKEN))
+                                FN_SET_FLAG(ds, FN_FL_ADDR_TAKEN);
+                            du = num_units;
+                            break;
+                        }
                     }
                 }
             }
@@ -1152,13 +1187,16 @@ static void resolve_fwd_imports(IrUnit *all_units, size_t num_units) {
 static int find_unit_fn(IrUnit *all_units, size_t num_units, const char *name,
                         u16 *out_u, u32 *out_f) {
     size_t u, f;
-    for (u = 0; u < num_units; u++) {
-        const IrUnit *uu = &all_units[u];
-        for (f = 0; f < uu->fn_sigs.len; f++) {
-            const FnSig *s = &uu->fn_sigs.data[f];
+    const IrUnit *uu = all_units;
+    char c0 = name[0];
+    for (u = 0; u < num_units; u++, uu++) {
+        const FnSig *s = uu->fn_sigs.data;
+        for (f = 0; f < uu->fn_sigs.len; f++, s++) {
+            const char *nm;
             if (FN_FLAG(s, FN_FL_IMPORT) || FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
                 continue;
-            if (strcmp((const char *)(uu->str_pool.data + s->name_off), name) == 0) {
+            nm = (const char *)(uu->str_pool.data + s->name_off);
+            if (nm[0] == c0 && strcmp(nm, name) == 0) {
                 *out_u = (u16)u;
                 *out_f = (u32)f;
                 return 1;
@@ -1189,36 +1227,42 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
             r->unit_id = 0;
             r->fn_idx = (u32)main_idx;
         }
-        for (u = 0; u < num_units; u++) {
-            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-                const FnSig *s = &all_units[u].fn_sigs.data[f];
-                const char *nm;
-                if (FN_FLAG(s, FN_FL_IMPORT) || FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
-                    continue;
-                nm = (const char *)(all_units[u].str_pool.data + s->name_off);
-                if ((strcmp(nm, "__ami_get_a5") == 0 || strcmp(nm, "__ami_exit_stub") == 0 ||
-                     (cb_is_banked() && (strcmp(nm, "__rt_bank_call") == 0 ||
-                                         strcmp(nm, "__rt_map_code_bank") == 0))) &&
-                    !alive[u][f]) {
-                    UnitFnRef *r = VEC_ADD(q);
-                    alive[u][f] = 1;
-                    r->unit_id = (u16)u;
-                    r->fn_idx = (u32)f;
+        {
+            const IrUnit *uu = all_units;
+            for (u = 0; u < num_units; u++, uu++) {
+                const FnSig *s = uu->fn_sigs.data;
+                u8 *al = alive[u];
+                for (f = 0; f < uu->fn_sigs.len; f++, s++, al++) {
+                    const char *nm;
+                    if (FN_FLAG(s, FN_FL_IMPORT) || FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
+                        continue;
+                    nm = (const char *)(uu->str_pool.data + s->name_off);
+                    if ((strcmp(nm, "__ami_get_a5") == 0 || strcmp(nm, "__ami_exit_stub") == 0 ||
+                         (cb_is_banked() && (strcmp(nm, "__rt_bank_call") == 0 ||
+                                             strcmp(nm, "__rt_map_code_bank") == 0))) &&
+                        !*al) {
+                        UnitFnRef *r = VEC_ADD(q);
+                        *al = 1;
+                        r->unit_id = (u16)u;
+                        r->fn_idx = (u32)f;
+                    }
                 }
             }
         }
     } else {
-        for (u = 0; u < num_units; u++) {
+        const IrUnit *uu = all_units;
+        for (u = 0; u < num_units; u++, uu++) {
+            const FnSig *s = uu->fn_sigs.data;
+            u8 *al = alive[u];
             if (!unit_data_live[u]) {
                 unit_data_live[u] = 1;
                 dq[dqt++] = (u16)u;
             }
-            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-                const FnSig *s = &all_units[u].fn_sigs.data[f];
+            for (f = 0; f < uu->fn_sigs.len; f++, s++, al++) {
                 if (!FN_FLAG(s, FN_FL_EXTERN) && !FN_FLAG(s, FN_FL_IMPORT) &&
                     FN_FLAG(s, FN_FL_DEFINED)) {
                     UnitFnRef *r = VEC_ADD(q);
-                    alive[u][f] = 1;
+                    *al = 1;
                     r->unit_id = (u16)u;
                     r->fn_idx = (u32)f;
                 }
@@ -1265,28 +1309,32 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
                 }
             }
             rarr = cb_read_unit_sec_relocs(&cu->cb, sec, &rlen);
-            for (ri = 0; ri < rlen; ri++) {
-                const CbReloc *r = &rarr[ri];
-                if (r->kind == CB_REL_DATA &&
-                    (r->u.data.target_region == CB_DATA_INIT ||
-                     r->u.data.target_region == CB_DATA_BSS) &&
-                    (size_t)r->u.data.target_unit < num_units &&
-                    !unit_data_live[r->u.data.target_unit]) {
-                    unit_data_live[r->u.data.target_unit] = 1;
-                    dq[dqt++] = r->u.data.target_unit;
+            {
+                const CbReloc *r = rarr;
+                for (ri = rlen; ri > 0; ri--, r++) {
+                    if (r->kind == CB_REL_DATA &&
+                        (r->u.data.target_region == CB_DATA_INIT ||
+                         r->u.data.target_region == CB_DATA_BSS) &&
+                        (size_t)r->u.data.target_unit < num_units &&
+                        !unit_data_live[r->u.data.target_unit]) {
+                        unit_data_live[r->u.data.target_unit] = 1;
+                        dq[dqt++] = r->u.data.target_unit;
+                    }
                 }
             }
             read_unit_sec_fwd(&cu->cb, sec, sec_fwd);
-            for (c = 0; c < sec_fwd->len; c++) {
-                const UnitFwdCall *fc = &sec_fwd->data[c];
-                u16 tu;
-                u32 tf;
-                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
-                if (!alive[tu][tf]) {
-                    UnitFnRef *nr = VEC_ADD(q);
-                    alive[tu][tf] = 1;
-                    nr->unit_id = tu;
-                    nr->fn_idx = tf;
+            {
+                const UnitFwdCall *fc = sec_fwd->data;
+                for (c = sec_fwd->len; c > 0; c--, fc++) {
+                    u16 tu;
+                    u32 tf;
+                    resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
+                    if (!alive[tu][tf]) {
+                        UnitFnRef *nr = VEC_ADD(q);
+                        alive[tu][tf] = 1;
+                        nr->unit_id = tu;
+                        nr->fn_idx = tf;
+                    }
                 }
             }
         }
@@ -1294,10 +1342,11 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
             u16 du = dq[dqh++];
             CbUnitCode *duc = &all_units[du].cb;
             size_t di;
+            const CbDataInitReloc *dr;
             if (duc->code_path && i4o_load_unit_data(duc) != 0)
                 ir4_die("cannot load unit data from .i4o");
-            for (di = 0; di < duc->data_init_relocs_len; di++) {
-                const CbDataInitReloc *dr = &duc->data_init_relocs[di];
+            dr = duc->data_init_relocs;
+            for (di = duc->data_init_relocs_len; di > 0; di--, dr++) {
                 if (dr->is_code) {
                     u16 tu;
                     u32 tf;
@@ -1356,17 +1405,20 @@ static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **al
     if (!comp_tail)
         ir4_die("out of memory in build_raw_fn_components");
     do {
+        IrUnit *uu = all_units;
         changed = 0;
-        for (u = 0; u < num_units; u++) {
-            const CbUnitCode *uc = &all_units[u].cb;
-            for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-                const FnSig *s = &all_units[u].fn_sigs.data[f];
-                if (!alive[u][f] || s->sec_id == CB_NO_SEC || s->bank != 0 ||
+        for (u = 0; u < num_units; u++, uu++) {
+            const CbUnitCode *uc = &uu->cb;
+            const FnSig *s = uu->fn_sigs.data;
+            const u8 *al = alive[u];
+            for (f = uu->fn_sigs.len; f > 0; f--, s++, al++) {
+                const UnitFwdCall *fc;
+                if (!*al || s->sec_id == CB_NO_SEC || s->bank != 0 ||
                     uc->secs[s->sec_id].fwd_len == 0)
                     continue;
                 read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
-                for (c = 0; c < sec_fwd->len; c++) {
-                    const UnitFwdCall *fc = &sec_fwd->data[c];
+                fc = sec_fwd->data;
+                for (c = sec_fwd->len; c > 0; c--, fc++) {
                     u16 tu;
                     u32 tf;
                     FnSig *ts;
@@ -1392,33 +1444,41 @@ static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **al
         comp_tail[i] = (size_t)-1;
         comp_next[i] = (size_t)-1;
     }
-    for (u = 0; u < num_units; u++) {
-        const CbUnitCode *uc = &all_units[u].cb;
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            const FnSig *s = &all_units[u].fn_sigs.data[f];
-            if (s->bank != 0xFFFFU || uc->secs[s->sec_id].fwd_len == 0)
-                continue;
-            read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
-            for (c = 0; c < sec_fwd->len; c++) {
-                const UnitFwdCall *fc = &sec_fwd->data[c];
-                u16 tu;
-                u32 tf;
-                if (fc->is_fn_ptr != FWD_RAW_FN)
+    {
+        const IrUnit *uu = all_units;
+        for (u = 0; u < num_units; u++, uu++) {
+            const CbUnitCode *uc = &uu->cb;
+            const FnSig *s = uu->fn_sigs.data;
+            size_t ubase = base[u];
+            for (f = 0; f < uu->fn_sigs.len; f++, s++) {
+                const UnitFwdCall *fc;
+                if (s->bank != 0xFFFFU || uc->secs[s->sec_id].fwd_len == 0)
                     continue;
-                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
-                if (all_units[tu].fn_sigs.data[tf].bank == 0xFFFFU) {
-                    size_t ra = uf_find_fn(comp_parent, base[u] + f);
-                    size_t rb = uf_find_fn(comp_parent, base[tu] + tf);
-                    if (ra != rb)
-                        comp_parent[rb] = ra;
+                read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
+                fc = sec_fwd->data;
+                for (c = sec_fwd->len; c > 0; c--, fc++) {
+                    u16 tu;
+                    u32 tf;
+                    if (fc->is_fn_ptr != FWD_RAW_FN)
+                        continue;
+                    resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
+                    if (all_units[tu].fn_sigs.data[tf].bank == 0xFFFFU) {
+                        size_t ra = uf_find_fn(comp_parent, ubase + f);
+                        size_t rb = uf_find_fn(comp_parent, base[tu] + tf);
+                        if (ra != rb)
+                            comp_parent[rb] = ra;
+                    }
                 }
             }
         }
     }
     for (u = num_units; u-- > 0;) {
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            if (all_units[u].fn_sigs.data[f].bank == 0xFFFFU) {
-                size_t gid = base[u] + f;
+        const IrUnit *uu = &all_units[u];
+        const FnSig *s = uu->fn_sigs.data;
+        size_t ubase = base[u];
+        for (f = 0; f < uu->fn_sigs.len; f++, s++) {
+            if (s->bank == 0xFFFFU) {
+                size_t gid = ubase + f;
                 size_t root = uf_find_fn(comp_parent, gid);
                 if (comp_head[root] == (size_t)-1)
                     comp_head[root] = gid;
@@ -1451,27 +1511,35 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
     if (!base)
         ir4_die("out of memory in assign_live_code_banks");
     base[0] = 0;
-    for (u = 0; u < num_units; u++)
-        base[u + 1] = base[u] + all_units[u].fn_sigs.len;
+    {
+        const IrUnit *uu = all_units;
+        for (u = 0; u < num_units; u++, uu++)
+            base[u + 1] = base[u] + uu->fn_sigs.len;
+    }
     total_fns = base[num_units];
     alloc_fns = total_fns > 0 ? total_fns : 1;
 
     gid_u = (u16 *)vec_calloc(alloc_fns, sizeof(u16));
     gid_f = (u32 *)vec_calloc(alloc_fns, sizeof(u32));
 
-    for (u = 0; u < num_units; u++) {
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            FnSig *s = &all_units[u].fn_sigs.data[f];
-            size_t gid = base[u] + f;
-            gid_u[gid] = (u16)u;
-            gid_f[gid] = (u32)f;
-            s->bank = (!alive[u][f] || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
-                       s->sec_id == CB_NO_SEC ||
-                       (!(be->flags & BE_FL_BANK_MAIN) && main_idx >= 0 && u == 0 &&
-                        (int)f == main_idx) ||
-                       FN_FLAG(s, FN_FL_PINNED))
-                          ? 0
-                          : 0xFFFFU;
+    {
+        IrUnit *uu = all_units;
+        u16 *gu = gid_u;
+        u32 *gf = gid_f;
+        for (u = 0; u < num_units; u++, uu++) {
+            FnSig *s = uu->fn_sigs.data;
+            const u8 *al = alive[u];
+            for (f = 0; f < uu->fn_sigs.len; f++, s++, al++, gu++, gf++) {
+                *gu = (u16)u;
+                *gf = (u32)f;
+                s->bank = (!*al || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
+                           s->sec_id == CB_NO_SEC ||
+                           (!(be->flags & BE_FL_BANK_MAIN) && main_idx >= 0 && u == 0 &&
+                            (int)f == main_idx) ||
+                           FN_FLAG(s, FN_FL_PINNED))
+                              ? 0
+                              : 0xFFFFU;
+            }
         }
     }
 
@@ -1488,21 +1556,23 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
     bank_size = cb_bank_size();
 
     for (u = num_units; u-- > 0;) {
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            FnSig *s = &all_units[u].fn_sigs.data[f];
+        IrUnit *uu = &all_units[u];
+        FnSig *s = uu->fn_sigs.data;
+        size_t ubase = base[u];
+        for (f = 0; f < uu->fn_sigs.len; f++, s++) {
             size_t root, m, slen = 0, new_v = 0, reclaim = 0;
             int attempt;
             if (s->bank != 0xFFFFU)
                 continue;
-            root = uf_find_fn(comp_parent, base[u] + f);
+            root = uf_find_fn(comp_parent, ubase + f);
             for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m]) {
-                u16 mu = gid_u[m];
+                const IrUnit *muu = &all_units[gid_u[m]];
                 u32 mf = gid_f[m];
-                slen += all_units[mu].cb.secs[all_units[mu].fn_sigs.data[mf].sec_id].len;
+                slen += muu->cb.secs[muu->fn_sigs.data[mf].sec_id].len;
             }
             if (slen > bank_size) {
                 char msg[160];
-                const char *fnm = (const char *)(all_units[u].str_pool.data + s->name_off);
+                const char *fnm = (const char *)(uu->str_pool.data + s->name_off);
                 sprintf(msg, "function '%.64s' (%lu bytes) exceeds code bank size (%lu bytes)",
                         fnm, (unsigned long)slen, (unsigned long)bank_size);
                 ir4_die(msg);
@@ -1513,16 +1583,17 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
                 new_v = 0;
                 reclaim = 0;
                 for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m]) {
-                    u16 mu = gid_u[m];
+                    const IrUnit *muu = &all_units[gid_u[m]];
                     u32 mf = gid_f[m];
-                    const FnSig *ms = &all_units[mu].fn_sigs.data[mf];
+                    const FnSig *ms = &muu->fn_sigs.data[mf];
+                    const UnitFwdCall *fc;
                     if (bank_stamp[m] == cur_bank)
                         reclaim += IR4_BANK_VENEER_BYTES;
-                    if (all_units[mu].cb.secs[ms->sec_id].fwd_len == 0)
+                    if (muu->cb.secs[ms->sec_id].fwd_len == 0)
                         continue;
-                    read_unit_sec_fwd(&all_units[mu].cb, ms->sec_id, sec_fwd);
-                    for (c = 0; c < sec_fwd->len; c++) {
-                        const UnitFwdCall *fc = &sec_fwd->data[c];
+                    read_unit_sec_fwd(&muu->cb, ms->sec_id, sec_fwd);
+                    fc = sec_fwd->data;
+                    for (c = sec_fwd->len; c > 0; c--, fc++) {
                         u16 tu, tb;
                         u32 tf;
                         size_t tid;
@@ -1553,14 +1624,15 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
                 all_units[gid_u[m]].fn_sigs.data[gid_f[m]].bank = cur_bank;
             cur_bytes = cur_bytes + slen + new_v * IR4_BANK_VENEER_BYTES - reclaim;
             for (m = comp_head[root]; m != (size_t)-1; m = comp_next[m]) {
-                u16 mu = gid_u[m];
+                const IrUnit *muu = &all_units[gid_u[m]];
                 u32 mf = gid_f[m];
-                const FnSig *ms = &all_units[mu].fn_sigs.data[mf];
-                if (all_units[mu].cb.secs[ms->sec_id].fwd_len == 0)
+                const FnSig *ms = &muu->fn_sigs.data[mf];
+                const UnitFwdCall *fc;
+                if (muu->cb.secs[ms->sec_id].fwd_len == 0)
                     continue;
-                read_unit_sec_fwd(&all_units[mu].cb, ms->sec_id, sec_fwd);
-                for (c = 0; c < sec_fwd->len; c++) {
-                    const UnitFwdCall *fc = &sec_fwd->data[c];
+                read_unit_sec_fwd(&muu->cb, ms->sec_id, sec_fwd);
+                fc = sec_fwd->data;
+                for (c = sec_fwd->len; c > 0; c--, fc++) {
                     u16 tu, tb;
                     u32 tf;
                     if (fc->is_fn_ptr != FWD_CALL)
@@ -1610,16 +1682,19 @@ static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16
     size_t u, f, c;
     bank_vstart[b] = veneers->len;
     for (u = num_units; u-- > 0;) {
-        const CbUnitCode *uc = &all_units[u].cb;
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            const FnSig *s = &all_units[u].fn_sigs.data[f];
-            if (!alive[u][f] || s->sec_id == CB_NO_SEC || uc->secs[s->sec_id].fwd_len == 0)
+        const IrUnit *uu = &all_units[u];
+        const CbUnitCode *uc = &uu->cb;
+        const FnSig *s = uu->fn_sigs.data;
+        const u8 *al = alive[u];
+        for (f = uu->fn_sigs.len; f > 0; f--, s++, al++) {
+            const UnitFwdCall *fc;
+            if (!*al || s->sec_id == CB_NO_SEC || uc->secs[s->sec_id].fwd_len == 0)
                 continue;
             if (b != 0 && s->bank != b)
                 continue;
             read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
-            for (c = 0; c < sec_fwd->len; c++) {
-                const UnitFwdCall *fc = &sec_fwd->data[c];
+            fc = sec_fwd->data;
+            for (c = sec_fwd->len; c > 0; c--, fc++) {
                 u16 tu;
                 u32 tf;
                 if ((fc->is_fn_ptr == FWD_FN_PTR && b == 0 && be->addr_bytes < 3) ||
@@ -1651,9 +1726,9 @@ static void emit_veneers_for_bank(const IrUnit *all_units, size_t num_units, u16
 
 static size_t find_veneer_addr(const BankVeneerVec *veneers, const size_t *bank_vstart,
                                u16 caller_bank, u16 tu, u32 tf) {
-    size_t vi;
-    for (vi = bank_vstart[caller_bank]; vi < bank_vstart[caller_bank + 1]; vi++) {
-        const BankVeneer *v = &veneers->data[vi];
+    size_t rem = bank_vstart[caller_bank + 1] - bank_vstart[caller_bank];
+    const BankVeneer *v = veneers->data + bank_vstart[caller_bank];
+    for (; rem > 0; rem--, v++) {
         if (v->target_unit == tu && v->target_fn == tf)
             return v->veneer_addr;
     }
@@ -1679,12 +1754,16 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
 #endif
 
     cb_begin_link();
-    for (u = 0; u < num_units; u++) {
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            FnSig *s = &all_units[u].fn_sigs.data[f];
-            if (!alive[u][f] && !FN_FLAG(s, FN_FL_EXTERN)) {
-                s->addr = 0;
-                FN_CLR_FLAG(s, FN_FL_HAS_ADDR);
+    {
+        IrUnit *uu = all_units;
+        for (u = 0; u < num_units; u++, uu++) {
+            FnSig *s = uu->fn_sigs.data;
+            const u8 *al = alive[u];
+            for (f = uu->fn_sigs.len; f > 0; f--, s++, al++) {
+                if (!*al && !FN_FLAG(s, FN_FL_EXTERN)) {
+                    s->addr = 0;
+                    FN_CLR_FLAG(s, FN_FL_HAS_ADDR);
+                }
             }
         }
     }
@@ -1694,21 +1773,25 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
             cb_begin_bank(b);
         for (pass = 0; pass < 2; pass++) {
             for (u = num_units; u-- > 0;) {
-                for (f = 0; f < all_units[u].fn_sigs.len; f++) {
+                IrUnit *uu = &all_units[u];
+                const FnSig *s = uu->fn_sigs.data;
+                const u8 *al = alive[u];
+                u32 *smap = sec_map[u];
+                for (f = 0; f < uu->fn_sigs.len; f++, s++, al++) {
                     u32 old_sec, new_sec;
                     size_t final_addr = 0;
-                    if (!alive[u][f] || all_units[u].fn_sigs.data[f].sec_id == CB_NO_SEC)
+                    if (!*al || s->sec_id == CB_NO_SEC)
                         continue;
-                    if (cb_is_banked() && all_units[u].fn_sigs.data[f].bank != b)
+                    if (cb_is_banked() && s->bank != b)
                         continue;
                     {
-                        int is_code = FN_FLAG(&all_units[u].fn_sigs.data[f], FN_FL_IS_CODE);
+                        int is_code = FN_FLAG(s, FN_FL_IS_CODE);
                         if ((pass == 0 && !is_code) || (pass != 0 && is_code))
                             continue;
                     }
-                    old_sec = all_units[u].fn_sigs.data[f].sec_id;
+                    old_sec = s->sec_id;
                     if (be->flags & BE_FL_BANK_64K) {
-                        size_t slen = all_units[u].cb.secs[old_sec].len;
+                        size_t slen = uu->cb.secs[old_sec].len;
                         size_t cstart = cb_cur_addr();
                         if (slen > 0 && ((cstart >> 16) != ((cstart + slen - 1U) >> 16))) {
                             size_t pad = 0x10000UL - (cstart & 0xFFFFUL);
@@ -1716,8 +1799,8 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
                                 cb_emit8(0);
                         }
                     }
-                    new_sec = cb_append_unit_sec_bytes(&all_units[u].cb, old_sec, &final_addr);
-                    sec_map[u][old_sec] = new_sec;
+                    new_sec = cb_append_unit_sec_bytes(&uu->cb, old_sec, &final_addr);
+                    smap[old_sec] = new_sec;
                     frontend_set_fn_addr((u16)u, (u32)f, final_addr);
                 }
             }
@@ -1725,11 +1808,14 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
         if (b == 0 && be->emit_helpers) {
             u16 hmask = 0;
             u16 hid;
-            for (u = 0; u < num_units; u++) {
-                const CbUnitCode *uc = &all_units[u].cb;
-                for (c = 0; c < uc->secs_len; c++) {
-                    if (sec_alive[u][c])
-                        hmask |= uc->secs[c].helpers_mask;
+            const IrUnit *uu = all_units;
+            for (u = 0; u < num_units; u++, uu++) {
+                const CbUnitCode *uc = &uu->cb;
+                const CbCodeSec *sec = uc->secs;
+                const u8 *sa = sec_alive[u];
+                for (c = uc->secs_len; c > 0; c--, sec++, sa++) {
+                    if (*sa)
+                        hmask |= sec->helpers_mask;
                 }
             }
             for (hid = 0; hid < CB_MAX_HELPERS; hid++) {
@@ -1738,8 +1824,10 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
                     u16 hu;
                     u32 hf;
                     if (hname && find_unit_fn(all_units, num_units, hname, &hu, &hf) &&
-                        alive[hu][hf] && all_units[hu].fn_sigs.data[hf].addr != 0) {
-                        cb_set_helper_addr(hid, all_units[hu].fn_sigs.data[hf].addr);
+                        alive[hu][hf]) {
+                        size_t haddr = all_units[hu].fn_sigs.data[hf].addr;
+                        if (haddr != 0)
+                            cb_set_helper_addr(hid, haddr);
                     }
                 }
                 if (hmask & (u16)(1U << hid))
@@ -1757,8 +1845,8 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
     free(vstamp);
     if (bank_vstart) {
         size_t vi;
-        for (vi = 0; vi < veneers->len; vi++) {
-            const BankVeneer *v = &veneers->data[vi];
+        const BankVeneer *v = veneers->data;
+        for (vi = veneers->len; vi > 0; vi--, v++) {
             cb_patch_globally16(v->patch_pc,
                                 (u16)all_units[v->target_unit].fn_sigs.data[v->target_fn].addr);
         }
@@ -1767,9 +1855,12 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
     if (cb_is_banked())
         cb_end_banks();
 
-    for (u = 0; u < num_units; u++) {
-        free(all_units[u].cb.ext_names);
-        all_units[u].cb.ext_names = NULL;
+    {
+        IrUnit *uu = all_units;
+        for (u = num_units; u > 0; u--, uu++) {
+            free(uu->cb.ext_names);
+            uu->cb.ext_names = NULL;
+        }
     }
     cb_flush();
     cb_patch_rel_data_relocs();
@@ -1784,52 +1875,63 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
     size_t u, c;
 
     ir4_status("Patching relocations...");
-    for (u = 0; u < num_units; u++) {
-        const CbUnitCode *uc = &all_units[u].cb;
-        size_t f;
-        for (f = 0; f < all_units[u].fn_sigs.len; f++) {
-            const FnSig *csig = &all_units[u].fn_sigs.data[f];
-            u32 old_sec = csig->sec_id;
-            u32 new_sec;
-            if (!alive[u][f] || old_sec == CB_NO_SEC)
-                continue;
-            new_sec = sec_map[u][old_sec];
-            if (new_sec == CB_NO_SEC || uc->secs[old_sec].fwd_len == 0)
-                continue;
-            read_unit_sec_fwd(uc, old_sec, sec_fwd);
-            for (c = 0; c < sec_fwd->len; c++) {
-                const UnitFwdCall *fc = &sec_fwd->data[c];
-                size_t abs_pc = cb_sec_pc(new_sec) + fc->call_pc;
-                size_t abs_addr = cb_sec_addr(new_sec) + fc->call_addr;
-                size_t target_addr;
-                u16 tu;
-                u32 tf;
-                resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
-                target_addr = all_units[tu].fn_sigs.data[tf].addr;
+    {
+        const IrUnit *uu = all_units;
+        for (u = 0; u < num_units; u++, uu++) {
+            const CbUnitCode *uc = &uu->cb;
+            const FnSig *csig = uu->fn_sigs.data;
+            const u8 *al = alive[u];
+            const u32 *smap = sec_map[u];
+            size_t f;
+            for (f = uu->fn_sigs.len; f > 0; f--, csig++, al++) {
+                u32 old_sec = csig->sec_id;
+                u32 new_sec;
+                size_t nsec_pc, nsec_addr;
+                const UnitFwdCall *fc;
+                if (!*al || old_sec == CB_NO_SEC)
+                    continue;
+                new_sec = smap[old_sec];
+                if (new_sec == CB_NO_SEC || uc->secs[old_sec].fwd_len == 0)
+                    continue;
+                nsec_pc = cb_sec_pc(new_sec);
+                nsec_addr = cb_sec_addr(new_sec);
+                read_unit_sec_fwd(uc, old_sec, sec_fwd);
+                fc = sec_fwd->data;
+                for (c = sec_fwd->len; c > 0; c--, fc++) {
+                    size_t abs_pc = nsec_pc + fc->call_pc;
+                    size_t abs_addr = nsec_addr + fc->call_addr;
+                    const FnSig *tsig;
+                    size_t target_addr;
+                    u16 tu;
+                    u32 tf;
+                    resolve_import_ref(all_units, num_units, fc->target_unit, fc->target_fn, &tu, &tf);
+                    tsig = &all_units[tu].fn_sigs.data[tf];
+                    target_addr = tsig->addr;
 #if IR4_HAS_BANK_BE
-                if (bank_vstart) {
-                    u16 tbank = all_units[tu].fn_sigs.data[tf].bank;
-                    if (fc->is_fn_ptr == FWD_RAW_FN) {
-                        if (tbank != 0 && tbank != csig->bank)
-                            ir4_die("raw 'code' '&' target is in a different code bank");
-                    } else if (fc->is_fn_ptr == FWD_FN_PTR && be->addr_bytes >= 3) {
-                        target_addr |= ((size_t)tbank << 16);
-                    } else {
-                        u16 vbank = (fc->is_fn_ptr == FWD_FN_PTR) ? 0 : csig->bank;
-                        if (tbank != 0 && tbank != vbank)
-                            target_addr = find_veneer_addr(veneers, bank_vstart, vbank, tu, tf);
+                    if (bank_vstart) {
+                        u16 tbank = tsig->bank;
+                        if (fc->is_fn_ptr == FWD_RAW_FN) {
+                            if (tbank != 0 && tbank != csig->bank)
+                                ir4_die("raw 'code' '&' target is in a different code bank");
+                        } else if (fc->is_fn_ptr == FWD_FN_PTR && be->addr_bytes >= 3) {
+                            target_addr |= ((size_t)tbank << 16);
+                        } else {
+                            u16 vbank = (fc->is_fn_ptr == FWD_FN_PTR) ? 0 : csig->bank;
+                            if (tbank != 0 && tbank != vbank)
+                                target_addr = find_veneer_addr(veneers, bank_vstart, vbank, tu, tf);
+                        }
                     }
-                }
 #endif
-                if (fc->is_fn_ptr == FWD_RAW_FN) {
-                    if (be->addr_bytes == 3 && !(be->flags & BE_FL_CODE16))
-                        cb_patch_globally24(abs_pc, (u32)target_addr);
-                    else
-                        cb_patch_globally16(abs_pc, (u16)target_addr);
-                } else if (fc->is_fn_ptr == FWD_FN_PTR) {
-                    be->patch_fn(abs_pc, abs_addr, target_addr);
-                } else {
-                    be->patch_call(abs_pc, abs_addr, target_addr);
+                    if (fc->is_fn_ptr == FWD_RAW_FN) {
+                        if (be->addr_bytes == 3 && !(be->flags & BE_FL_CODE16))
+                            cb_patch_globally24(abs_pc, (u32)target_addr);
+                        else
+                            cb_patch_globally16(abs_pc, (u16)target_addr);
+                    } else if (fc->is_fn_ptr == FWD_FN_PTR) {
+                        be->patch_fn(abs_pc, abs_addr, target_addr);
+                    } else {
+                        be->patch_call(abs_pc, abs_addr, target_addr);
+                    }
                 }
             }
         }
@@ -1846,25 +1948,32 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
             be->patch_call(abs_pc, abs_addr, addr + r->u.helper.entry_off);
         }
     }
-    for (u = 0; u < num_units; u++) {
-        const CbUnitCode *uc = &all_units[u].cb;
-        for (c = 0; c < uc->secs_len; c++) {
-            u32 new_sec = sec_map[u][c];
-            size_t rlen = 0, ri;
-            const CbReloc *rarr;
-            if (new_sec == CB_NO_SEC || uc->secs[c].helpers_mask == 0)
-                continue;
-            rarr = cb_read_unit_sec_relocs(uc, (u32)c, &rlen);
-            for (ri = 0; ri < rlen; ri++) {
-                const CbReloc *r = &rarr[ri];
-                size_t addr;
-                if (r->kind != CB_REL_HELPER)
+    {
+        const IrUnit *uu = all_units;
+        for (u = 0; u < num_units; u++, uu++) {
+            const CbUnitCode *uc = &uu->cb;
+            const CbCodeSec *sec = uc->secs;
+            const u32 *smap = sec_map[u];
+            for (c = 0; c < uc->secs_len; c++, sec++, smap++) {
+                u32 new_sec = *smap;
+                size_t rlen = 0, ri;
+                const CbReloc *r;
+                size_t nsec_pc, nsec_addr;
+                if (new_sec == CB_NO_SEC || sec->helpers_mask == 0)
                     continue;
-                addr = cb_helper_addr(r->u.helper.helper_id);
-                if (addr == 0)
-                    ir4_die("unemitted runtime helper");
-                be->patch_call(cb_sec_pc(new_sec) + r->off, cb_sec_addr(new_sec) + r->off,
-                               addr + r->u.helper.entry_off);
+                nsec_pc = cb_sec_pc(new_sec);
+                nsec_addr = cb_sec_addr(new_sec);
+                r = cb_read_unit_sec_relocs(uc, (u32)c, &rlen);
+                for (ri = rlen; ri > 0; ri--, r++) {
+                    size_t addr;
+                    if (r->kind != CB_REL_HELPER)
+                        continue;
+                    addr = cb_helper_addr(r->u.helper.helper_id);
+                    if (addr == 0)
+                        ir4_die("unemitted runtime helper");
+                    be->patch_call(nsec_pc + r->off, nsec_addr + r->off,
+                                   addr + r->u.helper.entry_off);
+                }
             }
         }
     }
@@ -1877,14 +1986,16 @@ static void patch_link_relocs(IrUnit *all_units, size_t num_units, u8 **alive, u
         if (is_c) {
             u16 tu;
             u32 tf;
+            const FnSig *tsig;
             size_t target_addr;
             resolve_import_ref(all_units, num_units, cb_get_data_init_reloc_unit(c), (u32)tv, &tu,
                                &tf);
-            target_addr = all_units[tu].fn_sigs.data[tf].addr;
+            tsig = &all_units[tu].fn_sigs.data[tf];
+            target_addr = tsig->addr;
 #if IR4_HAS_BANK_BE
-            if (bank_vstart && all_units[tu].fn_sigs.data[tf].bank != 0) {
+            if (bank_vstart && tsig->bank != 0) {
                 if (be->addr_bytes >= 3)
-                    target_addr |= ((size_t)all_units[tu].fn_sigs.data[tf].bank << 16);
+                    target_addr |= ((size_t)tsig->bank << 16);
                 else
                     target_addr = find_veneer_addr(veneers, bank_vstart, 0, tu, tf);
             }

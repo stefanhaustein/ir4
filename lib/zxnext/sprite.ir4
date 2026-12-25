@@ -19,13 +19,11 @@ var __zxn_pal_cnt  :i
 \ Internal helper: map 24-bit E:HL into MMU4..5 ($8000..$BFFF), returning HL in $8000..$9FFF.
 code zxnext __zxn_spr_map ( )
   $"7C"             \\   LD A, H
+  $"E6 E0"          \\   AND 0xE0
+  $"B3"             \\   OR E
   $"07"             \\   RLCA
-  $"CB 13"          \\   RL E
   $"07"             \\   RLCA
-  $"CB 13"          \\   RL E
   $"07"             \\   RLCA
-  $"7B"             \\   LD A, E
-  $"17"             \\   RLA
   $"32 02 7E"       \\   LD (0x7E02), A
   $"16 7C"          \\   LD D, 0x7C
   $"5F"             \\   LD E, A
@@ -39,7 +37,7 @@ code zxnext __zxn_spr_map ( )
   $"F6 80"          \\   OR 0x80
   $"67"             \\   LD H, A
   $"C9"             \\   RET
-end \\ 8950
+end \\ f2c2
 
 \ Enable sprites over border & Layer 2, with 4-bpp palette index 0 transparent
 code zxnext __zxn_spr_hw_init ( )
