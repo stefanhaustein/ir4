@@ -8,4 +8,4 @@ CP/M BDOS entry point
 
 ## Bindings
 
-- **bdos** ( C :i DE :i -> A :i ) — Address `0x0005`
+- **bdos** ( C :i DE :i -> A :i ) — Address `$0005`
