@@ -18,43 +18,27 @@ Run the resulting hello.bin in fab-agon-emulator or on Agon hardware to confirm 
 
 - [agondev](https://github.com/pcawte/agondev) (with `agondev-config` in PATH or `~/opt/agondev/bin`) — needed to cross-compile ir4c for Agon.
 
-## Build the On-Agon Toolchain
+## Build and Stage the On-Agon Toolchain
 
 From the IR4th repository root:
 
 ```sh
-# 1. On-Agon IR4(th) compiler -> build/ir4c_agon.bin
-make agon
-
-# 2. Resident $B0000 MOSlet chain-loader -> pasta84/ide/dolce.bin
-./build/ir4c -t agon -b 0xB0000 -o pasta84/ide/dolce.bin pasta84/ide/dolce.ir4
-
-# 3. Full-screen text editor -> pasta84/ide/pano.bin
-./pasta84/pasta84.sh --release -t agon pasta84/ide/pano.pas
-
-# 4. On-Agon Pascal compiler -> pasta84/pasta80.bin
-./pasta84/pasta84.sh --release -t agon pasta84/pasta80.pas
-
-# 5. On-Agon selftest runner -> pasta84/selftest.bin
-./pasta84/pasta84.sh --release -t agon pasta84/selftest.pas
+make agon-pkg
 ```
 
-## Stage the Agon SD Card
-
-Copy the binaries and runtime libraries onto your Agon SD card (or an emulator SD directory such as build/agon-sd):
+This builds `build/agon/ir4c.bin`, `build/agon/dolce.bin`, `pasta80.bin`, `pano.bin`, and `selftest.bin`, stages a ready-to-copy SD directory in `build/agon-fs/` (and archive `build/pasta80-agon.zip`) with the following layout:
 
 ```text
-/mos/dolce.bin        <- pasta84/ide/dolce.bin
-/bin/pano.bin         <- pasta84/ide/pano.bin
-/bin/pasta80.bin      <- pasta84/pasta80.bin
-/bin/selftest.bin     <- pasta84/selftest.bin
-/bin/ir4c.bin         <- build/ir4c_agon.bin
+/mos/dolce.bin        <- build/agon/dolce.bin ($B0000 MOSlet)
+/bin/pano.bin         <- build/agon/pano.bin
+/bin/pasta80.bin      <- build/agon/pasta80.bin
+/bin/selftest.bin     <- build/agon/selftest.bin
+/bin/ir4c.bin         <- build/agon/ir4c.bin
 /pasta84/rtl/         <- pasta84/rtl/
 /pasta84/tests/       <- pasta84/tests/   (for dolce --selftest)
-/lib/                 <- lib/
+/lib/                 <- lib/*.ir4, lib/agon/*.ir4
+/examples/            <- curated Pascal and IR4th examples
 ```
-
-For quick testing, copy pasta84/examples/ onto the SD card as well.
 
 ## Running the IDE
 

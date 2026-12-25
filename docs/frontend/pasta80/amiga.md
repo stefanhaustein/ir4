@@ -25,29 +25,15 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting `hello` executable in `fs-uae` (`--amiga_model=A1200`) or on Amiga hardware to confirm your Amiga target setup works.
 
-## Build the On-Amiga Toolchain
+## Build and Stage the On-Amiga Toolchain
 
 From the IR4th repository root:
 
 ```sh
-# 1. On-Amiga IR4(th) compiler & native Intuition IDE launcher -> build/amiga/ir4c + build/amiga/dolce
-make amiga
-
-# 2. On-Amiga PASTA/80 Pascal compiler, editor & selftest -> build/amiga/pasta80 + build/amiga/pano + build/amiga/selftest
-# (HOME=/tmp prevents ~/.pasta80.cfg from overriding HomeDir away from pasta84/rtl)
-HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pasta80 pasta84/pasta80.i4g
-HOME=/tmp ./pasta84/pasta80 pasta84/ide/pano.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/pano pasta84/ide/pano.i4g
-HOME=/tmp ./pasta84/pasta80 pasta84/selftest.pas
-./build/ir4c -t amiga -I pasta84/rtl -o build/amiga/selftest pasta84/selftest.i4g
-```
-
-To build the self-contained portable package (`build/pasta80-amiga.zip` with `bin/`, `lib/`, `pasta84/rtl/`, `examples/`, and Workbench `Start_IDE`):
-
-```sh
 make amiga-pkg
 ```
+
+This builds `build/amiga/ir4c`, `build/amiga/dolce` (native Intuition launcher), `pasta80`, `pano`, `tela`, and `selftest`, and stages a self-contained Workbench drawer / bootable emulator HD directory in `build/amiga-fs/` (plus `build/pasta80-amiga.zip`) containing `bin/`, `C/`, `S/Startup-Sequence`, `Start_IDE`, `lib/`, `pasta84/rtl/`, `pasta84/tests/`, and `examples/`.
 
 You can also run the automated self-host verification target (`fs-uae` with `--amiga_model=A1200`):
 

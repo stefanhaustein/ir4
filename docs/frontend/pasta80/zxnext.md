@@ -17,23 +17,15 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting hello.nex in ZEsarUX (see [../../target/zxnext/README.md](../../target/zxnext/README.md)) or on Next hardware to confirm your setup works.
 
-## Build the On-Next Toolchain
+## Build and Stage the On-Next Toolchain
 
 From the IR4th repository root:
 
 ```sh
-# 1. On-Next IR4(th) compiler & chain-loader -> build/zxnext/ir4c.nex + build/zxnext/dolce.nex
-make zxnext
-
-# 2. On-Next PASTA/80 Pascal compiler, editor & selftest
-./pasta84/pasta84.sh --release -t zxnext -o build/zxnext/pasta80.nex pasta84/pasta80.pas
-./pasta84/pasta84.sh --release -t zxnext -o build/zxnext/pano.nex pasta84/ide/pano.pas
-./pasta84/pasta84.sh --release -t zxnext -o build/zxnext/selftest.nex pasta84/selftest.pas
+make zxnext-pkg
 ```
 
-## Stage the SD or ESXDOS Directory
-
-Copy the `.nex` binaries, runtime libraries, and test suites into your Next SD card or ZEsarUX ESXDOS directory (for example `build/zxnext-fs`):
+This builds `build/zxnext/ir4c.nex`, `build/zxnext/dolce.nex`, `pasta80.nex`, `pano.nex`, and `selftest.nex`, and stages the SD / ZEsarUX ESXDOS directory in `build/zxnext-fs/` (plus `build/pasta80-zxnext.zip`):
 
 ```text
 dolce.nex         <- build/zxnext/dolce.nex
@@ -44,9 +36,8 @@ ir4c.nex          <- build/zxnext/ir4c.nex
 pasta84/rtl/      <- pasta84/rtl/     (*.ir4 and *.pas)
 pasta84/tests/    <- pasta84/tests/   (for dolce.nex --selftest)
 lib/              <- lib/*.ir4, lib/z80_24/*.ir4, lib/zxnext/*.ir4
+examples/         <- curated Pascal examples + IR4th examples (incl. sphere.tga)
 ```
-
-For quick testing, copy `pasta84/examples/fibo.pas` (or `boing.pas`) and `examples/hello.ir4`, `examples/spheres.ir4`, `examples/sphere.tga` into the root of the directory as well.
 
 ## Running the IDE and Self-Test
 
@@ -61,7 +52,7 @@ python3 -c '
 raw = bytearray(open("build/zxnext-fs/dolce.nex", "rb").read())
 raw[8] = 1
 mb = 512 + 0x2000 + (0x7E1A - 0x6000)
-argv = ["dolce", "--wait", "fibo.pas"]
+argv = ["dolce", "--wait", "examples/fibo.pas"]
 payload = bytearray(b"IR4A") + bytes([len(argv)]) + b"".join(a.encode() + b"\x00" for a in argv)
 raw[mb:mb+230] = payload.ljust(230, b"\x00")
 open("build/dolce_fibo.nex", "wb").write(raw)

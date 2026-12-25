@@ -35,3 +35,15 @@ Regenerate runtime headers and re-verify `.ir4` `code` libraries via `make rt` (
 - `rv32/gen_rv32_fp.py` — `tools/rv32/rv32_fp.c` → `src/backend/rv32_fp.h` (requires `riscv64-elf-gcc` / `riscv32` toolchain)
 - `web/gen_web_vm.py` — `tools/web/ir4vm.js` → `src/plat_web_vm.h`
 - `rt_util.py` — Shared relocation-diffing and C header helpers
+
+## `stage_pkg.py` — Unified Self-Hosted Target Packager
+
+Builds and stages the self-hosted IR4(th) + PASTA/80 toolchain (`ir4c`, `dolce`, `pasta80`, `pano`, `selftest`, libraries, RTL, test suites, and curated examples) into `build/<target>-fs/` and `build/pasta80-<target>.zip`:
+
+```sh
+make agon-pkg    # -> build/agon-fs/ + build/pasta80-agon.zip
+make amiga-pkg   # -> build/amiga-fs/ + build/pasta80-amiga.zip
+make atari-pkg   # -> build/atari-fs/ + build/pasta80-atari.zip
+make x16gs-pkg   # -> build/x16gs-fs/ + build/pasta80-x16gs.zip
+make zxnext-pkg  # -> build/zxnext-fs/ + build/pasta80-zxnext.zip
+```

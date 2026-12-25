@@ -17,23 +17,15 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting `hello.tos` in Hatari (`--machine tt` or `--machine falcon`) or on Atari hardware to confirm your Atari target setup works.
 
-## Build the On-Atari Toolchain
+## Build and Stage the On-Atari Toolchain
 
 From the IR4th repository root:
 
 ```sh
-# 1. On-Atari IR4(th) compiler & chain-loader -> build/atari/ir4c.tos + build/atari/dolce.tos
-make atari
-
-# 2. On-Atari PASTA/80 Pascal compiler, editor & selftest
-./pasta84/pasta84.sh --release -t atari -o build/atari/pasta80.tos pasta84/pasta80.pas
-./pasta84/pasta84.sh --release -t atari -o build/atari/pano.tos pasta84/ide/pano.pas
-./pasta84/pasta84.sh --release -t atari -o build/atari/selftest.tos pasta84/selftest.pas
+make atari-pkg
 ```
 
-## Stage the Atari Drive
-
-Copy the binaries and runtime libraries onto your Atari drive (or a Hatari GEMDOS hard drive directory such as `build/atari-hd`):
+This builds `build/atari/ir4c.tos`, `build/atari/dolce.tos`, `pasta80.tos`, `pano.tos`, and `selftest.tos`, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in `build/atari-fs/` (plus `build/pasta80-atari.zip`):
 
 ```text
 dolce.tos         <- build/atari/dolce.tos
@@ -43,10 +35,9 @@ selftest.tos      <- build/atari/selftest.tos
 ir4c.tos          <- build/atari/ir4c.tos
 pasta84/rtl/      <- pasta84/rtl/
 pasta84/tests/    <- pasta84/tests/   (for dolce.tos --selftest)
-lib/              <- lib/
+lib/              <- lib/*.ir4, lib/atari/*.ir4
+examples/         <- curated Pascal and IR4th examples
 ```
-
-For quick testing, copy `pasta84/examples/` onto the drive as well.
 
 ## Running the IDE
 

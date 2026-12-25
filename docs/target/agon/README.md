@@ -32,10 +32,11 @@
 You can build a minimal Agon-only `ir4c` binary (~70 KB) using `agondev`:
 
 ```sh
-make agon   # builds build/ir4c_agon.bin via agondev (-DIR4_MINIMAL -DIR4_ENABLE_EZ80=1 -DIR4_ENABLE_AGON=1)
+make agon       # builds build/agon/ir4c.bin + build/agon/dolce.bin
+make agon-pkg   # stages full SD tree in build/agon-fs/ + build/pasta80-agon.zip
 ```
 
-- Copy `build/ir4c_agon.bin` to `/bin/ir4c.bin` on the Agon SD card (not `/mos/`, which is reserved for `$B0000` MOSlets) along with `lib/`.
+- Copy `build/agon/ir4c.bin` to `/bin/ir4c.bin` on the Agon SD card (not `/mos/`, which is reserved for `$B0000` MOSlets) along with `lib/`, or copy `build/agon-fs/` directly (see [../../frontend/pasta80/agon.md](../../frontend/pasta80/agon.md)).
 - Compile on Agon at the MOS prompt:
   ```sh
   ir4c -t agon -I lib -o out.bin input.ir4

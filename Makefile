@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon x16gs zxnext amiga amiga-pkg atari web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg amiga amiga-pkg atari atari-pkg web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -618,13 +618,16 @@ rt-m68k:
 AGON_SRCS = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
             src/backend/ez80.c src/backend/bc.c src/platform/agon.c
 
-agon: $(AGON_SRCS)
+agon: $(BUILD)/agon/ir4c.bin
+	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/agon/dolce.bin; fi
+
+$(BUILD)/agon/ir4c.bin: $(AGON_SRCS)
 	@PATH="$(HOME)/opt/agondev/bin:$$PATH"; \
 	if ! command -v agondev-config >/dev/null 2>&1; then \
 		echo "agondev-config not found (install agondev or add its bin/ to PATH)"; exit 1; \
 	fi; \
 	rm -rf $(BUILD)/agon-build/src $(BUILD)/agon-build/obj; \
-	mkdir -p $(BUILD)/agon-build/src; \
+	mkdir -p $(BUILD)/agon-build/src $(BUILD)/agon; \
 	cp $(AGON_SRCS) $(BUILD)/agon-build/src/; \
 	{ \
 		echo "NAME = ir4c"; \
@@ -634,8 +637,16 @@ agon: $(AGON_SRCS)
 		echo "CFLAGS += -I$(CURDIR)/src -I$(CURDIR)/src/frontend -DIR4_TARGETED -DIR4_TARGET_AGON=1"; \
 	} > $(BUILD)/agon-build/Makefile; \
 	$(MAKE) -C $(BUILD)/agon-build && \
-	cp $(BUILD)/agon-build/bin/ir4c.bin $(BUILD)/ir4c_agon.bin && \
-	echo "Built $(BUILD)/ir4c_agon.bin"
+	cp $(BUILD)/agon-build/bin/ir4c.bin $(BUILD)/agon/ir4c.bin && \
+	echo "Built $(BUILD)/agon/ir4c.bin"
+
+$(BUILD)/agon/dolce.bin: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/agon/*.ir4
+	@mkdir -p $(BUILD)/agon
+	./$(TARGET) -t agon -b 0xB0000 -I lib -o $(BUILD)/agon/dolce.bin pasta84/ide/dolce.ir4
+	@echo "Built $(BUILD)/agon/dolce.bin"
+
+agon-pkg: agon
+	@python3 tools/stage_pkg.py agon --skip-make
 
 X16GS_SRCS = src/collections.c src/path.c src/codebuf.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
@@ -647,6 +658,7 @@ X16GS_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fron
                   -DIR4_TARGET_X16GS=1
 
 x16gs: $(BUILD)/x16gs/ir4c.prg
+	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/x16gs/DOLCE.PRG; fi
 
 $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/reg_lower.h src/backend/65816.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16gs/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
@@ -671,6 +683,14 @@ $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h sr
 	done
 	./$(TARGET) -t x16gs -I lcc/lib -I $(BUILD)/x16gs-build -o $(BUILD)/x16gs/ir4c.prg $(BUILD)/x16gs-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/x16gs/ir4c.prg + $(BUILD)/x16gs/IR4C.BIN"
+
+$(BUILD)/x16gs/DOLCE.PRG: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16gs/*.ir4
+	@mkdir -p $(BUILD)/x16gs
+	./$(TARGET) -t x16gs -b 0xF01000 -I lib -o $(BUILD)/x16gs/DOLCE.PRG pasta84/ide/dolce.ir4
+	@echo "Built $(BUILD)/x16gs/DOLCE.PRG + $(BUILD)/x16gs/DOLCE.BIN"
+
+x16gs-pkg: x16gs
+	@python3 tools/stage_pkg.py x16gs --skip-make
 
 ZXNEXT_SRCS = src/collections.c src/path.c src/codebuf.c \
               src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
@@ -712,6 +732,9 @@ $(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 li
 	@mkdir -p $(BUILD)/zxnext
 	./$(TARGET) -t zxnext -I lib -o $(BUILD)/zxnext/dolce.nex pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/zxnext/dolce.nex"
+
+zxnext-pkg: zxnext
+	@python3 tools/stage_pkg.py zxnext --skip-make
 
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
@@ -759,7 +782,7 @@ $(BUILD)/amiga/dolce: $(BUILD)/amiga/ir4c tools/amiga/dolce/dolce.c tools/amiga/
 	@echo "Built $(BUILD)/amiga/dolce"
 
 amiga-pkg: amiga
-	@python3 tools/amiga/make_amiga_pkg.py --skip-make-amiga
+	@python3 tools/stage_pkg.py amiga --skip-make
 
 ATARI_SRCS = src/collections.c src/codebuf.c src/path.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
@@ -802,6 +825,9 @@ $(BUILD)/atari/dolce.tos: $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/atari/*.
 	./$(TARGET) -t atari -I lib -o $(BUILD)/atari/dolce.tos pasta84/ide/dolce.ir4
 	@python3 tools/m68k/check_tos.py $(BUILD)/atari/dolce.tos
 	@echo "Built $(BUILD)/atari/dolce.tos"
+
+atari-pkg: atari
+	@python3 tools/stage_pkg.py atari --skip-make
 
 WEB_SRCS = src/collections.c src/path.c src/codebuf.c \
            src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \

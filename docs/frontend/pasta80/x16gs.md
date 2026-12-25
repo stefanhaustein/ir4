@@ -14,42 +14,26 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting hello.prg (alongside its HELLO.BIN SuperRAM payload) in x16emu with `-gs` to confirm your X16GS setup works.
 
-## Build the On-X16GS Toolchain
+## Build and Stage the On-X16GS Toolchain
 
 From the IR4th repository root:
 
 ```sh
-# 1. On-X16GS IR4(th) compiler -> build/x16gs/ir4c.prg + IR4C.BIN
-make x16gs
-
-# 2. Resident Bank $F0 chain-loader -> build/x16gs-fs/DOLCE.PRG + DOLCE.BIN
-mkdir -p build/x16gs-fs
-./build/ir4c -t x16gs -b 0xF01000 -o build/x16gs-fs/DOLCE.PRG pasta84/ide/dolce.ir4
-
-# 3. On-X16GS Pascal compiler -> build/x16gs-fs/PASTA80.PRG + PASTA80.BIN
-./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PASTA80.PRG pasta84/pasta80.pas
-
-# 4. On-X16GS IDE editor -> build/x16gs-fs/PANO.PRG + PANO.BIN
-./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/PANO.PRG pasta84/ide/pano.pas
-
-# 5. On-X16GS selftest runner -> build/x16gs-fs/SELFTEST.PRG + SELFTEST.BIN
-./pasta84/pasta84.sh --release -t x16gs -o build/x16gs-fs/SELFTEST.PRG pasta84/selftest.pas
+make x16gs-pkg
 ```
 
-## Stage the HostFS or SD Directory
-
-Copy the compiler binaries, runtime libraries, and test suites into your X16GS filesystem directory (for example `build/x16gs-fs`):
+This builds `IR4C.PRG` (+ `IR4C.BIN`), resident Bank `$F0` `DOLCE.PRG` (+ `DOLCE.BIN`), `PASTA80.PRG`, `PANO.PRG`, and `SELFTEST.PRG` (with `.BIN` sidecars), and stages the HostFS / SD directory in `build/x16gs-fs/` (plus `build/pasta80-x16gs.zip`):
 
 ```text
 DOLCE.PRG, DOLCE.BIN       <- resident chain-loader at $F0:1000
 PANO.PRG, PANO.BIN         <- IDE editor at $01:1000
 PASTA80.PRG, PASTA80.BIN   <- on-device Pascal compiler at $01:1000
 SELFTEST.PRG, SELFTEST.BIN <- selftest runner at $01:1000
-IR4C.PRG, IR4C.BIN         <- build/x16gs/ir4c.prg + IR4C.BIN
-rtl/                      <- pasta84/rtl/
-pasta84/rtl/              <- pasta84/rtl/
-lib/                      <- lib/
-pasta84/tests/            <- pasta84/tests/
+IR4C.PRG, IR4C.BIN         <- on-device IR4(th) compiler
+pasta84/rtl/               <- pasta84/rtl/
+pasta84/tests/             <- pasta84/tests/
+lib/                       <- lib/*.ir4, lib/65816/*.ir4, lib/x16gs/*.ir4
+examples/                  <- curated Pascal and IR4th examples
 ```
 
 ## Running the IDE
