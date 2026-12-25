@@ -316,6 +316,87 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   total
 end
 
+fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
+  var fh :i
+  dos_base 0 i>a a= if 0 -1 return then
+  fd __ami_get_fh -> fh
+  fh 0 = max 0 <= or if 0 -1 return then
+  __ami_w_fd fd = if
+    __ami_flush_w 0 <> if 0 -1 return then
+  then
+  __ami_r_fd 0 >= __ami_r_fd fd <> and if
+    __ami_sync_r 0 <> if 0 -1 return then
+  then
+  fd 2 << -> var slot :i
+  0 -> var out :i
+  begin out max < while
+    0 -> var bp :i
+    0 -> var bl :i
+    __ami_r_fd fd = if
+      __ami_r_pos -> bp
+      __ami_r_len -> bl
+      bp bl >= if
+        -1 -> __ami_r_fd
+        0 -> __ami_r_pos
+        0 -> __ami_r_len
+      then
+    then
+    __ami_r_fd fd <> if
+      fh __ami_rbuf __ami_fbuf_sz dos_read -> var got :i
+      got 0 < if
+        -1 __ami_opos slot a+ !
+        0 -1 return
+      then
+      got 0 = if out 1 return then
+      __ami_opos slot a+ @ -> var op :i
+      op 0 >= if op got + __ami_opos slot a+ ! then
+      fd -> __ami_r_fd
+      0 -> __ami_r_pos
+      got -> __ami_r_len
+      0 -> bp
+      got -> bl
+    then
+    bl bp - -> var avail :i
+    max out - -> var rem :i
+    avail rem < if avail else rem then -> var scan_n :i
+    __ami_rbuf bp a+ -> var src :a
+    src -> var p :a
+    src scan_n a+ -> var endp :a
+    begin
+      p endp a< if p u8@ delim <> else 0 then
+    while
+      1 +-> p
+    repeat
+    p src adiff -> var hit :i
+    hit scan_n < if
+      hit 0 > if
+        buf out a+ src hit memcpy
+        out hit + -> out
+      then
+      bp hit + 1 + -> bp
+      bp bl >= if
+        -1 -> __ami_r_fd
+        0 -> __ami_r_pos
+        0 -> __ami_r_len
+      else
+        bp -> __ami_r_pos
+      then
+      out 0 return
+    then
+    buf out a+ src scan_n memcpy
+    out scan_n + -> out
+    bp scan_n + -> bp
+    bp bl >= if
+      -1 -> __ami_r_fd
+      0 -> __ami_r_pos
+      0 -> __ami_r_len
+    else
+      bp -> __ami_r_pos
+    then
+  repeat
+  out 2
+end
+
 fn fsseek ( fd :i pos :i32 -> :i )
   var fh :i
   dos_base 0 i>a a= if -1 return then

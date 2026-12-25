@@ -17,6 +17,17 @@ data str_dotdot ".." end
 data str_subtxt "SUB.TXT" end
 data str_subdir "SUBDIR" end
 data str_empty "" 0:i8 end
+data test_lines "alpha" 10:i8 10:i8 "0123456789" 10:i8 "key:val" 0:i8 "tail" end
+data str_alpha "alpha" end
+data str_trunc "01234567" end
+data str_89 "89" end
+data str_key "key" end
+data str_val "val" end
+data str_tail "tail" end
+data str_bcd "BCD" end
+data str_ef "EF" end
+data test_pad16 "AAAAAAAAAAAAAAAA" end
+data test_split "BCD" 10:i8 "EF" 10:i8 end
 var rbuf :bytes 64
 
 fn __str_eq ( a :a alen :i b :a blen :i -> :i )
@@ -230,6 +241,92 @@ fn main ( -> :i )
   repeat
   fd fsclose 0 <> if 95 return then
   test_fname2 fsdelete0 0 <> if 96 return then
+
+  \ Test fsreaduntil: error checks, LF, empty delim, lossless chunking (fs_more), custom delim (: and NUL), EOF, and 128/256/512B boundary crossing
+  test_fname2 fsmode_write fsopen0 -> fd
+  fd 0 < if 100 return then
+  fd test_lines 30 fswrite 30 <> if 101 return then
+  fd fsclose 0 <> if 102 return then
+
+  test_fname2 fsmode_read fsopen0 -> fd
+  fd 0 < if 103 return then
+  \ Invalid max <= 0 and invalid fd return (0, < 0)
+  fd rbuf 0 10 fsreaduntil -> var rst :i -> var rlen :i
+  rst 0 >= rlen 0 <> or if 104 return then
+  fd rbuf -1 10 fsreaduntil -> rst -> rlen
+  rst 0 >= rlen 0 <> or if 105 return then
+  -1 rbuf 8 10 fsreaduntil -> rst -> rlen
+  rst 0 >= rlen 0 <> or if 106 return then
+
+  \ "alpha\n" with exact max=5 -> (5, fs_more), then (0, fs_ok) consumes '\n' losslessly
+  fd rbuf 5 10 fsreaduntil -> rst -> rlen
+  rlen 5 <> rst fs_more <> or if 107 return then
+  rbuf 5 str_alpha 5 __str_eq 0 = if 108 return then
+  fd rbuf 5 10 fsreaduntil -> rst -> rlen
+  rlen 0 <> rst fs_ok <> or if 109 return then
+
+  \ Empty "\n" -> (0, fs_ok)
+  fd rbuf 64 10 fsreaduntil -> rst -> rlen
+  rlen 0 <> rst fs_ok <> or if 110 return then
+
+  \ "0123456789\n" read in 8-byte chunks -> (8, fs_more) then (2, fs_ok)
+  fd rbuf 8 10 fsreaduntil -> rst -> rlen
+  rlen 8 <> rst fs_more <> or if 111 return then
+  rbuf 8 str_trunc 8 __str_eq 0 = if 112 return then
+  fd rbuf 8 10 fsreaduntil -> rst -> rlen
+  rlen 2 <> rst fs_ok <> or if 113 return then
+  rbuf 2 str_89 2 __str_eq 0 = if 114 return then
+
+  \ Custom delimiters: "key:val\0"
+  fd rbuf 64 58 fsreaduntil -> rst -> rlen
+  rlen 3 <> rst fs_ok <> or if 115 return then
+  rbuf 3 str_key 3 __str_eq 0 = if 116 return then
+  fd rbuf 64 0 fsreaduntil -> rst -> rlen
+  rlen 3 <> rst fs_ok <> or if 117 return then
+  rbuf 3 str_val 3 __str_eq 0 = if 118 return then
+
+  \ Unterminated "tail" at EOF -> (4, fs_eof), followed by immediate EOF (0, fs_eof)
+  fd rbuf 64 10 fsreaduntil -> rst -> rlen
+  fsgranularity 1 = if
+    rlen 4 <> rst fs_eof <> or if 119 return then
+    rbuf 4 str_tail 4 __str_eq 0 = if 120 return then
+    fd rbuf 64 10 fsreaduntil -> rst -> rlen
+    rlen 0 <> rst fs_eof <> or if 121 return then
+  else
+    rlen 4 < if 119 return then
+    rbuf 4 str_tail 4 __str_eq 0 = if 120 return then
+  then
+  fd fsclose 0 <> if 122 return then
+
+  \ Cross 128/256/512B buffer boundary inside a single fsreaduntil call (offset 508..515)
+  test_fname2 fsmode_write fsopen0 -> fd
+  fd 0 < if 123 return then
+  0 -> i
+  begin i 31 < while
+    fd test_pad16 16 fswrite 16 <> if 124 return then
+    1 +-> i
+  repeat
+  fd test_pad16 12 fswrite 12 <> if 125 return then
+  fd test_split 7 fswrite 7 <> if 126 return then
+  fd fsclose 0 <> if 127 return then
+
+  test_fname2 fsmode_read fsopen0 -> fd
+  fd 0 < if 128 return then
+  \ Drain 508 'A's + "BCD" across 128/256/512B refill boundaries in 64B chunks
+  0 -> var total_a :i
+  begin
+    fd rbuf 64 10 fsreaduntil -> rst -> rlen
+    rst 0 < if 129 return then
+    rlen +-> total_a
+    rst fs_more =
+  while repeat
+  rst fs_ok <> total_a 511 <> or if 130 return then
+  rbuf rlen 3 - a+ 3 str_bcd 3 __str_eq 0 = if 131 return then
+  fd rbuf 64 10 fsreaduntil -> rst -> rlen
+  rlen 2 <> rst fs_ok <> or if 132 return then
+  rbuf 2 str_ef 2 __str_eq 0 = if 133 return then
+  fd fsclose 0 <> if 134 return then
+  test_fname2 fsdelete0 0 <> if 135 return then
 
   \ Check fsgranularity constant
   target_cpm if

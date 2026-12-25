@@ -296,6 +296,89 @@ fn fsgetc ( fd :i -> :i )
   ch
 end
 
+fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
+  var bp :i
+  var bl :i
+  var got :i
+  var avail :i
+  var rem :i
+  var scan_n :i
+  var hit :i
+  var out :i
+  var src :a
+  var p :a
+  var endp :a
+  fd 0 < max 0 <= or if 0 -1 return then
+  __tos_w_fd fd = if
+    __tos_flush_w 0 <> if 0 -1 return then
+  then
+  __tos_r_fd 0 >= __tos_r_fd fd <> and if
+    __tos_sync_r 0 <> if 0 -1 return then
+  then
+  0 -> out
+  begin out max < while
+    0 -> bp
+    0 -> bl
+    __tos_r_fd fd = if
+      __tos_r_pos -> bp
+      __tos_r_len -> bl
+      bp bl >= if
+        -1 -> __tos_r_fd
+        0 -> __tos_r_pos
+        0 -> __tos_r_len
+      then
+    then
+    __tos_r_fd fd <> if
+      $3F fd __tos_fbuf_sz __tos_rbuf a>i tos_gemdos1w1l1l -> got
+      got 0 < if 0 -1 return then
+      got 0 = if out 1 return then
+      fd -> __tos_r_fd
+      0 -> __tos_r_pos
+      got -> __tos_r_len
+      0 -> bp
+      got -> bl
+    then
+    bl bp - -> avail
+    max out - -> rem
+    avail rem < if avail else rem then -> scan_n
+    __tos_rbuf bp a+ -> src
+    src -> p
+    src scan_n a+ -> endp
+    begin
+      p endp a< if p u8@ delim <> else 0 then
+    while
+      1 +-> p
+    repeat
+    p src adiff -> hit
+    hit scan_n < if
+      hit 0 > if
+        buf out a+ src hit memcpy
+        out hit + -> out
+      then
+      bp hit + 1 + -> bp
+      bp bl >= if
+        -1 -> __tos_r_fd
+        0 -> __tos_r_pos
+        0 -> __tos_r_len
+      else
+        bp -> __tos_r_pos
+      then
+      out 0 return
+    then
+    buf out a+ src scan_n memcpy
+    out scan_n + -> out
+    bp scan_n + -> bp
+    bp bl >= if
+      -1 -> __tos_r_fd
+      0 -> __tos_r_pos
+      0 -> __tos_r_len
+    else
+      bp -> __tos_r_pos
+    then
+  repeat
+  out 2
+end
+
 fn fsputc ( fd :i c :i -> :i )
   var bl :i
   fd 0 < if -1 return then

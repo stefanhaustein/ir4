@@ -31,6 +31,56 @@ pinned code zxnext __zxn_fs_map_a ( ptr :a -> :i )
   $"C9"                     \\   RET
 end \\ b6ef
 
+\ Scan *len* bytes (<= 8192) at 24-bit *ptr* for *byte* (0..255); returns offset 0..len-1 or *len* if absent.
+code zxnext __zxn_scan_byte ( ptr :a len :i byte :i -> :i )
+  $"21 04 00"               \\   LD HL, 4
+  $"39"                     \\   ADD HL, SP
+  $"4E"                     \\   LD C, (HL)
+  $"23"                     \\   INC HL
+  $"46"                     \\   LD B, (HL)
+  $"23"                     \\   INC HL
+  $"5E"                     \\   LD E, (HL)
+  $"23"                     \\   INC HL
+  $"56"                     \\   LD D, (HL)
+  $"23"                     \\   INC HL
+  $"7E"                     \\   LD A, (HL)
+  $"CB 78"                  \\   BIT 7, B
+  $"20 24"                  \\   JR NZ, scan_zero
+  $"08"                     \\   EX AF, AF'
+  $"78"                     \\   LD A, B
+  $"B1"                     \\   OR C
+  $"28 1F"                  \\   JR Z, scan_zero
+  $"08"                     \\   EX AF, AF'
+  $"EB"                     \\   EX DE, HL
+  $"5F"                     \\   LD E, A
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"21 02 00"               \\   LD HL, 2
+  $"39"                     \\   ADD HL, SP
+  $"7E"                     \\   LD A, (HL)
+  $"EB"                     \\   EX DE, HL
+  $"54"                     \\   LD D, H
+  $"5D"                     \\   LD E, L
+  $"ED B1"                  \\   CPIR
+  $"20 01"                  \\   JR NZ, scan_sub
+  $"2B"                     \\   DEC HL
+                            \\ scan_sub:
+  $"B7"                     \\   OR A
+  $"ED 52"                  \\   SBC HL, DE
+                            \\ scan_ret:
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"C1"                     \\   POP BC
+  $"C1"                     \\   POP BC
+  $"C1"                     \\   POP BC
+  $"C1"                     \\   POP BC
+  $"D5"                     \\   PUSH DE
+  $"E9"                     \\   JP (HL)
+                            \\ scan_zero:
+  $"21 00 00"               \\   LD HL, 0
+  $"18 F3"                  \\   JR scan_ret
+end \\ 3364
+
 \ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
 pinned code zxnext __zxn_esx_tail ( )
   $"FD E1"          \\   POP IY
@@ -673,6 +723,66 @@ fn fsputc ( fd :i c :i -> :i )
     fd fh __zxn_sync_buf return
   then
   0
+end
+
+fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
+  fd __zxn_get_fh -> var fh :i
+  fh 0 < max 0 <= or if 0 -1 return then
+  __zxn_bkind fd a+ u8@ -> var k :i
+  k 2 = if
+    fd fh __zxn_sync_buf 0 <> if 0 -1 return then
+    0 -> k
+  then
+  fd 1 << -> var off2 :i
+  fd __zxn_fbuf -> var fbuf :a
+  0 -> var out :i
+  begin out max < while
+    0 -> var bp :i
+    0 -> var bl :i
+    k 1 = if
+      __zxn_bpos off2 a+ u16@ -> bp
+      __zxn_blen off2 a+ u16@ -> bl
+      bp bl >= if
+        0 __zxn_bkind fd a+ i8!
+        0 -> k
+      then
+    then
+    k 1 <> if
+      fh fbuf __zxn_fbuf_sz __zxn_raw_read -> var rgot :i
+      rgot 0 < if 0 -1 return then
+      rgot 0 = if out 1 return then
+      1 __zxn_bkind fd a+ i8!
+      0 __zxn_bpos off2 a+ i16!
+      rgot __zxn_blen off2 a+ i16!
+      1 -> k
+      0 -> bp
+      rgot -> bl
+    then
+    bl bp - -> var avail :i
+    max out - -> var rem :i
+    avail rem < if avail else rem then -> var scan_n :i
+    fbuf bp a+ -> var src :a
+    src scan_n delim __zxn_scan_byte -> var hit :i
+    hit scan_n < if
+      hit 0 > if
+        buf out a+ src hit memcpy
+        out hit + -> out
+      then
+      bp hit + 1 + -> bp
+      bp __zxn_bpos off2 a+ i16!
+      bp bl >= if 0 __zxn_bkind fd a+ i8! then
+      out 0 return
+    then
+    buf out a+ src scan_n memcpy
+    out scan_n + -> out
+    bp scan_n + -> bp
+    bp __zxn_bpos off2 a+ i16!
+    bp bl >= if
+      0 __zxn_bkind fd a+ i8!
+      0 -> k
+    then
+  repeat
+  out 2
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )

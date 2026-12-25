@@ -256,6 +256,74 @@ fn fsputc ( fd :i c :i -> :i )
   0
 end
 
+fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
+  max 0 <= fd __agon_valid_fd 0 = or if 0 -1 return then
+  __agon_modes fd a+ u8@ 2 = if 0 -1 return then
+  __agon_bkind fd a+ u8@ -> var k :i
+  k 2 = if
+    fd __agon_flush_buf 0 <> if 0 -1 return then
+    0 -> k
+  then
+  fd __agon_fbuf -> var fbuf :a
+  0 -> var out :i
+  begin out max < while
+    0 -> var bp :i
+    0 -> var bl :i
+    k 1 = if
+      __agon_bpos fd __agon_cell @ -> bp
+      __agon_blen fd __agon_cell @ -> bl
+      bp bl >= if
+        0 __agon_bkind fd a+ i8!
+        0 -> k
+      then
+    then
+    k 1 <> if
+      __agon_handles fd a+ u8@ fbuf 256 mos_fread -> var rgot :i
+      rgot 0 <= if out 1 return then
+      1 __agon_bkind fd a+ i8!
+      0 __agon_bpos fd __agon_cell !
+      rgot __agon_blen fd __agon_cell !
+      1 -> k
+      0 -> bp
+      rgot -> bl
+    then
+    bl bp - -> var avail :i
+    max out - -> var rem :i
+    avail rem < if avail else rem then -> var scan_n :i
+    fbuf bp a+ -> var src :a
+    src -> var p :a
+    src scan_n a+ -> var endp :a
+    begin
+      p endp a< if p u8@ delim <> else 0 then
+    while
+      1 +-> p
+    repeat
+    p src adiff -> var hit :i
+    hit scan_n < if
+      hit 0 > if
+        buf out a+ src hit memcpy
+        out hit + -> out
+      then
+      hit 1 + -> var step :i
+      bp step + -> bp
+      bp __agon_bpos fd __agon_cell !
+      bp bl >= if 0 __agon_bkind fd a+ i8! then
+      __agon_pos fd __agon_cell32 i32@ step i>i32 i32+ __agon_pos fd __agon_cell32 i32!
+      out 0 return
+    then
+    buf out a+ src scan_n memcpy
+    out scan_n + -> out
+    bp scan_n + -> bp
+    bp __agon_bpos fd __agon_cell !
+    bp bl >= if
+      0 __agon_bkind fd a+ i8!
+      0 -> k
+    then
+    __agon_pos fd __agon_cell32 i32@ scan_n i>i32 i32+ __agon_pos fd __agon_cell32 i32!
+  repeat
+  out 2
+end
+
 fn fsseek ( fd :i pos :i32 -> :i )
   pos 0 i>i32 i32< 8388607 i>i32 pos i32< or fd __agon_valid_fd 0 = or if -1 return then
   __agon_bkind fd a+ u8@ 2 = if

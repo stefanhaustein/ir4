@@ -199,6 +199,51 @@ fn fsread ( fd :i buf :a len :i -> :i )
   total
 end
 
+fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
+  max 0 <= if 0 -1 return then
+  fd __cpm_get_slot -> var s :a
+  s 0 i>a a= if 0 -1 return then
+  s 164 a+ u8@ 2 = if 0 -1 return then
+  s 166 a+ i32@ -> var pos :i32
+  s 170 a+ i32@ -> var sz :i32
+  s 36 a+ -> var sbuf :a
+  0 -> var out :i
+  begin out max < while
+    pos sz i32< 0 = if out 1 return then
+    pos 7 u32>> i32>i -> var rec :i
+    pos 127 i>i32 i32and i32>i -> var off :i
+    s rec __cpm_load_buf 0 <> if 0 -1 return then
+    128 off - -> var avail :i
+    sz pos i32- -> var rem32 :i32
+    rem32 avail i>i32 i32< if rem32 i32>i -> avail then
+    max out - -> var rem :i
+    avail rem < if avail else rem then -> var scan_n :i
+    sbuf off a+ -> var src :a
+    src -> var p :a
+    src scan_n a+ -> var endp :a
+    begin
+      p endp a< if p u8@ delim <> else 0 then
+    while
+      1 +-> p
+    repeat
+    p src adiff -> var hit :i
+    hit scan_n < if
+      hit 0 > if
+        buf out a+ src hit memcpy
+        out hit + -> out
+      then
+      pos hit 1 + i>i32 i32+ -> pos
+      pos s 166 a+ i32!
+      out 0 return
+    then
+    buf out a+ src scan_n memcpy
+    out scan_n + -> out
+    pos scan_n i>i32 i32+ -> pos
+    pos s 166 a+ i32!
+  repeat
+  out 2
+end
+
 fn fswrite ( fd :i buf :a len :i -> :i )
   len 0 < if -1 return then
   fd __cpm_get_slot -> var s :a

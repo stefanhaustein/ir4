@@ -6,6 +6,14 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 
 ## Functions
 
+- **fs_eof** ( -> :i )
+
+- **fs_more** ( -> :i )
+
+- **fs_ok** ( -> :i )
+
+  Status codes returned on top of stack by multi-return file operations (< 0 = error): fs_ok   (0): completed normally (e.g. delimiter found and consumed) fs_eof  (1): end of file or directory reached fs_more (2): buffer full, unread bytes remain
+
 - **fsattr_dir** ( -> :i )
 
 - **fsattr_readonly** ( -> :i )
@@ -89,6 +97,10 @@ Sequential file I/O (fallback stubs + convenience wrappers)
 - **fsread** ( fd :i buf :a len :i -> :i )
 
   Read up to len bytes from fd into buf; returns bytes read (0 on EOF) or < 0 on error
+
+- **fsreaduntil** ( fd :i buf :a max :i delim :i -> :i :i )
+
+  Read bytes from fd into buf (at most max bytes) until byte delim (0..255), max bytes, or EOF. Returns (len, status) with status on top of stack: (len, fs_ok)   — delim found and consumed (not stored in buf); 0 <= len <= max (max, fs_more) — max bytes stored without hitting delim; remaining bytes stay unread in fd (len, fs_eof)  — EOF before delim (len = 0 on immediate EOF, len > 0 on trailing chunk) (0, -1)        — error (invalid fd, write-only mode, max <= 0, or OS read error)
 
 - **fsrename** ( oldp :a oldlen :i newp :a newlen :i -> :i )
 
