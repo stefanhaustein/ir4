@@ -158,29 +158,6 @@ end
 
 fn rawemit ( c :i )
   __spec_cur_hide
-  c 13 = if
-    0 -> __spec_tx
-    __spec_cur_show
-    return
-  then
-  c 10 = if
-    0 -> __spec_tx
-    1 +-> __spec_ty
-    __spec_ty 24 >= if
-      __spec_scroll
-      23 -> __spec_ty
-    then
-    __spec_cur_show
-    return
-  then
-  c 8 = if
-    __spec_tx 0 > if
-      -1 +-> __spec_tx
-      __spec_tx __spec_ty 32 __spec_attr __spec_draw_glyph
-    then
-    __spec_cur_show
-    return
-  then
   __spec_tx __spec_ty c __spec_attr __spec_draw_glyph
   1 +-> __spec_tx
   __spec_tx 32 >= if
@@ -195,6 +172,33 @@ fn rawemit ( c :i )
 end
 
 fn __emit ( c :i )
+  c 13 = if
+    __spec_cur_hide
+    0 -> __spec_tx
+    __spec_cur_show
+    return
+  then
+  c 10 = if
+    __spec_cur_hide
+    0 -> __spec_tx
+    1 +-> __spec_ty
+    __spec_ty 24 >= if
+      __spec_scroll
+      23 -> __spec_ty
+    then
+    __spec_cur_show
+    return
+  then
+  c 8 = if
+    __spec_cur_hide
+    __spec_tx 0 > if
+      -1 +-> __spec_tx
+      __spec_tx __spec_ty 32 __spec_attr __spec_draw_glyph
+    then
+    __spec_cur_show
+    return
+  then
+  c 32 < if return then
   c rawemit
 end
 

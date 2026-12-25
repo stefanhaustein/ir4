@@ -5,10 +5,14 @@ require "system.ir4"
 
 fn rawemit ( c :i )
   __tos_mouse_hide
-  c 10 = if
-    3 2 13 tos_bios2w drop
-  then
   3 2 c tos_bios2w drop
+end
+
+fn __emit ( c :i )
+  c 10 = if
+    13 rawemit
+  then
+  c rawemit
 end
 
 var __tos_m_on       :i

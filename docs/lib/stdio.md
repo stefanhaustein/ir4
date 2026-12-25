@@ -3,7 +3,10 @@
 [← Library Index](README.md) · Source: [lib/stdio.ir4](../../lib/stdio.ir4)
 
 Console I/O, formatting, and screen control
-Platform overrides implement raw `rawemit` (and optionally the `default fn` entries below).
+Platform overrides implement `rawemit ( c :i )` for unmapped, untranslated single-byte output
+(no CR/LF expansion, control-character interpretation, or charset translation), and override
+`__emit ( c :i )` for cooked text output (CR/LF/BS handling, control-character filtering,
+charset translation, or output buffering).
 
 ## Functions
 
@@ -18,7 +21,7 @@ Platform overrides implement raw `rawemit` (and optionally the `default fn` entr
 - **cr** ( ) — Emit a newline
 - **emit** ( c :i )
 
-  Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
+  Emit cooked text character *c* via __emit (CR/LF/BS, control filtering, charset mapping, buffering) and poll on LF
 
 - **getcharset** ( -> :i )
 

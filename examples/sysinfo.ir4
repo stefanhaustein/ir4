@@ -85,7 +85,7 @@ fn draw_charset ( r0 :i use_raw :i fg :i cb :i sb :i bd :i )
     32 +-> base
     base $80 = if $A0 -> base then
     1 +-> row_i
-    13 rawemit
+    13 emit
     7 termfg sb termbg
   repeat
   7 termfg sb termbg

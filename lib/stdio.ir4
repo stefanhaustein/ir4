@@ -1,5 +1,8 @@
 \ stdio.ir4 - Console I/O, formatting, and screen control
-\ Platform overrides implement raw `rawemit` (and optionally the `default fn` entries below).
+\ Platform overrides implement `rawemit ( c :i )` for unmapped, untranslated single-byte output
+\ (no CR/LF expansion, control-character interpretation, or charset translation), and override
+\ `__emit ( c :i )` for cooked text output (CR/LF/BS handling, control-character filtering,
+\ charset translation, or output buffering).
 
 require "string.ir4"
 require "system.ir4"
@@ -9,12 +12,12 @@ const charset_native 0:i
 \ Text-oriented character set with lowercase support (`setcharset`/`getcharset`)
 const charset_text   1:i
 
-\ Platform character output hook (defaults to rawemit)
+\ Cooked platform text output hook (defaults to rawemit; handles CR/LF/BS, control filtering, charset mapping, or buffering)
 default fn __emit ( c :i )
   c rawemit
 end
 
-\ Emit character *c* with platform text mapping (defaults to raw emit; PETSCII on C64)
+\ Emit cooked text character *c* via __emit (CR/LF/BS, control filtering, charset mapping, buffering) and poll on LF
 fn emit ( c :i )
   c __emit
   c 10 = if syspoll then

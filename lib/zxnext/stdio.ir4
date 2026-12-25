@@ -256,29 +256,6 @@ end
 
 fn rawemit ( c :i )
   __zxn_cur_hide
-  c 13 = if
-    0 -> __zxn_tx
-    __zxn_cur_show
-    return
-  then
-  c 10 = if
-    0 -> __zxn_tx
-    1 +-> __zxn_ty
-    __zxn_ty 32 >= if
-      __zxn_scroll
-      31 -> __zxn_ty
-    then
-    __zxn_cur_show
-    return
-  then
-  c 8 = if
-    __zxn_tx 0 > if
-      -1 +-> __zxn_tx
-      __zxn_tx __zxn_ty 32 __zxn_attr __zxn_draw_glyph
-    then
-    __zxn_cur_show
-    return
-  then
   __zxn_tx __zxn_ty c __zxn_attr __zxn_draw_glyph
   1 +-> __zxn_tx
   __zxn_tx 80 >= if
@@ -293,6 +270,33 @@ fn rawemit ( c :i )
 end
 
 fn __emit ( c :i )
+  c 13 = if
+    __zxn_cur_hide
+    0 -> __zxn_tx
+    __zxn_cur_show
+    return
+  then
+  c 10 = if
+    __zxn_cur_hide
+    0 -> __zxn_tx
+    1 +-> __zxn_ty
+    __zxn_ty 32 >= if
+      __zxn_scroll
+      31 -> __zxn_ty
+    then
+    __zxn_cur_show
+    return
+  then
+  c 8 = if
+    __zxn_cur_hide
+    __zxn_tx 0 > if
+      -1 +-> __zxn_tx
+      __zxn_tx __zxn_ty 32 __zxn_attr __zxn_draw_glyph
+    then
+    __zxn_cur_show
+    return
+  then
+  c 32 < if return then
   c rawemit
 end
 

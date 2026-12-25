@@ -31,7 +31,7 @@ fn __ascii_to_zx81 ( c :i -> :i )
 end
 
 fn rawemit ( c :i )
-  c __ascii_to_zx81 __zx81_rst10
+  c __zx81_rst10
 end
 
 \ Scroll 22-line D_FILE text area up by 1 row and clear row 21.
@@ -52,8 +52,9 @@ fn __zx81_scroll ( )
   repeat
 end
 
-\ Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
+\ Text output with ASCII-to-ZX81 translation and automatic 22-line D_FILE scrolling (avoids ROM SCROLL? prompt).
 fn __emit ( c :i )
+  c 10 <> c 13 <> and c 32 < and if return then
   $403A i>a u8@ -> var row :i
   $4039 i>a u8@ -> var col :i
   c 10 = c 13 = or if
@@ -71,7 +72,7 @@ fn __emit ( c :i )
       3 $403A i>a i8!
     then
   then
-  c rawemit
+  c __ascii_to_zx81 rawemit
 end
 
 \ Convert ZX81 character code to ASCII
