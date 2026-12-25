@@ -20,7 +20,7 @@ fn __syssleep ( ms :i )
 end
 
 fn __heap_end ( -> :a )
-  0x9F00 i>a
+  $9F00 i>a
 end
 
 data __x16_bin_ext ".prg" end

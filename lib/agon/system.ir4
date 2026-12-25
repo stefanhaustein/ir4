@@ -9,7 +9,7 @@ fn __agon_scan_args ( want :i buf :a max :i -> :i )
     max 0 > if 0 buf i8! then
     0 return
   then
-  & __agon_scan_args a>i 0x0B0000 >= if 0x0B0037 else 0x040037 then i>a a@ -> var p :a
+  & __agon_scan_args a>i $0B0000 >= if $0B0037 else $040037 then i>a a@ -> var p :a
   p 0 i>a a= if
     want 0 < if 1 else -1 then return
   then
@@ -66,15 +66,15 @@ end
 
 \ Terminate Agon MOS program immediately with exit status code in HL/BC
 code agon __agon_sysexit ( code :i )
-  0xD1:i8                          \\   POP DE
-  0xC1:i8                          \\   POP BC
-  0xEB:i8                          \\   EX DE, HL
-  0x11:i8 0x00:i8 0x00:i8 0x0B:i8  \\   LD DE, 0x0B0000
-  0xB7:i8                          \\   OR A
-  0xED:i8 0x52:i8                  \\   SBC HL, DE
-  0xDA:i8 0x30:i8 0x00:i8 0x04:i8  \\   JP C, 0x040030
-  0xC3:i8 0x30:i8 0x00:i8 0x0B:i8  \\   JP 0x0B0030
-end \\ d1e6
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"EB"             \\   EX DE, HL
+  $"11 00 00 0B"    \\   LD DE, 0x0B0000
+  $"B7"             \\   OR A
+  $"ED 52"          \\   SBC HL, DE
+  $"DA 30 00 04"    \\   JP C, 0x040030
+  $"C3 30 00 0B"    \\   JP 0x0B0030
+end \\ ce8b
 
 \ Run `cleanup` blocks, then terminate with exit status code
 fn sysexit ( code :i )
@@ -83,5 +83,5 @@ fn sysexit ( code :i )
 end
 
 fn __heap_end ( -> :a )
-  & __agon_scan_args a>i 0x0B0000 >= if 0x0BA000 else 0x0AF000 then i>a
+  & __agon_scan_args a>i $0B0000 >= if $0BA000 else $0AF000 then i>a
 end

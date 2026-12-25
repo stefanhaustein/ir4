@@ -96,17 +96,17 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   12345 0 mul_rt 0 32 assert_eq
   dup 0 <> if return then drop
-  255 255 mul_rt 0xFFFF and 65025 0xFFFF and 33 assert_eq
+  255 255 mul_rt $FFFF and 65025 $FFFF and 33 assert_eq
   dup 0 <> if return then drop
   256 7 mul_rt 1792 34 assert_eq
   dup 0 <> if return then drop
   7 256 mul_rt 1792 35 assert_eq
   dup 0 <> if return then drop
-  -32768 2 mul_rt 0xFFFF and 0 36 assert_eq
+  -32768 2 mul_rt $FFFF and 0 36 assert_eq
   dup 0 <> if return then drop
-  2 -32768 mul_rt 0xFFFF and 0 37 assert_eq
+  2 -32768 mul_rt $FFFF and 0 37 assert_eq
   dup 0 <> if return then drop
-  300 200 mul_rt 0xFFFF and 60000 0xFFFF and 38 assert_eq
+  300 200 mul_rt $FFFF and 60000 $FFFF and 38 assert_eq
   dup 0 <> if return then drop
-  200 300 mul_rt 0xFFFF and 60000 0xFFFF and 39 assert_eq
+  200 300 mul_rt $FFFF and 60000 $FFFF and 39 assert_eq
 end

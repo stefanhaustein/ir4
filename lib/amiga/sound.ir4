@@ -10,11 +10,11 @@ require "amiga/exec.ir4"
 \   24..87: White noise  (32 words)
 data __ami_snd_waves
   \ Pulse (8 bytes)
-  0x7F:i8 0x7F:i8 0x7F:i8 0x7F:i8 0x80:i8 0x80:i8 0x80:i8 0x80:i8
+  $7F:i8 $7F:i8 $7F:i8 $7F:i8 $80:i8 $80:i8 $80:i8 $80:i8
   \ Sawtooth (8 bytes)
-  0x80:i8 0xA4:i8 0xC9:i8 0xEE:i8 0x12:i8 0x37:i8 0x5C:i8 0x7F:i8
+  $80:i8 $A4:i8 $C9:i8 $EE:i8 $12:i8 $37:i8 $5C:i8 $7F:i8
   \ Triangle (8 bytes)
-  0x00:i8 0x40:i8 0x7F:i8 0x40:i8 0x00:i8 0xC0:i8 0x80:i8 0xC0:i8
+  $00:i8 $40:i8 $7F:i8 $40:i8 $00:i8 $C0:i8 $80:i8 $C0:i8
 end
 
 var __ami_snd_buf :a
@@ -30,11 +30,11 @@ fn __ami_snd_ensure ( -> :i )
     __ami_snd_waves i a+ u8@ __ami_snd_buf i a+ i8!
     1 +-> i
   repeat
-  0xACE1 -> var rng :i
+  $ACE1 -> var rng :i
   0 -> i
   begin i 64 < while
-    rng 25173 * 13849 + 0xFFFF and -> rng
-    rng 8 u>> 0xFF and __ami_snd_buf 24 i + a+ i8!
+    rng 25173 * 13849 + $FFFF and -> rng
+    rng 8 u>> $FF and __ami_snd_buf 24 i + a+ i8!
     1 +-> i
   repeat
   1
@@ -44,8 +44,8 @@ fn sfxcount ( -> :i ) 4 end
 
 fn sfxstop ( ch :i )
   ch 0 < ch 3 > or if return then
-  0 0xDFF0A0 ch 4 << + 8 + i>a i16!
-  1 ch << 0xDFF096 i>a i16!
+  0 $DFF0A0 ch 4 << + 8 + i>a i16!
+  1 ch << $DFF096 i>a i16!
   __ami_sfx_active 1 ch << invert and -> __ami_sfx_active
 end
 
@@ -66,14 +66,14 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   per 124 < if 124 -> per then
   per 65535 > if 65535 -> per then
 
-  1 ch << 0xDFF096 i>a i16!
-  0x00FF 0xDFF09E i>a i16!
-  0xDFF0A0 ch 4 << + i>a -> var aud :a
+  1 ch << $DFF096 i>a i16!
+  $00FF $DFF09E i>a i16!
+  $DFF0A0 ch 4 << + i>a -> var aud :a
   wptr aud a!
   wlen aud 4 a+ i16!
   per  aud 6 a+ i16!
   pvol aud 8 a+ i16!
-  0x8200 1 ch << or 0xDFF096 i>a i16!
+  $8200 1 ch << or $DFF096 i>a i16!
 
   dur_ms 0 > if
     sysmillis dur_ms i>i32 i32+ __ami_sfx_tmr ch 2 << a+ i32!

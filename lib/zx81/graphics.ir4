@@ -29,19 +29,19 @@ fn gfxdone ( )
 end
 
 fn __gfxvsync ( )
-  0x4034 i>a u8@ -> var f :i
-  begin 0x4034 i>a u8@ f = while repeat
+  $4034 i>a u8@ -> var f :i
+  begin $4034 i>a u8@ f = while repeat
 end
 
 fn gfxticks ( -> :i )
   0 -> var hi :i
   0 -> var lo :i
   begin
-    0x4035 i>a u8@ -> hi
-    0x4034 i>a u8@ -> lo
-    0x4035 i>a u8@ hi <>
+    $4035 i>a u8@ -> hi
+    $4034 i>a u8@ -> lo
+    $4035 i>a u8@ hi <>
   while repeat
-  0xFFFF hi 8 << lo or - 0x7FFF and
+  $FFFF hi 8 << lo or - $7FFF and
 end
 
 fn gfxrgb ( r :i g :i b :i -> :i )
@@ -53,7 +53,7 @@ fn gfxcolor ( c :i )
 end
 
 fn gfxclear ( )
-  0x400C i>a a@ -> var df :a
+  $400C i>a a@ -> var df :a
   0 -> var r :i
   begin r 24 < while
     0 -> var c :i
@@ -66,14 +66,14 @@ fn gfxclear ( )
 end
 
 fn __zx81_cell_info ( x :i y :i -> :a :i :i )
-  0x400C i>a a@ 1 y 1 u>> 33 * + x 1 u>> + a+ -> var p :a
+  $400C i>a a@ 1 y 1 u>> 33 * + x 1 u>> + a+ -> var p :a
   p u8@ -> var ch :i
   0 -> var bits :i
   ch 8 < if
     ch -> bits
   else
-    ch 0x80 >= ch 0x87 <= and if
-      0x8F ch - -> bits
+    ch $80 >= ch $87 <= and if
+      $8F ch - -> bits
     then
   then
   1 x 1 and + y 1 and 0 <> if 2 << then -> var mask :i
@@ -91,7 +91,7 @@ fn gfxpx ( x :i y :i )
   bits 8 < if
     bits p i8!
   else
-    0x8F bits - p i8!
+    $8F bits - p i8!
   then
 end
 

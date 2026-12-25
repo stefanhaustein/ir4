@@ -153,7 +153,7 @@ fn sysenv ( name :a nlen :i buf :a max :i -> :i )
     1 +-> i
   repeat
   0 __ami_str_buf nlen a+ i8!
-  __ami_str_buf buf max 0x200 dos_getvar -> res
+  __ami_str_buf buf max $200 dos_getvar -> res
   res 0 < if -1 return then
   res max > if max else res then
 end

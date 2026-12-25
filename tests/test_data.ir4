@@ -26,6 +26,10 @@ data str_tbl
   "hi\n" 0:i8
 end
 
+data hex_tbl
+  $"" $"ED 91" $"6800" $"aB cD"
+end
+
 \ Forward, mutually recursive, BSS, and function references inside `data`
 data fwd_ref_tbl
   & cyc_b
@@ -144,6 +148,14 @@ fn main ( -> :i )
   cyc_b a@ cyc_a a<> if 30 return then
   cyc_a a@ psz a+ i16@ 22 <> if 31 return then
   cyc_b a@ psz a+ i16@ 11 <> if 32 return then
+
+  \ Check $"..." hex byte strings (empty, byte-spaced, packed, mixed case)
+  hex_tbl u8@ $ED <> if 33 return then
+  hex_tbl 1 a+ u8@ $91 <> if 34 return then
+  hex_tbl 2 a+ u8@ $68 <> if 35 return then
+  hex_tbl 3 a+ u8@ $00 <> if 36 return then
+  hex_tbl 4 a+ u8@ $AB <> if 37 return then
+  hex_tbl 5 a+ u8@ $CD <> if 38 return then
   0
 end
 

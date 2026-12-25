@@ -15,7 +15,7 @@ fn sysmillis ( -> :i32 ) vm_sysmillis end
 fn __syssleep ( ms :i ) ms vm_syssleep end
 fn sysexit ( code :i ) __cleanup code vm_sysexit end
 
-fn __heap_end ( -> :a ) 0xC0000 i>a end
+fn __heap_end ( -> :a ) $C0000 i>a end
 
 data __vm_bin_ext ".bc" end
 fn sysbinext ( buf :a max :i -> :i )

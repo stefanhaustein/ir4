@@ -15,8 +15,8 @@ fn termy ( -> :i ) __spec_ty end
 
 fn termclear ( )
   __spec_cur_hide
-  0x4000 i>a 6144 0 memfill
-  0x5800 i>a 768 __spec_attr memfill
+  $4000 i>a 6144 0 memfill
+  $5800 i>a 768 __spec_attr memfill
   0 -> __spec_tx
   0 -> __spec_ty
   __spec_cur_show
@@ -74,14 +74,14 @@ end
 
 fn termfg ( c :i )
   __spec_ansi_col c 15 and a+ u8@ -> var sc :i
-  __spec_attr 0x38 and sc or -> __spec_attr
+  __spec_attr $38 and sc or -> __spec_attr
 end
 
 fn termbg ( c :i )
   __spec_ansi_col c 15 and a+ u8@ -> var sc :i
-  __spec_attr 0x47 and sc 7 and 3 << or -> __spec_attr
+  __spec_attr $47 and sc 7 and 3 << or -> __spec_attr
 end
 
 fn termreset ( )
-  0x38 -> __spec_attr
+  $38 -> __spec_attr
 end

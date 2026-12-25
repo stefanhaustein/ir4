@@ -6,175 +6,175 @@ require "stdio.ir4"
 require "file.ir4"
 
 code zxnext __zxn_probe_ram ( -> :i )
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0xF3:i8                          \\   DI
-  0xED:i8 0x91:i8 0x54:i8 0x5F:i8  \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0x47:i8                          \\   LD B, A
-  0xED:i8 0x91:i8 0x54:i8 0xDE:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0x67:i8                          \\   LD H, A
-  0xED:i8 0x91:i8 0x54:i8 0xDF:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDF ; NEXTREG 0x54, 0xDF
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0x4F:i8                          \\   LD C, A
-  0xEE:i8 0x55:i8                  \\   XOR 0x55
-  0x57:i8                          \\   LD D, A
-  0x32:i8 0x00:i8 0x80:i8          \\   LD (0x8000), A
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0xBA:i8                          \\   CP D
-  0x20:i8 0x3D:i8                  \\   JR NZ, is_1m
-  0xED:i8 0x91:i8 0x54:i8 0xDE:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0xBC:i8                          \\   CP H
-  0x20:i8 0x33:i8                  \\   JR NZ, is_1m
-  0xED:i8 0x91:i8 0x54:i8 0x5F:i8  \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0xB8:i8                          \\   CP B
-  0x20:i8 0x29:i8                  \\   JR NZ, is_1m
-  0xED:i8 0x91:i8 0x54:i8 0xDF:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDF ; NEXTREG 0x54, 0xDF
-  0x79:i8                          \\   LD A, C
-  0xEE:i8 0xAA:i8                  \\   XOR 0xAA
-  0x57:i8                          \\   LD D, A
-  0x32:i8 0x00:i8 0x80:i8          \\   LD (0x8000), A
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0xBA:i8                          \\   CP D
-  0x20:i8 0x18:i8                  \\   JR NZ, is_1m
-  0xED:i8 0x91:i8 0x54:i8 0xDE:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0xBC:i8                          \\   CP H
-  0x20:i8 0x0E:i8                  \\   JR NZ, is_1m
-  0xED:i8 0x91:i8 0x54:i8 0x5F:i8  \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
-  0x3A:i8 0x00:i8 0x80:i8          \\   LD A, (0x8000)
-  0xB8:i8                          \\   CP B
-  0x20:i8 0x04:i8                  \\   JR NZ, is_1m
-  0x1E:i8 0xE0:i8                  \\   LD E, 224
-  0x18:i8 0x02:i8                  \\   JR probe_done
-                                   \\ is_1m:
-  0x1E:i8 0x60:i8                  \\   LD E, 96
-                                   \\ probe_done:
-  0xED:i8 0x91:i8 0x54:i8 0xDF:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDF ; NEXTREG 0x54, 0xDF
-  0x79:i8                          \\   LD A, C
-  0x32:i8 0x00:i8 0x80:i8          \\   LD (0x8000), A
-  0xED:i8 0x91:i8 0x54:i8 0xDE:i8  \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
-  0x7C:i8                          \\   LD A, H
-  0x32:i8 0x00:i8 0x80:i8          \\   LD (0x8000), A
-  0xED:i8 0x91:i8 0x54:i8 0x5F:i8  \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
-  0x78:i8                          \\   LD A, B
-  0x32:i8 0x00:i8 0x80:i8          \\   LD (0x8000), A
-  0x3E:i8 0xFF:i8                  \\   LD A, 0xFF
-  0x32:i8 0x02:i8 0x7E:i8          \\   LD (0x7E02), A
-  0xFB:i8                          \\   EI
-  0x6B:i8                          \\   LD L, E
-  0x26:i8 0x00:i8                  \\   LD H, 0
-  0xE5:i8                          \\   PUSH HL
-  0xFD:i8 0xE9:i8                  \\   JP (IY)
-end \\ df1d
+  $"FD E1"          \\   POP IY
+  $"F3"             \\   DI
+  $"ED 91 54 5F"    \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"47"             \\   LD B, A
+  $"ED 91 54 DE"    \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"67"             \\   LD H, A
+  $"ED 91 54 DF"    \\   DEFB 0xED, 0x91, 0x54, 0xDF ; NEXTREG 0x54, 0xDF
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"4F"             \\   LD C, A
+  $"EE 55"          \\   XOR 0x55
+  $"57"             \\   LD D, A
+  $"32 00 80"       \\   LD (0x8000), A
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"BA"             \\   CP D
+  $"20 3D"          \\   JR NZ, is_1m
+  $"ED 91 54 DE"    \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"BC"             \\   CP H
+  $"20 33"          \\   JR NZ, is_1m
+  $"ED 91 54 5F"    \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"B8"             \\   CP B
+  $"20 29"          \\   JR NZ, is_1m
+  $"ED 91 54 DF"    \\   DEFB 0xED, 0x91, 0x54, 0xDF ; NEXTREG 0x54, 0xDF
+  $"79"             \\   LD A, C
+  $"EE AA"          \\   XOR 0xAA
+  $"57"             \\   LD D, A
+  $"32 00 80"       \\   LD (0x8000), A
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"BA"             \\   CP D
+  $"20 18"          \\   JR NZ, is_1m
+  $"ED 91 54 DE"    \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"BC"             \\   CP H
+  $"20 0E"          \\   JR NZ, is_1m
+  $"ED 91 54 5F"    \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
+  $"3A 00 80"       \\   LD A, (0x8000)
+  $"B8"             \\   CP B
+  $"20 04"          \\   JR NZ, is_1m
+  $"1E E0"          \\   LD E, 224
+  $"18 02"          \\   JR probe_done
+                    \\ is_1m:
+  $"1E 60"          \\   LD E, 96
+                    \\ probe_done:
+  $"ED 91 54 DF"    \\   DEFB 0xED, 0x91, 0x54, 0xDF ; NEXTREG 0x54, 0xDF
+  $"79"             \\   LD A, C
+  $"32 00 80"       \\   LD (0x8000), A
+  $"ED 91 54 DE"    \\   DEFB 0xED, 0x91, 0x54, 0xDE ; NEXTREG 0x54, 0xDE
+  $"7C"             \\   LD A, H
+  $"32 00 80"       \\   LD (0x8000), A
+  $"ED 91 54 5F"    \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
+  $"78"             \\   LD A, B
+  $"32 00 80"       \\   LD (0x8000), A
+  $"3E FF"          \\   LD A, 0xFF
+  $"32 02 7E"       \\   LD (0x7E02), A
+  $"FB"             \\   EI
+  $"6B"             \\   LD L, E
+  $"26 00"          \\   LD H, 0
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ 7b40
 
 pinned code zxnext __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC ; BC = len
-  0xE1:i8                       \\   POP HL ; HL = src lo16
-  0xD1:i8                       \\   POP DE ; E = src bank8
-  0x7C:i8                       \\   LD A, H
-  0x07:i8                       \\   RLCA
-  0xCB:i8 0x13:i8               \\   RL E
-  0x07:i8                       \\   RLCA
-  0xCB:i8 0x13:i8               \\   RL E
-  0x07:i8                       \\   RLCA
-  0x7B:i8                       \\   LD A, E
-  0x17:i8                       \\   RLA
-  0x32:i8 0x02:i8 0x7E:i8       \\   LD (0x7E02), A
-  0x16:i8 0x7C:i8               \\   LD D, 0x7C
-  0x5F:i8                       \\   LD E, A
-  0x1A:i8                       \\   LD A, (DE)
-  0xED:i8 0x92:i8 0x54:i8       \\   DEFB 0xED, 0x92, 0x54 ; NEXTREG 0x54, A
-  0x1C:i8                       \\   INC E
-  0x1A:i8                       \\   LD A, (DE)
-  0xED:i8 0x92:i8 0x55:i8       \\   DEFB 0xED, 0x92, 0x55 ; NEXTREG 0x55, A
-  0x7C:i8                       \\   LD A, H
-  0xE6:i8 0x1F:i8               \\   AND 0x1F
-  0xF6:i8 0x80:i8               \\   OR 0x80
-  0x67:i8                       \\   LD H, A ; HL = materialized src in $8000..$BFFF
-  0xD1:i8                       \\   POP DE ; DE = dst_off
-  0x7A:i8                       \\   LD A, D
-  0xF6:i8 0xC0:i8               \\   OR 0xC0
-  0x57:i8                       \\   LD D, A ; DE = $C000 + dst_off
-  0xE3:i8                       \\   EX (SP), HL ; L = target physical page, [SP] = src16
-  0xF3:i8                       \\   DI
-  0x7D:i8                       \\   LD A, L
-  0xED:i8 0x92:i8 0x56:i8       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
-  0xE1:i8                       \\   POP HL ; HL = src16
-  0x78:i8                       \\   LD A, B
-  0xB1:i8                       \\   OR C
-  0x28:i8 0x02:i8               \\   JR Z, wp_skip
-  0xED:i8 0xB0:i8               \\   LDIR
-                                \\ wp_skip:
-  0x3A:i8 0x0C:i8 0x7E:i8       \\   LD A, (0x7E0C)
-  0xED:i8 0x92:i8 0x56:i8       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
-  0xFB:i8                       \\   EI
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ a300
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC ; BC = len
+  $"E1"             \\   POP HL ; HL = src lo16
+  $"D1"             \\   POP DE ; E = src bank8
+  $"7C"             \\   LD A, H
+  $"07"             \\   RLCA
+  $"CB 13"          \\   RL E
+  $"07"             \\   RLCA
+  $"CB 13"          \\   RL E
+  $"07"             \\   RLCA
+  $"7B"             \\   LD A, E
+  $"17"             \\   RLA
+  $"32 02 7E"       \\   LD (0x7E02), A
+  $"16 7C"          \\   LD D, 0x7C
+  $"5F"             \\   LD E, A
+  $"1A"             \\   LD A, (DE)
+  $"ED 92 54"       \\   DEFB 0xED, 0x92, 0x54 ; NEXTREG 0x54, A
+  $"1C"             \\   INC E
+  $"1A"             \\   LD A, (DE)
+  $"ED 92 55"       \\   DEFB 0xED, 0x92, 0x55 ; NEXTREG 0x55, A
+  $"7C"             \\   LD A, H
+  $"E6 1F"          \\   AND 0x1F
+  $"F6 80"          \\   OR 0x80
+  $"67"             \\   LD H, A ; HL = materialized src in $8000..$BFFF
+  $"D1"             \\   POP DE ; DE = dst_off
+  $"7A"             \\   LD A, D
+  $"F6 C0"          \\   OR 0xC0
+  $"57"             \\   LD D, A ; DE = $C000 + dst_off
+  $"E3"             \\   EX (SP), HL ; L = target physical page, [SP] = src16
+  $"F3"             \\   DI
+  $"7D"             \\   LD A, L
+  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
+  $"E1"             \\   POP HL ; HL = src16
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"28 02"          \\   JR Z, wp_skip
+  $"ED B0"          \\   LDIR
+                    \\ wp_skip:
+  $"3A 0C 7E"       \\   LD A, (0x7E0C)
+  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ 992a
 
 pinned code zxnext __zxn_exec_enter ( ret_page :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL ; L = ret_page
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xF3:i8                       \\   DI
-  0x7D:i8                       \\   LD A, L
-  0xED:i8 0x92:i8 0x56:i8       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
-  0xCD:i8 0x00:i8 0xC0:i8       \\   CALL 0xC000
-  0x3A:i8 0x0C:i8 0x7E:i8       \\   LD A, (0x7E0C)
-  0xED:i8 0x92:i8 0x56:i8       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
-  0x3A:i8 0x0D:i8 0x7E:i8       \\   LD A, (0x7E0D)
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57 ; NEXTREG 0x57, A
-  0x3E:i8 0xFF:i8               \\   LD A, 0xFF
-  0x32:i8 0x02:i8 0x7E:i8       \\   LD (0x7E02), A
-  0xFB:i8                       \\   EI
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC5:i8                       \\   PUSH BC
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ d20a
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL ; L = ret_page
+  $"FD E5"          \\   PUSH IY
+  $"F3"             \\   DI
+  $"7D"             \\   LD A, L
+  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
+  $"CD 00 C0"       \\   CALL 0xC000
+  $"3A 0C 7E"       \\   LD A, (0x7E0C)
+  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56 ; NEXTREG 0x56, A
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57 ; NEXTREG 0x57, A
+  $"3E FF"          \\   LD A, 0xFF
+  $"32 02 7E"       \\   LD (0x7E02), A
+  $"FB"             \\   EI
+  $"FD E1"          \\   POP IY
+  $"C5"             \\   PUSH BC
+  $"FD E9"          \\   JP (IY)
+end \\ 5991
 
 data __zxn_exec_tramp
-  0xC3:i8 0x19:i8 0xC0:i8 0xC3:i8 0x3E:i8 0xC1:i8 0xED:i8 0x92:i8 0x54:i8 0x79:i8 0xED:i8 0x92:i8
-  0x55:i8 0x21:i8 0x00:i8 0x80:i8 0x11:i8 0x00:i8 0xA0:i8 0x01:i8 0x00:i8 0x20:i8 0xED:i8 0xB0:i8
-  0xC9:i8 0xED:i8 0x73:i8 0x0A:i8 0xC2:i8 0x2A:i8 0x04:i8 0x7E:i8 0x22:i8 0x0C:i8 0xC2:i8 0x2A:i8
-  0x06:i8 0x7E:i8 0x22:i8 0x0E:i8 0xC2:i8 0x2A:i8 0x0E:i8 0x7E:i8 0x22:i8 0x10:i8 0xC2:i8 0x3A:i8
-  0x03:i8 0xC2:i8 0x4F:i8 0x3E:i8 0x0B:i8 0xCD:i8 0x06:i8 0xC0:i8 0x21:i8 0x12:i8 0xC2:i8 0x3A:i8
-  0x04:i8 0xC2:i8 0x5F:i8 0x06:i8 0x0E:i8 0xC5:i8 0xE5:i8 0xD5:i8 0x7E:i8 0x4B:i8 0xCD:i8 0x06:i8
-  0xC0:i8 0xD1:i8 0xE1:i8 0xC1:i8 0x23:i8 0x1C:i8 0x10:i8 0xF1:i8 0x31:i8 0xFE:i8 0x5E:i8 0x21:i8
-  0xA6:i8 0xC1:i8 0x11:i8 0x00:i8 0x5F:i8 0x01:i8 0x25:i8 0x00:i8 0xED:i8 0xB0:i8 0x3A:i8 0x02:i8
-  0xC2:i8 0x32:i8 0x0B:i8 0x5F:i8 0x32:i8 0x18:i8 0x5F:i8 0x3A:i8 0x00:i8 0xC2:i8 0x32:i8 0x01:i8
-  0x5F:i8 0x32:i8 0x12:i8 0x5F:i8 0x21:i8 0x20:i8 0xC3:i8 0x7E:i8 0x23:i8 0xFE:i8 0xFF:i8 0x28:i8
-  0x66:i8 0xE5:i8 0xFE:i8 0xFE:i8 0x28:i8 0x15:i8 0xFE:i8 0xFD:i8 0x28:i8 0x30:i8 0xED:i8 0x92:i8
-  0x54:i8 0x21:i8 0x00:i8 0x80:i8 0x01:i8 0x00:i8 0x20:i8 0xCD:i8 0x00:i8 0x5F:i8 0x38:i8 0x45:i8
-  0xE1:i8 0x18:i8 0xE0:i8 0x3A:i8 0x02:i8 0xC2:i8 0xED:i8 0x92:i8 0x54:i8 0x21:i8 0x00:i8 0x90:i8
-  0x01:i8 0x00:i8 0x10:i8 0xCD:i8 0x00:i8 0x5F:i8 0x38:i8 0x31:i8 0x21:i8 0x00:i8 0x90:i8 0x01:i8
-  0x00:i8 0x10:i8 0xCD:i8 0x00:i8 0x5F:i8 0x38:i8 0x26:i8 0xE1:i8 0x18:i8 0xC1:i8 0xED:i8 0x91:i8
-  0x54:i8 0x0A:i8 0x21:i8 0x00:i8 0x80:i8 0x01:i8 0x00:i8 0x1B:i8 0xCD:i8 0x00:i8 0x5F:i8 0x38:i8
-  0x14:i8 0x3A:i8 0x02:i8 0xC2:i8 0xED:i8 0x92:i8 0x54:i8 0x21:i8 0x00:i8 0x90:i8 0x01:i8 0x00:i8
-  0x05:i8 0xCD:i8 0x00:i8 0x5F:i8 0x38:i8 0x03:i8 0xE1:i8 0x18:i8 0x9E:i8 0xE1:i8 0xCD:i8 0x11:i8
-  0x5F:i8 0x01:i8 0xFF:i8 0xFF:i8 0xC3:i8 0x50:i8 0xC1:i8 0xCD:i8 0x11:i8 0x5F:i8 0x2A:i8 0x0C:i8
-  0xC2:i8 0x22:i8 0x04:i8 0x7E:i8 0x2A:i8 0x0E:i8 0xC2:i8 0x22:i8 0x06:i8 0x7E:i8 0x2A:i8 0x10:i8
-  0xC2:i8 0x22:i8 0x0E:i8 0x7E:i8 0x21:i8 0x20:i8 0xC2:i8 0x11:i8 0x1A:i8 0x7E:i8 0x01:i8 0xE6:i8
-  0x00:i8 0xED:i8 0xB0:i8 0x21:i8 0x4E:i8 0x58:i8 0x22:i8 0x70:i8 0x7F:i8 0x3A:i8 0x01:i8 0xC2:i8
-  0x32:i8 0x72:i8 0x7F:i8 0x3E:i8 0xF3:i8 0x32:i8 0x76:i8 0x7F:i8 0x21:i8 0xED:i8 0x91:i8 0x22:i8
-  0x77:i8 0x7F:i8 0x3E:i8 0x56:i8 0x32:i8 0x79:i8 0x7F:i8 0x3A:i8 0x02:i8 0xC2:i8 0x32:i8 0x7A:i8
-  0x7F:i8 0x3E:i8 0xC3:i8 0x32:i8 0x7B:i8 0x7F:i8 0x21:i8 0x03:i8 0xC0:i8 0x22:i8 0x7C:i8 0x7F:i8
-  0xED:i8 0x91:i8 0x54:i8 0x04:i8 0xED:i8 0x91:i8 0x55:i8 0x05:i8 0xED:i8 0x7B:i8 0x06:i8 0xC2:i8
-  0x2A:i8 0x08:i8 0xC2:i8 0xC3:i8 0x1C:i8 0x5F:i8 0x2A:i8 0x04:i8 0x7E:i8 0x22:i8 0x0C:i8 0xC2:i8
-  0x2A:i8 0x06:i8 0x7E:i8 0x22:i8 0x0E:i8 0xC2:i8 0x2A:i8 0x0E:i8 0x7E:i8 0x22:i8 0x10:i8 0xC2:i8
-  0x31:i8 0xFE:i8 0x5E:i8 0xC5:i8 0x01:i8 0x3B:i8 0x12:i8 0xAF:i8 0xED:i8 0x79:i8 0xED:i8 0x91:i8
-  0x68:i8 0x00:i8 0xED:i8 0x91:i8 0x4A:i8 0x00:i8 0xED:i8 0x91:i8 0x15:i8 0x00:i8 0x3A:i8 0x03:i8
-  0xC2:i8 0x0E:i8 0x0B:i8 0xCD:i8 0x06:i8 0xC0:i8 0x2A:i8 0x0C:i8 0xC2:i8 0x22:i8 0x04:i8 0x7E:i8
-  0x2A:i8 0x0E:i8 0xC2:i8 0x22:i8 0x06:i8 0x7E:i8 0x2A:i8 0x10:i8 0xC2:i8 0x22:i8 0x0E:i8 0x7E:i8
-  0x21:i8 0x12:i8 0xC2:i8 0x3A:i8 0x04:i8 0xC2:i8 0x5F:i8 0x06:i8 0x0E:i8 0xC5:i8 0xE5:i8 0xD5:i8
-  0x4E:i8 0x7B:i8 0xCD:i8 0x06:i8 0xC0:i8 0xD1:i8 0xE1:i8 0xC1:i8 0x23:i8 0x1C:i8 0x10:i8 0xF1:i8
-  0xED:i8 0x91:i8 0x54:i8 0x04:i8 0xED:i8 0x91:i8 0x55:i8 0x05:i8 0xC1:i8 0xED:i8 0x7B:i8 0x0A:i8
-  0xC2:i8 0xC9:i8 0x3E:i8 0x00:i8 0xE5:i8 0xDD:i8 0xE1:i8 0xCF:i8 0x9D:i8 0xF5:i8 0xED:i8 0x91:i8
-  0x56:i8 0x00:i8 0xF1:i8 0xC9:i8 0x00:i8 0x00:i8 0x00:i8 0x3E:i8 0x00:i8 0xCF:i8 0x9B:i8 0xED:i8
-  0x91:i8 0x56:i8 0x00:i8 0xC9:i8 0x00:i8 0x00:i8 0xED:i8 0x91:i8 0x56:i8 0x00:i8 0xED:i8 0x91:i8
-  0x57:i8 0x01:i8 0xE9:i8
+  $C3:i8 $19:i8 $C0:i8 $C3:i8 $3E:i8 $C1:i8 $ED:i8 $92:i8 $54:i8 $79:i8 $ED:i8 $92:i8
+  $55:i8 $21:i8 $00:i8 $80:i8 $11:i8 $00:i8 $A0:i8 $01:i8 $00:i8 $20:i8 $ED:i8 $B0:i8
+  $C9:i8 $ED:i8 $73:i8 $0A:i8 $C2:i8 $2A:i8 $04:i8 $7E:i8 $22:i8 $0C:i8 $C2:i8 $2A:i8
+  $06:i8 $7E:i8 $22:i8 $0E:i8 $C2:i8 $2A:i8 $0E:i8 $7E:i8 $22:i8 $10:i8 $C2:i8 $3A:i8
+  $03:i8 $C2:i8 $4F:i8 $3E:i8 $0B:i8 $CD:i8 $06:i8 $C0:i8 $21:i8 $12:i8 $C2:i8 $3A:i8
+  $04:i8 $C2:i8 $5F:i8 $06:i8 $0E:i8 $C5:i8 $E5:i8 $D5:i8 $7E:i8 $4B:i8 $CD:i8 $06:i8
+  $C0:i8 $D1:i8 $E1:i8 $C1:i8 $23:i8 $1C:i8 $10:i8 $F1:i8 $31:i8 $FE:i8 $5E:i8 $21:i8
+  $A6:i8 $C1:i8 $11:i8 $00:i8 $5F:i8 $01:i8 $25:i8 $00:i8 $ED:i8 $B0:i8 $3A:i8 $02:i8
+  $C2:i8 $32:i8 $0B:i8 $5F:i8 $32:i8 $18:i8 $5F:i8 $3A:i8 $00:i8 $C2:i8 $32:i8 $01:i8
+  $5F:i8 $32:i8 $12:i8 $5F:i8 $21:i8 $20:i8 $C3:i8 $7E:i8 $23:i8 $FE:i8 $FF:i8 $28:i8
+  $66:i8 $E5:i8 $FE:i8 $FE:i8 $28:i8 $15:i8 $FE:i8 $FD:i8 $28:i8 $30:i8 $ED:i8 $92:i8
+  $54:i8 $21:i8 $00:i8 $80:i8 $01:i8 $00:i8 $20:i8 $CD:i8 $00:i8 $5F:i8 $38:i8 $45:i8
+  $E1:i8 $18:i8 $E0:i8 $3A:i8 $02:i8 $C2:i8 $ED:i8 $92:i8 $54:i8 $21:i8 $00:i8 $90:i8
+  $01:i8 $00:i8 $10:i8 $CD:i8 $00:i8 $5F:i8 $38:i8 $31:i8 $21:i8 $00:i8 $90:i8 $01:i8
+  $00:i8 $10:i8 $CD:i8 $00:i8 $5F:i8 $38:i8 $26:i8 $E1:i8 $18:i8 $C1:i8 $ED:i8 $91:i8
+  $54:i8 $0A:i8 $21:i8 $00:i8 $80:i8 $01:i8 $00:i8 $1B:i8 $CD:i8 $00:i8 $5F:i8 $38:i8
+  $14:i8 $3A:i8 $02:i8 $C2:i8 $ED:i8 $92:i8 $54:i8 $21:i8 $00:i8 $90:i8 $01:i8 $00:i8
+  $05:i8 $CD:i8 $00:i8 $5F:i8 $38:i8 $03:i8 $E1:i8 $18:i8 $9E:i8 $E1:i8 $CD:i8 $11:i8
+  $5F:i8 $01:i8 $FF:i8 $FF:i8 $C3:i8 $50:i8 $C1:i8 $CD:i8 $11:i8 $5F:i8 $2A:i8 $0C:i8
+  $C2:i8 $22:i8 $04:i8 $7E:i8 $2A:i8 $0E:i8 $C2:i8 $22:i8 $06:i8 $7E:i8 $2A:i8 $10:i8
+  $C2:i8 $22:i8 $0E:i8 $7E:i8 $21:i8 $20:i8 $C2:i8 $11:i8 $1A:i8 $7E:i8 $01:i8 $E6:i8
+  $00:i8 $ED:i8 $B0:i8 $21:i8 $4E:i8 $58:i8 $22:i8 $70:i8 $7F:i8 $3A:i8 $01:i8 $C2:i8
+  $32:i8 $72:i8 $7F:i8 $3E:i8 $F3:i8 $32:i8 $76:i8 $7F:i8 $21:i8 $ED:i8 $91:i8 $22:i8
+  $77:i8 $7F:i8 $3E:i8 $56:i8 $32:i8 $79:i8 $7F:i8 $3A:i8 $02:i8 $C2:i8 $32:i8 $7A:i8
+  $7F:i8 $3E:i8 $C3:i8 $32:i8 $7B:i8 $7F:i8 $21:i8 $03:i8 $C0:i8 $22:i8 $7C:i8 $7F:i8
+  $ED:i8 $91:i8 $54:i8 $04:i8 $ED:i8 $91:i8 $55:i8 $05:i8 $ED:i8 $7B:i8 $06:i8 $C2:i8
+  $2A:i8 $08:i8 $C2:i8 $C3:i8 $1C:i8 $5F:i8 $2A:i8 $04:i8 $7E:i8 $22:i8 $0C:i8 $C2:i8
+  $2A:i8 $06:i8 $7E:i8 $22:i8 $0E:i8 $C2:i8 $2A:i8 $0E:i8 $7E:i8 $22:i8 $10:i8 $C2:i8
+  $31:i8 $FE:i8 $5E:i8 $C5:i8 $01:i8 $3B:i8 $12:i8 $AF:i8 $ED:i8 $79:i8 $ED:i8 $91:i8
+  $68:i8 $00:i8 $ED:i8 $91:i8 $4A:i8 $00:i8 $ED:i8 $91:i8 $15:i8 $00:i8 $3A:i8 $03:i8
+  $C2:i8 $0E:i8 $0B:i8 $CD:i8 $06:i8 $C0:i8 $2A:i8 $0C:i8 $C2:i8 $22:i8 $04:i8 $7E:i8
+  $2A:i8 $0E:i8 $C2:i8 $22:i8 $06:i8 $7E:i8 $2A:i8 $10:i8 $C2:i8 $22:i8 $0E:i8 $7E:i8
+  $21:i8 $12:i8 $C2:i8 $3A:i8 $04:i8 $C2:i8 $5F:i8 $06:i8 $0E:i8 $C5:i8 $E5:i8 $D5:i8
+  $4E:i8 $7B:i8 $CD:i8 $06:i8 $C0:i8 $D1:i8 $E1:i8 $C1:i8 $23:i8 $1C:i8 $10:i8 $F1:i8
+  $ED:i8 $91:i8 $54:i8 $04:i8 $ED:i8 $91:i8 $55:i8 $05:i8 $C1:i8 $ED:i8 $7B:i8 $0A:i8
+  $C2:i8 $C9:i8 $3E:i8 $00:i8 $E5:i8 $DD:i8 $E1:i8 $CF:i8 $9D:i8 $F5:i8 $ED:i8 $91:i8
+  $56:i8 $00:i8 $F1:i8 $C9:i8 $00:i8 $00:i8 $00:i8 $3E:i8 $00:i8 $CF:i8 $9B:i8 $ED:i8
+  $91:i8 $56:i8 $00:i8 $C9:i8 $00:i8 $00:i8 $ED:i8 $91:i8 $56:i8 $00:i8 $ED:i8 $91:i8
+  $57:i8 $01:i8 $E9:i8
 end
 
 data __zxn_low_pages
@@ -196,7 +196,7 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   var meta :bytes 272
   var load_pages :bytes 226
 
-  0x7F70 i>a u8@ 0x4E = 0x7F71 i>a u8@ 0x58 = and if -1 return then
+  $7F70 i>a u8@ $4E = $7F71 i>a u8@ $58 = and if -1 return then
   plen 0 <= plen 240 > or if -1 return then
 
   __zxn_probe_ram -> var phys_top :i
@@ -210,24 +210,24 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   begin i plen < while
     prog i a+ u8@ -> var ch :i
     ch 92 = if 47 -> ch then
-    ch 0x7B00 i + i>a i8!
+    ch $7B00 i + i>a i8!
     1 +-> i
   repeat
-  0 0x7B00 plen + i>a i8!
+  0 $7B00 plen + i>a i8!
 
-  drv 0x7B00 0x01 __zxn_esx_open -> var fh :i
+  drv $7B00 $01 __zxn_esx_open -> var fh :i
   fh 0 < if -1 return then
 
-  fh 0x7B00 256 __zxn_esx_read 256 <> if
+  fh $7B00 256 __zxn_esx_read 256 <> if
     fh __zxn_esx_close drop
     -1 return
   then
-  hdr 0x7B00 i>a 256 memcpy
-  fh 0x7B00 256 __zxn_esx_read 256 <> if
+  hdr $7B00 i>a 256 memcpy
+  fh $7B00 256 __zxn_esx_read 256 <> if
     fh __zxn_esx_close drop
     -1 return
   then
-  hdr 256 a+ 0x7B00 i>a 256 memcpy
+  hdr 256 a+ $7B00 i>a 256 memcpy
 
   hdr u8@ 78 <> hdr 1 a+ u8@ 101 <> or hdr 2 a+ u8@ 120 <> or hdr 3 a+ u8@ 116 <> or if
     fh __zxn_esx_close drop
@@ -248,7 +248,7 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
         -1 return
       then
       nb 5 = if
-        flags10 0 = if 0xFE else 0xFD then load_pages lp_len a+ i8!
+        flags10 0 = if $FE else $FD then load_pages lp_len a+ i8!
         1 +-> lp_len
         11 load_pages lp_len a+ i8!
         1 +-> lp_len
@@ -261,7 +261,7 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
     then
     1 +-> idx
   repeat
-  0xFF load_pages lp_len a+ i8!
+  $FF load_pages lp_len a+ i8!
   1 +-> lp_len
 
   meta 272 0 memfill
@@ -272,10 +272,10 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   save_base meta 4 a+ i8!
   entry_sp meta 6 a+ i16!
   entry_pc meta 8 a+ i16!
-  meta 0x12 a+ __zxn_low_pages 14 memcpy
+  meta $12 a+ __zxn_low_pages 14 memcpy
 
   \ Populate 230-byte "IR4A" mailbox at meta + 0x20 ($C220 -> $7E1A..$7EFF)
-  meta 0x20 a+ -> var mb :a
+  meta $20 a+ -> var mb :a
   73 mb i8!  82 mb 1 a+ i8!  52 mb 2 a+ i8!  65 mb 3 a+ i8!
   0 mb 5 a+ i8!
   6 -> var mpos :i
@@ -316,17 +316,17 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   argc mb 4 a+ i8!
 
   __zxn_cur_hide
-  __zxn_tx 0x7E0E i>a i8!
-  __zxn_ty 0x7E0F i>a i8!
+  __zxn_tx $7E0E i>a i8!
+  __zxn_ty $7E0F i>a i8!
 
-  ret_page 0x0000 __zxn_exec_tramp 459 __zxn_write_ret_page
-  ret_page 0x0200 meta 272 __zxn_write_ret_page
-  ret_page 0x0320 load_pages lp_len __zxn_write_ret_page
+  ret_page $0000 __zxn_exec_tramp 459 __zxn_write_ret_page
+  ret_page $0200 meta 272 __zxn_write_ret_page
+  ret_page $0320 load_pages lp_len __zxn_write_ret_page
 
   ret_page __zxn_exec_enter -> var rc :i
 
-  0x7E0E i>a u8@ -> var ntx :i
-  0x7E0F i>a u8@ -> var nty :i
+  $7E0E i>a u8@ -> var ntx :i
+  $7E0F i>a u8@ -> var nty :i
   ntx 32 < if ntx -> __zxn_tx then
   nty 24 < if nty -> __zxn_ty then
   0 -> __zxn_cur_drawn

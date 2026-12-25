@@ -2,254 +2,254 @@
 
 \ mos_sysvars ( -> :a )  MOS $08: returns IX -> HLU
 code agon mos_sysvars ( -> :a )
-  0x3E:i8 0x08:i8               \\   LD A, 0x08
-  0x5B:i8 0xCF:i8               \\   RST.LIL 0x08
-  0xDD:i8 0xE5:i8               \\   PUSH IX
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xE5:i8                       \\   PUSH HL
-  0xD5:i8                       \\   PUSH DE
-end \\ 89f8
+  $"3E 08"          \\   LD A, 0x08
+  $"5B CF"          \\   RST.LIL 0x08
+  $"DD E5"          \\   PUSH IX
+  $"E1"             \\   POP HL
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 1294
 
 \ mos_puts ( s :a len :i )  MOS RST.LIL $18 (mos_puts): HL = buf, BC = len (> 0)
 code agon mos_puts ( s :a len :i )
-  0xD1:i8                       \\   POP DE
-  0xC1:i8                       \\   POP BC
-  0xE1:i8                       \\   POP HL
-  0xD5:i8                       \\   PUSH DE
-  0x5B:i8 0xDF:i8               \\   RST.LIL 0x18
-end \\ 7fdc
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"5B DF"          \\   RST.LIL 0x18
+end \\ 256a
 
 \ mos_del ( path0 :a -> :i )  MOS $05: HL=path0 -> A=status (0=ok)
 code agon mos_del ( path0 :a -> :i )
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xD5:i8                          \\   PUSH DE
-  0x3E:i8 0x05:i8                  \\   LD A, 0x05
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 4169
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"3E 05"          \\   LD A, 0x05
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 0b3b
 
 \ mos_ren ( old0 :a new0 :a -> :i )  MOS $06: HL=old0, DE=new0 -> A=status (0=ok)
 code agon mos_ren ( old0 :a new0 :a -> :i )
-  0xC1:i8                          \\   POP BC
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xC5:i8                          \\   PUSH BC
-  0x3E:i8 0x06:i8                  \\   LD A, 0x06
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 7ecf
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"C5"             \\   PUSH BC
+  $"3E 06"          \\   LD A, 0x06
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 040b
 
 \ mos_mkdir ( path0 :a -> :i )  MOS $07: HL=path0 -> A=status (0=ok)
 code agon mos_mkdir ( path0 :a -> :i )
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xD5:i8                          \\   PUSH DE
-  0x3E:i8 0x07:i8                  \\   LD A, 0x07
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 9c6a
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"3E 07"          \\   LD A, 0x07
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 0c9e
 
 \ mos_fopen ( path0 :a mode :i -> :i )  MOS $0A: HL=path0, C=mode -> A=handle (0=err)
 code agon mos_fopen ( path0 :a mode :i -> :i )
-  0xD1:i8                          \\   POP DE
-  0xC1:i8                          \\   POP BC
-  0xE1:i8                          \\   POP HL
-  0xD5:i8                          \\   PUSH DE
-  0x3E:i8 0x0A:i8                  \\   LD A, 0x0A
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 442d
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"3E 0A"          \\   LD A, 0x0A
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ cbc9
 
 \ mos_fclose ( handle :i -> :i )  MOS $0B: C=handle -> A=remaining open handles
 code agon mos_fclose ( handle :i -> :i )
-  0xD1:i8                          \\   POP DE
-  0xC1:i8                          \\   POP BC
-  0xD5:i8                          \\   PUSH DE
-  0x3E:i8 0x0B:i8                  \\   LD A, 0x0B
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ ec99
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"D5"             \\   PUSH DE
+  $"3E 0B"          \\   LD A, 0x0B
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ a0d8
 
 \ mos_oscli ( cmd0 :a -> :i )  MOS $10 (mos_oscli) in ADL=1 with NUL-terminated command string
 code agon mos_oscli ( cmd0 :a -> :i )
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xD5:i8                          \\   PUSH DE
-  0xDD:i8 0xE5:i8                  \\   PUSH IX
-  0xFD:i8 0xE5:i8                  \\   PUSH IY
-  0x40:i8 0x31:i8 0x00:i8 0x00:i8  \\   LD.SIS SP, 0
-  0x3E:i8 0x10:i8                  \\   LD A, 0x10
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0xDD:i8 0xE1:i8                  \\   POP IX
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ d6c5
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"DD E5"          \\   PUSH IX
+  $"FD E5"          \\   PUSH IY
+  $"40 31 00 00"    \\   LD.SIS SP, 0
+  $"3E 10"          \\   LD A, 0x10
+  $"5B CF"          \\   RST.LIL 0x08
+  $"FD E1"          \\   POP IY
+  $"DD E1"          \\   POP IX
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ ecad
 
 \ mos_getfil ( handle :i -> :a )  MOS $19: C=handle -> HLU=FIL*
 code agon mos_getfil ( handle :i -> :a )
-  0xD1:i8                       \\   POP DE
-  0xC1:i8                       \\   POP BC
-  0xD5:i8                       \\   PUSH DE
-  0x3E:i8 0x19:i8               \\   LD A, 0x19
-  0x5B:i8 0xCF:i8               \\   RST.LIL 0x08
-  0xD1:i8                       \\   POP DE
-  0xE5:i8                       \\   PUSH HL
-  0xD5:i8                       \\   PUSH DE
-end \\ b293
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"D5"             \\   PUSH DE
+  $"3E 19"          \\   LD A, 0x19
+  $"5B CF"          \\   RST.LIL 0x08
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 625e
 
 \ mos_fread ( handle :i buf :a count :i -> :i )  MOS $1A: C=handle, HL=buf, DE=count -> DE=read
 code agon mos_fread ( handle :i buf :a count :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE
-  0xE1:i8                       \\   POP HL
-  0xC1:i8                       \\   POP BC
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0x3E:i8 0x1A:i8               \\   LD A, 0x1A
-  0x5B:i8 0xCF:i8               \\   RST.LIL 0x08
-  0xE1:i8                       \\   POP HL
-  0xD5:i8                       \\   PUSH DE
-  0xE5:i8                       \\   PUSH HL
-end \\ 866b
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"FD E5"          \\   PUSH IY
+  $"3E 1A"          \\   LD A, 0x1A
+  $"5B CF"          \\   RST.LIL 0x08
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"E5"             \\   PUSH HL
+end \\ ec84
 
 \ mos_fwrite ( handle :i buf :a count :i -> :i )  MOS $1B: C=handle, HL=buf, DE=count -> DE=written
 code agon mos_fwrite ( handle :i buf :a count :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE
-  0xE1:i8                       \\   POP HL
-  0xC1:i8                       \\   POP BC
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0x3E:i8 0x1B:i8               \\   LD A, 0x1B
-  0x5B:i8 0xCF:i8               \\   RST.LIL 0x08
-  0xE1:i8                       \\   POP HL
-  0xD5:i8                       \\   PUSH DE
-  0xE5:i8                       \\   PUSH HL
-end \\ ee2b
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"FD E5"          \\   PUSH IY
+  $"3E 1B"          \\   LD A, 0x1B
+  $"5B CF"          \\   RST.LIL 0x08
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"E5"             \\   PUSH HL
+end \\ b727
 
 \ mos_flseek ( handle :i pos :i -> :i )  MOS $1C: C=handle, HLU=pos, E=0 -> A=status
 code agon mos_flseek ( handle :i pos :i -> :i )
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0xE1:i8                          \\   POP HL
-  0xC1:i8                          \\   POP BC
-  0xFD:i8 0xE5:i8                  \\   PUSH IY
-  0x1E:i8 0x00:i8                  \\   LD E, 0
-  0x3E:i8 0x1C:i8                  \\   LD A, 0x1C
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 99a7
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"FD E5"          \\   PUSH IY
+  $"1E 00"          \\   LD E, 0
+  $"3E 1C"          \\   LD A, 0x1C
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 3007
 
 \ mos_kbmap ( -> :a )  MOS $1E (mos_getkbmap) -> IXU = pointer to 32-byte live virtual key bitmap
 code agon mos_kbmap ( -> :a )
-  0xDD:i8 0xE5:i8               \\   PUSH IX
-  0x3E:i8 0x1E:i8               \\   LD A, 0x1E
-  0x5B:i8 0xCF:i8               \\   RST.LIL 0x08
-  0xDD:i8 0xE5:i8               \\   PUSH IX
-  0xE1:i8                       \\   POP HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0xD1:i8                       \\   POP DE
-  0xE5:i8                       \\   PUSH HL
-  0xD5:i8                       \\   PUSH DE
-end \\ bfff
+  $"DD E5"          \\   PUSH IX
+  $"3E 1E"          \\   LD A, 0x1E
+  $"5B CF"          \\   RST.LIL 0x08
+  $"DD E5"          \\   PUSH IX
+  $"E1"             \\   POP HL
+  $"DD E1"          \\   POP IX
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ ceba
 
 \ ffs_dopen ( dir :a path0 :a -> :i )  MOS $91: HL=dir, DE=path0 -> A=FRESULT
 code agon ffs_dopen ( dir :a path0 :a -> :i )
-  0xC1:i8                          \\   POP BC
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xC5:i8                          \\   PUSH BC
-  0x3E:i8 0x91:i8                  \\   LD A, 0x91
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 37b1
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"C5"             \\   PUSH BC
+  $"3E 91"          \\   LD A, 0x91
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 5fa0
 
 \ ffs_dclose ( dir :a -> :i )  MOS $92: HL=dir -> A=FRESULT
 code agon ffs_dclose ( dir :a -> :i )
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xD5:i8                          \\   PUSH DE
-  0x3E:i8 0x92:i8                  \\   LD A, 0x92
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 8305
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"3E 92"          \\   LD A, 0x92
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ a20d
 
 \ ffs_dread ( dir :a filinfo :a -> :i )  MOS $93: HL=dir, DE=filinfo -> A=FRESULT
 code agon ffs_dread ( dir :a filinfo :a -> :i )
-  0xC1:i8                          \\   POP BC
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xC5:i8                          \\   PUSH BC
-  0x3E:i8 0x93:i8                  \\   LD A, 0x93
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 821a
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"C5"             \\   PUSH BC
+  $"3E 93"          \\   LD A, 0x93
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ d5b2
 
 \ ffs_stat ( filinfo :a path0 :a -> :i )  MOS $96: HL=filinfo, DE=path0 -> A=FRESULT
 code agon ffs_stat ( filinfo :a path0 :a -> :i )
-  0xC1:i8                          \\   POP BC
-  0xD1:i8                          \\   POP DE
-  0xE1:i8                          \\   POP HL
-  0xC5:i8                          \\   PUSH BC
-  0x3E:i8 0x96:i8                  \\   LD A, 0x96
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 435f
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"C5"             \\   PUSH BC
+  $"3E 96"          \\   LD A, 0x96
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 5210
 
 \ ffs_getcwd ( buf :a max :i -> :i )  MOS $9E: HL=buf, BC=max -> A=FRESULT
 code agon ffs_getcwd ( buf :a max :i -> :i )
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0xC1:i8                          \\   POP BC
-  0xE1:i8                          \\   POP HL
-  0xFD:i8 0xE5:i8                  \\   PUSH IY
-  0x3E:i8 0x9E:i8                  \\   LD A, 0x9E
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x6F:i8                          \\   LD L, A
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ cb86
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC
+  $"E1"             \\   POP HL
+  $"FD E5"          \\   PUSH IY
+  $"3E 9E"          \\   LD A, 0x9E
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"6F"             \\   LD L, A
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 0b9a

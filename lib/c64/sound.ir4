@@ -7,7 +7,7 @@ var __c64_sfx_ctrl :bytes 3
 var __c64_sfx_active :i
 
 data __c64_sfx_waves
-  0x41:i8 0x21:i8 0x11:i8 0x81:i8
+  $41:i8 $21:i8 $11:i8 $81:i8
 end
 
 fn sfxcount ( -> :i ) 3 end
@@ -16,15 +16,15 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   ch 0 < ch 2 > or if return then
   vol 0 < if 0 -> vol then
   vol 15 > if 15 -> vol then
-  vol 0xD418 i>a i8!
-  0xD400 ch 7 * + i>a -> var v :a
+  vol $D418 i>a i8!
+  $D400 ch 7 * + i>a -> var v :a
   freq 17 * -> var sf :i
   sf 255 and v i8!
   sf 8 u>> 255 and v 1 a+ i8!
-  0x00 v 2 a+ i8!
-  0x08 v 3 a+ i8!
-  0x04 v 5 a+ i8!
-  0xF4 v 6 a+ i8!
+  $00 v 2 a+ i8!
+  $08 v 3 a+ i8!
+  $04 v 5 a+ i8!
+  $F4 v 6 a+ i8!
   __c64_sfx_waves wave 3 and a+ u8@ -> var ctrl :i
   ctrl __c64_sfx_ctrl ch a+ i8!
   ctrl v 4 a+ i8!
@@ -38,8 +38,8 @@ end
 
 fn sfxstop ( ch :i )
   ch 0 < ch 2 > or if return then
-  0 0xD404 ch 7 * + i>a i8!
-  0 0xD406 ch 7 * + i>a i8!
+  0 $D404 ch 7 * + i>a i8!
+  0 $D406 ch 7 * + i>a i8!
   __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
 end
 

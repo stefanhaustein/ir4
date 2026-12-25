@@ -78,9 +78,9 @@ end
 
 fn mousebtn ( -> :i )
   0 -> var btn :i
-  0xBFE001 i>a u8@ 64 and 0 = if btn 1 or -> btn then
-  0xDFF016 i>a u16@ -> var pot :i
-  pot 0x0400 and 0 = if btn 2 or -> btn then
-  pot 0x0100 and 0 = if btn 4 or -> btn then
+  $BFE001 i>a u8@ 64 and 0 = if btn 1 or -> btn then
+  $DFF016 i>a u16@ -> var pot :i
+  pot $0400 and 0 = if btn 2 or -> btn then
+  pot $0100 and 0 = if btn 4 or -> btn then
   btn __ami_m_btn or
 end

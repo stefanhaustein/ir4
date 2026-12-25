@@ -35,8 +35,8 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   was_raw 0 <> if __arm64_tty_init then
 
   st 0 < if -1 return then
-  st 0x7F and 0 = if
-    st 8 >> 0xFF and return
+  st $7F and 0 = if
+    st 8 >> $FF and return
   then
-  128 st 0x7F and +
+  128 st $7F and +
 end

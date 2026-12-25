@@ -1,0 +1,5 @@
+\ Reject split byte across whitespace in $"..."
+data bad
+  $"A B"
+end
+fn main ( -> :i ) 0 end

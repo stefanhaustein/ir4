@@ -26,11 +26,11 @@ fn test_stack ( -> :i )
 end
 
 fn test_alu ( -> :i )
-  0x0F 0x33 and 0x03 10 assert_eq
+  $0F $33 and $03 10 assert_eq
   dup 0 <> if return then drop
-  0x0F 0x30 or 0x3F 11 assert_eq
+  $0F $30 or $3F 11 assert_eq
   dup 0 <> if return then drop
-  0xFF 0x0F xor 0xF0 12 assert_eq
+  $FF $0F xor $F0 12 assert_eq
   dup 0 <> if return then drop
   0 invert -1 13 assert_eq
   dup 0 <> if return then drop
@@ -38,13 +38,13 @@ fn test_alu ( -> :i )
   dup 0 <> if return then drop
   3 4 << 48 15 assert_eq
   dup 0 <> if return then drop
-  0x1230 4 u>> 0x0123 16 assert_eq
+  $1230 4 u>> $0123 16 assert_eq
   dup 0 <> if return then drop
   -16 2 >> -4 17 assert_eq
   dup 0 <> if return then drop
-  0xFF sext -1 18 assert_eq
+  $FF sext -1 18 assert_eq
   dup 0 <> if return then drop
-  0x7F sext 127 19 assert_eq
+  $7F sext 127 19 assert_eq
 end
 
 fn test_cmp ( -> :i )
@@ -72,7 +72,7 @@ end
 fn test_addr ( -> :i )
   var p :a
   var q :a
-  0x1000 i>a -> p
+  $1000 i>a -> p
   p 16 a+ 4 a- -> q
   q p adiff 12 30 assert_eq
   dup 0 <> if return then drop
@@ -84,7 +84,7 @@ fn test_addr ( -> :i )
   dup 0 <> if return then drop
   p q a<> -1 34 assert_eq
   dup 0 <> if return then drop
-  q a>i 0x100C 35 assert_eq
+  q a>i $100C 35 assert_eq
 end
 
 fn test_ctrl ( x :i -> :i )
@@ -229,8 +229,8 @@ end
 
 const CORE_C1 10:i
 const CORE_C2 32:i
-const CORE_C3 0x0100:i
-const CORE_ADDR 0x1234:a
+const CORE_C3 $0100:i
+const CORE_ADDR $1234:a
 const CORE_I32 100000:i32
 const CORE_F1 2.5:f
 const CORE_F2 2:f
@@ -375,7 +375,7 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   -%101 -5 63 assert_eq
   dup 0 <> if return then drop
-  CORE_ADDR a>i 0x1234 64 assert_eq
+  CORE_ADDR a>i $1234 64 assert_eq
   dup 0 <> if return then drop
   CORE_I32 100000 i>i32 i32= true 65 assert_eq
   dup 0 <> if return then drop

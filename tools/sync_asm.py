@@ -101,31 +101,74 @@ def split_asm_comment(line: str):
     return None
 
 
-def extract_code_tokens(text: str) -> list[str]:
-    """Tokenize left-hand raw code text (stripping normal '\\' comments)."""
-    in_quote = False
-    cut = len(text)
+def parse_hex_str_bytes(s: str) -> list[int]:
+    """Parse inner contents of a $\"...\" hex byte string into byte values."""
+    out = []
     i = 0
-    while i < len(text):
-        c = text[i]
-        if in_quote:
-            if c == "\\" and i + 1 < len(text):
-                i += 2
-                continue
-            if c == '"':
-                in_quote = False
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c in " \t\r":
             i += 1
             continue
-        if c == '"':
-            in_quote = True
+        if i + 1 >= n:
+            raise RuntimeError(f"Odd number of hex digits in hex string: $\"{s}\"")
+        c2 = s[i + 1]
+        if c2 in " \t\r":
+            raise RuntimeError(f"Odd number of hex digits in hex string: $\"{s}\"")
+        try:
+            b = int(c + c2, 16)
+        except ValueError as exc:
+            raise RuntimeError(f"Invalid hex digit in hex string: $\"{s}\"") from exc
+        out.append(b)
+        i += 2
+    return out
+
+
+def extract_code_tokens(text: str) -> list[str]:
+    """Tokenize left-hand raw code text (stripping normal '\\' comments and normalizing $\"...\")."""
+    toks = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
             i += 1
             continue
         if c == "\\" and (i == 0 or text[i - 1] in " \t"):
-            if i + 1 == len(text) or text[i + 1] in " \t\r":
-                cut = i
+            if i + 1 == n or text[i + 1] in " \t\r":
                 break
-        i += 1
-    return text[:cut].split()
+        if c == "$" and i + 1 < n and text[i + 1] == '"':
+            j = text.find('"', i + 2)
+            if j < 0:
+                raise RuntimeError(f"Unterminated hex string literal in line: {text}")
+            for b in parse_hex_str_bytes(text[i + 2 : j]):
+                toks.append(f"${b:02X}")
+            i = j + 1
+            continue
+        j = i
+        while j < n and text[j] not in " \t\r\n":
+            j += 1
+        toks.append(text[i:j])
+        i = j
+    return toks
+
+
+def format_line_tokens(raw_toks: list[str]) -> str:
+    """Format assembled line tokens, grouping contiguous $XX bytes into $\"XX YY ...\"."""
+    parts = []
+    run = []
+    for t in raw_toks:
+        if len(t) == 3 and t[0] == "$":
+            run.append(t[1:])
+        else:
+            if run:
+                parts.append('$"%s"' % " ".join(run))
+                run = []
+            parts.append(t)
+    if run:
+        parts.append('$"%s"' % " ".join(run))
+    return " ".join(parts)
 
 
 def assemble_ca65(cpu: str, header_lines: list[str], body_lines: list[str], syms: list[str], pass_idx: int):
@@ -354,7 +397,7 @@ def assemble_block(fam: str, header_lines: list[str], body_lines: list[str], sym
                     continue
             if b0[i] != b1[i]:
                 raise RuntimeError(f"Unexpected relocation delta at byte 0x{i:X}: 0x{b0[i]:02X} vs 0x{b1[i]:02X}")
-            toks.append(f"0x{b0[i]:02X}:i8")
+            toks.append(f"${b0[i]:02X}")
             i += 1
         line_toks.append(toks)
     return line_toks
@@ -499,8 +542,8 @@ def process_file(path: Path, check_only: bool, force: bool) -> bool:
         new_tok_h = hash_tokens(all_new_toks)
         new_hash16 = fold_hash16(asm_h, new_tok_h)
 
-        tok_strs = ["  " + " ".join(lt) if lt else "" for lt in per_line_toks]
-        col = max([32] + [len(ts) + 2 for ts in tok_strs if ts])
+        tok_strs = ["  " + format_line_tokens(lt) if lt else "" for lt in per_line_toks]
+        col = max([20] + [len(ts) + 2 for ts in tok_strs if ts])
 
         asm_map = {asm_entries[k][0]: (tok_strs[k], asm_entries[k][1]) for k in range(len(asm_entries))}
         new_block_lines = []

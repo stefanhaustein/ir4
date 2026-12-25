@@ -8,8 +8,8 @@ fn main ( -> :i )
   mc 0 < if 1 return then
 
   \ key_mousedown / key_mouseup constants must be > 255 for CRT #0 + scan split
-  key_mousedown 0x6000 <> if 2 return then
-  key_mouseup 0x6100 <> if 3 return then
+  key_mousedown $6000 <> if 2 return then
+  key_mouseup $6100 <> if 3 return then
 
   \ Enable/disable reporting cleanly without blocking
   1 mouseenable

@@ -3,10 +3,10 @@
 fn joycount ( -> :i ) 2 end
 
 fn joystate ( port :i -> :i )
-  port 0 = if 0xDC00 i>a u8@ 0x1F and 0x1F xor return then
-  port 1 = if 0xDC01 i>a u8@ 0x1F and 0x1F xor return then
+  port 0 = if $DC00 i>a u8@ $1F and $1F xor return then
+  port 1 = if $DC01 i>a u8@ $1F and $1F xor return then
   port -1 = if
-    0xCB i>a u8@ -> var k :i
+    $CB i>a u8@ -> var k :i
     k 64 = if 0 return then
     k 9  = if 1 return then
     k 13 = if 2 return then

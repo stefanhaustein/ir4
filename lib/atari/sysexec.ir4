@@ -30,5 +30,5 @@ fn sysexec ( prog :a plen :i args :a alen :i -> :i )
   repeat
   0 __tos_exec_cmd 1 alen + a+ i8!
 
-  0x4B 0 __tos_exec_prog a>i __tos_exec_cmd a>i 0 tos_gemdos1w1l1l1l
+  $4B 0 __tos_exec_prog a>i __tos_exec_cmd a>i 0 tos_gemdos1w1l1l1l
 end

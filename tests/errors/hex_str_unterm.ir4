@@ -1,0 +1,5 @@
+\ Reject unterminated $"..." literal
+data bad
+  $"12 34
+end
+fn main ( -> :i ) 0 end

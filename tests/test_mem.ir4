@@ -27,11 +27,11 @@ fn main ( -> :i )
   var p :a
   var x :i
   \ Byte store / fetch / sext
-  0x41 buf_a i8!
-  0xFF buf_a 1 a+ i8!
-  buf_a u8@ 0x41 1 assert_eq
+  $41 buf_a i8!
+  $FF buf_a 1 a+ i8!
+  buf_a u8@ $41 1 assert_eq
   dup 0 <> if return then drop
-  buf_a 1 a+ u8@ 0xFF 2 assert_eq
+  buf_a 1 a+ u8@ $FF 2 assert_eq
   dup 0 <> if return then drop
   buf_a 1 a+ u8@ sext -1 3 assert_eq
   dup 0 <> if return then drop
@@ -53,8 +53,8 @@ fn main ( -> :i )
   dup 0 <> if return then drop
 
   \ Explicit-width 8-bit and 16-bit ops (i8@, u8@, i8!, i16@, u16@, i16!)
-  0xFE buf_a 2 a+ i8!
-  buf_a 2 a+ u8@ 0xFE 8 assert_eq
+  $FE buf_a 2 a+ i8!
+  buf_a 2 a+ u8@ $FE 8 assert_eq
   dup 0 <> if return then drop
   buf_a 2 a+ i8@ -2 9 assert_eq
   dup 0 <> if return then drop
@@ -62,8 +62,8 @@ fn main ( -> :i )
   -1234 buf_b 24 a+ i16!
   buf_b 24 a+ i16@ -1234 10 assert_eq
   dup 0 <> if return then drop
-  0x8001 buf_b 26 a+ i16!
-  buf_b 26 a+ u16@ 0x8001 11 assert_eq
+  $8001 buf_b 26 a+ i16!
+  buf_b 26 a+ u16@ $8001 11 assert_eq
   dup 0 <> if return then drop
 
   \ Address-of local (&)
@@ -79,8 +79,8 @@ fn main ( -> :i )
   dup 0 <> if return then drop
 
   \ Fused swap + store (swap i8!, swap i16!, swap !, swap a!, swap f!)
-  buf_a 3 a+ 0x7B swap i8!
-  buf_a 3 a+ u8@ 0x7B 15 assert_eq
+  buf_a 3 a+ $7B swap i8!
+  buf_a 3 a+ u8@ $7B 15 assert_eq
   dup 0 <> if return then drop
 
   buf_b 28 a+ -4321 swap i16!

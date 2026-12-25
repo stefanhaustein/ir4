@@ -50,7 +50,7 @@ fn main ( -> :i )
   \ Test & fn, & data, & var inside 'data' table
   3 4 vtable a@ ( :i :i -> :i ) 7 <> if 4 return then
   20 5 vtable psz a+ a@ ( :i :i -> :i ) 15 <> if 5 return then
-  vtable psz 2 * a+ a@ u8@ 0x68 <> if 6 return then
+  vtable psz 2 * a+ a@ u8@ $68 <> if 6 return then
   77 -> num_val
   vtable psz 3 * a+ a@ @ 77 <> if 7 return then
   0

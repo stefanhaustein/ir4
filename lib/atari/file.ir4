@@ -41,7 +41,7 @@ fn __tos_flush_w ( -> :i )
   -1 -> __tos_w_fd
   0 -> __tos_w_len
   n 0 <= if 0 return then
-  0x40 wfd n __tos_wbuf a>i tos_gemdos1w1l1l -> put
+  $40 wfd n __tos_wbuf a>i tos_gemdos1w1l1l -> put
   put n <> if -1 return then
   0
 end
@@ -56,7 +56,7 @@ fn __tos_sync_r ( -> :i )
   0 -> __tos_r_pos
   0 -> __tos_r_len
   rem 0 <= if 0 return then
-  0x42 0 rem - rfd 1 tos_gemdos1l1w1w 0 < if -1 return then
+  $42 0 rem - rfd 1 tos_gemdos1l1w1w 0 < if -1 return then
   0
 end
 
@@ -102,28 +102,28 @@ fn fsopen ( path :a len :i mode :i -> :i )
   var fd :i
   path len __tos_path_buf __tos_cstr -> p
   mode 0 = if
-    0x3D p a>i 0 tos_gemdos1l1w -> fd
+    $3D p a>i 0 tos_gemdos1l1w -> fd
     fd __tos_clear_fd
     fd return
   then
   mode 1 = if
-    0x3C p a>i 0 tos_gemdos1l1w -> fd
+    $3C p a>i 0 tos_gemdos1l1w -> fd
     fd __tos_clear_fd
     fd return
   then
   mode 2 = if
-    0x3D p a>i 2 tos_gemdos1l1w -> fd
+    $3D p a>i 2 tos_gemdos1l1w -> fd
     fd 0 < if
-      0x3C p a>i 0 tos_gemdos1l1w -> fd
+      $3C p a>i 0 tos_gemdos1l1w -> fd
       fd __tos_clear_fd
       fd return
     then
-    0x42 0 fd 2 tos_gemdos1l1w1w drop
+    $42 0 fd 2 tos_gemdos1l1w1w drop
     fd __tos_clear_fd
     fd return
   then
   mode 3 = if
-    0x3D p a>i 2 tos_gemdos1l1w -> fd
+    $3D p a>i 2 tos_gemdos1l1w -> fd
     fd __tos_clear_fd
     fd return
   then
@@ -143,7 +143,7 @@ fn fsclose ( fd :i -> :i )
     0 -> __tos_r_pos
     0 -> __tos_r_len
   then
-  0x3E fd tos_gemdos1w -> crc
+  $3E fd tos_gemdos1w -> crc
   rc 0 <> if rc else crc then
 end
 
@@ -192,13 +192,13 @@ fn fsread ( fd :i buf :a len :i -> :i )
     else
       len total - -> rem
       rem __tos_fbuf_sz >= if
-        0x3F fd rem buf total a+ a>i tos_gemdos1w1l1l -> dgot
+        $3F fd rem buf total a+ a>i tos_gemdos1w1l1l -> dgot
         dgot 0 < if
           total 0 > if total else -1 then return
         then
         total dgot + return
       then
-      0x3F fd __tos_fbuf_sz __tos_rbuf a>i tos_gemdos1w1l1l -> got
+      $3F fd __tos_fbuf_sz __tos_rbuf a>i tos_gemdos1w1l1l -> got
       got 0 < if
         total 0 > if total else -1 then return
       then
@@ -248,7 +248,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
       then
     else
       rem __tos_fbuf_sz >= if
-        0x40 fd rem buf total a+ a>i tos_gemdos1w1l1l -> put
+        $40 fd rem buf total a+ a>i tos_gemdos1w1l1l -> put
         put 0 < if -1 return then
         total put + -> total
         put rem < if total return then
@@ -285,7 +285,7 @@ fn fsgetc ( fd :i -> :i )
   __tos_r_fd 0 >= if
     __tos_sync_r 0 <> if -1 return then
   then
-  0x3F fd __tos_fbuf_sz __tos_rbuf a>i tos_gemdos1w1l1l -> got
+  $3F fd __tos_fbuf_sz __tos_rbuf a>i tos_gemdos1w1l1l -> got
   got 0 <= if -1 return then
   __tos_rbuf u8@ -> ch
   got 1 > if
@@ -334,13 +334,13 @@ fn fsseek ( fd :i pos :i32 -> :i )
     0 -> __tos_r_pos
     0 -> __tos_r_len
   then
-  0x42 pos i32>i fd 0 tos_gemdos1l1w1w 0 < if -1 else 0 then
+  $42 pos i32>i fd 0 tos_gemdos1l1w1w 0 < if -1 else 0 then
 end
 
 fn fspos ( fd :i -> :i32 )
   var cur :i
   fd 0 < if -1 i>i32 return then
-  0x42 0 fd 1 tos_gemdos1l1w1w -> cur
+  $42 0 fd 1 tos_gemdos1l1w1w -> cur
   cur 0 < if -1 i>i32 return then
   __tos_r_fd fd = if
     cur __tos_r_len __tos_r_pos - - i>i32 return
@@ -366,15 +366,15 @@ fn fssize ( fd :i -> :i32 )
   __tos_w_fd fd = if
     __tos_flush_w 0 <> if -1 i>i32 return then
   then
-  0x42 0 fd 1 tos_gemdos1l1w1w -> cur
+  $42 0 fd 1 tos_gemdos1l1w1w -> cur
   cur 0 < if -1 i>i32 return then
-  0x42 0 fd 2 tos_gemdos1l1w1w -> sz
-  0x42 cur fd 0 tos_gemdos1l1w1w drop
+  $42 0 fd 2 tos_gemdos1l1w1w -> sz
+  $42 cur fd 0 tos_gemdos1l1w1w drop
   sz i>i32
 end
 
 fn fsdelete ( path :a len :i -> :i )
-  0x41 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+  $41 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
 end
 
 fn fsrename ( oldp :a olen :i newp :a nlen :i -> :i )
@@ -382,27 +382,27 @@ fn fsrename ( oldp :a olen :i newp :a nlen :i -> :i )
   var np :a
   oldp olen __tos_path_buf __tos_cstr -> op
   newp nlen __tos_path_b2 __tos_cstr -> np
-  0x56 0 op a>i np a>i tos_gemdos1w1l1l
+  $56 0 op a>i np a>i tos_gemdos1w1l1l
 end
 
 fn fsmkdir ( path :a len :i -> :i )
-  0x39 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+  $39 path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
 end
 
 fn fsrmdir ( path :a len :i -> :i )
-  0x3A path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+  $3A path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
 end
 
 fn fschdir ( path :a len :i -> :i )
-  0x3B path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
+  $3B path len __tos_path_buf __tos_cstr a>i tos_gemdos1l
 end
 
 fn fscwd ( buf :a max :i -> :i )
   var drv :i
   var r :i
   var n :i
-  0x19 tos_gemdos0 -> drv
-  0x47 __tos_path_buf a>i drv 1 + tos_gemdos1l1w -> r
+  $19 tos_gemdos0 -> drv
+  $47 __tos_path_buf a>i drv 1 + tos_gemdos1l1w -> r
   r 0 < if -1 return then
   __tos_path_buf __tos_cstrlen -> n
   n 0 = if
@@ -454,8 +454,8 @@ fn fsdiropen ( path :a len :i -> :i )
   46 __tos_path_buf n 1 + a+ i8!
   42 __tos_path_buf n 2 + a+ i8!
   0  __tos_path_buf n 3 + a+ i8!
-  0x1A __tos_dir_dta a>i tos_gemdos1l drop
-  0x4E __tos_path_buf a>i 0x10 tos_gemdos1l1w -> r
+  $1A __tos_dir_dta a>i tos_gemdos1l drop
+  $4E __tos_path_buf a>i $10 tos_gemdos1l1w -> r
   r 0 = if
     1 -> __tos_dir_open
     1 -> __tos_dir_have
@@ -483,8 +483,8 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
     __tos_dir_have 0 <> if
       0 -> __tos_dir_have
     else
-      0x1A __tos_dir_dta a>i tos_gemdos1l drop
-      0x4F tos_gemdos0 -> r
+      $1A __tos_dir_dta a>i tos_gemdos1l drop
+      $4F tos_gemdos0 -> r
       r 0 <> if
         1 -> __tos_dir_eof
         0 0 0 i>i32 return
@@ -496,7 +496,7 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
       n 0 > if buf __tos_dir_dta 30 a+ n memcpy then
       n max < if 0 buf n a+ i8! then
       __tos_dir_dta 21 a+ u8@ -> attr
-      attr 0x10 and 0 <> if
+      attr $10 and 0 <> if
         1 -> flags
         0 i>i32 -> sz
       else
@@ -523,11 +523,11 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   var sz :i32
   var mtime :i32
   path len __tos_path_buf __tos_cstr drop
-  0x1A __tos_stat_dta a>i tos_gemdos1l drop
-  0x4E __tos_path_buf a>i 0x17 tos_gemdos1l1w -> r
+  $1A __tos_stat_dta a>i tos_gemdos1l drop
+  $4E __tos_path_buf a>i $17 tos_gemdos1l1w -> r
   r 0 <> if -1 i>i32 0 i>i32 return then
   __tos_stat_dta 21 a+ u8@ -> attr
-  attr 0x10 and 0 <> if
+  attr $10 and 0 <> if
     0 i>i32 -> sz
   else
     __tos_stat_dta __tos_dta_size -> sz

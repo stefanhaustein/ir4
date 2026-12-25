@@ -10,7 +10,7 @@ end
 
 \ MOVE.L $04BA.L, D0; RTS (read _hz_200 200Hz counter in supervisor mode)
 data __tos_rd_hz200
-  0x20:i8 0x39:i8 0x00:i8 0x00:i8 0x04:i8 0xBA:i8 0x4E:i8 0x75:i8
+  $20:i8 $39:i8 $00:i8 $00:i8 $04:i8 $BA:i8 $4E:i8 $75:i8
 end
 
 var __tos_base_hz200 :i
@@ -29,8 +29,8 @@ fn __tos_scan_cli ( want :i buf :a max :i -> :i )
   var q :i
   __tos_get_a5 -> base
   base a@ -> bp
-  bp 0x80 a+ u8@ -> clen
-  bp 0x81 a+ -> cmd
+  bp $80 a+ u8@ -> clen
+  bp $81 a+ -> cmd
   clen 127 > if 127 -> clen then
   1 -> cnt
   0 -> i
@@ -108,7 +108,7 @@ fn sysenv ( name :a nlen :i buf :a max :i -> :i )
   var vlen :i
   __tos_get_a5 -> base
   base a@ -> bp
-  bp 0x2C a+ a@ -> env
+  bp $2C a+ a@ -> env
   env 0 i>a a= if -1 return then
   begin env u8@ 0 <> while
     0 -> k
@@ -155,7 +155,7 @@ fn __syssleep ( ms :i )
 end
 
 fn sysexit ( code :i )
-  0x4C code tos_gemdos1w drop
+  $4C code tos_gemdos1w drop
 end
 
 fn __heap_end ( -> :a )

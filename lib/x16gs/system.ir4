@@ -4,31 +4,31 @@ require "i32.ir4"
 require "x16gs/kernal.ir4"
 
 code x16gs __x16gs_is_emu ( -> :i )
-  0xAF:i8 0xBE:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FBE
-  0xC9:i8 0x31:i8 0x36:i8          \\   CMP #$3631
-  0xF0:i8 0x04:i8                  \\   BEQ yes
-  0x64:i8 0x84:i8                  \\   STZ RET
-  0x80:i8 0x05:i8                  \\   BRA done
-                                   \\ yes:
-  0xA9:i8 0x01:i8 0x00:i8          \\   LDA #$0001
-  0x85:i8 0x84:i8                  \\   STA RET
-                                   \\ done:
-end \\ ec5d
+  $"AF BE 9F 00"    \\   LDA f:$009FBE
+  $"C9 31 36"       \\   CMP #$3631
+  $"F0 04"          \\   BEQ yes
+  $"64 84"          \\   STZ RET
+  $"80 05"          \\   BRA done
+                    \\ yes:
+  $"A9 01 00"       \\   LDA #$0001
+  $"85 84"          \\   STA RET
+                    \\ done:
+end \\ 436d
 
 code x16gs __x16gs_emu_cycles ( -> :i32 )
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-                                   \\   .a8
-  0xAF:i8 0xB8:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FB8
-  0x85:i8 0x84:i8                  \\   STA RET
-  0xAF:i8 0xB9:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FB9
-  0x85:i8 0x85:i8                  \\   STA RET+1
-  0xAF:i8 0xBA:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FBA
-  0x85:i8 0x86:i8                  \\   STA RET+2
-  0xAF:i8 0xBB:i8 0x9F:i8 0x00:i8  \\   LDA f:$009FBB
-  0x85:i8 0x87:i8                  \\   STA RET+3
-  0xC2:i8 0x20:i8                  \\   REP #$20
-                                   \\   .a16
-end \\ 8fc3
+  $"E2 20"          \\   SEP #$20
+                    \\   .a8
+  $"AF B8 9F 00"    \\   LDA f:$009FB8
+  $"85 84"          \\   STA RET
+  $"AF B9 9F 00"    \\   LDA f:$009FB9
+  $"85 85"          \\   STA RET+1
+  $"AF BA 9F 00"    \\   LDA f:$009FBA
+  $"85 86"          \\   STA RET+2
+  $"AF BB 9F 00"    \\   LDA f:$009FBB
+  $"85 87"          \\   STA RET+3
+  $"C2 20"          \\   REP #$20
+                    \\   .a16
+end \\ 9f87
 
 var __x16gs_c_per_ms :i32
 var __x16gs_last_cyc :i32
@@ -41,12 +41,12 @@ fn __x16gs_unbcd ( b :i -> :i )
 end
 
 fn __x16gs_rtc_sec ( ensure_start :i -> :i32 )
-  0 0 0xFEC6 kernal_rtc_i2c -> var s :i
+  0 0 $FEC6 kernal_rtc_i2c -> var s :i
   ensure_start 0 <> s 128 and 0 = and if
-    s 128 or 0 0xFEC9 kernal_rtc_i2c drop
+    s 128 or 0 $FEC9 kernal_rtc_i2c drop
   then
-  0 1 0xFEC6 kernal_rtc_i2c -> var m :i
-  0 2 0xFEC6 kernal_rtc_i2c -> var h :i
+  0 1 $FEC6 kernal_rtc_i2c -> var m :i
+  0 2 $FEC6 kernal_rtc_i2c -> var h :i
   h 63 and __x16gs_unbcd i>i32 3600 i>i32 i32*
   m 127 and __x16gs_unbcd i>i32 60 i>i32 i32* i32+
   s 127 and __x16gs_unbcd i>i32 i32+
@@ -127,28 +127,28 @@ end
 \   $0504        = argc (u8, 0..31)
 \   $0505..$05FF = NUL-terminated argument strings
 fn __x16gs_args_valid ( -> :i )
-  0x0500 i>a u8@ 0x49 <> if 0 return then
-  0x0501 i>a u8@ 0x52 <> if 0 return then
-  0x0502 i>a u8@ 0x34 <> if 0 return then
-  0x0503 i>a u8@ 0x41 <> if 0 return then
+  $0500 i>a u8@ $49 <> if 0 return then
+  $0501 i>a u8@ $52 <> if 0 return then
+  $0502 i>a u8@ $34 <> if 0 return then
+  $0503 i>a u8@ $41 <> if 0 return then
   1
 end
 
 fn sysargc ( -> :i )
   __x16gs_args_valid 0 = if 0 return then
-  0x0504 i>a u8@
+  $0504 i>a u8@
 end
 
 fn sysargv ( idx :i buf :a max :i -> :i )
   idx 0 < max 0 < or if -1 return then
   __x16gs_args_valid 0 = if -1 return then
-  0x0504 i>a u8@ -> var argc :i
+  $0504 i>a u8@ -> var argc :i
   idx argc >= if -1 return then
-  0x0505 -> var addr :i
+  $0505 -> var addr :i
   0 -> var cur :i
   begin cur idx < while
     begin
-      addr 0x0600 >= if -1 return then
+      addr $0600 >= if -1 return then
       addr i>a u8@ -> var ch :i
       1 +-> addr
       ch 0 <>
@@ -157,7 +157,7 @@ fn sysargv ( idx :i buf :a max :i -> :i )
   repeat
   0 -> var n :i
   begin
-    addr 0x0600 < if addr i>a u8@ else 0 then -> var c :i
+    addr $0600 < if addr i>a u8@ else 0 then -> var c :i
     c 0 <>
   while
     n max < if c buf n a+ i8! 1 +-> n then
@@ -169,19 +169,19 @@ end
 
 \ Terminate program immediately with exit status code, returning to loader/MCP via $00:044E.
 code x16gs __x16gs_sysexit ( code :i )
-  0xA5:i8 0x84:i8                  \\   LDA code
-  0x8F:i8 0x4E:i8 0x04:i8 0x00:i8  \\   STA f:$00044E
-  0xAF:i8 0x40:i8 0x04:i8 0x00:i8  \\   LDA f:$000440
-  0x1B:i8                          \\   TCS
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD
-  0x6B:i8                          \\   RTL
-end \\ 8a1a
+  $"A5 84"          \\   LDA code
+  $"8F 4E 04 00"    \\   STA f:$00044E
+  $"AF 40 04 00"    \\   LDA f:$000440
+  $"1B"             \\   TCS
+  $"E2 20"          \\   SEP #$20
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD
+  $"6B"             \\   RTL
+end \\ aab6
 
 \ Run `cleanup` blocks, then terminate with exit status code
 fn sysexit ( code :i )
@@ -190,7 +190,7 @@ fn sysexit ( code :i )
 end
 
 fn __heap_end ( -> :a )
-  0 i>a 0xF0 i>i32 16 i32<< a32+
+  0 i>a $F0 i>i32 16 i32<< a32+
 end
 
 data __x16gs_bin_ext ".PRG" end

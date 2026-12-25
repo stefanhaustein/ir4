@@ -31,7 +31,7 @@ end
 \ Pads any w < 24 or h < 21 with transparent pixels (0).
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   img 0 < img 47 > or w 0 <= or h 0 <= or w 24 > or h 21 > or ncolors 0 <= or if 0 return then
-  0xC000 img 6 << + i>a -> var dst :a
+  $C000 img 6 << + i>a -> var dst :a
   ncolors 1 = if
     0 __c64_img_mc img a+ i8!
     pal u8@ __c64_img_col img a+ i8!
@@ -58,9 +58,9 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     repeat
   else
     1 __c64_img_mc img a+ i8!
-    pal u8@ 0xD025 i>a i8!
+    pal u8@ $D025 i>a i8!
     pal 1 a+ u8@ __c64_img_col img a+ i8!
-    ncolors 3 >= if pal 2 a+ u8@ 0xD026 i>a i8! then
+    ncolors 3 >= if pal 2 a+ u8@ $D026 i>a i8! then
     0 -> sy
     begin sy 21 < while
       0 -> b
@@ -94,20 +94,20 @@ end
 fn sprset ( id :i img :i )
   id 0 < id 7 > or img 0 < or img 47 > or if return then
   __c64_spr_bit_tbl id a+ u8@ -> var bit :i
-  0xD01D bit 0 __c64_spr_bit
-  0xD017 bit 0 __c64_spr_bit
-  0xD01C bit __c64_img_mc img a+ u8@ __c64_spr_bit
-  __c64_img_col img a+ u8@ 0xD027 id + i>a i8!
-  img 0xCFF8 id + i>a i8!
+  $D01D bit 0 __c64_spr_bit
+  $D017 bit 0 __c64_spr_bit
+  $D01C bit __c64_img_mc img a+ u8@ __c64_spr_bit
+  __c64_img_col img a+ u8@ $D027 id + i>a i8!
+  img $CFF8 id + i>a i8!
 end
 
 hot fn sprpos ( id :i x :i y :i )
   id 0 < id 7 > or if return then
-  0xD000 id 1 << + i>a -> var reg :a
+  $D000 id 1 << + i>a -> var reg :a
   x 24 + -> var sx :i
   sx reg i8!
   y 50 + reg 1 a+ i8!
-  0xD010 i>a -> var msbreg :a
+  $D010 i>a -> var msbreg :a
   msbreg u8@ -> var msb :i
   sx 255 > if
     msb __c64_spr_bit_tbl id a+ u8@ or
@@ -124,6 +124,6 @@ fn sprshow ( id :i on :i -> :i )
   else
     __c64_spr_vis __c64_spr_inv_tbl id a+ u8@ and -> __c64_spr_vis
   then
-  __c64_spr_vis 0xD015 i>a i8!
+  __c64_spr_vis $D015 i>a i8!
   -1
 end

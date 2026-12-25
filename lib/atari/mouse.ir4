@@ -10,22 +10,22 @@ end
 
 \ Line-A $A000 -> D0 = (V_RES_X << 16) | V_RES_Y (-12(A0), -4(A0))
 data __tos_linea_res
-  0xA0:i8 0x00:i8
-  0x30:i8 0x28:i8 0xFF:i8 0xF4:i8
-  0x48:i8 0x40:i8
-  0x30:i8 0x28:i8 0xFF:i8 0xFC:i8
-  0x4E:i8 0x75:i8
+  $A0:i8 $00:i8
+  $30:i8 $28:i8 $FF:i8 $F4:i8
+  $48:i8 $40:i8
+  $30:i8 $28:i8 $FF:i8 $FC:i8
+  $4E:i8 $75:i8
 end
 
 \ Line-A $A000 -> D0 = (V_CEL_MX+1 << 16) | (V_CEL_MY+1)
 data __tos_linea_cells
-  0xA0:i8 0x00:i8
-  0x30:i8 0x28:i8 0xFF:i8 0xD4:i8
-  0x52:i8 0x40:i8
-  0x48:i8 0x40:i8
-  0x30:i8 0x28:i8 0xFF:i8 0xD6:i8
-  0x52:i8 0x40:i8
-  0x4E:i8 0x75:i8
+  $A0:i8 $00:i8
+  $30:i8 $28:i8 $FF:i8 $D4:i8
+  $52:i8 $40:i8
+  $48:i8 $40:i8
+  $30:i8 $28:i8 $FF:i8 $D6:i8
+  $52:i8 $40:i8
+  $4E:i8 $75:i8
 end
 
 var __tos_m_max_x   :i
@@ -40,45 +40,45 @@ var __tos_m_sadb    :bytes 528
 \ Line-A $A00D Sprite Definition Block (16x16 arrow, hotspot 0,0, VDI format 1, bg=0, fg=1)
 data __tos_m_sdb
   0:i16 0:i16 1:i16 0:i16 1:i16
-  0xC000:i16 0x0000:i16
-  0xE000:i16 0x4000:i16
-  0xF000:i16 0x6000:i16
-  0xF800:i16 0x7000:i16
-  0xFC00:i16 0x7800:i16
-  0xFE00:i16 0x7C00:i16
-  0xFF00:i16 0x7E00:i16
-  0xFF80:i16 0x7F00:i16
-  0xFFC0:i16 0x7F80:i16
-  0xFFE0:i16 0x7C00:i16
-  0xFE00:i16 0x6C00:i16
-  0xEF00:i16 0x4600:i16
-  0xCF00:i16 0x0600:i16
-  0x0780:i16 0x0300:i16
-  0x0780:i16 0x0300:i16
-  0x0380:i16 0x0000:i16
+  $C000:i16 $0000:i16
+  $E000:i16 $4000:i16
+  $F000:i16 $6000:i16
+  $F800:i16 $7000:i16
+  $FC00:i16 $7800:i16
+  $FE00:i16 $7C00:i16
+  $FF00:i16 $7E00:i16
+  $FF80:i16 $7F00:i16
+  $FFC0:i16 $7F80:i16
+  $FFE0:i16 $7C00:i16
+  $FE00:i16 $6C00:i16
+  $EF00:i16 $4600:i16
+  $CF00:i16 $0600:i16
+  $0780:i16 $0300:i16
+  $0780:i16 $0300:i16
+  $0380:i16 $0000:i16
 end
 
 \ Line-A $A00D Draw Sprite: params at +30 (x:i16, y:i16, sdb:a, sadb:a)
 data __tos_linea_draw_spr
-  0x48:i8 0xE7:i8 0x3F:i8 0x3E:i8
-  0x43:i8 0xFA:i8 0x00:i8 0x18:i8
-  0x30:i8 0x11:i8
-  0x32:i8 0x29:i8 0x00:i8 0x02:i8
-  0x20:i8 0x69:i8 0x00:i8 0x04:i8
-  0x24:i8 0x69:i8 0x00:i8 0x08:i8
-  0xA0:i8 0x0D:i8
-  0x4C:i8 0xDF:i8 0x7C:i8 0xFC:i8
-  0x4E:i8 0x75:i8
+  $48:i8 $E7:i8 $3F:i8 $3E:i8
+  $43:i8 $FA:i8 $00:i8 $18:i8
+  $30:i8 $11:i8
+  $32:i8 $29:i8 $00:i8 $02:i8
+  $20:i8 $69:i8 $00:i8 $04:i8
+  $24:i8 $69:i8 $00:i8 $08:i8
+  $A0:i8 $0D:i8
+  $4C:i8 $DF:i8 $7C:i8 $FC:i8
+  $4E:i8 $75:i8
   0:i16 0:i16 0:i32 0:i32
 end
 
 \ Line-A $A00C Undraw Sprite: param at +16 (sadb:a)
 data __tos_linea_undraw_spr
-  0x48:i8 0xE7:i8 0x3F:i8 0x3E:i8
-  0x24:i8 0x7A:i8 0x00:i8 0x0A:i8
-  0xA0:i8 0x0C:i8
-  0x4C:i8 0xDF:i8 0x7C:i8 0xFC:i8
-  0x4E:i8 0x75:i8
+  $48:i8 $E7:i8 $3F:i8 $3E:i8
+  $24:i8 $7A:i8 $00:i8 $0A:i8
+  $A0:i8 $0C:i8
+  $4C:i8 $DF:i8 $7C:i8 $FC:i8
+  $4E:i8 $75:i8
   0:i32
 end
 

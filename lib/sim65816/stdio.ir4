@@ -1,5 +1,5 @@
 \ lib/sim65816/stdio.ir4 - sim65816 paravirtual console output ($00FFF0)
 
 fn rawemit ( c :i )
-  c 0xFFF0 i>a i8!
+  c $FFF0 i>a i8!
 end

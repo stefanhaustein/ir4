@@ -52,23 +52,23 @@ end
 
 \ Map RAM underneath KERNAL ROM ($E000-$FFFF) with IRQs disabled
 hot code c64 __c64_ram_on ( )
-  0x78:i8                       \\   SEI
-  0xA9:i8 0x35:i8               \\   LDA #$35
-  0x85:i8 0x01:i8               \\   STA $01
-end \\ 0d4b
+  $"78"             \\   SEI
+  $"A9 35"          \\   LDA #$35
+  $"85 01"          \\   STA $01
+end \\ 2404
 
 hot code c64 __c64_ram_off ( )
-  0xA9:i8 0x36:i8               \\   LDA #$36
-  0x85:i8 0x01:i8               \\   STA $01
-  0x58:i8                       \\   CLI
-end \\ 2093
+  $"A9 36"          \\   LDA #$36
+  $"85 01"          \\   STA $01
+  $"58"             \\   CLI
+end \\ ef14
 
 \ Map Character ROM at $D000-$DFFF with IRQs disabled
 hot code c64 __c64_char_on ( )
-  0x78:i8                       \\   SEI
-  0xA9:i8 0x32:i8               \\   LDA #$32
-  0x85:i8 0x01:i8               \\   STA $01
-end \\ 693c
+  $"78"             \\   SEI
+  $"A9 32"          \\   LDA #$32
+  $"85 01"          \\   STA $01
+end \\ d96b
 
 fn gfxmodes ( -> :a :i )
   __c64_modes 1
@@ -98,12 +98,12 @@ fn gfxdone ( )
 end
 
 hot fn __gfxvsync ( )
-  begin 0xD011 i>a u8@ 128 and 0 <> while repeat
-  begin 0xD011 i>a u8@ 128 and 0 = while repeat
+  begin $D011 i>a u8@ 128 and 0 <> while repeat
+  begin $D011 i>a u8@ 128 and 0 = while repeat
 end
 
 hot fn gfxticks ( -> :i )
-  0xA1 i>a u8@ 8 << 0xA2 i>a u8@ or
+  $A1 i>a u8@ 8 << $A2 i>a u8@ or
 end
 
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
@@ -127,626 +127,626 @@ hot fn gfxcolor ( c :i )
 end
 
 fn gfxborder ( c :i )
-  c 15 and 0xD020 i>a i8!
+  c 15 and $D020 i>a i8!
 end
 
 fn gfxclear ( )
-  0xE000 i>a 8000 0 memfill
+  $E000 i>a 8000 0 memfill
   __c64_col 15 and -> __c64_bg
-  0xCC00 i>a 1000 __c64_bg memfill
+  $CC00 i>a 1000 __c64_bg memfill
 end
 
 \ Fill h bitmap rows starting at p; mid=$FF for single-byte column (lmask already combined),
 \ else mid=0..38 interior full bytes; masks=(rmask<<8)|lmask; set_bit=0 erase, 1 draw.
 \ Caller must hold __c64_ram_on. Preserves X; uses ZP $02..$0A.
 code c64 __c64_fill_rows ( p :a h :i mid :i masks :i set_bit :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x0A:i8               \\   STA $0A             ; set_bit
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0x85:i8 0x08:i8               \\   STA $08             ; lmask
-  0xBD:i8 3:as                  \\   LDA STACK+3,X
-  0x85:i8 0x09:i8               \\   STA $09             ; rmask
-  0xBD:i8 4:as                  \\   LDA STACK+4,X
-  0x85:i8 0x07:i8               \\   STA $07             ; mid
-  0xBD:i8 6:as                  \\   LDA STACK+6,X
-  0x85:i8 0x06:i8               \\   STA $06             ; h
-  0xBD:i8 8:as                  \\   LDA STACK+8,X
-  0xA8:i8                       \\   TAY
-  0x29:i8 0xF8:i8               \\   AND #$F8
-  0x85:i8 0x02:i8               \\   STA $02             ; row cell base lo
-  0x98:i8                       \\   TYA
-  0x29:i8 0x07:i8               \\   AND #$07
-  0xA8:i8                       \\   TAY                 ; Y = y & 7
-  0xBD:i8 9:as                  \\   LDA STACK+9,X
-  0x85:i8 0x03:i8               \\   STA $03             ; row cell base hi
-  0x8A:i8                       \\   TXA
-  0x18:i8                       \\   CLC
-  0x69:i8 0x0A:i8               \\   ADC #$0A
-  0xAA:i8                       \\   TAX
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0xF0:i8 0x50:i8               \\   BEQ clr_init
-                                \\ set_row:
-  0xB1:i8 0x02:i8               \\   LDA ($02),Y
-  0x05:i8 0x08:i8               \\   ORA $08
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xA5:i8 0x07:i8               \\   LDA $07
-  0x30:i8 0x2C:i8               \\   BMI set_next
-  0x85:i8 0x0A:i8               \\   STA $0A             ; interior cnt
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x04:i8               \\   STA $04
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x00:i8               \\   ADC #$00
-  0x85:i8 0x05:i8               \\   STA $05
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0xF0:i8 0x13:i8               \\   BEQ set_right
-                                \\ set_mid:
-  0xA9:i8 0xFF:i8               \\   LDA #$FF
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x04:i8               \\   STA $04
-  0x90:i8 0x02:i8               \\   BCC set_mid_nc
-  0xE6:i8 0x05:i8               \\   INC $05
-                                \\ set_mid_nc:
-  0xC6:i8 0x0A:i8               \\   DEC $0A
-  0xD0:i8 0xED:i8               \\   BNE set_mid
-                                \\ set_right:
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x05:i8 0x09:i8               \\   ORA $09
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-                                \\ set_next:
-  0xC6:i8 0x06:i8               \\   DEC $06
-  0xF0:i8 0x72:i8               \\   BEQ done
-  0xC8:i8                       \\   INY
-  0xC0:i8 0x08:i8               \\   CPY #$08
-  0xD0:i8 0xC1:i8               \\   BNE set_row
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x40:i8               \\   ADC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x01:i8               \\   ADC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-  0xD0:i8 0xB0:i8               \\   BNE set_row
-                                \\ clr_init:
-  0xA5:i8 0x08:i8               \\   LDA $08
-  0x49:i8 0xFF:i8               \\   EOR #$FF
-  0x85:i8 0x08:i8               \\   STA $08
-  0xA5:i8 0x09:i8               \\   LDA $09
-  0x49:i8 0xFF:i8               \\   EOR #$FF
-  0x85:i8 0x09:i8               \\   STA $09
-                                \\ clr_row:
-  0xB1:i8 0x02:i8               \\   LDA ($02),Y
-  0x25:i8 0x08:i8               \\   AND $08
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xA5:i8 0x07:i8               \\   LDA $07
-  0x30:i8 0x2C:i8               \\   BMI clr_next
-  0x85:i8 0x0A:i8               \\   STA $0A
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x04:i8               \\   STA $04
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x00:i8               \\   ADC #$00
-  0x85:i8 0x05:i8               \\   STA $05
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0xF0:i8 0x13:i8               \\   BEQ clr_right
-                                \\ clr_mid:
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x04:i8               \\   STA $04
-  0x90:i8 0x02:i8               \\   BCC clr_mid_nc
-  0xE6:i8 0x05:i8               \\   INC $05
-                                \\ clr_mid_nc:
-  0xC6:i8 0x0A:i8               \\   DEC $0A
-  0xD0:i8 0xED:i8               \\   BNE clr_mid
-                                \\ clr_right:
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x25:i8 0x09:i8               \\   AND $09
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-                                \\ clr_next:
-  0xC6:i8 0x06:i8               \\   DEC $06
-  0xF0:i8 0x16:i8               \\   BEQ done
-  0xC8:i8                       \\   INY
-  0xC0:i8 0x08:i8               \\   CPY #$08
-  0xD0:i8 0xC1:i8               \\   BNE clr_row
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x40:i8               \\   ADC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x01:i8               \\   ADC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-  0xD0:i8 0xB0:i8               \\   BNE clr_row
-                                \\ done:
-end \\ 3e88
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 0A"          \\   STA $0A             ; set_bit
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 08"          \\   STA $08             ; lmask
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"85 09"          \\   STA $09             ; rmask
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 07"          \\   STA $07             ; mid
+  $"BD" 6:as        \\   LDA STACK+6,X
+  $"85 06"          \\   STA $06             ; h
+  $"BD" 8:as        \\   LDA STACK+8,X
+  $"A8"             \\   TAY
+  $"29 F8"          \\   AND #$F8
+  $"85 02"          \\   STA $02             ; row cell base lo
+  $"98"             \\   TYA
+  $"29 07"          \\   AND #$07
+  $"A8"             \\   TAY                 ; Y = y & 7
+  $"BD" 9:as        \\   LDA STACK+9,X
+  $"85 03"          \\   STA $03             ; row cell base hi
+  $"8A"             \\   TXA
+  $"18"             \\   CLC
+  $"69 0A"          \\   ADC #$0A
+  $"AA"             \\   TAX
+  $"A5 0A"          \\   LDA $0A
+  $"F0 50"          \\   BEQ clr_init
+                    \\ set_row:
+  $"B1 02"          \\   LDA ($02),Y
+  $"05 08"          \\   ORA $08
+  $"91 02"          \\   STA ($02),Y
+  $"A5 07"          \\   LDA $07
+  $"30 2C"          \\   BMI set_next
+  $"85 0A"          \\   STA $0A             ; interior cnt
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 08"          \\   ADC #$08
+  $"85 04"          \\   STA $04
+  $"A5 03"          \\   LDA $03
+  $"69 00"          \\   ADC #$00
+  $"85 05"          \\   STA $05
+  $"A5 0A"          \\   LDA $0A
+  $"F0 13"          \\   BEQ set_right
+                    \\ set_mid:
+  $"A9 FF"          \\   LDA #$FF
+  $"91 04"          \\   STA ($04),Y
+  $"18"             \\   CLC
+  $"A5 04"          \\   LDA $04
+  $"69 08"          \\   ADC #$08
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC set_mid_nc
+  $"E6 05"          \\   INC $05
+                    \\ set_mid_nc:
+  $"C6 0A"          \\   DEC $0A
+  $"D0 ED"          \\   BNE set_mid
+                    \\ set_right:
+  $"B1 04"          \\   LDA ($04),Y
+  $"05 09"          \\   ORA $09
+  $"91 04"          \\   STA ($04),Y
+                    \\ set_next:
+  $"C6 06"          \\   DEC $06
+  $"F0 72"          \\   BEQ done
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #$08
+  $"D0 C1"          \\   BNE set_row
+  $"A0 00"          \\   LDY #$00
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 40"          \\   ADC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"69 01"          \\   ADC #$01
+  $"85 03"          \\   STA $03
+  $"D0 B0"          \\   BNE set_row
+                    \\ clr_init:
+  $"A5 08"          \\   LDA $08
+  $"49 FF"          \\   EOR #$FF
+  $"85 08"          \\   STA $08
+  $"A5 09"          \\   LDA $09
+  $"49 FF"          \\   EOR #$FF
+  $"85 09"          \\   STA $09
+                    \\ clr_row:
+  $"B1 02"          \\   LDA ($02),Y
+  $"25 08"          \\   AND $08
+  $"91 02"          \\   STA ($02),Y
+  $"A5 07"          \\   LDA $07
+  $"30 2C"          \\   BMI clr_next
+  $"85 0A"          \\   STA $0A
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 08"          \\   ADC #$08
+  $"85 04"          \\   STA $04
+  $"A5 03"          \\   LDA $03
+  $"69 00"          \\   ADC #$00
+  $"85 05"          \\   STA $05
+  $"A5 0A"          \\   LDA $0A
+  $"F0 13"          \\   BEQ clr_right
+                    \\ clr_mid:
+  $"A9 00"          \\   LDA #$00
+  $"91 04"          \\   STA ($04),Y
+  $"18"             \\   CLC
+  $"A5 04"          \\   LDA $04
+  $"69 08"          \\   ADC #$08
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC clr_mid_nc
+  $"E6 05"          \\   INC $05
+                    \\ clr_mid_nc:
+  $"C6 0A"          \\   DEC $0A
+  $"D0 ED"          \\   BNE clr_mid
+                    \\ clr_right:
+  $"B1 04"          \\   LDA ($04),Y
+  $"25 09"          \\   AND $09
+  $"91 04"          \\   STA ($04),Y
+                    \\ clr_next:
+  $"C6 06"          \\   DEC $06
+  $"F0 16"          \\   BEQ done
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #$08
+  $"D0 C1"          \\   BNE clr_row
+  $"A0 00"          \\   LDY #$00
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 40"          \\   ADC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"69 01"          \\   ADC #$01
+  $"85 03"          \\   STA $03
+  $"D0 B0"          \\   BNE clr_row
+                    \\ done:
+end \\ c0e0
 
 \ Apply foreground high nibble fgnib to cw x ch cells starting at cell ($CC00..$CFE7).
 \ Preserves X; uses ZP $04..$08.
 code c64 __c64_attr_rect ( cell :a cw :i ch :i fgnib :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x08:i8               \\   STA $08             ; fgnib
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0x85:i8 0x06:i8               \\   STA $06             ; ch
-  0xBD:i8 4:as                  \\   LDA STACK+4,X
-  0x85:i8 0x07:i8               \\   STA $07             ; cw
-  0xBD:i8 6:as                  \\   LDA STACK+6,X
-  0x85:i8 0x04:i8               \\   STA $04             ; cell_lo
-  0xBD:i8 7:as                  \\   LDA STACK+7,X
-  0x85:i8 0x05:i8               \\   STA $05             ; cell_hi
-  0x8A:i8                       \\   TXA
-  0x18:i8                       \\   CLC
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0xAA:i8                       \\   TAX
-                                \\ ar_row:
-  0xA4:i8 0x07:i8               \\   LDY $07
-  0x88:i8                       \\   DEY
-                                \\ ar_col:
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x29:i8 0x0F:i8               \\   AND #$0F
-  0x05:i8 0x08:i8               \\   ORA $08
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0x88:i8                       \\   DEY
-  0x10:i8 0xF5:i8               \\   BPL ar_col
-  0xC6:i8 0x06:i8               \\   DEC $06
-  0xF0:i8 0x0D:i8               \\   BEQ ar_done
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0x69:i8 0x28:i8               \\   ADC #$28
-  0x85:i8 0x04:i8               \\   STA $04
-  0x90:i8 0xE5:i8               \\   BCC ar_row
-  0xE6:i8 0x05:i8               \\   INC $05
-  0xD0:i8 0xE1:i8               \\   BNE ar_row
-                                \\ ar_done:
-end \\ 958e
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 08"          \\   STA $08             ; fgnib
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 06"          \\   STA $06             ; ch
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 07"          \\   STA $07             ; cw
+  $"BD" 6:as        \\   LDA STACK+6,X
+  $"85 04"          \\   STA $04             ; cell_lo
+  $"BD" 7:as        \\   LDA STACK+7,X
+  $"85 05"          \\   STA $05             ; cell_hi
+  $"8A"             \\   TXA
+  $"18"             \\   CLC
+  $"69 08"          \\   ADC #$08
+  $"AA"             \\   TAX
+                    \\ ar_row:
+  $"A4 07"          \\   LDY $07
+  $"88"             \\   DEY
+                    \\ ar_col:
+  $"B1 04"          \\   LDA ($04),Y
+  $"29 0F"          \\   AND #$0F
+  $"05 08"          \\   ORA $08
+  $"91 04"          \\   STA ($04),Y
+  $"88"             \\   DEY
+  $"10 F5"          \\   BPL ar_col
+  $"C6 06"          \\   DEC $06
+  $"F0 0D"          \\   BEQ ar_done
+  $"18"             \\   CLC
+  $"A5 04"          \\   LDA $04
+  $"69 28"          \\   ADC #$28
+  $"85 04"          \\   STA $04
+  $"90 E5"          \\   BCC ar_row
+  $"E6 05"          \\   INC $05
+  $"D0 E1"          \\   BNE ar_row
+                    \\ ar_done:
+end \\ 959b
 
 \ Incremental X-major C64 hires line (x1<=x2, 0<=dy<=dx<=319); mask_dir=(y_up<<8)|mask;
 \ fgnib_set: bit0=1 erase, bit0=0 draw (high nibble = col<<4). Caller holds __c64_ram_on.
 \ Preserves X; uses ZP $02..$11.
 code c64 __c64_line_x ( p :a cell :a dx :i dy :i mask_dir :i fgnib_set :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x09:i8               \\   STA $09             ; fgnib_set
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0x85:i8 0x0A:i8               \\   STA $0A             ; mask
-  0xBD:i8 3:as                  \\   LDA STACK+3,X
-  0x85:i8 0x0B:i8               \\   STA $0B             ; y_up
-  0xBD:i8 4:as                  \\   LDA STACK+4,X
-  0x85:i8 0x08:i8               \\   STA $08             ; dy
-  0xBD:i8 6:as                  \\   LDA STACK+6,X
-  0x85:i8 0x06:i8               \\   STA $06             ; dx_lo
-  0x85:i8 0x0E:i8               \\   STA $0E             ; rem_lo
-  0xBD:i8 7:as                  \\   LDA STACK+7,X
-  0x85:i8 0x07:i8               \\   STA $07             ; dx_hi
-  0x85:i8 0x0F:i8               \\   STA $0F             ; rem_hi
-  0x4A:i8                       \\   LSR A
-  0x85:i8 0x0D:i8               \\   STA $0D             ; err_hi = dx >> 1
-  0xA5:i8 0x06:i8               \\   LDA $06
-  0x6A:i8                       \\   ROR A
-  0x85:i8 0x0C:i8               \\   STA $0C             ; err_lo
-  0xBD:i8 8:as                  \\   LDA STACK+8,X
-  0x85:i8 0x04:i8               \\   STA $04             ; cell_lo
-  0xBD:i8 9:as                  \\   LDA STACK+9,X
-  0x85:i8 0x05:i8               \\   STA $05             ; cell_hi
-  0xBD:i8 10:as                 \\   LDA STACK+10,X
-  0xA8:i8                       \\   TAY
-  0x29:i8 0xF8:i8               \\   AND #$F8
-  0x85:i8 0x02:i8               \\   STA $02             ; p_lo (cell-aligned)
-  0x98:i8                       \\   TYA
-  0x29:i8 0x07:i8               \\   AND #$07
-  0xA8:i8                       \\   TAY                 ; Y = y & 7
-  0xBD:i8 11:as                 \\   LDA STACK+11,X
-  0x85:i8 0x03:i8               \\   STA $03             ; p_hi
-  0x8A:i8                       \\   TXA
-  0x18:i8                       \\   CLC
-  0x69:i8 0x0C:i8               \\   ADC #$0C
-  0xAA:i8                       \\   TAX
-  0xA5:i8 0x09:i8               \\   LDA $09
-  0x29:i8 0x01:i8               \\   AND #$01
-  0xF0:i8 0x7D:i8               \\   BEQ lx_d_start
-                                \\ lx_e_plot0:
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0x49:i8 0xFF:i8               \\   EOR #$FF
-  0x31:i8 0x02:i8               \\   AND ($02),Y
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xA5:i8 0x0E:i8               \\   LDA $0E
-  0x05:i8 0x0F:i8               \\   ORA $0F
-  0xD0:i8 0x01:i8               \\   BNE lx_e_loop
-  0x60:i8                       \\   RTS
-                                \\ lx_e_loop:
-  0x46:i8 0x0A:i8               \\   LSR $0A
-  0x90:i8 0x0D:i8               \\   BCC lx_e_nox
-  0x66:i8 0x0A:i8               \\   ROR $0A
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x02:i8               \\   STA $02
-  0x90:i8 0x02:i8               \\   BCC lx_e_nox
-  0xE6:i8 0x03:i8               \\   INC $03
-                                \\ lx_e_nox:
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x0C:i8               \\   LDA $0C
-  0xE5:i8 0x08:i8               \\   SBC $08
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xB0:i8 0x3D:i8               \\   BCS lx_e_plot
-  0xC6:i8 0x0D:i8               \\   DEC $0D
-  0x10:i8 0x39:i8               \\   BPL lx_e_plot
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x0C:i8               \\   LDA $0C
-  0x65:i8 0x06:i8               \\   ADC $06
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xA5:i8 0x0D:i8               \\   LDA $0D
-  0x65:i8 0x07:i8               \\   ADC $07
-  0x85:i8 0x0D:i8               \\   STA $0D
-  0xA5:i8 0x0B:i8               \\   LDA $0B
-  0xD0:i8 0x16:i8               \\   BNE lx_e_up
-  0xC8:i8                       \\   INY
-  0xC0:i8 0x08:i8               \\   CPY #$08
-  0xD0:i8 0x23:i8               \\   BNE lx_e_plot
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x40:i8               \\   ADC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x01:i8               \\   ADC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-  0xD0:i8 0x12:i8               \\   BNE lx_e_plot
-                                \\ lx_e_up:
-  0x88:i8                       \\   DEY
-  0x10:i8 0x0F:i8               \\   BPL lx_e_plot
-  0xA0:i8 0x07:i8               \\   LDY #$07
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0xE9:i8 0x40:i8               \\   SBC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0xE9:i8 0x01:i8               \\   SBC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-                                \\ lx_e_plot:
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0x49:i8 0xFF:i8               \\   EOR #$FF
-  0x31:i8 0x02:i8               \\   AND ($02),Y
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xA5:i8 0x0E:i8               \\   LDA $0E
-  0xD0:i8 0x02:i8               \\   BNE lx_e_dec
-  0xC6:i8 0x0F:i8               \\   DEC $0F
-                                \\ lx_e_dec:
-  0xC6:i8 0x0E:i8               \\   DEC $0E
-  0xA5:i8 0x0E:i8               \\   LDA $0E
-  0x05:i8 0x0F:i8               \\   ORA $0F
-  0xD0:i8 0x93:i8               \\   BNE lx_e_loop
-  0x60:i8                       \\   RTS
-                                \\ lx_d_start:
-  0xB1:i8 0x02:i8               \\   LDA ($02),Y
-  0x05:i8 0x0A:i8               \\   ORA $0A
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0x84:i8 0x11:i8               \\   STY $11
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x29:i8 0x0F:i8               \\   AND #$0F
-  0x05:i8 0x09:i8               \\   ORA $09
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0xA4:i8 0x11:i8               \\   LDY $11
-  0xA5:i8 0x0E:i8               \\   LDA $0E
-  0x05:i8 0x0F:i8               \\   ORA $0F
-  0xD0:i8 0x01:i8               \\   BNE lx_d_loop
-  0x60:i8                       \\   RTS
-                                \\ lx_d_loop:
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x85:i8 0x10:i8               \\   STA $10             ; dirty = 0
-  0x46:i8 0x0A:i8               \\   LSR $0A
-  0x90:i8 0x15:i8               \\   BCC lx_d_nox
-  0x66:i8 0x0A:i8               \\   ROR $0A
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x02:i8               \\   STA $02
-  0x90:i8 0x02:i8               \\   BCC lx_d_xnc
-  0xE6:i8 0x03:i8               \\   INC $03
-                                \\ lx_d_xnc:
-  0xE6:i8 0x04:i8               \\   INC $04
-  0xD0:i8 0x02:i8               \\   BNE lx_d_cnc
-  0xE6:i8 0x05:i8               \\   INC $05
-                                \\ lx_d_cnc:
-  0xE6:i8 0x10:i8               \\   INC $10             ; dirty = 1
-                                \\ lx_d_nox:
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x0C:i8               \\   LDA $0C
-  0xE5:i8 0x08:i8               \\   SBC $08
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xB0:i8 0x59:i8               \\   BCS lx_d_plot
-  0xC6:i8 0x0D:i8               \\   DEC $0D
-  0x10:i8 0x55:i8               \\   BPL lx_d_plot
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x0C:i8               \\   LDA $0C
-  0x65:i8 0x06:i8               \\   ADC $06
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xA5:i8 0x0D:i8               \\   LDA $0D
-  0x65:i8 0x07:i8               \\   ADC $07
-  0x85:i8 0x0D:i8               \\   STA $0D
-  0xA5:i8 0x0B:i8               \\   LDA $0B
-  0xD0:i8 0x25:i8               \\   BNE lx_d_up
-  0xC8:i8                       \\   INY
-  0xC0:i8 0x08:i8               \\   CPY #$08
-  0xD0:i8 0x3F:i8               \\   BNE lx_d_plot
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x40:i8               \\   ADC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x01:i8               \\   ADC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0x69:i8 0x28:i8               \\   ADC #$28
-  0x85:i8 0x04:i8               \\   STA $04
-  0x90:i8 0x02:i8               \\   BCC lx_d_dn_d
-  0xE6:i8 0x05:i8               \\   INC $05
-                                \\ lx_d_dn_d:
-  0xE6:i8 0x10:i8               \\   INC $10
-  0xD0:i8 0x21:i8               \\   BNE lx_d_plot
-                                \\ lx_d_back:
-  0x50:i8 0xA0:i8               \\   BVC lx_d_loop
-                                \\ lx_d_up:
-  0x88:i8                       \\   DEY
-  0x10:i8 0x1C:i8               \\   BPL lx_d_plot
-  0xA0:i8 0x07:i8               \\   LDY #$07
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0xE9:i8 0x40:i8               \\   SBC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0xE9:i8 0x01:i8               \\   SBC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0xE9:i8 0x28:i8               \\   SBC #$28
-  0x85:i8 0x04:i8               \\   STA $04
-  0xB0:i8 0x02:i8               \\   BCS lx_d_up_d
-  0xC6:i8 0x05:i8               \\   DEC $05
-                                \\ lx_d_up_d:
-  0xE6:i8 0x10:i8               \\   INC $10
-                                \\ lx_d_plot:
-  0xB1:i8 0x02:i8               \\   LDA ($02),Y
-  0x05:i8 0x0A:i8               \\   ORA $0A
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xA5:i8 0x10:i8               \\   LDA $10
-  0xF0:i8 0x0E:i8               \\   BEQ lx_d_next
-  0x84:i8 0x11:i8               \\   STY $11
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x29:i8 0x0F:i8               \\   AND #$0F
-  0x05:i8 0x09:i8               \\   ORA $09
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0xA4:i8 0x11:i8               \\   LDY $11
-                                \\ lx_d_next:
-  0xA5:i8 0x0E:i8               \\   LDA $0E
-  0xD0:i8 0x02:i8               \\   BNE lx_d_dec
-  0xC6:i8 0x0F:i8               \\   DEC $0F
-                                \\ lx_d_dec:
-  0xC6:i8 0x0E:i8               \\   DEC $0E
-  0xA5:i8 0x0E:i8               \\   LDA $0E
-  0x05:i8 0x0F:i8               \\   ORA $0F
-  0xF0:i8 0x03:i8               \\   BEQ lx_d_done
-  0xB8:i8                       \\   CLV
-  0x50:i8 0xB6:i8               \\   BVC lx_d_back
-                                \\ lx_d_done:
-end \\ acf2
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 09"          \\   STA $09             ; fgnib_set
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 0A"          \\   STA $0A             ; mask
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"85 0B"          \\   STA $0B             ; y_up
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 08"          \\   STA $08             ; dy
+  $"BD" 6:as        \\   LDA STACK+6,X
+  $"85 06"          \\   STA $06             ; dx_lo
+  $"85 0E"          \\   STA $0E             ; rem_lo
+  $"BD" 7:as        \\   LDA STACK+7,X
+  $"85 07"          \\   STA $07             ; dx_hi
+  $"85 0F"          \\   STA $0F             ; rem_hi
+  $"4A"             \\   LSR A
+  $"85 0D"          \\   STA $0D             ; err_hi = dx >> 1
+  $"A5 06"          \\   LDA $06
+  $"6A"             \\   ROR A
+  $"85 0C"          \\   STA $0C             ; err_lo
+  $"BD" 8:as        \\   LDA STACK+8,X
+  $"85 04"          \\   STA $04             ; cell_lo
+  $"BD" 9:as        \\   LDA STACK+9,X
+  $"85 05"          \\   STA $05             ; cell_hi
+  $"BD" 10:as       \\   LDA STACK+10,X
+  $"A8"             \\   TAY
+  $"29 F8"          \\   AND #$F8
+  $"85 02"          \\   STA $02             ; p_lo (cell-aligned)
+  $"98"             \\   TYA
+  $"29 07"          \\   AND #$07
+  $"A8"             \\   TAY                 ; Y = y & 7
+  $"BD" 11:as       \\   LDA STACK+11,X
+  $"85 03"          \\   STA $03             ; p_hi
+  $"8A"             \\   TXA
+  $"18"             \\   CLC
+  $"69 0C"          \\   ADC #$0C
+  $"AA"             \\   TAX
+  $"A5 09"          \\   LDA $09
+  $"29 01"          \\   AND #$01
+  $"F0 7D"          \\   BEQ lx_d_start
+                    \\ lx_e_plot0:
+  $"A5 0A"          \\   LDA $0A
+  $"49 FF"          \\   EOR #$FF
+  $"31 02"          \\   AND ($02),Y
+  $"91 02"          \\   STA ($02),Y
+  $"A5 0E"          \\   LDA $0E
+  $"05 0F"          \\   ORA $0F
+  $"D0 01"          \\   BNE lx_e_loop
+  $"60"             \\   RTS
+                    \\ lx_e_loop:
+  $"46 0A"          \\   LSR $0A
+  $"90 0D"          \\   BCC lx_e_nox
+  $"66 0A"          \\   ROR $0A
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 08"          \\   ADC #$08
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC lx_e_nox
+  $"E6 03"          \\   INC $03
+                    \\ lx_e_nox:
+  $"38"             \\   SEC
+  $"A5 0C"          \\   LDA $0C
+  $"E5 08"          \\   SBC $08
+  $"85 0C"          \\   STA $0C
+  $"B0 3D"          \\   BCS lx_e_plot
+  $"C6 0D"          \\   DEC $0D
+  $"10 39"          \\   BPL lx_e_plot
+  $"18"             \\   CLC
+  $"A5 0C"          \\   LDA $0C
+  $"65 06"          \\   ADC $06
+  $"85 0C"          \\   STA $0C
+  $"A5 0D"          \\   LDA $0D
+  $"65 07"          \\   ADC $07
+  $"85 0D"          \\   STA $0D
+  $"A5 0B"          \\   LDA $0B
+  $"D0 16"          \\   BNE lx_e_up
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #$08
+  $"D0 23"          \\   BNE lx_e_plot
+  $"A0 00"          \\   LDY #$00
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 40"          \\   ADC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"69 01"          \\   ADC #$01
+  $"85 03"          \\   STA $03
+  $"D0 12"          \\   BNE lx_e_plot
+                    \\ lx_e_up:
+  $"88"             \\   DEY
+  $"10 0F"          \\   BPL lx_e_plot
+  $"A0 07"          \\   LDY #$07
+  $"38"             \\   SEC
+  $"A5 02"          \\   LDA $02
+  $"E9 40"          \\   SBC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"E9 01"          \\   SBC #$01
+  $"85 03"          \\   STA $03
+                    \\ lx_e_plot:
+  $"A5 0A"          \\   LDA $0A
+  $"49 FF"          \\   EOR #$FF
+  $"31 02"          \\   AND ($02),Y
+  $"91 02"          \\   STA ($02),Y
+  $"A5 0E"          \\   LDA $0E
+  $"D0 02"          \\   BNE lx_e_dec
+  $"C6 0F"          \\   DEC $0F
+                    \\ lx_e_dec:
+  $"C6 0E"          \\   DEC $0E
+  $"A5 0E"          \\   LDA $0E
+  $"05 0F"          \\   ORA $0F
+  $"D0 93"          \\   BNE lx_e_loop
+  $"60"             \\   RTS
+                    \\ lx_d_start:
+  $"B1 02"          \\   LDA ($02),Y
+  $"05 0A"          \\   ORA $0A
+  $"91 02"          \\   STA ($02),Y
+  $"84 11"          \\   STY $11
+  $"A0 00"          \\   LDY #$00
+  $"B1 04"          \\   LDA ($04),Y
+  $"29 0F"          \\   AND #$0F
+  $"05 09"          \\   ORA $09
+  $"91 04"          \\   STA ($04),Y
+  $"A4 11"          \\   LDY $11
+  $"A5 0E"          \\   LDA $0E
+  $"05 0F"          \\   ORA $0F
+  $"D0 01"          \\   BNE lx_d_loop
+  $"60"             \\   RTS
+                    \\ lx_d_loop:
+  $"A9 00"          \\   LDA #$00
+  $"85 10"          \\   STA $10             ; dirty = 0
+  $"46 0A"          \\   LSR $0A
+  $"90 15"          \\   BCC lx_d_nox
+  $"66 0A"          \\   ROR $0A
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 08"          \\   ADC #$08
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC lx_d_xnc
+  $"E6 03"          \\   INC $03
+                    \\ lx_d_xnc:
+  $"E6 04"          \\   INC $04
+  $"D0 02"          \\   BNE lx_d_cnc
+  $"E6 05"          \\   INC $05
+                    \\ lx_d_cnc:
+  $"E6 10"          \\   INC $10             ; dirty = 1
+                    \\ lx_d_nox:
+  $"38"             \\   SEC
+  $"A5 0C"          \\   LDA $0C
+  $"E5 08"          \\   SBC $08
+  $"85 0C"          \\   STA $0C
+  $"B0 59"          \\   BCS lx_d_plot
+  $"C6 0D"          \\   DEC $0D
+  $"10 55"          \\   BPL lx_d_plot
+  $"18"             \\   CLC
+  $"A5 0C"          \\   LDA $0C
+  $"65 06"          \\   ADC $06
+  $"85 0C"          \\   STA $0C
+  $"A5 0D"          \\   LDA $0D
+  $"65 07"          \\   ADC $07
+  $"85 0D"          \\   STA $0D
+  $"A5 0B"          \\   LDA $0B
+  $"D0 25"          \\   BNE lx_d_up
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #$08
+  $"D0 3F"          \\   BNE lx_d_plot
+  $"A0 00"          \\   LDY #$00
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 40"          \\   ADC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"69 01"          \\   ADC #$01
+  $"85 03"          \\   STA $03
+  $"18"             \\   CLC
+  $"A5 04"          \\   LDA $04
+  $"69 28"          \\   ADC #$28
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC lx_d_dn_d
+  $"E6 05"          \\   INC $05
+                    \\ lx_d_dn_d:
+  $"E6 10"          \\   INC $10
+  $"D0 21"          \\   BNE lx_d_plot
+                    \\ lx_d_back:
+  $"50 A0"          \\   BVC lx_d_loop
+                    \\ lx_d_up:
+  $"88"             \\   DEY
+  $"10 1C"          \\   BPL lx_d_plot
+  $"A0 07"          \\   LDY #$07
+  $"38"             \\   SEC
+  $"A5 02"          \\   LDA $02
+  $"E9 40"          \\   SBC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"E9 01"          \\   SBC #$01
+  $"85 03"          \\   STA $03
+  $"38"             \\   SEC
+  $"A5 04"          \\   LDA $04
+  $"E9 28"          \\   SBC #$28
+  $"85 04"          \\   STA $04
+  $"B0 02"          \\   BCS lx_d_up_d
+  $"C6 05"          \\   DEC $05
+                    \\ lx_d_up_d:
+  $"E6 10"          \\   INC $10
+                    \\ lx_d_plot:
+  $"B1 02"          \\   LDA ($02),Y
+  $"05 0A"          \\   ORA $0A
+  $"91 02"          \\   STA ($02),Y
+  $"A5 10"          \\   LDA $10
+  $"F0 0E"          \\   BEQ lx_d_next
+  $"84 11"          \\   STY $11
+  $"A0 00"          \\   LDY #$00
+  $"B1 04"          \\   LDA ($04),Y
+  $"29 0F"          \\   AND #$0F
+  $"05 09"          \\   ORA $09
+  $"91 04"          \\   STA ($04),Y
+  $"A4 11"          \\   LDY $11
+                    \\ lx_d_next:
+  $"A5 0E"          \\   LDA $0E
+  $"D0 02"          \\   BNE lx_d_dec
+  $"C6 0F"          \\   DEC $0F
+                    \\ lx_d_dec:
+  $"C6 0E"          \\   DEC $0E
+  $"A5 0E"          \\   LDA $0E
+  $"05 0F"          \\   ORA $0F
+  $"F0 03"          \\   BEQ lx_d_done
+  $"B8"             \\   CLV
+  $"50 B6"          \\   BVC lx_d_back
+                    \\ lx_d_done:
+end \\ e6be
 
 \ Incremental Y-major C64 hires line (y1<=y2, 0<=dx<dy<=199); mask_dir=(x_left<<8)|mask;
 \ fgnib_set: bit0=1 erase, bit0=0 draw (high nibble = col<<4). Caller holds __c64_ram_on.
 \ Preserves X; uses ZP $02..$11.
 code c64 __c64_line_y ( p :a cell :a dy :i dx :i mask_dir :i fgnib_set :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x09:i8               \\   STA $09             ; fgnib_set
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0x85:i8 0x0A:i8               \\   STA $0A             ; mask
-  0xBD:i8 3:as                  \\   LDA STACK+3,X
-  0x85:i8 0x0B:i8               \\   STA $0B             ; x_left
-  0xBD:i8 4:as                  \\   LDA STACK+4,X
-  0x85:i8 0x08:i8               \\   STA $08             ; dx (0..198)
-  0xBD:i8 6:as                  \\   LDA STACK+6,X
-  0x85:i8 0x06:i8               \\   STA $06             ; dy (1..199)
-  0x85:i8 0x0E:i8               \\   STA $0E             ; rem
-  0x4A:i8                       \\   LSR A
-  0x85:i8 0x0C:i8               \\   STA $0C             ; err = dy >> 1
-  0xBD:i8 8:as                  \\   LDA STACK+8,X
-  0x85:i8 0x04:i8               \\   STA $04             ; cell_lo
-  0xBD:i8 9:as                  \\   LDA STACK+9,X
-  0x85:i8 0x05:i8               \\   STA $05             ; cell_hi
-  0xBD:i8 10:as                 \\   LDA STACK+10,X
-  0xA8:i8                       \\   TAY
-  0x29:i8 0xF8:i8               \\   AND #$F8
-  0x85:i8 0x02:i8               \\   STA $02             ; p_lo (cell-aligned)
-  0x98:i8                       \\   TYA
-  0x29:i8 0x07:i8               \\   AND #$07
-  0xA8:i8                       \\   TAY                 ; Y = y & 7
-  0xBD:i8 11:as                 \\   LDA STACK+11,X
-  0x85:i8 0x03:i8               \\   STA $03             ; p_hi
-  0x8A:i8                       \\   TXA
-  0x18:i8                       \\   CLC
-  0x69:i8 0x0C:i8               \\   ADC #$0C
-  0xAA:i8                       \\   TAX
-  0xA5:i8 0x09:i8               \\   LDA $09
-  0x29:i8 0x01:i8               \\   AND #$01
-  0xF0:i8 0x5F:i8               \\   BEQ ly_d_start
-                                \\ ly_e_plot0:
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0x49:i8 0xFF:i8               \\   EOR #$FF
-  0x31:i8 0x02:i8               \\   AND ($02),Y
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-                                \\ ly_e_loop:
-  0xC8:i8                       \\   INY
-  0xC0:i8 0x08:i8               \\   CPY #$08
-  0xD0:i8 0x0F:i8               \\   BNE ly_e_noyw
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x40:i8               \\   ADC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x01:i8               \\   ADC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-                                \\ ly_e_noyw:
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x0C:i8               \\   LDA $0C
-  0xE5:i8 0x08:i8               \\   SBC $08
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xB0:i8 0x2D:i8               \\   BCS ly_e_plot
-  0x18:i8                       \\   CLC
-  0x65:i8 0x06:i8               \\   ADC $06
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xA5:i8 0x0B:i8               \\   LDA $0B
-  0xD0:i8 0x13:i8               \\   BNE ly_e_left
-  0x46:i8 0x0A:i8               \\   LSR $0A
-  0x90:i8 0x20:i8               \\   BCC ly_e_plot
-  0x66:i8 0x0A:i8               \\   ROR $0A
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x02:i8               \\   STA $02
-  0x90:i8 0x15:i8               \\   BCC ly_e_plot
-  0xE6:i8 0x03:i8               \\   INC $03
-  0xD0:i8 0x11:i8               \\   BNE ly_e_plot
-                                \\ ly_e_left:
-  0x06:i8 0x0A:i8               \\   ASL $0A
-  0x90:i8 0x0D:i8               \\   BCC ly_e_plot
-  0x26:i8 0x0A:i8               \\   ROL $0A
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0xE9:i8 0x08:i8               \\   SBC #$08
-  0x85:i8 0x02:i8               \\   STA $02
-  0xB0:i8 0x02:i8               \\   BCS ly_e_plot
-  0xC6:i8 0x03:i8               \\   DEC $03
-                                \\ ly_e_plot:
-  0xA5:i8 0x0A:i8               \\   LDA $0A
-  0x49:i8 0xFF:i8               \\   EOR #$FF
-  0x31:i8 0x02:i8               \\   AND ($02),Y
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xC6:i8 0x0E:i8               \\   DEC $0E
-  0xD0:i8 0xAA:i8               \\   BNE ly_e_loop
-  0x60:i8                       \\   RTS
-                                \\ ly_d_start:
-  0xB1:i8 0x02:i8               \\   LDA ($02),Y
-  0x05:i8 0x0A:i8               \\   ORA $0A
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0x84:i8 0x11:i8               \\   STY $11
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x29:i8 0x0F:i8               \\   AND #$0F
-  0x05:i8 0x09:i8               \\   ORA $09
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0xA4:i8 0x11:i8               \\   LDY $11
-                                \\ ly_d_loop:
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x85:i8 0x10:i8               \\   STA $10             ; dirty = 0
-  0xC8:i8                       \\   INY
-  0xC0:i8 0x08:i8               \\   CPY #$08
-  0xD0:i8 0x1C:i8               \\   BNE ly_d_noyw
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x40:i8               \\   ADC #$40
-  0x85:i8 0x02:i8               \\   STA $02
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x69:i8 0x01:i8               \\   ADC #$01
-  0x85:i8 0x03:i8               \\   STA $03
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0x69:i8 0x28:i8               \\   ADC #$28
-  0x85:i8 0x04:i8               \\   STA $04
-  0x90:i8 0x02:i8               \\   BCC ly_d_yw_d
-  0xE6:i8 0x05:i8               \\   INC $05
-                                \\ ly_d_yw_d:
-  0xE6:i8 0x10:i8               \\   INC $10
-                                \\ ly_d_noyw:
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x0C:i8               \\   LDA $0C
-  0xE5:i8 0x08:i8               \\   SBC $08
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xB0:i8 0x41:i8               \\   BCS ly_d_plot
-  0x18:i8                       \\   CLC
-  0x65:i8 0x06:i8               \\   ADC $06
-  0x85:i8 0x0C:i8               \\   STA $0C
-  0xA5:i8 0x0B:i8               \\   LDA $0B
-  0xD0:i8 0x1D:i8               \\   BNE ly_d_left
-  0x46:i8 0x0A:i8               \\   LSR $0A
-  0x90:i8 0x34:i8               \\   BCC ly_d_plot
-  0x66:i8 0x0A:i8               \\   ROR $0A
-  0x18:i8                       \\   CLC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x69:i8 0x08:i8               \\   ADC #$08
-  0x85:i8 0x02:i8               \\   STA $02
-  0x90:i8 0x02:i8               \\   BCC ly_d_rnc
-  0xE6:i8 0x03:i8               \\   INC $03
-                                \\ ly_d_rnc:
-  0xE6:i8 0x04:i8               \\   INC $04
-  0xD0:i8 0x02:i8               \\   BNE ly_d_rd
-  0xE6:i8 0x05:i8               \\   INC $05
-                                \\ ly_d_rd:
-  0xE6:i8 0x10:i8               \\   INC $10
-  0xD0:i8 0x1D:i8               \\   BNE ly_d_plot
-                                \\ ly_d_back:
-  0x50:i8 0xAC:i8               \\   BVC ly_d_loop
-                                \\ ly_d_left:
-  0x06:i8 0x0A:i8               \\   ASL $0A
-  0x90:i8 0x17:i8               \\   BCC ly_d_plot
-  0x26:i8 0x0A:i8               \\   ROL $0A
-  0x38:i8                       \\   SEC
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0xE9:i8 0x08:i8               \\   SBC #$08
-  0x85:i8 0x02:i8               \\   STA $02
-  0xB0:i8 0x02:i8               \\   BCS ly_d_lnc
-  0xC6:i8 0x03:i8               \\   DEC $03
-                                \\ ly_d_lnc:
-  0xA5:i8 0x04:i8               \\   LDA $04
-  0xD0:i8 0x02:i8               \\   BNE ly_d_ldec
-  0xC6:i8 0x05:i8               \\   DEC $05
-                                \\ ly_d_ldec:
-  0xC6:i8 0x04:i8               \\   DEC $04
-  0xE6:i8 0x10:i8               \\   INC $10
-                                \\ ly_d_plot:
-  0xB1:i8 0x02:i8               \\   LDA ($02),Y
-  0x05:i8 0x0A:i8               \\   ORA $0A
-  0x91:i8 0x02:i8               \\   STA ($02),Y
-  0xA5:i8 0x10:i8               \\   LDA $10
-  0xF0:i8 0x0E:i8               \\   BEQ ly_d_next
-  0x84:i8 0x11:i8               \\   STY $11
-  0xA0:i8 0x00:i8               \\   LDY #$00
-  0xB1:i8 0x04:i8               \\   LDA ($04),Y
-  0x29:i8 0x0F:i8               \\   AND #$0F
-  0x05:i8 0x09:i8               \\   ORA $09
-  0x91:i8 0x04:i8               \\   STA ($04),Y
-  0xA4:i8 0x11:i8               \\   LDY $11
-                                \\ ly_d_next:
-  0xC6:i8 0x0E:i8               \\   DEC $0E
-  0xF0:i8 0x03:i8               \\   BEQ ly_d_done
-  0xB8:i8                       \\   CLV
-  0x50:i8 0xC4:i8               \\   BVC ly_d_back
-                                \\ ly_d_done:
-end \\ ba50
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 09"          \\   STA $09             ; fgnib_set
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 0A"          \\   STA $0A             ; mask
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"85 0B"          \\   STA $0B             ; x_left
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 08"          \\   STA $08             ; dx (0..198)
+  $"BD" 6:as        \\   LDA STACK+6,X
+  $"85 06"          \\   STA $06             ; dy (1..199)
+  $"85 0E"          \\   STA $0E             ; rem
+  $"4A"             \\   LSR A
+  $"85 0C"          \\   STA $0C             ; err = dy >> 1
+  $"BD" 8:as        \\   LDA STACK+8,X
+  $"85 04"          \\   STA $04             ; cell_lo
+  $"BD" 9:as        \\   LDA STACK+9,X
+  $"85 05"          \\   STA $05             ; cell_hi
+  $"BD" 10:as       \\   LDA STACK+10,X
+  $"A8"             \\   TAY
+  $"29 F8"          \\   AND #$F8
+  $"85 02"          \\   STA $02             ; p_lo (cell-aligned)
+  $"98"             \\   TYA
+  $"29 07"          \\   AND #$07
+  $"A8"             \\   TAY                 ; Y = y & 7
+  $"BD" 11:as       \\   LDA STACK+11,X
+  $"85 03"          \\   STA $03             ; p_hi
+  $"8A"             \\   TXA
+  $"18"             \\   CLC
+  $"69 0C"          \\   ADC #$0C
+  $"AA"             \\   TAX
+  $"A5 09"          \\   LDA $09
+  $"29 01"          \\   AND #$01
+  $"F0 5F"          \\   BEQ ly_d_start
+                    \\ ly_e_plot0:
+  $"A5 0A"          \\   LDA $0A
+  $"49 FF"          \\   EOR #$FF
+  $"31 02"          \\   AND ($02),Y
+  $"91 02"          \\   STA ($02),Y
+                    \\ ly_e_loop:
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #$08
+  $"D0 0F"          \\   BNE ly_e_noyw
+  $"A0 00"          \\   LDY #$00
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 40"          \\   ADC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"69 01"          \\   ADC #$01
+  $"85 03"          \\   STA $03
+                    \\ ly_e_noyw:
+  $"38"             \\   SEC
+  $"A5 0C"          \\   LDA $0C
+  $"E5 08"          \\   SBC $08
+  $"85 0C"          \\   STA $0C
+  $"B0 2D"          \\   BCS ly_e_plot
+  $"18"             \\   CLC
+  $"65 06"          \\   ADC $06
+  $"85 0C"          \\   STA $0C
+  $"A5 0B"          \\   LDA $0B
+  $"D0 13"          \\   BNE ly_e_left
+  $"46 0A"          \\   LSR $0A
+  $"90 20"          \\   BCC ly_e_plot
+  $"66 0A"          \\   ROR $0A
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 08"          \\   ADC #$08
+  $"85 02"          \\   STA $02
+  $"90 15"          \\   BCC ly_e_plot
+  $"E6 03"          \\   INC $03
+  $"D0 11"          \\   BNE ly_e_plot
+                    \\ ly_e_left:
+  $"06 0A"          \\   ASL $0A
+  $"90 0D"          \\   BCC ly_e_plot
+  $"26 0A"          \\   ROL $0A
+  $"38"             \\   SEC
+  $"A5 02"          \\   LDA $02
+  $"E9 08"          \\   SBC #$08
+  $"85 02"          \\   STA $02
+  $"B0 02"          \\   BCS ly_e_plot
+  $"C6 03"          \\   DEC $03
+                    \\ ly_e_plot:
+  $"A5 0A"          \\   LDA $0A
+  $"49 FF"          \\   EOR #$FF
+  $"31 02"          \\   AND ($02),Y
+  $"91 02"          \\   STA ($02),Y
+  $"C6 0E"          \\   DEC $0E
+  $"D0 AA"          \\   BNE ly_e_loop
+  $"60"             \\   RTS
+                    \\ ly_d_start:
+  $"B1 02"          \\   LDA ($02),Y
+  $"05 0A"          \\   ORA $0A
+  $"91 02"          \\   STA ($02),Y
+  $"84 11"          \\   STY $11
+  $"A0 00"          \\   LDY #$00
+  $"B1 04"          \\   LDA ($04),Y
+  $"29 0F"          \\   AND #$0F
+  $"05 09"          \\   ORA $09
+  $"91 04"          \\   STA ($04),Y
+  $"A4 11"          \\   LDY $11
+                    \\ ly_d_loop:
+  $"A9 00"          \\   LDA #$00
+  $"85 10"          \\   STA $10             ; dirty = 0
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #$08
+  $"D0 1C"          \\   BNE ly_d_noyw
+  $"A0 00"          \\   LDY #$00
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 40"          \\   ADC #$40
+  $"85 02"          \\   STA $02
+  $"A5 03"          \\   LDA $03
+  $"69 01"          \\   ADC #$01
+  $"85 03"          \\   STA $03
+  $"18"             \\   CLC
+  $"A5 04"          \\   LDA $04
+  $"69 28"          \\   ADC #$28
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC ly_d_yw_d
+  $"E6 05"          \\   INC $05
+                    \\ ly_d_yw_d:
+  $"E6 10"          \\   INC $10
+                    \\ ly_d_noyw:
+  $"38"             \\   SEC
+  $"A5 0C"          \\   LDA $0C
+  $"E5 08"          \\   SBC $08
+  $"85 0C"          \\   STA $0C
+  $"B0 41"          \\   BCS ly_d_plot
+  $"18"             \\   CLC
+  $"65 06"          \\   ADC $06
+  $"85 0C"          \\   STA $0C
+  $"A5 0B"          \\   LDA $0B
+  $"D0 1D"          \\   BNE ly_d_left
+  $"46 0A"          \\   LSR $0A
+  $"90 34"          \\   BCC ly_d_plot
+  $"66 0A"          \\   ROR $0A
+  $"18"             \\   CLC
+  $"A5 02"          \\   LDA $02
+  $"69 08"          \\   ADC #$08
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC ly_d_rnc
+  $"E6 03"          \\   INC $03
+                    \\ ly_d_rnc:
+  $"E6 04"          \\   INC $04
+  $"D0 02"          \\   BNE ly_d_rd
+  $"E6 05"          \\   INC $05
+                    \\ ly_d_rd:
+  $"E6 10"          \\   INC $10
+  $"D0 1D"          \\   BNE ly_d_plot
+                    \\ ly_d_back:
+  $"50 AC"          \\   BVC ly_d_loop
+                    \\ ly_d_left:
+  $"06 0A"          \\   ASL $0A
+  $"90 17"          \\   BCC ly_d_plot
+  $"26 0A"          \\   ROL $0A
+  $"38"             \\   SEC
+  $"A5 02"          \\   LDA $02
+  $"E9 08"          \\   SBC #$08
+  $"85 02"          \\   STA $02
+  $"B0 02"          \\   BCS ly_d_lnc
+  $"C6 03"          \\   DEC $03
+                    \\ ly_d_lnc:
+  $"A5 04"          \\   LDA $04
+  $"D0 02"          \\   BNE ly_d_ldec
+  $"C6 05"          \\   DEC $05
+                    \\ ly_d_ldec:
+  $"C6 04"          \\   DEC $04
+  $"E6 10"          \\   INC $10
+                    \\ ly_d_plot:
+  $"B1 02"          \\   LDA ($02),Y
+  $"05 0A"          \\   ORA $0A
+  $"91 02"          \\   STA ($02),Y
+  $"A5 10"          \\   LDA $10
+  $"F0 0E"          \\   BEQ ly_d_next
+  $"84 11"          \\   STY $11
+  $"A0 00"          \\   LDY #$00
+  $"B1 04"          \\   LDA ($04),Y
+  $"29 0F"          \\   AND #$0F
+  $"05 09"          \\   ORA $09
+  $"91 04"          \\   STA ($04),Y
+  $"A4 11"          \\   LDY $11
+                    \\ ly_d_next:
+  $"C6 0E"          \\   DEC $0E
+  $"F0 03"          \\   BEQ ly_d_done
+  $"B8"             \\   CLV
+  $"50 C4"          \\   BVC ly_d_back
+                    \\ ly_d_done:
+end \\ 159d
 
 hot fn gfxpx ( x :i y :i )
   x 0 < x 320 >= or y 0 < y 200 >= or or if return then
   y 3 u>> -> var row :i
   x 3 u>> -> var col :i
-  0xE000 i>a row 8 << row 6 << + col 3 << + y 7 and + a+ -> var p :a
+  $E000 i>a row 8 << row 6 << + col 3 << + y 7 and + a+ -> var p :a
   128 x 7 and u>> -> var mask :i
   __c64_ram_on
   __c64_col __c64_bg = if
     p u8@ mask invert and p i8!
   else
     p u8@ mask or p i8!
-    0xCC00 i>a row 5 << row 3 << + col + a+ -> var cell :a
+    $CC00 i>a row 5 << row 3 << + col + a+ -> var cell :a
     cell u8@ 15 and __c64_col 4 << or cell i8!
   then
   __c64_ram_off
@@ -757,11 +757,11 @@ hot fn gfxgetpx ( x :i y :i -> :i )
   x 0 < x 320 >= or y 0 < y 200 >= or or if -1 return then
   y 3 u>> -> var row :i
   x 3 u>> -> var col :i
-  0xE000 i>a row 8 << row 6 << + col 3 << + y 7 and + a+ -> var p :a
+  $E000 i>a row 8 << row 6 << + col 3 << + y 7 and + a+ -> var p :a
   128 x 7 and u>> -> var mask :i
   __c64_ram_on
   p u8@ mask and -> var on :i
-  0xCC00 i>a row 5 << row 3 << + col + a+ u8@ -> var attr :i
+  $CC00 i>a row 5 << row 3 << + col + a+ u8@ -> var attr :i
   __c64_ram_off
   on 0 <> if attr 4 u>> else attr 15 and then
 end
@@ -781,13 +781,13 @@ hot fn __gfxfillrect ( x :i y :i w :i h :i )
   else
     c1 c0 - 1 - -> mid
   then
-  0xE000 i>a r0 8 << r0 6 << + c0 3 << + y 7 and + a+ -> var p :a
+  $E000 i>a r0 8 << r0 6 << + c0 3 << + y 7 and + a+ -> var p :a
   __c64_col __c64_bg = if 0 else 1 then -> var set_bit :i
   __c64_ram_on
   p y2 y - 1 + mid rmask 8 << lmask or set_bit __c64_fill_rows
   set_bit 0 <> if
     y2 3 u>> -> var r1 :i
-    0xCC00 i>a r0 5 << r0 3 << + c0 + a+ c1 c0 - 1 + r1 r0 - 1 + __c64_col 4 << __c64_attr_rect
+    $CC00 i>a r0 5 << r0 3 << + c0 + a+ c1 c0 - 1 + r1 r0 - 1 + __c64_col 4 << __c64_attr_rect
   then
   __c64_ram_off
 end
@@ -812,14 +812,14 @@ hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   then
   y1 3 u>> -> var r0 :i
   x1 3 u>> -> var c0 :i
-  0xE000 i>a r0 8 << r0 6 << + c0 3 << + y1 7 and + a+ -> var p :a
-  0xCC00 i>a r0 5 << r0 3 << + c0 + a+ -> var cell :a
+  $E000 i>a r0 8 << r0 6 << + c0 3 << + y1 7 and + a+ -> var p :a
+  $CC00 i>a r0 5 << r0 3 << + c0 + a+ -> var cell :a
   128 x1 7 and u>> -> var mask :i
   __c64_ram_on
   xmaj if
-    p cell dx dy mask y2 y1 < if 0x100 or then fg __c64_line_x
+    p cell dx dy mask y2 y1 < if $100 or then fg __c64_line_x
   else
-    p cell dy dx mask x2 x1 < if 0x100 or then fg __c64_line_y
+    p cell dy dx mask x2 x1 < if $100 or then fg __c64_line_y
   then
   __c64_ram_off
 end
@@ -830,8 +830,8 @@ hot fn __c64_put8 ( x :i y :i bits :i )
   y 3 u>> -> var row :i
   x 3 >> -> var col :i
   x 7 and -> var sh :i
-  0xE000 i>a row 8 << row 6 << + y 7 and + a+ -> var pbase :a
-  0xCC00 i>a row 5 << row 3 << + a+ -> var cbase :a
+  $E000 i>a row 8 << row 6 << + y 7 and + a+ -> var pbase :a
+  $CC00 i>a row 5 << row 3 << + a+ -> var cbase :a
   bits sh u>> -> var b0 :i
   sh 0 > if bits 8 sh - << 255 and else 0 then -> var b1 :i
   __c64_ram_on
@@ -883,7 +883,7 @@ fn gfxtext ( x :i y :i s :a len :i )
     len 0 >
   while
     s u8@ __c64_ascii_to_sc -> var sc :i
-    0xD800 sc 3 << + -> var rom :i
+    $D800 sc 3 << + -> var rom :i
     __c64_char_on
     0 -> var r :i
     begin r 8 < while

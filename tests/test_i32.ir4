@@ -43,9 +43,9 @@ fn main ( -> :i )
   \ 3. Globals & i32@ / i32!
   g_val i32@ 123456789 i>i32 5 check32 dup if return then drop
   -987654321 i>i32 g_buf i32!
-  0x12345678 i>i32 g_buf 4 a+ i32!
+  $12345678 i>i32 g_buf 4 a+ i32!
   g_buf i32@ -987654321 i>i32 6 check32 dup if return then drop
-  g_buf 4 a+ i32@ 0x12345678 i>i32 7 check32 dup if return then drop
+  g_buf 4 a+ i32@ $12345678 i>i32 7 check32 dup if return then drop
 
   \ 4. Stack ops (dup, drop, swap, mixed)
   100000 i>i32 dup i32+ 200000 i>i32 8 check32 dup if return then drop
@@ -66,8 +66,8 @@ fn main ( -> :i )
   1000000 i>i32 -7 i>i32 i32mod 1 i>i32 22 check32 dup if return then drop
   -1000000 i>i32 -7 i>i32 i32/ 142857 i>i32 23 check32 dup if return then drop
   -1000000 i>i32 -7 i>i32 i32mod -1 i>i32 24 check32 dup if return then drop
-  0x80000000 i>i32 2 i>i32 u32/ 0x40000000 i>i32 25 check32 dup if return then drop
-  0x80000003 i>i32 4 i>i32 u32mod 3 i>i32 26 check32 dup if return then drop
+  $80000000 i>i32 2 i>i32 u32/ $40000000 i>i32 25 check32 dup if return then drop
+  $80000003 i>i32 4 i>i32 u32mod 3 i>i32 26 check32 dup if return then drop
 
   \ 5b. Combined division & remainder (i32/mod, u32/mod: a b -- rem quot)
   1000000 i>i32 7 i>i32 i32/mod -> var q32 :i32 -> var r32 :i32
@@ -90,8 +90,8 @@ fn main ( -> :i )
   q32 1 i>i32 65 check32 dup if return then drop
   r32 0 i>i32 66 check32 dup if return then drop
 
-  0x80000005 i>i32 16 i>i32 u32/mod -> q32 -> r32
-  q32 0x08000000 i>i32 67 check32 dup if return then drop
+  $80000005 i>i32 16 i>i32 u32/mod -> q32 -> r32
+  q32 $08000000 i>i32 67 check32 dup if return then drop
   r32 5 i>i32 68 check32 dup if return then drop
 
   -1 i>i32 10 i>i32 u32/mod -> q32 -> r32
@@ -99,13 +99,13 @@ fn main ( -> :i )
   r32 5 i>i32 70 check32 dup if return then drop
 
   \ 6. Bitwise & shifts (i32and, i32or, i32xor, i32invert, i32<<, i32>>, u32>>)
-  0x12345678 i>i32 0x0F0F0F0F i>i32 i32and 0x02040608 i>i32 27 check32 dup if return then drop
-  0x12340000 i>i32 0x00005678 i>i32 i32or 0x12345678 i>i32 28 check32 dup if return then drop
-  0x12345678 i>i32 0xFFFFFFFF i>i32 i32xor 0xEDCBA987 i>i32 29 check32 dup if return then drop
-  0x12345678 i>i32 i32invert 0xEDCBA987 i>i32 30 check32 dup if return then drop
-  1 i>i32 20 i32<< 0x00100000 i>i32 31 check32 dup if return then drop
+  $12345678 i>i32 $0F0F0F0F i>i32 i32and $02040608 i>i32 27 check32 dup if return then drop
+  $12340000 i>i32 $00005678 i>i32 i32or $12345678 i>i32 28 check32 dup if return then drop
+  $12345678 i>i32 $FFFFFFFF i>i32 i32xor $EDCBA987 i>i32 29 check32 dup if return then drop
+  $12345678 i>i32 i32invert $EDCBA987 i>i32 30 check32 dup if return then drop
+  1 i>i32 20 i32<< $00100000 i>i32 31 check32 dup if return then drop
   -16 i>i32 2 i32>> -4 i>i32 32 check32 dup if return then drop
-  -1 i>i32 4 u32>> 0x0FFFFFFF i>i32 33 check32 dup if return then drop
+  -1 i>i32 4 u32>> $0FFFFFFF i>i32 33 check32 dup if return then drop
   123456 i>i32 0 i32<< 123456 i>i32 34 check32 dup if return then drop
 
   \ 7. Comparisons (i32=, i32<>, i32<, i32>, i32<=, i32>=, u32<, u32>, u32<=, u32>=)
@@ -113,18 +113,18 @@ fn main ( -> :i )
   100000 i>i32 100001 i>i32 i32<> -1 36 checkw dup if return then drop
   -100000 i>i32 100000 i>i32 i32< -1 37 checkw dup if return then drop
   100000 i>i32 -100000 i>i32 i32< 0 38 checkw dup if return then drop
-  -0x70000000 i>i32 0x70000000 i>i32 i32< -1 39 checkw dup if return then drop
-  0x70000000 i>i32 -0x70000000 i>i32 i32> -1 40 checkw dup if return then drop
+  -$70000000 i>i32 $70000000 i>i32 i32< -1 39 checkw dup if return then drop
+  $70000000 i>i32 -$70000000 i>i32 i32> -1 40 checkw dup if return then drop
   100000 i>i32 100000 i>i32 i32<= -1 41 checkw dup if return then drop
   100000 i>i32 100000 i>i32 i32>= -1 42 checkw dup if return then drop
   -1 i>i32 1 i>i32 u32> -1 43 checkw dup if return then drop
   1 i>i32 -1 i>i32 u32< -1 44 checkw dup if return then drop
-  0x80000000 i>i32 0x80000000 i>i32 u32<= -1 45 checkw dup if return then drop
-  0x80000000 i>i32 1 i>i32 u32>= -1 46 checkw dup if return then drop
+  $80000000 i>i32 $80000000 i>i32 u32<= -1 45 checkw dup if return then drop
+  $80000000 i>i32 1 i>i32 u32>= -1 46 checkw dup if return then drop
 
   \ 8. Immediate shifts & power-of-2 strength reduction
-  0x1234 0 + 8 << 0x3400 and 0x3400 47 checkw dup if return then drop
-  0x1234 0 + 8 u>> 0x12 48 checkw dup if return then drop
+  $1234 0 + 8 << $3400 and $3400 47 checkw dup if return then drop
+  $1234 0 + 8 u>> $12 48 checkw dup if return then drop
   -512 0 + 8 >> -2 49 checkw dup if return then drop
   13 0 + 4 * 52 50 checkw dup if return then drop
   100 0 + 8 u/ 12 51 checkw dup if return then drop
@@ -136,9 +136,9 @@ fn main ( -> :i )
 
   \ 9. Address + 32-bit offset (a32+): negative and >64KB offsets
   g_buf 4 a+ -4 i>i32 a32+ g_buf a= -1 57 checkw dup if return then drop
-  g_buf 0x10000 i>i32 a32+ -0x10000 i>i32 a32+ g_buf a= -1 58 checkw dup if return then drop
+  g_buf $10000 i>i32 a32+ -$10000 i>i32 a32+ g_buf a= -1 58 checkw dup if return then drop
   size_a 3 >= if
-    g_buf 0x10004 i>i32 a32+ g_buf adiff32 0x10004 i>i32 59 check32 dup if return then drop
+    g_buf $10004 i>i32 a32+ g_buf adiff32 $10004 i>i32 59 check32 dup if return then drop
     -4 i>i32 -> var neg_off :i32
     g_buf 4 a+ neg_off a32+ g_buf a= -1 60 checkw dup if return then drop
   then
@@ -149,13 +149,13 @@ fn main ( -> :i )
   g_i32add 120000 i>i32 61 check32 dup if return then drop
   size_i 2 = if
     -1 i>u32 65535 i>u32 62 check32 dup if return then drop
-    0x8000 i>i32 -32768 i>i32 63 check32 dup if return then drop
+    $8000 i>i32 -32768 i>i32 63 check32 dup if return then drop
   then
   65535:i32 1:i32 i32+ 65536:i32 74 check32 dup if return then drop
-  0x8000:i32 32768:i32 75 check32 dup if return then drop
-  -1:i32 0xFFFFFFFF:i32 76 check32 dup if return then drop
-  67108863 i>u32 0x03FFFFFF:i32 77 check32 dup if return then drop
-  0x1234:a 0x1234 i>a a= -1 78 checkw dup if return then drop
+  $8000:i32 32768:i32 75 check32 dup if return then drop
+  -1:i32 $FFFFFFFF:i32 76 check32 dup if return then drop
+  67108863 i>u32 $03FFFFFF:i32 77 check32 dup if return then drop
+  $1234:a $1234 i>a a= -1 78 checkw dup if return then drop
 
   \ 11. muldiv: (a * b) / d with >= 32-bit intermediate precision
   20000 3000 10000 muldiv 6000 64 checkw dup if return then drop

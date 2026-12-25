@@ -1,0 +1,5 @@
+\ Reject invalid hex digit in $"..."
+data bad
+  $"1G"
+end
+fn main ( -> :i ) 0 end

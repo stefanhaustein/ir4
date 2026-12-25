@@ -2,7 +2,7 @@
 
 require "stdio.ir4"
 
-extern __ami_dopkt 0xFF10 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
+extern __ami_dopkt $FF10 ( A6 :a D1 :i D2 :i D3 :i -> D0 :i )
 
 var __ami_csi_p :bytes 16
 var __ami_csi_cnt :i
@@ -36,7 +36,7 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
     while
       200000 __ami_read_raw_timeout -> ch
       ch 0 < if 0 return then
-      ch 0x9B = if
+      ch $9B = if
         1 -> found
       else
         ch 27 = if
@@ -80,7 +80,7 @@ fn __ami_csi_query ( arg_ch :i cmd_ch :i end_ch :i -> :i )
           raw_len 15 < if ch __ami_csi_raw raw_len a+ i8! 1 +-> raw_len then
         else
           \ Not our response (e.g. held cursor key 0x9B A): requeue it intact and keep waiting
-          0x9B __ami_q_push
+          $9B __ami_q_push
           0 -> val
           begin val raw_len < while
             __ami_csi_raw val a+ u8@ __ami_q_push

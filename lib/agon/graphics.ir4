@@ -125,17 +125,17 @@ fn gfxdone ( )
 end
 
 code agon gfxticks ( -> :i )
-  0x3E:i8 0x08:i8                  \\   LD A, 0x08
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0xDD:i8 0x6E:i8 0x00:i8          \\   LD L, (IX + 0)
-  0xDD:i8 0x66:i8 0x01:i8          \\   LD H, (IX + 1)
-  0xCB:i8 0x3C:i8                  \\   SRL H
-  0xCB:i8 0x1D:i8                  \\   RR L
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 6745
+  $"3E 08"          \\   LD A, 0x08
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"DD 6E 00"       \\   LD L, (IX + 0)
+  $"DD 66 01"       \\   LD H, (IX + 1)
+  $"CB 3C"          \\   SRL H
+  $"CB 1D"          \\   RR L
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 6480
 
 fn __gfxvsync ( )
   23 rawemit 0 rawemit 195 rawemit
@@ -207,7 +207,7 @@ fn gfxgetpx ( x :i y :i -> :i )
   mos_sysvars -> var sv :a
   sv 4 a+ -> var pf :a
   pf u8@ 251 and pf i8!
-  23 rawemit 0 rawemit 0x84 rawemit
+  23 rawemit 0 rawemit $84 rawemit
   x __vdu16
   y __vdu16
   20000 -> var spin :i
@@ -215,7 +215,7 @@ fn gfxgetpx ( x :i y :i -> :i )
     -1 +-> spin
   repeat
   pf u8@ 4 and 0 = if -1 return then
-  sv 0x16 a+ u8@
+  sv $16 a+ u8@
 end
 
 fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
@@ -236,7 +236,7 @@ end
 \ Native VDP scanline flood fill (`VDU 25, $85`) until non-background pixel
 fn gfxfill ( x :i y :i )
   x 0 < x __gw >= or y 0 < y __gh >= or or if return then
-  0x85 x y __vdu_plot
+  $85 x y __vdu_plot
 end
 
 fn gfxcharw ( -> :i ) 8 end

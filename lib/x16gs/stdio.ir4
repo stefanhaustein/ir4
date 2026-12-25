@@ -29,12 +29,12 @@ fn __x16_poll_mouse ( -> :i )
   btn -> __x16_m_btn
   btn __x16_m_prev_btn -1 xor and 0 <> if
     btn -> __x16_m_prev_btn
-    0x6000 -> __x16_m_key
+    $6000 -> __x16_m_key
     1 return
   then
   __x16_m_prev_btn btn -1 xor and 0 <> if
     btn -> __x16_m_prev_btn
-    0x6100 -> __x16_m_key
+    $6100 -> __x16_m_key
     1 return
   then
   0
@@ -56,9 +56,9 @@ fn keyavail ( -> :i )
 end
 
 fn __x16gs_wai ( )
-  0xCB 0x045E i>a i8!
-  0x60 0x045F i>a i8!
-  0 0x045E kernal_call drop
+  $CB $045E i>a i8!
+  $60 $045F i>a i8!
+  0 $045E kernal_call drop
 end
 
 fn rawkey ( -> :i )
@@ -79,17 +79,17 @@ end
 
 \ Detect active VERA text charset (`0` = PETSCII, `1` = ISO) by inspecting tiles $41 ('A') and $61 ('a') in L1_TILEBASE.
 fn __x16_detect_charset ( -> :i )
-  0x9F34 i>a u8@ 4 and 0 <> if 0 return then
-  0x9F36 i>a u8@ -> var tb :i
-  0 0x9F25 i>a i8!
-  tb 7 >> 1 and 0x9F22 i>a i8!
-  tb 1 << 0xF8 and -> var base_m :i
-  base_m 2 + 0x9F21 i>a i8!
-  8 0x9F20 i>a i8!
-  0x9F23 i>a u8@ 0x18 <> if 0 return then
-  base_m 3 + 0x9F21 i>a i8!
-  8 0x9F20 i>a i8!
-  0x9F23 i>a u8@ 0 <> if 0 return then
+  $9F34 i>a u8@ 4 and 0 <> if 0 return then
+  $9F36 i>a u8@ -> var tb :i
+  0 $9F25 i>a i8!
+  tb 7 >> 1 and $9F22 i>a i8!
+  tb 1 << $F8 and -> var base_m :i
+  base_m 2 + $9F21 i>a i8!
+  8 $9F20 i>a i8!
+  $9F23 i>a u8@ $18 <> if 0 return then
+  base_m 3 + $9F21 i>a i8!
+  8 $9F20 i>a i8!
+  $9F23 i>a u8@ 0 <> if 0 return then
   1
 end
 
@@ -120,11 +120,11 @@ fn key ( -> :i )
   then
   rawkey -> c
   c 20 = if 8 return then
-  c 145 = if 0x4800 return then  \ key_up
-  c 17 = if 0x5000 return then   \ key_down
-  c 157 = if 0x4B00 return then  \ key_left
-  c 29 = if 0x4D00 return then   \ key_right
-  c 19 = if 0x4700 return then   \ key_home
+  c 145 = if $4800 return then  \ key_up
+  c 17 = if $5000 return then   \ key_down
+  c 157 = if $4B00 return then  \ key_left
+  c 29 = if $4D00 return then   \ key_right
+  c 19 = if $4700 return then   \ key_home
   getcharset 1 = if c return then
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
@@ -147,8 +147,8 @@ end
 fn __x16_xlat ( c :i -> :i )
   c 65 >= c 90 <= and if c 128 + return then
   c 97 >= c 122 <= and if c 32 - return then
-  c 0x5F = if 0xA4 return then
-  c 0x7C = if 0xDD return then
+  c $5F = if $A4 return then
+  c $7C = if $DD return then
   c
 end
 

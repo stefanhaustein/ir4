@@ -9,7 +9,7 @@ require "x16gs/kernal.ir4"
 const fsgranularity 1:i
 
 \ 8 open file slots (LFNs 2..9, SA 2..9) + 1 directory slot (LFN 10, SA 0) + lookup/cwd (LFN 11)
-const __X16GS_IO_BUF 0x0700:a
+const __X16GS_IO_BUF $0700:a
 var __x16_fmode     :bytes 8
 var __x16_feof      :bytes 8
 var __x16_fclosed   :bytes 8
@@ -184,7 +184,7 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
             c 58 = if 2 -> sep_cur then
             c __x16_hex_val -> var hv :i
             hv 0 >= if
-              tok_cur 0x08000000 i>i32 u32< 0 = if 1 -> sz_clamp then
+              tok_cur $08000000 i>i32 u32< 0 = if 1 -> sz_clamp then
               tok_cur 4 i32<< hv i>i32 i32or -> tok_cur
             then
           then
@@ -410,7 +410,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
   while
     len total - -> var rem :i
     rem 256 > if 256 else rem then -> var chunk :i
-    chunk 256 = if 0 else chunk then 0xFF44 kernal_block_io -> var got :i
+    chunk 256 = if 0 else chunk then $FF44 kernal_block_io -> var got :i
     got 0 < if
       kernal_chrin -> var b :i
       kernal_readst -> var st :i
@@ -458,7 +458,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
     len total - -> var wrem :i
     wrem 256 > if 256 else wrem then -> var wchunk :i
     __X16GS_IO_BUF buf total a+ wchunk memcpy
-    wchunk 256 = if 0 else wchunk then 0xFEB1 kernal_block_io -> var wput :i
+    wchunk 256 = if 0 else wchunk then $FEB1 kernal_block_io -> var wput :i
     wput 0 < if
       buf total a+ u8@ kernal_chrout
       kernal_readst 131 and 0 <> if

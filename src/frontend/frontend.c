@@ -1764,7 +1764,26 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
     *out_reloc_cnt = 0;
     lex_begin_code_asm();
 
-    while ((tok = next_tok()) != NULL) {
+    for (;;) {
+        int ch = skip_ws_and_comments();
+        if (ch == EOF)
+            break;
+        if (ch == '$') {
+            int c2 = cur_src_getc();
+            if (c2 == '"') {
+                u8 hb;
+                while (lex_next_hex_byte(&hb)) {
+                    lex_feed_code_hex_byte(hb);
+                    raw_emit_u8(out_len, hb);
+                }
+                continue;
+            }
+            src_ungetc(c2);
+        }
+        src_ungetc(ch);
+        tok = next_tok();
+        if (!tok)
+            break;
         if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0') {
             lex_finish_code_asm();
             return;
@@ -2872,6 +2891,16 @@ static void compile_data(void) {
         if (ch == '"') {
             emit_vals_string();
             continue;
+        }
+        if (ch == '$') {
+            int c2 = cur_src_getc();
+            if (c2 == '"') {
+                u8 hb;
+                while (lex_next_hex_byte(&hb))
+                    cb_emit_data_u8(hb);
+                continue;
+            }
+            src_ungetc(c2);
         }
         src_ungetc(ch);
         tok = next_tok();

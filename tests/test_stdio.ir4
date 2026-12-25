@@ -30,8 +30,8 @@ fn main ( -> :i )
   65535 typeu
   -123 typei
   42 5 typeiw
-  0x1A typeh
-  0x0F 4 typehw
+  $1A typeh
+  $0F 4 typehw
   5 typeb
   5 8 typebw
   65 rawemit

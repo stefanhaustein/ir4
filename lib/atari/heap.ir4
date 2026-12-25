@@ -19,7 +19,7 @@ fn heapreset ( )
   0 i>a -> __tos_free
   begin cur 0 i>a a<> while
     cur a@ -> nxt
-    0x49 cur a>i tos_gemdos1l drop
+    $49 cur a>i tos_gemdos1l drop
     nxt -> cur
   repeat
 end
@@ -31,7 +31,7 @@ end
 fn heaptail ( -> :i32 )
   var gem_avail :i32
   var bump_avail :i32
-  0x48 -1 tos_gemdos1l i>i32 -> gem_avail
+  $48 -1 tos_gemdos1l i>i32 -> gem_avail
   __tos_end __tos_cur a> if
     __tos_end __tos_cur adiff32 -> bump_avail
   else
@@ -144,10 +144,10 @@ fn heapalloc ( bytes :i32 -> :a )
     need 8 i>i32 i32+ -> cneed
     262144 i>i32 -> want
     cneed want i32> if cneed -> want then
-    0x48 -1 tos_gemdos1l i>i32 -> avail
+    $48 -1 tos_gemdos1l i>i32 -> avail
     avail cneed i32< if 0 i>a return then
     avail want i32< if avail -> want then
-    0x48 want i32>i tos_gemdos1l i>a -> chk
+    $48 want i32>i tos_gemdos1l i>a -> chk
     chk 0 i>a a= if 0 i>a return then
     __tos_chunks chk a!
     want chk 4 a+ i32!

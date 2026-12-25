@@ -2,7 +2,7 @@
 
 require "c64/kernal.ir4"
 
-extern rawemit 0xFFD2 ( A :i )
+extern rawemit $FFD2 ( A :i )
 
 var __c64_keybuf :i
 
@@ -29,11 +29,11 @@ end
 \ Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or key_*.
 fn key ( -> :i )
   rawkey -> var c :i
-  c 145 = if 0x4800 return then  \ key_up
-  c 17 = if 0x5000 return then   \ key_down
-  c 157 = if 0x4B00 return then  \ key_left
-  c 29 = if 0x4D00 return then   \ key_right
-  c 19 = if 0x4700 return then   \ key_home
+  c 145 = if $4800 return then  \ key_up
+  c 17 = if $5000 return then   \ key_down
+  c 157 = if $4B00 return then  \ key_left
+  c 29 = if $4D00 return then   \ key_right
+  c 19 = if $4700 return then   \ key_home
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
   c 20 = if 8 return then
@@ -61,8 +61,8 @@ end
 fn __c64_xlat ( c :i -> :i )
   c 65 >= c 90 <= and if c 128 + return then
   c 97 >= c 122 <= and if c 32 - return then
-  c 0x5F = if 0xA4 return then
-  c 0x7C = if 0xDD return then
+  c $5F = if $A4 return then
+  c $7C = if $DD return then
   c
 end
 

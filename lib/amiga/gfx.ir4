@@ -2,19 +2,19 @@
 
 require "amiga/exec.ir4"
 
-extern __gfx_initbitmap     0xFE7A ( A6 :a A0 :a D0 :i D1 :i D2 :i )
-extern __gfx_initrastport   0xFF3A ( A6 :a A1 :a )
-extern __gfx_loadview       0xFF22 ( A6 :a A1 :a )
-extern __gfx_waittof        0xFEF2 ( A6 :a )
-extern __gfx_text           0xFFC4 ( A6 :a A1 :a A0 :a D0 :i )
-extern __gfx_move           0xFF10 ( A6 :a A1 :a D0 :i D1 :i )
-extern __gfx_draw           0xFF0A ( A6 :a A1 :a D0 :i D1 :i )
-extern __gfx_rectfill       0xFECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
-extern __gfx_setapen        0xFEAA ( A6 :a A1 :a D0 :i )
-extern __gfx_setbpen        0xFEA4 ( A6 :a A1 :a D0 :i )
-extern __gfx_setdrmd        0xFE9E ( A6 :a A1 :a D0 :i )
-extern __gfx_readpixel      0xFEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
-extern __gfx_scrollraster   0xFE74 ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i D4 :i D5 :i )
+extern __gfx_initbitmap     $FE7A ( A6 :a A0 :a D0 :i D1 :i D2 :i )
+extern __gfx_initrastport   $FF3A ( A6 :a A1 :a )
+extern __gfx_loadview       $FF22 ( A6 :a A1 :a )
+extern __gfx_waittof        $FEF2 ( A6 :a )
+extern __gfx_text           $FFC4 ( A6 :a A1 :a A0 :a D0 :i )
+extern __gfx_move           $FF10 ( A6 :a A1 :a D0 :i D1 :i )
+extern __gfx_draw           $FF0A ( A6 :a A1 :a D0 :i D1 :i )
+extern __gfx_rectfill       $FECE ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i )
+extern __gfx_setapen        $FEAA ( A6 :a A1 :a D0 :i )
+extern __gfx_setbpen        $FEA4 ( A6 :a A1 :a D0 :i )
+extern __gfx_setdrmd        $FE9E ( A6 :a A1 :a D0 :i )
+extern __gfx_readpixel      $FEC2 ( A6 :a A1 :a D0 :i D1 :i -> D0 :i )
+extern __gfx_scrollraster   $FE74 ( A6 :a A1 :a D0 :i D1 :i D2 :i D3 :i D4 :i D5 :i )
 
 data __gfx_lib_name
   "graphics.library" 0:i8

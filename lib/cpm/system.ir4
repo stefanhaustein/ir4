@@ -10,9 +10,9 @@ fn __cpm_scan_args ( want :i buf :a max :i -> :i )
     max 0 > if 0 buf i8! then
     0 return
   then
-  0x0080 i>a u8@ -> var tlen :i
+  $0080 i>a u8@ -> var tlen :i
   tlen 127 > if 127 -> tlen then
-  0x0081 i>a -> var p :a
+  $0081 i>a -> var p :a
   1 -> var cnt :i
   0 -> var i :i
   begin
@@ -64,7 +64,7 @@ fn sysexit ( code :i )
 end
 
 fn __heap_end ( -> :a )
-  0x0006 i>a u16@ 512 - i>a -> var top :a
+  $0006 i>a u16@ 512 - i>a -> var top :a
   __bank_base -> var ovl :a
   ovl 0 i>a a<> if
     ovl top a< if ovl return then

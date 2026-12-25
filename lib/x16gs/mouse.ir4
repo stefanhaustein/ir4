@@ -7,9 +7,9 @@ fn mousecount ( -> :i ) 1 end
 
 fn mouseenable ( on :i )
   on 0 <> if
-    0 0x9F25 i>a i8!
-    0x9F2A i>a u8@ -> var hs :i
-    0x9F2B i>a u8@ -> var vs :i
+    0 $9F25 i>a i8!
+    $9F2A i>a u8@ -> var hs :i
+    $9F2B i>a u8@ -> var vs :i
     80 hs * 7 >> -> var cols :i
     60 vs * 7 >> -> var rows :i
     cols 1 < if 80 -> cols then

@@ -210,6 +210,8 @@ const char *next_tok_intern(void);
 int lex_tok_len(void);
 void lex_begin_code_asm(void);
 void lex_feed_code_tok(const char *tok);
+void lex_feed_code_hex_byte(u8 b);
+int lex_next_hex_byte(u8 *out_byte);
 void lex_finish_code_asm(void);
 #define REQ_LIB_ONLY  1
 #define REQ_PLAT_ONLY 2

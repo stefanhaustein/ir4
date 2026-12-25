@@ -8,33 +8,33 @@ var __zxn_sfx_mix :bytes 3
 var __zxn_sfx_active :i
 
 init
-  0x3F __zxn_sfx_mix i8!
-  0x3F __zxn_sfx_mix 1 a+ i8!
-  0x3F __zxn_sfx_mix 2 a+ i8!
+  $3F __zxn_sfx_mix i8!
+  $3F __zxn_sfx_mix 1 a+ i8!
+  $3F __zxn_sfx_mix 2 a+ i8!
 end
 
 code zxnext __zxn_ay_wr ( reg :i val :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE              ; E = val
-  0xE1:i8                       \\   POP HL              ; L = reg
-  0x01:i8 0xFD:i8 0xFF:i8       \\   LD BC, 0xFFFD
-  0x7D:i8                       \\   LD A, L
-  0xED:i8 0x79:i8               \\   OUT (C), A
-  0x01:i8 0xFD:i8 0xBF:i8       \\   LD BC, 0xBFFD
-  0x7B:i8                       \\   LD A, E
-  0xED:i8 0x79:i8               \\   OUT (C), A
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ 5438
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE              ; E = val
+  $"E1"             \\   POP HL              ; L = reg
+  $"01 FD FF"       \\   LD BC, 0xFFFD
+  $"7D"             \\   LD A, L
+  $"ED 79"          \\   OUT (C), A
+  $"01 FD BF"       \\   LD BC, 0xBFFD
+  $"7B"             \\   LD A, E
+  $"ED 79"          \\   OUT (C), A
+  $"FD E9"          \\   JP (IY)
+end \\ f26c
 
 code zxnext __zxn_ay_sel ( chip :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL              ; L = chip (0..2)
-  0x3E:i8 0xFF:i8               \\   LD A, 0xFF
-  0x95:i8                       \\   SUB L               ; 0xFF, 0xFE, 0xFD
-  0x01:i8 0xFD:i8 0xFF:i8       \\   LD BC, 0xFFFD
-  0xED:i8 0x79:i8               \\   OUT (C), A
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ e3b7
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL              ; L = chip (0..2)
+  $"3E FF"          \\   LD A, 0xFF
+  $"95"             \\   SUB L               ; 0xFF, 0xFE, 0xFD
+  $"01 FD FF"       \\   LD BC, 0xFFFD
+  $"ED 79"          \\   OUT (C), A
+  $"FD E9"          \\   JP (IY)
+end \\ a4f2
 
 fn sfxcount ( -> :i ) 9 end
 
@@ -54,7 +54,7 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   __zxn_sfx_mix chip a+ u8@ -> var mx :i
   wave 3 = if
     \ Noise channel
-    0x07 15 __zxn_ay_wr
+    $07 15 __zxn_ay_wr
     mx 1 lc << or  1 lc 3 + << invert and -> mx
   else
     mx 1 lc << invert and  1 lc 3 + << or -> mx

@@ -8,670 +8,670 @@ require "memory.ir4"
 \   SEC; XCE; CLI; JSR <addr>; SEI; CLC; XCE; RTL
 \ Call with ( a_in :i addr :i -> a_out :i ).
 code x16gs kernal_call ( a_in :i addr :i -> :i )
-  0xA5:i8 0x88:i8                  \\   LDA addr
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA5:i8 0x84:i8                  \\   LDA a_in
-  0xA8:i8                          \\   TAY                 ; hold a_in in Y across trampoline setup
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X at $041E
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S at $041C
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0x98:i8                          \\   TYA                 ; a_in -> A
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450         ; switches E=1 & back in Bank $00
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA8:i8                          \\   TAY                 ; save 8-bit A result
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C             ; restore native S
-  0x1B:i8                          \\   TCS
-  0x98:i8                          \\   TYA
-  0x29:i8 0xFF:i8 0x00:i8          \\   AND #$00FF
-  0x85:i8 0x84:i8                  \\   STA RET
-end \\ 72b7
+  $"A5 88"          \\   LDA addr
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A5 84"          \\   LDA a_in
+  $"A8"             \\   TAY                 ; hold a_in in Y across trampoline setup
+  $"86 1E"          \\   STX $1E             ; save data stack X at $041E
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S at $041C
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"E2 20"          \\   SEP #$20
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"98"             \\   TYA                 ; a_in -> A
+  $"22 50 04 00"    \\   JSL $000450         ; switches E=1 & back in Bank $00
+  $"C2 30"          \\   REP #$30
+  $"A8"             \\   TAY                 ; save 8-bit A result
+  $"E2 20"          \\   SEP #$20
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 20"          \\   REP #$20
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C             ; restore native S
+  $"1B"             \\   TCS
+  $"98"             \\   TYA
+  $"29 FF 00"       \\   AND #$00FF
+  $"85 84"          \\   STA RET
+end \\ 3cdc
 
 \ Call Bank-0 KERNAL routine at addr with 8-bit A, X, Y via $00:0450 trampoline;
 \ returns Carry flag (0 = ok, 1 = error).
 code x16gs kernal_call_xyc ( a_in :i x_in :i y_in :i addr :i -> :i )
-  0xA5:i8 0x90:i8                  \\   LDA addr
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA5:i8 0x8C:i8                  \\   LDA y_in
-  0x85:i8 0x20:i8                  \\   STA $20             ; $0420
-  0xA5:i8 0x88:i8                  \\   LDA x_in
-  0x85:i8 0x22:i8                  \\   STA $22             ; $0422
-  0xA5:i8 0x84:i8                  \\   LDA a_in
-  0x85:i8 0x28:i8                  \\   STA $28             ; $0428
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0xA9:i8                  \\   LDA #$A9            ; LDA #0
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x2A:i8                  \\   LDA #$2A            ; ROL A
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x5A:i8 0x04:i8 0x00:i8  \\   STA f:$00045A
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x5B:i8 0x04:i8 0x00:i8  \\   STA f:$00045B
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x5C:i8 0x04:i8 0x00:i8  \\   STA f:$00045C
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0xE2:i8 0x30:i8                  \\   SEP #$30            ; 8-bit A, X, Y
-  0xAD:i8 0x28:i8 0x04:i8          \\   LDA $0428           ; a_in
-  0xAE:i8 0x22:i8 0x04:i8          \\   LDX $0422           ; x_in
-  0xAC:i8 0x20:i8 0x04:i8          \\   LDY $0420           ; y_in
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA8:i8                          \\   TAY                 ; save carry bit in Y
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E
-  0xA5:i8 0x1C:i8                  \\   LDA $1C
-  0x1B:i8                          \\   TCS
-  0x98:i8                          \\   TYA
-  0x29:i8 0x01:i8 0x00:i8          \\   AND #$0001
-  0x85:i8 0x84:i8                  \\   STA RET
-end \\ b882
+  $"A5 90"          \\   LDA addr
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A5 8C"          \\   LDA y_in
+  $"85 20"          \\   STA $20             ; $0420
+  $"A5 88"          \\   LDA x_in
+  $"85 22"          \\   STA $22             ; $0422
+  $"A5 84"          \\   LDA a_in
+  $"85 28"          \\   STA $28             ; $0428
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 A9"          \\   LDA #$A9            ; LDA #0
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 00"          \\   LDA #$00
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 2A"          \\   LDA #$2A            ; ROL A
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 5A 04 00"    \\   STA f:$00045A
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 5B 04 00"    \\   STA f:$00045B
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 5C 04 00"    \\   STA f:$00045C
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"E2 20"          \\   SEP #$20
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"E2 30"          \\   SEP #$30            ; 8-bit A, X, Y
+  $"AD 28 04"       \\   LDA $0428           ; a_in
+  $"AE 22 04"       \\   LDX $0422           ; x_in
+  $"AC 20 04"       \\   LDY $0420           ; y_in
+  $"22 50 04 00"    \\   JSL $000450
+  $"C2 30"          \\   REP #$30
+  $"A8"             \\   TAY                 ; save carry bit in Y
+  $"E2 20"          \\   SEP #$20
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 20"          \\   REP #$20
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E
+  $"A5 1C"          \\   LDA $1C
+  $"1B"             \\   TCS
+  $"98"             \\   TYA
+  $"29 01 00"       \\   AND #$0001
+  $"85 84"          \\   STA RET
+end \\ a503
 
 \ Call Bank-0 KERNAL routine at addr with Carry = (c_in != 0), 8-bit X = x_in, 8-bit Y = y_in;
 \ returns 16-bit (Y_out << 8) | X_out.
 code x16gs kernal_call_xy_out ( c_in :i x_in :i y_in :i addr :i -> :i )
-  0xA5:i8 0x90:i8                  \\   LDA addr
-  0x8F:i8 0x55:i8 0x04:i8 0x00:i8  \\   STA f:$000455       ; 16-bit addr at $0455..$0456
-  0xA5:i8 0x8C:i8                  \\   LDA y_in
-  0x85:i8 0x20:i8                  \\   STA $20             ; $0420
-  0xA5:i8 0x88:i8                  \\   LDA x_in
-  0x85:i8 0x22:i8                  \\   STA $22             ; $0422
-  0xA5:i8 0x84:i8                  \\   LDA c_in
-  0x85:i8 0x24:i8                  \\   STA $24             ; $0424
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA5:i8 0x24:i8                  \\   LDA $24             ; c_in low byte
-  0xF0:i8 0x04:i8                  \\   BEQ c_zero
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x80:i8 0x02:i8                  \\   BRA store_c
-                                   \\ c_zero:
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-                                   \\ store_c:
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x5A:i8 0x04:i8 0x00:i8  \\   STA f:$00045A
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0xE2:i8 0x30:i8                  \\   SEP #$30            ; 8-bit A, X, Y
-  0xAE:i8 0x22:i8 0x04:i8          \\   LDX $0422           ; x_in
-  0xAC:i8 0x20:i8 0x04:i8          \\   LDY $0420           ; y_in
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-  0x8A:i8                          \\   TXA                 ; X_out
-  0x8F:i8 0x20:i8 0x04:i8 0x00:i8  \\   STA f:$000420
-  0x98:i8                          \\   TYA                 ; Y_out
-  0x8F:i8 0x21:i8 0x04:i8 0x00:i8  \\   STA f:$000421
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C
-  0x1B:i8                          \\   TCS                 ; restore native S
-  0xA5:i8 0x20:i8                  \\   LDA $20             ; (Y_out << 8) | X_out
-  0x85:i8 0x84:i8                  \\   STA RET
-end \\ 68dc
+  $"A5 90"          \\   LDA addr
+  $"8F 55 04 00"    \\   STA f:$000455       ; 16-bit addr at $0455..$0456
+  $"A5 8C"          \\   LDA y_in
+  $"85 20"          \\   STA $20             ; $0420
+  $"A5 88"          \\   LDA x_in
+  $"85 22"          \\   STA $22             ; $0422
+  $"A5 84"          \\   LDA c_in
+  $"85 24"          \\   STA $24             ; $0424
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A5 24"          \\   LDA $24             ; c_in low byte
+  $"F0 04"          \\   BEQ c_zero
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"80 02"          \\   BRA store_c
+                    \\ c_zero:
+  $"A9 18"          \\   LDA #$18            ; CLC
+                    \\ store_c:
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 5A 04 00"    \\   STA f:$00045A
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"E2 30"          \\   SEP #$30            ; 8-bit A, X, Y
+  $"AE 22 04"       \\   LDX $0422           ; x_in
+  $"AC 20 04"       \\   LDY $0420           ; y_in
+  $"22 50 04 00"    \\   JSL $000450
+  $"8A"             \\   TXA                 ; X_out
+  $"8F 20 04 00"    \\   STA f:$000420
+  $"98"             \\   TYA                 ; Y_out
+  $"8F 21 04 00"    \\   STA f:$000421
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C
+  $"1B"             \\   TCS                 ; restore native S
+  $"A5 20"          \\   LDA $20             ; (Y_out << 8) | X_out
+  $"85 84"          \\   STA RET
+end \\ eaad
 
 \ Call Bank-0 KERNAL MACPTR ($FF44) or MCIOUT ($FEB1) on $00:0700..$00:07FF with C=0, A=cnt_a;
 \ returns (Y_out << 8) | X_out on C=0, or -1 if Carry=1 (unsupported).
 code x16gs kernal_block_io ( cnt_a :i addr :i -> :i )
-  0xA5:i8 0x88:i8                  \\   LDA addr
-  0x8F:i8 0x55:i8 0x04:i8 0x00:i8  \\   STA f:$000455       ; 16-bit addr at $0455..$0456
-  0xA5:i8 0x84:i8                  \\   LDA cnt_a
-  0x85:i8 0x24:i8                  \\   STA $24             ; $0424
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xA9:i8                  \\   LDA #$A9            ; LDA #0
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0xA9:i8 0x2A:i8                  \\   LDA #$2A            ; ROL A
-  0x8F:i8 0x5A:i8 0x04:i8 0x00:i8  \\   STA f:$00045A
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x5B:i8 0x04:i8 0x00:i8  \\   STA f:$00045B
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x5C:i8 0x04:i8 0x00:i8  \\   STA f:$00045C
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x5D:i8 0x04:i8 0x00:i8  \\   STA f:$00045D
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0xE2:i8 0x30:i8                  \\   SEP #$30            ; 8-bit A, X, Y
-  0xAD:i8 0x24:i8 0x04:i8          \\   LDA $0424           ; cnt_a
-  0xA2:i8 0x00:i8                  \\   LDX #$00            ; $0700 lo
-  0xA0:i8 0x07:i8                  \\   LDY #$07            ; $0700 hi
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-  0x8F:i8 0x22:i8 0x04:i8 0x00:i8  \\   STA f:$000422       ; carry 0 or 1
-  0x8A:i8                          \\   TXA                 ; X_out
-  0x8F:i8 0x20:i8 0x04:i8 0x00:i8  \\   STA f:$000420
-  0x98:i8                          \\   TYA                 ; Y_out
-  0x8F:i8 0x21:i8 0x04:i8 0x00:i8  \\   STA f:$000421
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C
-  0x1B:i8                          \\   TCS                 ; restore native S
-  0xA5:i8 0x22:i8                  \\   LDA $22
-  0x29:i8 0x01:i8 0x00:i8          \\   AND #$0001
-  0xF0:i8 0x05:i8                  \\   BEQ ok
-  0xA9:i8 0xFF:i8 0xFF:i8          \\   LDA #$FFFF          ; -1
-  0x80:i8 0x02:i8                  \\   BRA store
-                                   \\ ok:
-  0xA5:i8 0x20:i8                  \\   LDA $20             ; (Y_out << 8) | X_out
-                                   \\ store:
-  0x85:i8 0x84:i8                  \\   STA RET
-end \\ 734f
+  $"A5 88"          \\   LDA addr
+  $"8F 55 04 00"    \\   STA f:$000455       ; 16-bit addr at $0455..$0456
+  $"A5 84"          \\   LDA cnt_a
+  $"85 24"          \\   STA $24             ; $0424
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 A9"          \\   LDA #$A9            ; LDA #0
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 00"          \\   LDA #$00
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"A9 2A"          \\   LDA #$2A            ; ROL A
+  $"8F 5A 04 00"    \\   STA f:$00045A
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 5B 04 00"    \\   STA f:$00045B
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 5C 04 00"    \\   STA f:$00045C
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 5D 04 00"    \\   STA f:$00045D
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"E2 30"          \\   SEP #$30            ; 8-bit A, X, Y
+  $"AD 24 04"       \\   LDA $0424           ; cnt_a
+  $"A2 00"          \\   LDX #$00            ; $0700 lo
+  $"A0 07"          \\   LDY #$07            ; $0700 hi
+  $"22 50 04 00"    \\   JSL $000450
+  $"8F 22 04 00"    \\   STA f:$000422       ; carry 0 or 1
+  $"8A"             \\   TXA                 ; X_out
+  $"8F 20 04 00"    \\   STA f:$000420
+  $"98"             \\   TYA                 ; Y_out
+  $"8F 21 04 00"    \\   STA f:$000421
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C
+  $"1B"             \\   TCS                 ; restore native S
+  $"A5 22"          \\   LDA $22
+  $"29 01 00"       \\   AND #$0001
+  $"F0 05"          \\   BEQ ok
+  $"A9 FF FF"       \\   LDA #$FFFF          ; -1
+  $"80 02"          \\   BRA store
+                    \\ ok:
+  $"A5 20"          \\   LDA $20             ; (Y_out << 8) | X_out
+                    \\ store:
+  $"85 84"          \\   STA RET
+end \\ 102d
 
 \ --- Standard X16 KERNAL wrappers (matching lib/x16/kernal.ir4) ---
 
 fn kernal_set_charset ( mode :i )
-  mode 0xFF62 kernal_call drop
+  mode $FF62 kernal_call drop
 end
 
 fn kernal_readst ( -> :i )
-  0 0xFFB7 kernal_call
+  0 $FFB7 kernal_call
 end
 
 fn kernal_close ( lfn :i )
-  lfn 0xFFC3 kernal_call drop
+  lfn $FFC3 kernal_call drop
 end
 
 fn kernal_clrchn ( )
-  0 0xFFCC kernal_call drop
+  0 $FFCC kernal_call drop
 end
 
 fn kernal_chrin ( -> :i )
-  0 0xFFCF kernal_call
+  0 $FFCF kernal_call
 end
 
 fn kernal_chrout ( c :i )
-  c 0xFFD2 kernal_call drop
+  c $FFD2 kernal_call drop
 end
 
 fn kernal_rdtim ( -> :i )
-  0 0xFFDE kernal_call
+  0 $FFDE kernal_call
 end
 
 fn kernal_getin ( -> :i )
-  0 0xFFE4 kernal_call
+  0 $FFE4 kernal_call
 end
 
 fn kernal_setlfs ( lfn :i dev :i sa :i )
-  lfn dev sa 0xFFBA kernal_call_xyc drop
+  lfn dev sa $FFBA kernal_call_xyc drop
 end
 
 \ Copy name to Bank-0 Golden RAM ($00:0700) so emulation-mode SETNAM can read it
 fn kernal_setnam ( addr :a len :i )
   len 0 > if
-    0x0700 i>a addr len memcpy
+    $0700 i>a addr len memcpy
   then
-  len 0x00 0x07 0xFFBD kernal_call_xyc drop
+  len $00 $07 $FFBD kernal_call_xyc drop
 end
 
 fn kernal_open ( -> :i )
-  0 0 0 0xFFC0 kernal_call_xyc
+  0 0 0 $FFC0 kernal_call_xyc
   0 swap -
 end
 
 fn kernal_chkin ( lfn :i -> :i )
-  0 lfn 0 0xFFC6 kernal_call_xyc
+  0 lfn 0 $FFC6 kernal_call_xyc
   0 swap -
 end
 
 fn kernal_ckout ( lfn :i -> :i )
-  0 lfn 0 0xFFC9 kernal_call_xyc
+  0 lfn 0 $FFC9 kernal_call_xyc
   0 swap -
 end
 
 \ RDTIM ($FFDE): returns 24-bit jiffy counter (A=LSB, X=mid, Y=MSB) as 4-byte :i32
 code x16gs kernal_rdtim32 ( -> :i32 )
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X at $041E
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S at $041C
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0xDE:i8                  \\   LDA #$DE            ; $FFDE lo
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA9:i8 0xFF:i8                  \\   LDA #$FF            ; $FFDE hi
-  0x8F:i8 0x55:i8 0x04:i8 0x00:i8  \\   STA f:$000455
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450         ; E=1 & back in Bank $00; returns M=1,X=1
-                                   \\   .a8
-                                   \\   .i8
-  0x8F:i8 0x20:i8 0x04:i8 0x00:i8  \\   STA f:$000420       ; LSB
-  0x98:i8                          \\   TYA
-  0x8F:i8 0x22:i8 0x04:i8 0x00:i8  \\   STA f:$000422       ; MSB
-  0x8A:i8                          \\   TXA
-  0x8F:i8 0x21:i8 0x04:i8 0x00:i8  \\   STA f:$000421       ; mid
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x8F:i8 0x23:i8 0x04:i8 0x00:i8  \\   STA f:$000423       ; 0
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C             ; restore native S
-  0x1B:i8                          \\   TCS
-  0xA5:i8 0x20:i8                  \\   LDA $20             ; $0420..$0421: LSB+mid
-  0x85:i8 0x84:i8                  \\   STA RET
-  0xA5:i8 0x22:i8                  \\   LDA $22             ; $0422..$0423: MSB+0
-  0x85:i8 0x86:i8                  \\   STA RET+2
-end \\ 5f2d
+  $"86 1E"          \\   STX $1E             ; save data stack X at $041E
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S at $041C
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 DE"          \\   LDA #$DE            ; $FFDE lo
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A9 FF"          \\   LDA #$FF            ; $FFDE hi
+  $"8F 55 04 00"    \\   STA f:$000455
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"E2 20"          \\   SEP #$20
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"22 50 04 00"    \\   JSL $000450         ; E=1 & back in Bank $00; returns M=1,X=1
+                    \\   .a8
+                    \\   .i8
+  $"8F 20 04 00"    \\   STA f:$000420       ; LSB
+  $"98"             \\   TYA
+  $"8F 22 04 00"    \\   STA f:$000422       ; MSB
+  $"8A"             \\   TXA
+  $"8F 21 04 00"    \\   STA f:$000421       ; mid
+  $"A9 00"          \\   LDA #$00
+  $"8F 23 04 00"    \\   STA f:$000423       ; 0
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C             ; restore native S
+  $"1B"             \\   TCS
+  $"A5 20"          \\   LDA $20             ; $0420..$0421: LSB+mid
+  $"85 84"          \\   STA RET
+  $"A5 22"          \\   LDA $22             ; $0422..$0423: MSB+0
+  $"85 86"          \\   STA RET+2
+end \\ e86b
 
 \ Query KERNAL screen size via SCREEN ($FFED: X=cols, Y=rows)
 fn kernal_screen ( -> :i )
-  0 0 0 0xFFED kernal_call_xy_out
+  0 0 0 $FFED kernal_call_xy_out
 end
 
 \ Set KERNAL cursor via PLOT ($FFF0, C=0: X=row, Y=col)
 fn kernal_plot ( x :i y :i )
-  0 y x 0xFFF0 kernal_call_xy_out drop
+  0 y x $FFF0 kernal_call_xy_out drop
 end
 
 \ Read KERNAL cursor via PLOT ($FFF0, C=1 -> X=row, Y=col -> (col<<8)|row)
 fn kernal_plot_get ( -> :i )
-  1 0 0 0xFFF0 kernal_call_xy_out
+  1 0 0 $FFF0 kernal_call_xy_out
 end
 
 \ --- Additional X16GS KERNAL wrappers ---
 
 fn kernal_screen_mode ( mode :i )
-  mode 0xFF5F kernal_call drop
+  mode $FF5F kernal_call drop
 end
 
 fn kernal_mouse_scan ( )
-  0 0xFF71 kernal_call drop
+  0 $FF71 kernal_call drop
 end
 
 \ Call Bank-0 KERNAL MOUSE_CONFIG ($FF68: A = mode, X = width_chars, Y = height_chars).
 code x16gs kernal_mouse_cfg ( mode :i cols :i rows :i )
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x68:i8                  \\   LDA #$68            ; $FF68 lo
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA9:i8 0xFF:i8                  \\   LDA #$FF            ; $FF68 hi
-  0x8F:i8 0x55:i8 0x04:i8 0x00:i8  \\   STA f:$000455
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0xE2:i8 0x30:i8                  \\   SEP #$30            ; 8-bit A, X, Y
-  0xAD:i8 0x84:i8 0x04:i8          \\   LDA $0484           ; mode
-  0xAE:i8 0x88:i8 0x04:i8          \\   LDX $0488           ; cols
-  0xAC:i8 0x8C:i8 0x04:i8          \\   LDY $048C           ; rows
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C             ; restore native S
-  0x1B:i8                          \\   TCS
-end \\ 7055
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 68"          \\   LDA #$68            ; $FF68 lo
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A9 FF"          \\   LDA #$FF            ; $FF68 hi
+  $"8F 55 04 00"    \\   STA f:$000455
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"E2 30"          \\   SEP #$30            ; 8-bit A, X, Y
+  $"AD 84 04"       \\   LDA $0484           ; mode
+  $"AE 88 04"       \\   LDX $0488           ; cols
+  $"AC 8C 04"       \\   LDY $048C           ; rows
+  $"22 50 04 00"    \\   JSL $000450
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C             ; restore native S
+  $"1B"             \\   TCS
+end \\ 1b27
 
 \ Call Bank-0 KERNAL MOUSE_GET ($FF6B, X = $02 -> ZP $02..$05 = x,y; A = buttons).
 code x16gs kernal_mouse_get ( -> :i :i :i )
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; $FF6B lo
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA9:i8 0xFF:i8                  \\   LDA #$FF            ; $FF6B hi
-  0x8F:i8 0x55:i8 0x04:i8 0x00:i8  \\   STA f:$000455
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0xE2:i8 0x30:i8                  \\   SEP #$30            ; 8-bit A, X, Y
-  0xA2:i8 0x02:i8                  \\   LDX #$02            ; ZP $02..$05
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-  0x8F:i8 0x20:i8 0x04:i8 0x00:i8  \\   STA f:$000420       ; save button mask
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C             ; restore native S
-  0x1B:i8                          \\   TCS
-  0xAF:i8 0x02:i8 0x00:i8 0x00:i8  \\   LDA f:$000002       ; X
-  0x85:i8 0x84:i8                  \\   STA $84
-  0xAF:i8 0x04:i8 0x00:i8 0x00:i8  \\   LDA f:$000004       ; Y
-  0x85:i8 0x88:i8                  \\   STA $88
-  0xA5:i8 0x20:i8                  \\   LDA $20
-  0x29:i8 0xFF:i8 0x00:i8          \\   AND #$00FF
-  0x85:i8 0x8C:i8                  \\   STA $8C             ; btn
-end \\ 07fe
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 6B"          \\   LDA #$6B            ; $FF6B lo
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A9 FF"          \\   LDA #$FF            ; $FF6B hi
+  $"8F 55 04 00"    \\   STA f:$000455
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"E2 30"          \\   SEP #$30            ; 8-bit A, X, Y
+  $"A2 02"          \\   LDX #$02            ; ZP $02..$05
+  $"22 50 04 00"    \\   JSL $000450
+  $"8F 20 04 00"    \\   STA f:$000420       ; save button mask
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C             ; restore native S
+  $"1B"             \\   TCS
+  $"AF 02 00 00"    \\   LDA f:$000002       ; X
+  $"85 84"          \\   STA $84
+  $"AF 04 00 00"    \\   LDA f:$000004       ; Y
+  $"85 88"          \\   STA $88
+  $"A5 20"          \\   LDA $20
+  $"29 FF 00"       \\   AND #$00FF
+  $"85 8C"          \\   STA $8C             ; btn
+end \\ e2f2
 
 \ Calls Bank-0 KERNAL JOYSTICK_GET ($FF56).
 \ Returns active-high (byte1 << 8) | byte0, or 0 if not present (Y == $FF).
 code x16gs kernal_joy_get ( port :i -> :i )
-  0xA5:i8 0x84:i8                  \\   LDA port
-  0xA8:i8                          \\   TAY                 ; hold port in Y across trampoline setup
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x56:i8                  \\   LDA #$56            ; $FF56 lo
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA9:i8 0xFF:i8                  \\   LDA #$FF            ; $FF56 hi
-  0x8F:i8 0x55:i8 0x04:i8 0x00:i8  \\   STA f:$000455
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0x98:i8                          \\   TYA                 ; port -> A
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-                                   \\   .a8
-                                   \\   .i8
-  0x49:i8 0xFF:i8                  \\   EOR #$FF            ; active-high byte0
-  0x8F:i8 0x20:i8 0x04:i8 0x00:i8  \\   STA f:$000420
-  0x8A:i8                          \\   TXA                 ; byte1
-  0x49:i8 0xFF:i8                  \\   EOR #$FF            ; active-high byte1
-  0x8F:i8 0x21:i8 0x04:i8 0x00:i8  \\   STA f:$000421
-  0x98:i8                          \\   TYA                 ; presence flag: $FF = absent
-  0x8F:i8 0x22:i8 0x04:i8 0x00:i8  \\   STA f:$000422
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C
-  0x1B:i8                          \\   TCS                 ; restore native S
-  0xA5:i8 0x22:i8                  \\   LDA $22
-  0x29:i8 0xFF:i8 0x00:i8          \\   AND #$00FF
-  0xC9:i8 0xFF:i8 0x00:i8          \\   CMP #$00FF          ; absent?
-  0xD0:i8 0x05:i8                  \\   BNE present
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x80:i8 0x02:i8                  \\   BRA store
-                                   \\ present:
-  0xA5:i8 0x20:i8                  \\   LDA $20
-                                   \\ store:
-  0x85:i8 0x84:i8                  \\   STA RET
-end \\ d2e2
+  $"A5 84"          \\   LDA port
+  $"A8"             \\   TAY                 ; hold port in Y across trampoline setup
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 56"          \\   LDA #$56            ; $FF56 lo
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A9 FF"          \\   LDA #$FF            ; $FF56 hi
+  $"8F 55 04 00"    \\   STA f:$000455
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"98"             \\   TYA                 ; port -> A
+  $"22 50 04 00"    \\   JSL $000450
+                    \\   .a8
+                    \\   .i8
+  $"49 FF"          \\   EOR #$FF            ; active-high byte0
+  $"8F 20 04 00"    \\   STA f:$000420
+  $"8A"             \\   TXA                 ; byte1
+  $"49 FF"          \\   EOR #$FF            ; active-high byte1
+  $"8F 21 04 00"    \\   STA f:$000421
+  $"98"             \\   TYA                 ; presence flag: $FF = absent
+  $"8F 22 04 00"    \\   STA f:$000422
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C
+  $"1B"             \\   TCS                 ; restore native S
+  $"A5 22"          \\   LDA $22
+  $"29 FF 00"       \\   AND #$00FF
+  $"C9 FF 00"       \\   CMP #$00FF          ; absent?
+  $"D0 05"          \\   BNE present
+  $"A9 00 00"       \\   LDA #$0000
+  $"80 02"          \\   BRA store
+                    \\ present:
+  $"A5 20"          \\   LDA $20
+                    \\ store:
+  $"85 84"          \\   STA RET
+end \\ c54c
 
 \ I2C RTC helper via Bank-0 KERNAL $FEC6 (i2c_read_byte) / $FEC9 (i2c_write_byte)
 code x16gs kernal_rtc_i2c ( val :i reg :i addr :i -> :i )
-  0xA5:i8 0x8C:i8                  \\   LDA addr
-  0x8F:i8 0x54:i8 0x04:i8 0x00:i8  \\   STA f:$000454
-  0xA5:i8 0x88:i8                  \\   LDA reg
-  0x85:i8 0x20:i8                  \\   STA $20             ; $0420
-  0xA5:i8 0x84:i8                  \\   LDA val
-  0x85:i8 0x22:i8                  \\   STA $22             ; $0422
-  0x86:i8 0x1E:i8                  \\   STX $1E             ; save data stack X
-  0x3B:i8                          \\   TSC
-  0x85:i8 0x1C:i8                  \\   STA $1C             ; save native S
-  0xE2:i8 0x20:i8                  \\   SEP #$20
-  0xA9:i8 0x38:i8                  \\   LDA #$38            ; SEC
-  0x8F:i8 0x50:i8 0x04:i8 0x00:i8  \\   STA f:$000450
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x51:i8 0x04:i8 0x00:i8  \\   STA f:$000451
-  0xA9:i8 0x58:i8                  \\   LDA #$58            ; CLI
-  0x8F:i8 0x52:i8 0x04:i8 0x00:i8  \\   STA f:$000452
-  0xA9:i8 0x20:i8                  \\   LDA #$20            ; JSR
-  0x8F:i8 0x53:i8 0x04:i8 0x00:i8  \\   STA f:$000453
-  0xA9:i8 0x78:i8                  \\   LDA #$78            ; SEI
-  0x8F:i8 0x56:i8 0x04:i8 0x00:i8  \\   STA f:$000456
-  0xA9:i8 0x18:i8                  \\   LDA #$18            ; CLC
-  0x8F:i8 0x57:i8 0x04:i8 0x00:i8  \\   STA f:$000457
-  0xA9:i8 0xFB:i8                  \\   LDA #$FB            ; XCE
-  0x8F:i8 0x58:i8 0x04:i8 0x00:i8  \\   STA f:$000458
-  0xA9:i8 0x6B:i8                  \\   LDA #$6B            ; RTL
-  0x8F:i8 0x59:i8 0x04:i8 0x00:i8  \\   STA f:$000459
-  0x8B:i8                          \\   PHB
-  0x68:i8                          \\   PLA
-  0x8F:i8 0x2A:i8 0x04:i8 0x00:i8  \\   STA f:$00042A       ; save caller DBR
-  0xA9:i8 0x00:i8                  \\   LDA #$00
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB                 ; DBR = $00
-  0xC2:i8 0x20:i8                  \\   REP #$20
-  0xA9:i8 0x00:i8 0x00:i8          \\   LDA #$0000
-  0x5B:i8                          \\   TCD                 ; D = $0000
-  0xA2:i8 0xDF:i8 0x01:i8          \\   LDX #$01DF
-  0x9A:i8                          \\   TXS
-  0xE2:i8 0x30:i8                  \\   SEP #$30            ; 8-bit A, X, Y
-  0xAD:i8 0x22:i8 0x04:i8          \\   LDA $0422           ; val
-  0xA2:i8 0x6F:i8                  \\   LDX #$6F            ; MCP7940N I2C addr
-  0xAC:i8 0x20:i8 0x04:i8          \\   LDY $0420           ; reg
-  0x22:i8 0x50:i8 0x04:i8 0x00:i8  \\   JSL $000450
-  0x8F:i8 0x20:i8 0x04:i8 0x00:i8  \\   STA f:$000420       ; return A
-  0xAF:i8 0x2A:i8 0x04:i8 0x00:i8  \\   LDA f:$00042A       ; restore caller DBR
-  0x48:i8                          \\   PHA
-  0xAB:i8                          \\   PLB
-  0xC2:i8 0x30:i8                  \\   REP #$30
-  0xA9:i8 0x00:i8 0x04:i8          \\   LDA #$0400
-  0x5B:i8                          \\   TCD                 ; D = $0400
-  0xA6:i8 0x1E:i8                  \\   LDX $1E             ; restore data stack X
-  0xA5:i8 0x1C:i8                  \\   LDA $1C
-  0x1B:i8                          \\   TCS                 ; restore native S
-  0xA5:i8 0x20:i8                  \\   LDA $20
-  0x29:i8 0xFF:i8 0x00:i8          \\   AND #$00FF
-  0x85:i8 0x84:i8                  \\   STA RET
-end \\ a77e
+  $"A5 8C"          \\   LDA addr
+  $"8F 54 04 00"    \\   STA f:$000454
+  $"A5 88"          \\   LDA reg
+  $"85 20"          \\   STA $20             ; $0420
+  $"A5 84"          \\   LDA val
+  $"85 22"          \\   STA $22             ; $0422
+  $"86 1E"          \\   STX $1E             ; save data stack X
+  $"3B"             \\   TSC
+  $"85 1C"          \\   STA $1C             ; save native S
+  $"E2 20"          \\   SEP #$20
+  $"A9 38"          \\   LDA #$38            ; SEC
+  $"8F 50 04 00"    \\   STA f:$000450
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 51 04 00"    \\   STA f:$000451
+  $"A9 58"          \\   LDA #$58            ; CLI
+  $"8F 52 04 00"    \\   STA f:$000452
+  $"A9 20"          \\   LDA #$20            ; JSR
+  $"8F 53 04 00"    \\   STA f:$000453
+  $"A9 78"          \\   LDA #$78            ; SEI
+  $"8F 56 04 00"    \\   STA f:$000456
+  $"A9 18"          \\   LDA #$18            ; CLC
+  $"8F 57 04 00"    \\   STA f:$000457
+  $"A9 FB"          \\   LDA #$FB            ; XCE
+  $"8F 58 04 00"    \\   STA f:$000458
+  $"A9 6B"          \\   LDA #$6B            ; RTL
+  $"8F 59 04 00"    \\   STA f:$000459
+  $"8B"             \\   PHB
+  $"68"             \\   PLA
+  $"8F 2A 04 00"    \\   STA f:$00042A       ; save caller DBR
+  $"A9 00"          \\   LDA #$00
+  $"48"             \\   PHA
+  $"AB"             \\   PLB                 ; DBR = $00
+  $"C2 20"          \\   REP #$20
+  $"A9 00 00"       \\   LDA #$0000
+  $"5B"             \\   TCD                 ; D = $0000
+  $"A2 DF 01"       \\   LDX #$01DF
+  $"9A"             \\   TXS
+  $"E2 30"          \\   SEP #$30            ; 8-bit A, X, Y
+  $"AD 22 04"       \\   LDA $0422           ; val
+  $"A2 6F"          \\   LDX #$6F            ; MCP7940N I2C addr
+  $"AC 20 04"       \\   LDY $0420           ; reg
+  $"22 50 04 00"    \\   JSL $000450
+  $"8F 20 04 00"    \\   STA f:$000420       ; return A
+  $"AF 2A 04 00"    \\   LDA f:$00042A       ; restore caller DBR
+  $"48"             \\   PHA
+  $"AB"             \\   PLB
+  $"C2 30"          \\   REP #$30
+  $"A9 00 04"       \\   LDA #$0400
+  $"5B"             \\   TCD                 ; D = $0400
+  $"A6 1E"          \\   LDX $1E             ; restore data stack X
+  $"A5 1C"          \\   LDA $1C
+  $"1B"             \\   TCS                 ; restore native S
+  $"A5 20"          \\   LDA $20
+  $"29 FF 00"       \\   AND #$00FF
+  $"85 84"          \\   STA RET
+end \\ 53bc

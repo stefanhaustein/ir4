@@ -22,359 +22,359 @@ end
 
 \ Materialize 24-bit pointer *ptr* into MMU4..5 ($8000..$BFFF) and return 16-bit Z80 address.
 pinned code zxnext __zxn_fs_map_a ( ptr :a -> :i )
-  0xC1:i8                       \\   POP BC
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xCD:i8 & __rt_materialize    \\   CALL __rt_materialize
-  0xE5:i8                       \\   PUSH HL
-  0xC5:i8                       \\   PUSH BC
-  0xC9:i8                       \\   RET
-end \\ 8200
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E5"                     \\   PUSH HL
+  $"C5"                     \\   PUSH BC
+  $"C9"                     \\   RET
+end \\ b6ef
 
 \ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
 pinned code zxnext __zxn_esx_tail ( )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE5:i8                       \\   PUSH HL
-  0x3E:i8 0xFF:i8               \\   LD A, 0xFF
-  0x32:i8 0x02:i8 0x7E:i8       \\   LD (0x7E02), A
-  0x3A:i8 0x0C:i8 0x7E:i8       \\   LD A, (0x7E0C)
-  0xED:i8 0x92:i8 0x56:i8       \\   DEFB 0xED, 0x92, 0x56       ; NEXTREG 0x56, A
-  0x3A:i8 0x0D:i8 0x7E:i8       \\   LD A, (0x7E0D)
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ 70b4
+  $"FD E1"          \\   POP IY
+  $"E5"             \\   PUSH HL
+  $"3E FF"          \\   LD A, 0xFF
+  $"32 02 7E"       \\   LD (0x7E02), A
+  $"3A 0C 7E"       \\   LD A, (0x7E0C)
+  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56       ; NEXTREG 0x56, A
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"FD E9"          \\   JP (IY)
+end \\ 4c3f
 
 pinned code zxnext __zxn_esx_getdrv ( -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xAF:i8                       \\   XOR A
-  0xCF:i8                       \\   RST 0x08
-  0x89:i8                       \\   DEFB 0x89                   ; M_GETSETDRV
-  0x30:i8 0x06:i8               \\   JR NC, drv_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ drv_ok:
-  0x6F:i8                       \\   LD L, A
-  0x26:i8 0x00:i8               \\   LD H, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 99ec
+  $"FD E1"                \\   POP IY
+  $"FD E5"                \\   PUSH IY
+  $"AF"                   \\   XOR A
+  $"CF"                   \\   RST 0x08
+  $"89"                   \\   DEFB 0x89                   ; M_GETSETDRV
+  $"30 06"                \\   JR NC, drv_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ drv_ok:
+  $"6F"                   \\   LD L, A
+  $"26 00"                \\   LD H, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 410c
 
 pinned code zxnext __zxn_esx_open ( drv :i path16 :i mode :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC                      ; C = mode
-  0xE1:i8                       \\   POP HL                      ; HL = path16
-  0xD1:i8                       \\   POP DE                      ; E = drv
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x41:i8                       \\   LD B, C
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0x9A:i8                       \\   DEFB 0x9A                   ; F_OPEN
-  0x30:i8 0x06:i8               \\   JR NC, open_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ open_ok:
-  0x6F:i8                       \\   LD L, A
-  0x26:i8 0x00:i8               \\   LD H, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 505b
+  $"FD E1"                \\   POP IY
+  $"C1"                   \\   POP BC                      ; C = mode
+  $"E1"                   \\   POP HL                      ; HL = path16
+  $"D1"                   \\   POP DE                      ; E = drv
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"41"                   \\   LD B, C
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"9A"                   \\   DEFB 0x9A                   ; F_OPEN
+  $"30 06"                \\   JR NC, open_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ open_ok:
+  $"6F"                   \\   LD L, A
+  $"26 00"                \\   LD H, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 9661
 
 pinned code zxnext __zxn_esx_close ( fh :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0x7D:i8                       \\   LD A, L
-  0xCF:i8                       \\   RST 0x08
-  0x9B:i8                       \\   DEFB 0x9B                   ; F_CLOSE
-  0x30:i8 0x06:i8               \\   JR NC, cls_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ cls_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 3efb
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"FD E5"                \\   PUSH IY
+  $"7D"                   \\   LD A, L
+  $"CF"                   \\   RST 0x08
+  $"9B"                   \\   DEFB 0x9B                   ; F_CLOSE
+  $"30 06"                \\   JR NC, cls_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ cls_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ f9c3
 
 pinned code zxnext __zxn_esx_sync ( fh :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0x7D:i8                       \\   LD A, L
-  0xCF:i8                       \\   RST 0x08
-  0x9C:i8                       \\   DEFB 0x9C                   ; F_SYNC
-  0x30:i8 0x06:i8               \\   JR NC, sync_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ sync_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ e535
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"FD E5"                \\   PUSH IY
+  $"7D"                   \\   LD A, L
+  $"CF"                   \\   RST 0x08
+  $"9C"                   \\   DEFB 0x9C                   ; F_SYNC
+  $"30 06"                \\   JR NC, sync_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ sync_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 2692
 
 pinned code zxnext __zxn_esx_read ( fh :i buf16 :i len :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0x9D:i8                       \\   DEFB 0x9D                   ; F_READ
-  0x30:i8 0x06:i8               \\   JR NC, rd_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ rd_ok:
-  0x60:i8                       \\   LD H, B
-  0x69:i8                       \\   LD L, C
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 30fd
+  $"FD E1"                \\   POP IY
+  $"C1"                   \\   POP BC
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"9D"                   \\   DEFB 0x9D                   ; F_READ
+  $"30 06"                \\   JR NC, rd_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ rd_ok:
+  $"60"                   \\   LD H, B
+  $"69"                   \\   LD L, C
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 27f4
 
 pinned code zxnext __zxn_esx_read_a ( fh :i buf :a len :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xCD:i8 & __rt_materialize    \\   CALL __rt_materialize
-  0xE3:i8                       \\   EX (SP), HL
-  0x7D:i8                       \\   LD A, L
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xCF:i8                       \\   RST 0x08
-  0x9D:i8                       \\   DEFB 0x9D                   ; F_READ
-  0x30:i8 0x06:i8               \\   JR NC, rda_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ rda_ok:
-  0x60:i8                       \\   LD H, B
-  0x69:i8                       \\   LD L, C
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 9b14
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E3"                     \\   EX (SP), HL
+  $"7D"                     \\   LD A, L
+  $"DD E1"                  \\   POP IX
+  $"FD E5"                  \\   PUSH IY
+  $"CF"                     \\   RST 0x08
+  $"9D"                     \\   DEFB 0x9D                   ; F_READ
+  $"30 06"                  \\   JR NC, rda_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+                            \\ rda_ok:
+  $"60"                     \\   LD H, B
+  $"69"                     \\   LD L, C
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+end \\ 42d4
 
 pinned code zxnext __zxn_esx_write_a ( fh :i buf :a len :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xCD:i8 & __rt_materialize    \\   CALL __rt_materialize
-  0xE3:i8                       \\   EX (SP), HL
-  0x7D:i8                       \\   LD A, L
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xCF:i8                       \\   RST 0x08
-  0x9E:i8                       \\   DEFB 0x9E                   ; F_WRITE
-  0x30:i8 0x06:i8               \\   JR NC, wra_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ wra_ok:
-  0x60:i8                       \\   LD H, B
-  0x69:i8                       \\   LD L, C
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ c9a3
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E3"                     \\   EX (SP), HL
+  $"7D"                     \\   LD A, L
+  $"DD E1"                  \\   POP IX
+  $"FD E5"                  \\   PUSH IY
+  $"CF"                     \\   RST 0x08
+  $"9E"                     \\   DEFB 0x9E                   ; F_WRITE
+  $"30 06"                  \\   JR NC, wra_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+                            \\ wra_ok:
+  $"60"                     \\   LD H, B
+  $"69"                     \\   LD L, C
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+end \\ c031
 
 pinned code zxnext __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC
-  0xD1:i8                       \\   POP DE
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0xE1:i8                       \\   POP HL
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0x7D:i8                       \\   LD A, L
-  0xDD:i8 0xE5:i8               \\   PUSH IX
-  0xE1:i8                       \\   POP HL
-  0xCF:i8                       \\   RST 0x08
-  0x9F:i8                       \\   DEFB 0x9F                   ; F_SEEK
-  0x30:i8 0x06:i8               \\   JR NC, sk_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ sk_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 8837
+  $"FD E1"                \\   POP IY
+  $"C1"                   \\   POP BC
+  $"D1"                   \\   POP DE
+  $"DD E1"                \\   POP IX
+  $"E1"                   \\   POP HL
+  $"FD E5"                \\   PUSH IY
+  $"7D"                   \\   LD A, L
+  $"DD E5"                \\   PUSH IX
+  $"E1"                   \\   POP HL
+  $"CF"                   \\   RST 0x08
+  $"9F"                   \\   DEFB 0x9F                   ; F_SEEK
+  $"30 06"                \\   JR NC, sk_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ sk_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 4c2e
 
 pinned code zxnext __zxn_esx_getpos ( fh :i out16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0x7B:i8                       \\   LD A, E
-  0x21:i8 0x01:i8 0x00:i8       \\   LD HL, 1
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x01:i8 0x00:i8 0x00:i8       \\   LD BC, 0
-  0x11:i8 0x00:i8 0x00:i8       \\   LD DE, 0
-  0xCF:i8                       \\   RST 0x08
-  0x9F:i8                       \\   DEFB 0x9F                   ; F_SEEK(FWD, 0) -> BCDE
-  0xE1:i8                       \\   POP HL
-  0x30:i8 0x06:i8               \\   JR NC, gp_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ gp_ok:
-  0x73:i8                       \\   LD (HL), E
-  0x23:i8                       \\   INC HL
-  0x72:i8                       \\   LD (HL), D
-  0x23:i8                       \\   INC HL
-  0x71:i8                       \\   LD (HL), C
-  0x23:i8                       \\   INC HL
-  0x70:i8                       \\   LD (HL), B
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ eb20
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"7B"                   \\   LD A, E
+  $"21 01 00"             \\   LD HL, 1
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"01 00 00"             \\   LD BC, 0
+  $"11 00 00"             \\   LD DE, 0
+  $"CF"                   \\   RST 0x08
+  $"9F"                   \\   DEFB 0x9F                   ; F_SEEK(FWD, 0) -> BCDE
+  $"E1"                   \\   POP HL
+  $"30 06"                \\   JR NC, gp_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ gp_ok:
+  $"73"                   \\   LD (HL), E
+  $"23"                   \\   INC HL
+  $"72"                   \\   LD (HL), D
+  $"23"                   \\   INC HL
+  $"71"                   \\   LD (HL), C
+  $"23"                   \\   INC HL
+  $"70"                   \\   LD (HL), B
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 8c92
 
 pinned code zxnext __zxn_esx_fstat ( fh :i buf16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0xA1:i8                       \\   DEFB 0xA1                   ; F_FSTAT
-  0x30:i8 0x06:i8               \\   JR NC, fs_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ fs_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 6c1e
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"A1"                   \\   DEFB 0xA1                   ; F_FSTAT
+  $"30 06"                \\   JR NC, fs_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ fs_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 28e7
 
 pinned code zxnext __zxn_esx_stat ( drv :i path16 :i buf16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE
-  0xE1:i8                       \\   POP HL
-  0xC1:i8                       \\   POP BC
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x79:i8                       \\   LD A, C
-  0xCF:i8                       \\   RST 0x08
-  0xAC:i8                       \\   DEFB 0xAC                   ; F_STAT
-  0x30:i8 0x06:i8               \\   JR NC, st_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ st_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 2511
+  $"FD E1"                \\   POP IY
+  $"D1"                   \\   POP DE
+  $"E1"                   \\   POP HL
+  $"C1"                   \\   POP BC
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"79"                   \\   LD A, C
+  $"CF"                   \\   RST 0x08
+  $"AC"                   \\   DEFB 0xAC                   ; F_STAT
+  $"30 06"                \\   JR NC, st_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ st_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ aec4
 
 pinned code zxnext __zxn_esx_unlink ( drv :i path16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0xAD:i8                       \\   DEFB 0xAD                   ; F_UNLINK
-  0x30:i8 0x06:i8               \\   JR NC, ul_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ ul_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ a79d
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"AD"                   \\   DEFB 0xAD                   ; F_UNLINK
+  $"30 06"                \\   JR NC, ul_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ ul_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 56c5
 
 pinned code zxnext __zxn_esx_rename ( drv :i old16 :i new16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE
-  0xE1:i8                       \\   POP HL
-  0xC1:i8                       \\   POP BC
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x79:i8                       \\   LD A, C
-  0xCF:i8                       \\   RST 0x08
-  0xB0:i8                       \\   DEFB 0xB0                   ; F_RENAME
-  0x30:i8 0x06:i8               \\   JR NC, rn_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ rn_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 6afb
+  $"FD E1"                \\   POP IY
+  $"D1"                   \\   POP DE
+  $"E1"                   \\   POP HL
+  $"C1"                   \\   POP BC
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"79"                   \\   LD A, C
+  $"CF"                   \\   RST 0x08
+  $"B0"                   \\   DEFB 0xB0                   ; F_RENAME
+  $"30 06"                \\   JR NC, rn_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ rn_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 710e
 
 pinned code zxnext __zxn_esx_opendir ( drv :i path16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0x06:i8 0x00:i8               \\   LD B, 0
-  0xCF:i8                       \\   RST 0x08
-  0xA3:i8                       \\   DEFB 0xA3                   ; F_OPENDIR
-  0x30:i8 0x06:i8               \\   JR NC, od_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ od_ok:
-  0x6F:i8                       \\   LD L, A
-  0x26:i8 0x00:i8               \\   LD H, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ e7dd
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"06 00"                \\   LD B, 0
+  $"CF"                   \\   RST 0x08
+  $"A3"                   \\   DEFB 0xA3                   ; F_OPENDIR
+  $"30 06"                \\   JR NC, od_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ od_ok:
+  $"6F"                   \\   LD L, A
+  $"26 00"                \\   LD H, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 702c
 
 pinned code zxnext __zxn_esx_readdir ( dd :i buf16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0xA4:i8                       \\   DEFB 0xA4                   ; F_READDIR
-  0x30:i8 0x06:i8               \\   JR NC, rdir_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ rdir_ok:
-  0x6F:i8                       \\   LD L, A
-  0x26:i8 0x00:i8               \\   LD H, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 1fd0
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"A4"                   \\   DEFB 0xA4                   ; F_READDIR
+  $"30 06"                \\   JR NC, rdir_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ rdir_ok:
+  $"6F"                   \\   LD L, A
+  $"26 00"                \\   LD H, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 93f0
 
 pinned code zxnext __zxn_esx_mkdir ( drv :i path16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0xAA:i8                       \\   DEFB 0xAA                   ; F_MKDIR
-  0x30:i8 0x06:i8               \\   JR NC, mk_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ mk_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ 5eed
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"AA"                   \\   DEFB 0xAA                   ; F_MKDIR
+  $"30 06"                \\   JR NC, mk_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ mk_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 3ef2
 
 pinned code zxnext __zxn_esx_rmdir ( drv :i path16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0xD1:i8                       \\   POP DE
-  0xFD:i8 0xE5:i8               \\   PUSH IY
-  0xE5:i8                       \\   PUSH HL
-  0xDD:i8 0xE1:i8               \\   POP IX
-  0x7B:i8                       \\   LD A, E
-  0xCF:i8                       \\   RST 0x08
-  0xAB:i8                       \\   DEFB 0xAB                   ; F_RMDIR
-  0x30:i8 0x06:i8               \\   JR NC, rm_ok
-  0x21:i8 0xFF:i8 0xFF:i8       \\   LD HL, 0xFFFF
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-                                \\ rm_ok:
-  0x21:i8 0x00:i8 0x00:i8       \\   LD HL, 0
-  0xC3:i8 & __zxn_esx_tail      \\   JP __zxn_esx_tail
-end \\ e7cc
+  $"FD E1"                \\   POP IY
+  $"E1"                   \\   POP HL
+  $"D1"                   \\   POP DE
+  $"FD E5"                \\   PUSH IY
+  $"E5"                   \\   PUSH HL
+  $"DD E1"                \\   POP IX
+  $"7B"                   \\   LD A, E
+  $"CF"                   \\   RST 0x08
+  $"AB"                   \\   DEFB 0xAB                   ; F_RMDIR
+  $"30 06"                \\   JR NC, rm_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ rm_ok:
+  $"21 00 00"             \\   LD HL, 0
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 5e0d
 
 fn __zxn_ensure_drv ( -> :i )
   __zxn_drv 0 = if
     __zxn_esx_getdrv -> var d :i
-    d 0 > if d else 0x2A then -> __zxn_drv
+    d 0 > if d else $2A then -> __zxn_drv
   then
   __zxn_drv
 end
@@ -459,19 +459,19 @@ end
 
 fn fsopen ( path :a len :i mode :i -> :i )
   mode 0 < mode 3 > or if -1 return then
-  path len 0x7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  0x01 -> var emode :i
-  mode 1 = if 0x0F -> emode then
-  mode 2 = if 0x0A -> emode then
-  mode 3 = if 0x03 -> emode then
-  __zxn_ensure_drv 0x7B00 emode __zxn_esx_open -> var fh :i
+  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
+  $01 -> var emode :i
+  mode 1 = if $0F -> emode then
+  mode 2 = if $0A -> emode then
+  mode 3 = if $03 -> emode then
+  __zxn_ensure_drv $7B00 emode __zxn_esx_open -> var fh :i
   fh 0 < if -1 return then
   mode 2 = if
-    fh 0x7B00 __zxn_esx_fstat 0 <> if
+    fh $7B00 __zxn_esx_fstat 0 <> if
       fh __zxn_esx_close drop
       -1 return
     then
-    fh 0 0x7B07 i>a u16@ 0x7B09 i>a u16@ __zxn_esx_seek 0 <> if
+    fh 0 $7B07 i>a u16@ $7B09 i>a u16@ __zxn_esx_seek 0 <> if
       fh __zxn_esx_close drop
       -1 return
     then
@@ -685,15 +685,15 @@ fn fsseek ( fd :i pos :i32 -> :i )
     0 __zxn_bpos fd 1 << a+ i16!
     0 __zxn_blen fd 1 << a+ i16!
   then
-  pos 0x7B00 i>a i32!
-  fh 0 0x7B00 i>a u16@ 0x7B02 i>a u16@ __zxn_esx_seek
+  pos $7B00 i>a i32!
+  fh 0 $7B00 i>a u16@ $7B02 i>a u16@ __zxn_esx_seek
 end
 
 fn fspos ( fd :i -> :i32 )
   fd __zxn_get_fh -> var fh :i
   fh 0 < if -1 i>i32 return then
-  fh 0x7B00 __zxn_esx_getpos 0 <> if -1 i>i32 return then
-  0x7B00 i>a i32@ -> var p :i32
+  fh $7B00 __zxn_esx_getpos 0 <> if -1 i>i32 return then
+  $7B00 i>a i32@ -> var p :i32
   __zxn_bkind fd a+ u8@ -> var k :i
   k 1 = if
     fd 1 << -> var off2 :i
@@ -712,8 +712,8 @@ fn fssize ( fd :i -> :i32 )
     fd fh __zxn_sync_buf 0 <> if -1 i>i32 return then
   then
   fh __zxn_esx_sync drop
-  fh 0x7B00 __zxn_esx_fstat 0 <> if -1 i>i32 return then
-  0x7B07 i>a i32@
+  fh $7B00 __zxn_esx_fstat 0 <> if -1 i>i32 return then
+  $7B07 i>a i32@
 end
 
 fn fsflush ( fd :i -> :i )
@@ -726,26 +726,26 @@ fn fsflush ( fd :i -> :i )
 end
 
 fn fsdelete ( path :a len :i -> :i )
-  path len 0x7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  __zxn_ensure_drv 0x7B00 __zxn_esx_unlink
+  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv $7B00 __zxn_esx_unlink
 end
 
 fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   oldp oldlen __zxn_fs_bufs __zxn_copy_path 0 <> if -1 return then
   newp newlen __zxn_fs_bufs 256 a+ __zxn_copy_path 0 <> if -1 return then
   __zxn_ensure_drv -> var drv :i
-  drv __zxn_fs_bufs __zxn_fs_map_a 256 + 0x7B00 __zxn_esx_stat 0 = if -1 return then
+  drv __zxn_fs_bufs __zxn_fs_map_a 256 + $7B00 __zxn_esx_stat 0 = if -1 return then
   drv __zxn_fs_bufs __zxn_fs_map_a dup 256 + __zxn_esx_rename
 end
 
 fn fsdiropen ( path :a len :i -> :i )
   len 0 = if
-    46 0x7B00 i>a i8!
-    0 0x7B01 i>a i8!
+    46 $7B00 i>a i8!
+    0 $7B01 i>a i8!
   else
-    path len 0x7B00 i>a __zxn_copy_path 0 <> if -1 return then
+    path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
   then
-  __zxn_ensure_drv 0x7B00 __zxn_esx_opendir -> var dh :i
+  __zxn_ensure_drv $7B00 __zxn_esx_opendir -> var dh :i
   dh 0 < if -1 return then
   0 -> var i :i
   begin i 8 < while
@@ -778,8 +778,8 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
       nlen max > if -1 0 0 i>i32 return then
       dbuf u8@ -> var attr :i
       0 -> var flags :i
-      attr 0x10 and 0 <> if flags 1 or -> flags then
-      attr 0x01 and 0 <> if flags 2 or -> flags then
+      attr $10 and 0 <> if flags 1 or -> flags then
+      attr $01 and 0 <> if flags 2 or -> flags then
       nlen 0 > if
         buf np nlen memcpy
       then
@@ -801,26 +801,26 @@ fn fsdirclose ( dd :i -> :i )
 end
 
 fn fsmkdir ( path :a len :i -> :i )
-  path len 0x7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  __zxn_ensure_drv 0x7B00 __zxn_esx_mkdir
+  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv $7B00 __zxn_esx_mkdir
 end
 
 fn fsrmdir ( path :a len :i -> :i )
-  path len 0x7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  __zxn_ensure_drv 0x7B00 __zxn_esx_rmdir
+  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv $7B00 __zxn_esx_rmdir
 end
 
 fn fsstat ( path :a len :i -> :i32 :i32 )
   path len __zxn_fs_bufs __zxn_copy_path 0 <> if -1 i>i32 0 i>i32 return then
-  __zxn_ensure_drv __zxn_fs_bufs __zxn_fs_map_a 0x7B00 __zxn_esx_stat 0 <> if
+  __zxn_ensure_drv __zxn_fs_bufs __zxn_fs_map_a $7B00 __zxn_esx_stat 0 <> if
     -1 i>i32 0 i>i32 return
   then
-  0x7B02 i>a u8@ 0x10 and 0 <> if
+  $7B02 i>a u8@ $10 and 0 <> if
     0 i>i32 -> var sz :i32
   else
-    0x7B07 i>a i32@ -> sz
+    $7B07 i>a i32@ -> sz
   then
-  0x7B03 i>a i32@ -> var mtime :i32
+  $7B03 i>a i32@ -> var mtime :i32
   sz mtime
 end
 

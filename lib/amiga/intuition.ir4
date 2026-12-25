@@ -2,37 +2,37 @@
 
 require "amiga/exec.ir4"
 
-const WFLG_SIZEGADGET    0x0001:i
-const WFLG_DRAGBAR       0x0002:i
-const WFLG_DEPTHGADGET   0x0004:i
-const WFLG_CLOSEGADGET   0x0008:i
-const WFLG_SMART_REFRESH 0x0000:i
-const WFLG_GIMMEZEROZERO 0x0400:i
-const WFLG_ACTIVATE      0x1000:i
+const WFLG_SIZEGADGET    $0001:i
+const WFLG_DRAGBAR       $0002:i
+const WFLG_DEPTHGADGET   $0004:i
+const WFLG_CLOSEGADGET   $0008:i
+const WFLG_SMART_REFRESH $0000:i
+const WFLG_GIMMEZEROZERO $0400:i
+const WFLG_ACTIVATE      $1000:i
 
-const IDCMP_NEWSIZE       0x00000002:i
-const IDCMP_REFRESHWINDOW 0x00000004:i
-const IDCMP_MOUSEBUTTONS  0x00000008:i
-const IDCMP_MOUSEMOVE     0x00000010:i
-const IDCMP_GADGETUP      0x00000040:i
-const IDCMP_MENUPICK      0x00000100:i
-const IDCMP_CLOSEWINDOW   0x00000200:i
-const IDCMP_RAWKEY        0x00000400:i
-const IDCMP_VANILLAKEY    0x00200000:i
+const IDCMP_NEWSIZE       $00000002:i
+const IDCMP_REFRESHWINDOW $00000004:i
+const IDCMP_MOUSEBUTTONS  $00000008:i
+const IDCMP_MOUSEMOVE     $00000010:i
+const IDCMP_GADGETUP      $00000040:i
+const IDCMP_MENUPICK      $00000100:i
+const IDCMP_CLOSEWINDOW   $00000200:i
+const IDCMP_RAWKEY        $00000400:i
+const IDCMP_VANILLAKEY    $00200000:i
 
-extern __int_openwin      0xFF34 ( A6 :a A0 :a -> D0 :a )
-extern __int_closewin     0xFFB8 ( A6 :a A0 :a )
-extern __int_setmenu      0xFEF8 ( A6 :a A0 :a A1 :a -> D0 :i )
-extern __int_clrmenu      0xFFCA ( A6 :a A0 :a )
-extern __int_sizewin      0xFEE0 ( A6 :a A0 :a D0 :i D1 :i )
-extern __int_wintofront   0xFEC8 ( A6 :a A0 :a )
-extern __int_activatewin  0xFE3E ( A6 :a A0 :a )
-extern __int_setwintitles 0xFEEC ( A6 :a A0 :a A1 :a A2 :a )
-extern __int_addgadget    0xFFD6 ( A6 :a A0 :a A1 :a D0 :i -> D0 :i )
-extern __int_removegad    0xFF1C ( A6 :a A0 :a A1 :a -> D0 :i )
-extern __int_refreshgads  0xFF22 ( A6 :a A0 :a A1 :a A2 :a )
-extern __int_refreshframe   0xFE38 ( A6 :a A0 :a )
-extern __int_rethinkdisplay 0xFE7A ( A6 :a )
+extern __int_openwin      $FF34 ( A6 :a A0 :a -> D0 :a )
+extern __int_closewin     $FFB8 ( A6 :a A0 :a )
+extern __int_setmenu      $FEF8 ( A6 :a A0 :a A1 :a -> D0 :i )
+extern __int_clrmenu      $FFCA ( A6 :a A0 :a )
+extern __int_sizewin      $FEE0 ( A6 :a A0 :a D0 :i D1 :i )
+extern __int_wintofront   $FEC8 ( A6 :a A0 :a )
+extern __int_activatewin  $FE3E ( A6 :a A0 :a )
+extern __int_setwintitles $FEEC ( A6 :a A0 :a A1 :a A2 :a )
+extern __int_addgadget    $FFD6 ( A6 :a A0 :a A1 :a D0 :i -> D0 :i )
+extern __int_removegad    $FF1C ( A6 :a A0 :a A1 :a -> D0 :i )
+extern __int_refreshgads  $FF22 ( A6 :a A0 :a A1 :a A2 :a )
+extern __int_refreshframe   $FE38 ( A6 :a A0 :a )
+extern __int_rethinkdisplay $FE7A ( A6 :a )
 
 data __int_lib_name
   "intuition.library" 0:i8

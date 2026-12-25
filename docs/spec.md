@@ -17,7 +17,8 @@ IR4(th) compiles via direct 2-pass machine-code generation (with dead-code elimi
 ### 1.2 Lexical Categories
 * **Type Tokens (`TYPE`):** Any token starting with a leading colon (`:`) is strictly a type specifier (`:i`, `:i32`, `:a`, `:f`, `:bytes`).
 * **Keywords:** Reserved syntax and control-flow tokens (`fn`, `default`, `hot`, `pinned`, `const`, `fwd`, `init`, `cleanup`, `code`, `end`, `require`, `extern`, `var`, `:bytes`, `data`, `align`, `incbin`, `->`, `+->`, `&`, `__heap_start`, `return`, `if`, `else`, `then`, `begin`, `while`, `repeat`, `::`, `jmp`, `jz`, `jtab`, `(`, `)`).
-* **Numeric Literals:** Decimal (`0`, `42`, `-10`), hexadecimal (`0xFF`, `$4000`), binary (`%10110000`, `-%101`), or floating-point (`3.14`, `-0.5`), optionally carrying an attached type or width suffix (`65535:i32`, `0x1234:a`, `1:f`, `0xFF:i8`, `1000:i16`, `12:ar`, `4:as`).
+* **Numeric Literals:** Decimal (`0`, `42`, `-10`), hexadecimal (`$FF`, `$4000`), binary (`%10110000`, `-%101`), or floating-point (`3.14`, `-0.5`), optionally carrying an attached type or width suffix (`65535:i32`, `$1234:a`, `1:f`, `$FF:i8`, `1000:i16`, `12:ar`, `4:as`).
+* **Hex Byte Literals (`$"..."`):** Single-line hex byte sequences in `code` and `data` blocks (e.g., `$"ED 91 68 00"`, `$"3C42A581"`, `$""`), accepting uppercase or lowercase hex digits with optional whitespace between byte pairs (even-digit boundaries).
 * **Identifiers (`IDENT`):** Any non-numeric token without a leading colon that is not a keyword.
 
 ## 2. Type System 
@@ -42,12 +43,12 @@ IR4(th) defines **four stack types** on a **single unified stack** with **explic
 | **Z80-24 (`z80_24`)** | 2 bytes (`i16`) | 4 bytes (`i32`) | 3 bytes (`u24`) | 4 bytes (IEEE-754 `binary32`) |
 
 ### 2.1 Literal Typing Rules
-* **Bare Integer Literals** (`0`, `1`, `-42`, `0x10`, `$FF`, `%1010`) implicitly default to **`:i`**.
+* **Bare Integer Literals** (`0`, `1`, `-42`, `$10`, `$FF`, `%1010`) implicitly default to **`:i`**.
 * **Bare Floating-Point Literals** (`3.14`, `-0.5`, `1e-3` — containing `.` or `e`/`E`) implicitly default to **`:f`**.
-* **Typed Literals (`<lit>:<type>`):** Any numeric literal in a function, `init`, or `cleanup` body may carry an attached `:i`, `:i32`, `:a`, or `:f` suffix with no intervening whitespace (e.g., `65535:i32`, `-1:i32`, `0xFFFFFFFF:i32`, `0x1234:a`, `42:i`, `1:f`). Integer literals with `:i` are range-checked against `word_bytes`; `:a` accepts unsigned integer literals checked against `addr_bytes`; `:f` accepts float or integer literals. Typed literals push their exact type directly under both `-O0` and `-O1`.
+* **Typed Literals (`<lit>:<type>`):** Any numeric literal in a function, `init`, or `cleanup` body may carry an attached `:i`, `:i32`, `:a`, or `:f` suffix with no intervening whitespace (e.g., `65535:i32`, `-1:i32`, `$FFFFFFFF:i32`, `$1234:a`, `42:i`, `1:f`). Integer literals with `:i` are range-checked against `word_bytes`; `:a` accepts unsigned integer literals checked against `addr_bytes`; `:f` accepts float or integer literals. Typed literals push their exact type directly under both `-O0` and `-O1`.
 * **Built-in Boolean Constants:** `true` (`-1`) and `false` (`0`) are predefined `:i` constants.
 * **Literal Cast Folding:** Under `-O1`, applying `i>i32`, `i>u32`, or `i>a` directly to a bare integer literal folds to a single `:i32` or `:a` push at compile time. Prefer explicit `<lit>:i32` and `<lit>:a` literals for values outside the native `:i` range so behavior is identical under `-O0` and `-O1`.
-* **Literal Width Restriction:** In the current implementation, integer and address literals are restricted to 32-bit values (`-2147483648..2147483647` for `:i` / `:i32`, `0..0xFFFFFFFF` for `:a`), even on 64-bit targets.
+* **Literal Width Restriction:** In the current implementation, integer and address literals are restricted to 32-bit values (`-2147483648..2147483647` for `:i` / `:i32`, `0..$FFFFFFFF` for `:a`), even on 64-bit targets.
 
 ## 3. Functions, Parameters & Locals
 
@@ -81,7 +82,7 @@ end
   * On code-banked targets (such as `-t zxnext`, `-t cpm-ovl`, and `-t x16-cart`), prefixing a `fn` or `code` definition with `pinned` forces placement into shared Bank 0 so the word remains mapped across bank switches (for example, MMU/banking trampolines, ROM/OS syscall wrappers, or cross-bank helpers). On non-banked targets, `pinned` is accepted as a no-op. `pinned` is not allowed on `const`.
   * A `pinned code` block referencing another function via `& <ident>` requires the target to also be `pinned` (or in Bank 0); non-pinned `code` blocks referencing each other via `&` are co-located in the same code bank automatically.
 * **Machine-Code Words (`code ... end`):**
-  * `code <target> <name> ( <inputs> -> <outputs> ) <bytes> end` (optionally prefixed with `hot` to inline short `<= 16`-byte blocks directly into callers, and/or `pinned` to place in Bank 0 on banked targets) defines a raw machine-code word emitted into the executable code segment (subject to DCE) using attached-suffix literal tokens (`<val>:i8`, `<val>:i16`, `<val>:i32`, `<off>:ar` for a 16-bit address relative to the start of the `code` block, `<off>:as` for a 16-bit address relative to the 6502 data stack buffer) and `& <ident>` (relocated address of a `var`, `data`, or function symbol on 16-bit and 24-bit targets), following the target's `call` / `return` convention. `<target>` must be a valid architecture or platform name matching the active compilation target (`6502`, `65816`, `z80`, `z80_24`, `ez80`, `m68k`, `rv32`, `arm64`, `bc32`, `c64`, `x16`, `x16gs`, `agon`, `cpm`, `zx81`, `spectrum`, `zxnext`, `amiga`, `atari`, `sim65`, `sim65816`, `virt`, `web`, etc.; not supported on `-t bc`). On 6502, 65816, Z80/Z80-24/eZ80, and RV32, `end` implicitly emits `RTS` (`0x60`), `RTL` (`0x6B`), `RET` (`0xC9`), or `RET` (`0x00008067`) when the word is emitted out-of-line, and omits it when `hot code` is inlined into a caller. When `\\` assembly comments appear inside a `code ... end` block, `end` carries a 4-hex-digit sync hash (`end \\ <hex>`) verified by `ir4c` and maintained by `tools/sync_asm.py`. On `65816` targets (`65816`, `x16gs`, `sim65816`), `tools/sync_asm.py` automatically maps signature parameter names and `RET` / `RET0`..`RET7` in `\\` comments to Direct Page slots `$84`, `$88`, … (`$84 + 4*i`), matching `reg_lower`'s DP calling convention (avoiding `A`, `X`, or `Y` as parameter names since `ca65` reserves them). *(Note: `code` words are currently disabled on `arm64`, `rv32`, and `m68k` while their register calling conventions are being aligned.)*
+  * `code <target> <name> ( <inputs> -> <outputs> ) <bytes> end` (optionally prefixed with `hot` to inline short `<= 16`-byte blocks directly into callers, and/or `pinned` to place in Bank 0 on banked targets) defines a raw machine-code word emitted into the executable code segment (subject to DCE) using hex byte literals (`$"ED 91 68 00"`), attached-suffix literal tokens (`<val>:i8`, `<val>:i16`, `<val>:i32`, `<off>:ar` for a 16-bit address relative to the start of the `code` block, `<off>:as` for a 16-bit address relative to the 6502 data stack buffer), and `& <ident>` (relocated address of a `var`, `data`, or function symbol on 16-bit and 24-bit targets), following the target's `call` / `return` convention. `<target>` must be a valid architecture or platform name matching the active compilation target (`6502`, `65816`, `z80`, `z80_24`, `ez80`, `m68k`, `rv32`, `arm64`, `bc32`, `c64`, `x16`, `x16gs`, `agon`, `cpm`, `zx81`, `spectrum`, `zxnext`, `amiga`, `atari`, `sim65`, `sim65816`, `virt`, `web`, etc.; not supported on `-t bc`). On 6502, 65816, Z80/Z80-24/eZ80, and RV32, `end` implicitly emits `RTS` (`$60`), `RTL` (`$6B`), `RET` (`$C9`), or `RET` (`$00008067`) when the word is emitted out-of-line, and omits it when `hot code` is inlined into a caller. When `\\` assembly comments appear inside a `code ... end` block, `end` carries a 4-hex-digit sync hash (`end \\ <hex>`) verified by `ir4c` and maintained by `tools/sync_asm.py` (which formats raw byte runs as uppercase, byte-spaced `$"..."`). On `65816` targets (`65816`, `x16gs`, `sim65816`), `tools/sync_asm.py` automatically maps signature parameter names and `RET` / `RET0`..`RET7` in `\\` comments to Direct Page slots `$84`, `$88`, … (`$84 + 4*i`), matching `reg_lower`'s DP calling convention (avoiding `A`, `X`, or `Y` as parameter names since `ca65` reserves them). *(Note: `code` words are currently disabled on `arm64`, `rv32`, and `m68k` while their register calling conventions are being aligned.)*
 
 ### 3.1 Accessing, Mutating & Addressing Locals
 * **Read (`<ident>`):** Pushes the value of parameter or local `<ident>` (of its declared type `T`) onto the stack.
@@ -107,7 +108,7 @@ Top-level compile-time constants can be declared outside word definitions with a
 
 ```forth
 const KEY_ESC 27:i
-const VIC_CTRL 0xD011:a
+const VIC_CTRL $D011:a
 const TICK_HZ 1000000:i32
 const PI 3.14159:f
 default const SCREEN_W 80:i
@@ -124,6 +125,7 @@ Top-level read-only tables and constants can be defined outside word definitions
 ```forth
 data <name>
   10:i8 -5:i8 1000:i16
+  $"DE AD BE EF"
   "hi\n" 0:i8
   align
   100 -200
@@ -133,6 +135,7 @@ end
 
 * `data <name> ... end` aligns the data pointer to the target's native word size and binds `<name>` (`( -- :a )`).
 * `<val>:i8` emits 1 byte (`-128..255`). `<val>:i16` emits 2 little-endian bytes (`-32768..65535`). `<val>:i32` emits 4 little-endian bytes (`-2147483648..4294967295`). `<val>:i` (or a bare integer without a width suffix) emits 1 native word (`word_bytes`).
+* `$"..."` emits raw hex bytes left-to-right (accepting uppercase/lowercase hex digits and optional spaces/tabs between byte pairs; empty `$""` emits 0 bytes).
 * `& <ident>` emits the `addr_bytes`-wide relocated address of a previously declared `var`, `data`, or `fn` (`fwd` allowed; functions referenced via `&` are retained by dead-code elimination).
 * `"..."` emits raw string bytes (supporting `\n`, `\r`, `\t`, `\0`, `\\`, `\"` escapes) without an implicit NUL terminator.
 * `incbin "<path>"` streams raw bytes from a binary file into the data segment (resolved relative to the current source file's directory, then CWD / `-I` search paths, and tracked for `.i4o` cache freshness).
@@ -159,7 +162,7 @@ Top-level `extern` declares an external platform/OS function:
 
 ```forth
 extern putchar ( c :i -> :i )                  \ ARM64 (C ABI, macOS/Linux)
-extern bdos 0x0005 ( C :i DE :i -> A :i )      \ Z80 CP/M (fixed addr + registers)
+extern bdos $0005 ( C :i DE :i -> A :i )       \ Z80 CP/M (fixed addr + registers)
 ```
 
 * Signatures use `( inputs -> outputs )` (or `( inputs )` for void) with at most 1 return value.

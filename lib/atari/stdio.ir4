@@ -20,36 +20,36 @@ var __tos_m_btn      :i
 
 \ IKBD relative mouse packet handler + 10-byte state at offset +80 (x, y, btn, max_x, max_y)
 data __tos_mvec
-  0x43:i8 0xFA:i8 0x00:i8 0x4E:i8
-  0x10:i8 0x18:i8
-  0x32:i8 0x00:i8
-  0xE2:i8 0x49:i8
-  0x02:i8 0x41:i8 0x00:i8 0x01:i8
-  0x02:i8 0x40:i8 0x00:i8 0x01:i8
-  0xD0:i8 0x40:i8
-  0x82:i8 0x40:i8
-  0x33:i8 0x41:i8 0x00:i8 0x04:i8
-  0x10:i8 0x18:i8
-  0x48:i8 0x80:i8
-  0xD0:i8 0x51:i8
-  0x6C:i8 0x02:i8
-  0x70:i8 0x00:i8
-  0xB0:i8 0x69:i8 0x00:i8 0x06:i8
-  0x6D:i8 0x06:i8
-  0x30:i8 0x69:i8 0x00:i8 0x06:i8
-  0x53:i8 0x40:i8
-  0x32:i8 0x80:i8
-  0x10:i8 0x10:i8
-  0x48:i8 0x80:i8
-  0xD0:i8 0x69:i8 0x00:i8 0x02:i8
-  0x6C:i8 0x02:i8
-  0x70:i8 0x00:i8
-  0xB0:i8 0x69:i8 0x00:i8 0x08:i8
-  0x6D:i8 0x06:i8
-  0x30:i8 0x69:i8 0x00:i8 0x08:i8
-  0x53:i8 0x40:i8
-  0x33:i8 0x40:i8 0x00:i8 0x02:i8
-  0x4E:i8 0x75:i8
+  $43:i8 $FA:i8 $00:i8 $4E:i8
+  $10:i8 $18:i8
+  $32:i8 $00:i8
+  $E2:i8 $49:i8
+  $02:i8 $41:i8 $00:i8 $01:i8
+  $02:i8 $40:i8 $00:i8 $01:i8
+  $D0:i8 $40:i8
+  $82:i8 $40:i8
+  $33:i8 $41:i8 $00:i8 $04:i8
+  $10:i8 $18:i8
+  $48:i8 $80:i8
+  $D0:i8 $51:i8
+  $6C:i8 $02:i8
+  $70:i8 $00:i8
+  $B0:i8 $69:i8 $00:i8 $06:i8
+  $6D:i8 $06:i8
+  $30:i8 $69:i8 $00:i8 $06:i8
+  $53:i8 $40:i8
+  $32:i8 $80:i8
+  $10:i8 $10:i8
+  $48:i8 $80:i8
+  $D0:i8 $69:i8 $00:i8 $02:i8
+  $6C:i8 $02:i8
+  $70:i8 $00:i8
+  $B0:i8 $69:i8 $00:i8 $08:i8
+  $6D:i8 $06:i8
+  $30:i8 $69:i8 $00:i8 $08:i8
+  $53:i8 $40:i8
+  $33:i8 $40:i8 $00:i8 $02:i8
+  $4E:i8 $75:i8
   0:i16 0:i16 0:i16 640:i16 400:i16
 end
 
@@ -63,12 +63,12 @@ fn __tos_poll_mouse ( -> :i )
   btn -> __tos_m_btn
   btn __tos_m_prev_btn -1 xor and 0 <> if
     btn -> __tos_m_prev_btn
-    0x6000 -> __tos_m_key
+    $6000 -> __tos_m_key
     1 return
   then
   __tos_m_prev_btn btn -1 xor and 0 <> if
     btn -> __tos_m_prev_btn
-    0x6100 -> __tos_m_key
+    $6100 -> __tos_m_key
     1 return
   then
   0
@@ -101,17 +101,17 @@ fn key ( -> :i )
   raw 255 and -> ch
   ch 0 = if
     raw 16 >> 255 and -> scan
-    scan 0x48 = if 0x4800 return then
-    scan 0x50 = if 0x5000 return then
-    scan 0x4B = if 0x4B00 return then
-    scan 0x4D = if 0x4D00 return then
-    scan 0x47 = if 0x4700 return then
-    scan 0x53 = if 0x5300 return then
-    scan 0x3D = if 0x3D00 return then
-    scan 0x44 = if 0x4400 return then
-    scan 0x62 = if 0x3B00 return then
+    scan $48 = if $4800 return then
+    scan $50 = if $5000 return then
+    scan $4B = if $4B00 return then
+    scan $4D = if $4D00 return then
+    scan $47 = if $4700 return then
+    scan $53 = if $5300 return then
+    scan $3D = if $3D00 return then
+    scan $44 = if $4400 return then
+    scan $62 = if $3B00 return then
     0 return
   then
-  ch 127 = if 0x5300 return then
+  ch 127 = if $5300 return then
   ch
 end

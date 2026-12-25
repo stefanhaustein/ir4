@@ -21,16 +21,16 @@ end
 
 fn key ( -> :i )
   vm_key -> var k :i
-  k 128 = if 0x4800 return then  \ key_up
-  k 129 = if 0x5000 return then  \ key_down
-  k 130 = if 0x4B00 return then  \ key_left
-  k 131 = if 0x4D00 return then  \ key_right
-  k 132 = if 0x4700 return then  \ key_home
-  k 133 = if 0x4F00 return then  \ key_end
-  k 134 = if 0x4900 return then  \ key_pgup
-  k 135 = if 0x5100 return then  \ key_pgdn
-  k 136 = if 0x5300 return then  \ key_del
-  k 137 = if 0x3D00 return then  \ key_f3
-  k 138 = if 0x4400 return then  \ key_f10
+  k 128 = if $4800 return then  \ key_up
+  k 129 = if $5000 return then  \ key_down
+  k 130 = if $4B00 return then  \ key_left
+  k 131 = if $4D00 return then  \ key_right
+  k 132 = if $4700 return then  \ key_home
+  k 133 = if $4F00 return then  \ key_end
+  k 134 = if $4900 return then  \ key_pgup
+  k 135 = if $5100 return then  \ key_pgdn
+  k 136 = if $5300 return then  \ key_del
+  k 137 = if $3D00 return then  \ key_f3
+  k 138 = if $4400 return then  \ key_f10
   k
 end

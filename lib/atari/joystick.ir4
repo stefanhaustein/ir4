@@ -12,25 +12,25 @@ var __tos_kbdv     :a
 \ Handles $FE <j0>, $FF <j1>, and $FD <j0> <j1>.
 \ 2-byte state at +58: joy0 (+58), joy1 (+59).
 data __tos_jvec
-  0x2F:i8 0x00:i8                                         \ move.l d0,-(sp)
-  0x2F:i8 0x09:i8                                         \ move.l a1,-(sp)
-  0x43:i8 0xFA:i8 0x00:i8 0x34:i8                       \ lea    state(pc),a1 (0x3A - 0x06 = 0x34)
-  0x10:i8 0x10:i8                                         \ move.b (a0),d0
-  0x0C:i8 0x00:i8 0x00:i8 0xFE:i8                       \ cmpi.b #$FE,d0
-  0x66:i8 0x06:i8                                         \ bne.s  +6 (0x16)
-  0x12:i8 0xA8:i8 0x00:i8 0x01:i8                       \ move.b 1(a0),(a1)
-  0x60:i8 0x1E:i8                                         \ bra.s  done (0x34)
-  0x0C:i8 0x00:i8 0x00:i8 0xFF:i8                       \ cmpi.b #$FF,d0
-  0x66:i8 0x08:i8                                         \ bne.s  +8 (0x24)
-  0x13:i8 0x68:i8 0x00:i8 0x01:i8 0x00:i8 0x01:i8     \ move.b 1(a0),1(a1)
-  0x60:i8 0x10:i8                                         \ bra.s  done (0x34)
-  0x0C:i8 0x00:i8 0x00:i8 0xFD:i8                       \ cmpi.b #$FD,d0
-  0x66:i8 0x0A:i8                                         \ bne.s  done (0x34)
-  0x12:i8 0xA8:i8 0x00:i8 0x01:i8                       \ move.b 1(a0),(a1)
-  0x13:i8 0x68:i8 0x00:i8 0x02:i8 0x00:i8 0x01:i8     \ move.b 2(a0),1(a1)
-  0x22:i8 0x5F:i8                                         \ move.l (sp)+,a1
-  0x20:i8 0x1F:i8                                         \ move.l (sp)+,d0
-  0x4E:i8 0x75:i8                                         \ rts
+  $2F:i8 $00:i8                                         \ move.l d0,-(sp)
+  $2F:i8 $09:i8                                         \ move.l a1,-(sp)
+  $43:i8 $FA:i8 $00:i8 $34:i8                       \ lea    state(pc),a1 (0x3A - 0x06 = 0x34)
+  $10:i8 $10:i8                                         \ move.b (a0),d0
+  $0C:i8 $00:i8 $00:i8 $FE:i8                       \ cmpi.b #$FE,d0
+  $66:i8 $06:i8                                         \ bne.s  +6 (0x16)
+  $12:i8 $A8:i8 $00:i8 $01:i8                       \ move.b 1(a0),(a1)
+  $60:i8 $1E:i8                                         \ bra.s  done (0x34)
+  $0C:i8 $00:i8 $00:i8 $FF:i8                       \ cmpi.b #$FF,d0
+  $66:i8 $08:i8                                         \ bne.s  +8 (0x24)
+  $13:i8 $68:i8 $00:i8 $01:i8 $00:i8 $01:i8     \ move.b 1(a0),1(a1)
+  $60:i8 $10:i8                                         \ bra.s  done (0x34)
+  $0C:i8 $00:i8 $00:i8 $FD:i8                       \ cmpi.b #$FD,d0
+  $66:i8 $0A:i8                                         \ bne.s  done (0x34)
+  $12:i8 $A8:i8 $00:i8 $01:i8                       \ move.b 1(a0),(a1)
+  $13:i8 $68:i8 $00:i8 $02:i8 $00:i8 $01:i8     \ move.b 2(a0),1(a1)
+  $22:i8 $5F:i8                                         \ move.l (sp)+,a1
+  $20:i8 $1F:i8                                         \ move.l (sp)+,d0
+  $4E:i8 $75:i8                                         \ rts
   0:i8 0:i8                                               \ joy0 (+58), joy1 (+59)
 end
 
@@ -43,14 +43,14 @@ fn __tos_joy_setup ( )
   34 tos_xbios0 i>a -> __tos_kbdv
   __tos_kbdv 24 a+ a@ -> __tos_old_jvec
   __tos_jvec __tos_kbdv 24 a+ a!
-  0x14 __tos_ikbd_cmd i8!
+  $14 __tos_ikbd_cmd i8!
   25 0 __tos_ikbd_cmd a>i tos_xbios1w1l drop
   1 -> __tos_joy_init
 end
 
 cleanup
   __tos_joy_init 0 <> if
-    0x15 __tos_ikbd_cmd i8!
+    $15 __tos_ikbd_cmd i8!
     25 0 __tos_ikbd_cmd a>i tos_xbios1w1l drop
     __tos_old_jvec __tos_kbdv 24 a+ a!
     0 -> __tos_joy_init

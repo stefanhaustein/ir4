@@ -11,7 +11,7 @@ fn sound_tone ( ch :i period :i vol :i )
   ch 2 * period 255 and __tos_psg
   ch 2 * 1 + period 8 >> 15 and __tos_psg
   8 ch + vol 15 and __tos_psg
-  7 0xF8 __tos_psg
+  7 $F8 __tos_psg
 end
 
 fn sound_off ( )

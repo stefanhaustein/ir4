@@ -9,7 +9,7 @@ require "c64/kernal.ir4"
 var __c64_txt_bg :i
 
 init
-  0xD021 i>a u8@ -> __c64_txt_bg
+  $D021 i>a u8@ -> __c64_txt_bg
 end
 
 fn termwidth ( -> :i ) kernal_screen 255 and end
@@ -25,7 +25,7 @@ end
 
 \ Applies saved termbg color (`$D021`) and clears the text screen.
 fn termclear ( )
-  __c64_txt_bg 0xD021 i>a i8!
+  __c64_txt_bg $D021 i>a i8!
   147 rawemit
 end
 

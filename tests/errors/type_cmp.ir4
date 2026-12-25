@@ -1,4 +1,4 @@
 \ Error test: mixing i: and a: in '='
 fn main ( -> :i )
-  0 0x100 i>a =
+  0 $100 i>a =
 end

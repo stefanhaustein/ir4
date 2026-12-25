@@ -4,40 +4,40 @@ require "i32.ir4"
 
 \ Generate a square-wave beep on port $FE bit 4 (preserving border bits 0..2).
 code spectrum __spec_beep ( half_loops :i count :i border :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE              ; E = border (0..7)
-  0xC1:i8                       \\   POP BC              ; BC = count
-  0xE1:i8                       \\   POP HL              ; HL = half_loops
-  0x78:i8                       \\   LD A, B
-  0xB1:i8                       \\   OR C
-  0x28:i8 0x1B:i8               \\   JR Z, beep_done
-  0x7B:i8                       \\   LD A, E
-  0xE6:i8 0x07:i8               \\   AND 7
-  0x5F:i8                       \\   LD E, A             ; E = border
-  0xF3:i8                       \\   DI
-                                \\ beep_loop:
-  0x7B:i8                       \\   LD A, E
-  0xEE:i8 0x10:i8               \\   XOR 0x10
-  0x5F:i8                       \\   LD E, A
-  0xD3:i8 0xFE:i8               \\   OUT (0xFE), A
-  0x54:i8                       \\   LD D, H
-  0x7D:i8                       \\   LD A, L
-  0xD5:i8                       \\   PUSH DE
-  0x5F:i8                       \\   LD E, A             ; DE = half_loops
-                                \\ beep_dly:
-  0x1B:i8                       \\   DEC DE
-  0x7A:i8                       \\   LD A, D
-  0xB3:i8                       \\   OR E
-  0x20:i8 0xFB:i8               \\   JR NZ, beep_dly
-  0xD1:i8                       \\   POP DE
-  0x0B:i8                       \\   DEC BC
-  0x78:i8                       \\   LD A, B
-  0xB1:i8                       \\   OR C
-  0x20:i8 0xEB:i8               \\   JR NZ, beep_loop
-  0xFB:i8                       \\   EI
-                                \\ beep_done:
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ f95c
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE              ; E = border (0..7)
+  $"C1"             \\   POP BC              ; BC = count
+  $"E1"             \\   POP HL              ; HL = half_loops
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"28 1B"          \\   JR Z, beep_done
+  $"7B"             \\   LD A, E
+  $"E6 07"          \\   AND 7
+  $"5F"             \\   LD E, A             ; E = border
+  $"F3"             \\   DI
+                    \\ beep_loop:
+  $"7B"             \\   LD A, E
+  $"EE 10"          \\   XOR 0x10
+  $"5F"             \\   LD E, A
+  $"D3 FE"          \\   OUT (0xFE), A
+  $"54"             \\   LD D, H
+  $"7D"             \\   LD A, L
+  $"D5"             \\   PUSH DE
+  $"5F"             \\   LD E, A             ; DE = half_loops
+                    \\ beep_dly:
+  $"1B"             \\   DEC DE
+  $"7A"             \\   LD A, D
+  $"B3"             \\   OR E
+  $"20 FB"          \\   JR NZ, beep_dly
+  $"D1"             \\   POP DE
+  $"0B"             \\   DEC BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"20 EB"          \\   JR NZ, beep_loop
+  $"FB"             \\   EI
+                    \\ beep_done:
+  $"FD E9"          \\   JP (IY)
+end \\ e08b
 
 fn sfxcount ( -> :i ) 1 end
 

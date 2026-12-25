@@ -160,20 +160,20 @@ default fn rawkey ( -> :i )
 end
 
 \ Extended navigation/event key codes returned by key (high byte = scan/event code, low byte = 0)
-const key_home  0x4700:i
-const key_up    0x4800:i
-const key_pgup  0x4900:i
-const key_left  0x4B00:i
-const key_right 0x4D00:i
-const key_end   0x4F00:i
-const key_down  0x5000:i
-const key_pgdn  0x5100:i
-const key_del   0x5300:i
-const key_f3    0x3D00:i
-const key_f10   0x4400:i
+const key_home  $4700:i
+const key_up    $4800:i
+const key_pgup  $4900:i
+const key_left  $4B00:i
+const key_right $4D00:i
+const key_end   $4F00:i
+const key_down  $5000:i
+const key_pgdn  $5100:i
+const key_del   $5300:i
+const key_f3    $3D00:i
+const key_f10   $4400:i
 \ Mouse button-down (`0x6000`, high byte `0x60` = `#96`) and button-up (`0x6100`, high byte `0x61` = `#97`) events when `1 mouseenable` is active
-const key_mousedown 0x6000:i
-const key_mouseup   0x6100:i
+const key_mousedown $6000:i
+const key_mouseup   $6100:i
 
 \ Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
 default fn key ( -> :i )

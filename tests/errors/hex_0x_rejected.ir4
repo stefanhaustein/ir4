@@ -1,0 +1,4 @@
+\ Reject legacy 0x hex literals (must use $ prefix)
+fn main ( -> :i )
+  0xFF
+end

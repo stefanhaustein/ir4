@@ -67,7 +67,7 @@ fn draw_charset ( r0 :i use_raw :i fg :i cb :i sb :i bd :i )
   0 r0 termgoto
   narrow if s_chdr_n else s_chdr then type0
   0 -> var row_i :i
-  0x20 -> var base :i
+  $20 -> var base :i
   begin row_i 6 < while
     0 r0 1 + row_i + termgoto
     7 termfg sb termbg
@@ -83,7 +83,7 @@ fn draw_charset ( r0 :i use_raw :i fg :i cb :i sb :i bd :i )
       1 +-> col
     repeat
     32 +-> base
-    base 0x80 = if 0xA0 -> base then
+    base $80 = if $A0 -> base then
     1 +-> row_i
     13 rawemit
     7 termfg sb termbg

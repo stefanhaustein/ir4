@@ -89,5 +89,5 @@ end
 
 fn heapinfo ( -> :i32 :i32 )
   0 exec_availmem i>i32
-  0x20000 exec_availmem i>i32
+  $20000 exec_availmem i>i32
 end

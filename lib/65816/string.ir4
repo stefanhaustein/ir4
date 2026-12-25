@@ -1,42 +1,42 @@
 \ lib/65816/string.ir4 - Native W65C816 NUL-terminated string primitives
 
 code 65816 strlen0 ( s0 :a -> :i )
-  0xA0:i8 0x00:i8 0x00:i8       \\   LDY #$0000
-  0xE2:i8 0x20:i8               \\   SEP #$20
-                                \\ loop:
-  0xB7:i8 0x84:i8               \\   LDA [s0],Y
-  0xF0:i8 0x03:i8               \\   BEQ done
-  0xC8:i8                       \\   INY
-  0xD0:i8 0xF9:i8               \\   BNE loop
-                                \\ done:
-  0xC2:i8 0x20:i8               \\   REP #$20
-  0x98:i8                       \\   TYA
-  0x85:i8 0x84:i8               \\   STA RET
-end \\ 43f3
+  $"A0 00 00"       \\   LDY #$0000
+  $"E2 20"          \\   SEP #$20
+                    \\ loop:
+  $"B7 84"          \\   LDA [s0],Y
+  $"F0 03"          \\   BEQ done
+  $"C8"             \\   INY
+  $"D0 F9"          \\   BNE loop
+                    \\ done:
+  $"C2 20"          \\   REP #$20
+  $"98"             \\   TYA
+  $"85 84"          \\   STA RET
+end \\ 7ae5
 
 code 65816 strcmp0 ( a0 :a b0 :a -> :i )
-  0xA0:i8 0x00:i8 0x00:i8       \\   LDY #$0000
-  0xE2:i8 0x20:i8               \\   SEP #$20
-                                \\ loop:
-  0xB7:i8 0x84:i8               \\   LDA [a0],Y
-  0xD7:i8 0x88:i8               \\   CMP [b0],Y
-  0xD0:i8 0x0D:i8               \\   BNE diff
-  0xC9:i8 0x00:i8               \\   CMP #$00
-  0xF0:i8 0x03:i8               \\   BEQ eq
-  0xC8:i8                       \\   INY
-  0xD0:i8 0xF3:i8               \\   BNE loop
-                                \\ eq:
-  0xC2:i8 0x20:i8               \\   REP #$20
-  0x64:i8 0x84:i8               \\   STZ RET
-  0x80:i8 0x0D:i8               \\   BRA done
-                                \\ diff:
-                                \\   .a8
-  0x38:i8                       \\   SEC
-  0xF7:i8 0x88:i8               \\   SBC [b0],Y
-  0x85:i8 0x84:i8               \\   STA RET
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0xE9:i8 0x00:i8               \\   SBC #$00
-  0x85:i8 0x85:i8               \\   STA RET+1
-  0xC2:i8 0x20:i8               \\   REP #$20
-                                \\ done:
-end \\ 1098
+  $"A0 00 00"       \\   LDY #$0000
+  $"E2 20"          \\   SEP #$20
+                    \\ loop:
+  $"B7 84"          \\   LDA [a0],Y
+  $"D7 88"          \\   CMP [b0],Y
+  $"D0 0D"          \\   BNE diff
+  $"C9 00"          \\   CMP #$00
+  $"F0 03"          \\   BEQ eq
+  $"C8"             \\   INY
+  $"D0 F3"          \\   BNE loop
+                    \\ eq:
+  $"C2 20"          \\   REP #$20
+  $"64 84"          \\   STZ RET
+  $"80 0D"          \\   BRA done
+                    \\ diff:
+                    \\   .a8
+  $"38"             \\   SEC
+  $"F7 88"          \\   SBC [b0],Y
+  $"85 84"          \\   STA RET
+  $"A9 00"          \\   LDA #$00
+  $"E9 00"          \\   SBC #$00
+  $"85 85"          \\   STA RET+1
+  $"C2 20"          \\   REP #$20
+                    \\ done:
+end \\ 3ad2

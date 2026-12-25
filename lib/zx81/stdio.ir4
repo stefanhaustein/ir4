@@ -1,33 +1,33 @@
 \ lib/zx81/stdio.ir4 - Sinclair ZX81 console I/O (ROM RST `$10` / CLS `$0A2A`)
 
-extern __zx81_rst10 0x0010 ( A :i )
-extern __zx81_find_char 0x07BD ( BC :i -> HL :a )
+extern __zx81_rst10 $0010 ( A :i )
+extern __zx81_find_char $07BD ( BC :i -> HL :a )
 
 \ Translate ASCII character to ZX81 character set
 fn __ascii_to_zx81 ( c :i -> :i )
-  c 10 = if 0x76 return then
-  c 13 = if 0x76 return then
-  c 32 = if 0x00 return then
-  c 48 >= c 57 <= and if c 48 - 0x1C + return then
-  c 65 >= c 90 <= and if c 65 - 0x26 + return then
-  c 97 >= c 122 <= and if c 97 - 0x26 + return then
-  c 34 = if 0x0B return then
-  c 36 = if 0x0D return then
-  c 58 = if 0x0E return then
-  c 63 = if 0x0F return then
-  c 40 = if 0x10 return then
-  c 41 = if 0x11 return then
-  c 62 = if 0x12 return then
-  c 60 = if 0x13 return then
-  c 61 = if 0x14 return then
-  c 43 = if 0x15 return then
-  c 45 = if 0x16 return then
-  c 42 = if 0x17 return then
-  c 47 = if 0x18 return then
-  c 59 = if 0x19 return then
-  c 44 = if 0x1A return then
-  c 46 = if 0x1B return then
-  0x0F
+  c 10 = if $76 return then
+  c 13 = if $76 return then
+  c 32 = if $00 return then
+  c 48 >= c 57 <= and if c 48 - $1C + return then
+  c 65 >= c 90 <= and if c 65 - $26 + return then
+  c 97 >= c 122 <= and if c 97 - $26 + return then
+  c 34 = if $0B return then
+  c 36 = if $0D return then
+  c 58 = if $0E return then
+  c 63 = if $0F return then
+  c 40 = if $10 return then
+  c 41 = if $11 return then
+  c 62 = if $12 return then
+  c 60 = if $13 return then
+  c 61 = if $14 return then
+  c 43 = if $15 return then
+  c 45 = if $16 return then
+  c 42 = if $17 return then
+  c 47 = if $18 return then
+  c 59 = if $19 return then
+  c 44 = if $1A return then
+  c 46 = if $1B return then
+  $0F
 end
 
 fn rawemit ( c :i )
@@ -36,7 +36,7 @@ end
 
 \ Scroll 22-line D_FILE text area up by 1 row and clear row 21.
 fn __zx81_scroll ( )
-  0x400C i>a a@ -> var dfile :a
+  $400C i>a a@ -> var dfile :a
   dfile 1 a+ -> var dst :a
   dfile 34 a+ -> var src :a
   0 -> var i :i
@@ -54,21 +54,21 @@ end
 
 \ Text output with automatic 22-line D_FILE scrolling (avoids ZX81 ROM SCROLL? prompt).
 fn __emit ( c :i )
-  0x403A i>a u8@ -> var row :i
-  0x4039 i>a u8@ -> var col :i
+  $403A i>a u8@ -> var row :i
+  $4039 i>a u8@ -> var col :i
   c 10 = c 13 = or if
     row 3 <= if
       __zx81_scroll
-      0x400C i>a a@ 661 a+ 0x400E i>a a!
-      33 0x4039 i>a i8!
-      4 0x403A i>a i8!
+      $400C i>a a@ 661 a+ $400E i>a a!
+      33 $4039 i>a i8!
+      4 $403A i>a i8!
     then
   else
     row 3 <= col 1 <= and row 2 <= or if
       __zx81_scroll
-      0x400C i>a a@ 694 a+ 0x400E i>a a!
-      33 0x4039 i>a i8!
-      3 0x403A i>a i8!
+      $400C i>a a@ 694 a+ $400E i>a a!
+      33 $4039 i>a i8!
+      3 $403A i>a i8!
     then
   then
   c rawemit
@@ -76,44 +76,44 @@ end
 
 \ Convert ZX81 character code to ASCII
 fn __zx81_to_ascii ( c :i -> :i )
-  c 0x76 = if 13 return then
-  c 0x00 = if 32 return then
-  c 0x1C >= c 0x25 <= and if c 0x1C - 48 + return then
-  c 0x26 >= c 0x3F <= and if c 0x26 - 97 + return then
-  c 0x0B = if 34 return then
-  c 0x0D = if 36 return then
-  c 0x0E = if 58 return then
-  c 0x0F = if 63 return then
-  c 0x10 = if 40 return then
-  c 0x11 = if 41 return then
-  c 0x12 = if 62 return then
-  c 0x13 = if 60 return then
-  c 0x14 = if 61 return then
-  c 0x15 = if 43 return then
-  c 0x16 = if 45 return then
-  c 0x17 = if 42 return then
-  c 0x18 = if 47 return then
-  c 0x19 = if 59 return then
-  c 0x1A = if 44 return then
-  c 0x1B = if 46 return then
+  c $76 = if 13 return then
+  c $00 = if 32 return then
+  c $1C >= c $25 <= and if c $1C - 48 + return then
+  c $26 >= c $3F <= and if c $26 - 97 + return then
+  c $0B = if 34 return then
+  c $0D = if 36 return then
+  c $0E = if 58 return then
+  c $0F = if 63 return then
+  c $10 = if 40 return then
+  c $11 = if 41 return then
+  c $12 = if 62 return then
+  c $13 = if 60 return then
+  c $14 = if 61 return then
+  c $15 = if 43 return then
+  c $16 = if 45 return then
+  c $17 = if 42 return then
+  c $18 = if 47 return then
+  c $19 = if 59 return then
+  c $1A = if 44 return then
+  c $1B = if 46 return then
   0
 end
 
 \ Returns 1 if a key is currently pressed in LAST_K (`$4025`), 0 otherwise.
 fn keyavail ( -> :i )
-  0x4025 i>a u16@ 0xFFFF <> if 1 else 0 then
+  $4025 i>a u16@ $FFFF <> if 1 else 0 then
 end
 
 \ Blocking read of raw 2-byte LAST_K (`$4025`) scan code.
 fn rawkey ( -> :i )
   0 -> var k :i
   begin
-    0x4025 i>a u16@ -> k
-    k 0xFFFF =
+    $4025 i>a u16@ -> k
+    k $FFFF =
   while
   repeat
   begin
-    0x4025 i>a u16@ 0xFFFF <>
+    $4025 i>a u16@ $FFFF <>
   while
   repeat
   k

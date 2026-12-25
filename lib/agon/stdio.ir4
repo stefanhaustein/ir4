@@ -7,12 +7,12 @@ var __agon_term_w :i
 var __agon_term_h :i
 
 code agon rawemit ( c :i )
-  0xD1:i8                       \\   POP DE
-  0xE1:i8                       \\   POP HL
-  0xD5:i8                       \\   PUSH DE
-  0x7D:i8                       \\   LD A, L
-  0x5B:i8 0xD7:i8               \\   RST.LIL 0x10
-end \\ cbe4
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"7D"             \\   LD A, L
+  $"5B D7"          \\   RST.LIL 0x10
+end \\ 154f
 
 fn __emit ( c :i )
   c 10 = if 13 rawemit then
@@ -40,53 +40,53 @@ end
 
 \ Returns 1 if a key event is pending in sysvar_vkeydown, 0 otherwise.
 code agon keyavail ( -> :i )
-  0x3E:i8 0x08:i8                  \\   LD A, 0x08
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0xDD:i8 0x7E:i8 0x18:i8          \\   LD A, (IX + 0x18)
-  0xB7:i8                          \\   OR A
-  0x20:i8 0x06:i8                  \\   JR NZ, have_key
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x18:i8 0x04:i8                  \\   JR push_ret
-                                   \\ have_key:
-  0x21:i8 0x01:i8 0x00:i8 0x00:i8  \\   LD HL, 1
-                                   \\ push_ret:
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ 6d5e
+  $"3E 08"          \\   LD A, 0x08
+  $"5B CF"          \\   RST.LIL 0x08
+  $"DD 7E 18"       \\   LD A, (IX + 0x18)
+  $"B7"             \\   OR A
+  $"20 06"          \\   JR NZ, have_key
+  $"21 00 00 00"    \\   LD HL, 0
+  $"18 04"          \\   JR push_ret
+                    \\ have_key:
+  $"21 01 00 00"    \\   LD HL, 1
+                    \\ push_ret:
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 34ff
 
 \ Non-blocking read of next key event; returns (vkeycode << 8) | keyascii, or 0 if none.
 \ Clears sysvar_vkeydown so each keypress is consumed once.
 code agon __agon_inkey ( -> :i )
-  0x3E:i8 0x08:i8                  \\   LD A, 0x08
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0xDD:i8 0x7E:i8 0x18:i8          \\   LD A, (IX + 0x18)
-  0xB7:i8                          \\   OR A
-  0x20:i8 0x06:i8                  \\   JR NZ, have_key
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0x18:i8 0x0E:i8                  \\   JR push_ret
-                                   \\ have_key:
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0xDD:i8 0x66:i8 0x17:i8          \\   LD H, (IX + 0x17)
-  0xDD:i8 0x6E:i8 0x05:i8          \\   LD L, (IX + 0x05)
-  0xAF:i8                          \\   XOR A
-  0xDD:i8 0x77:i8 0x18:i8          \\   LD (IX + 0x18), A
-                                   \\ push_ret:
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ eb71
+  $"3E 08"          \\   LD A, 0x08
+  $"5B CF"          \\   RST.LIL 0x08
+  $"DD 7E 18"       \\   LD A, (IX + 0x18)
+  $"B7"             \\   OR A
+  $"20 06"          \\   JR NZ, have_key
+  $"21 00 00 00"    \\   LD HL, 0
+  $"18 0E"          \\   JR push_ret
+                    \\ have_key:
+  $"21 00 00 00"    \\   LD HL, 0
+  $"DD 66 17"       \\   LD H, (IX + 0x17)
+  $"DD 6E 05"       \\   LD L, (IX + 0x05)
+  $"AF"             \\   XOR A
+  $"DD 77 18"       \\   LD (IX + 0x18), A
+                    \\ push_ret:
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 3abb
 
 \ Returns sysvar_keymods (bit 0 = Ctrl, bit 1 = Shift, bit 2 = LAlt, bit 3 = RAlt).
 code agon __agon_keymods ( -> :i )
-  0x3E:i8 0x08:i8                  \\   LD A, 0x08
-  0x5B:i8 0xCF:i8                  \\   RST.LIL 0x08
-  0x21:i8 0x00:i8 0x00:i8 0x00:i8  \\   LD HL, 0
-  0xDD:i8 0x6E:i8 0x06:i8          \\   LD L, (IX + 0x06)
-  0xD1:i8                          \\   POP DE
-  0xE5:i8                          \\   PUSH HL
-  0xD5:i8                          \\   PUSH DE
-end \\ e202
+  $"3E 08"          \\   LD A, 0x08
+  $"5B CF"          \\   RST.LIL 0x08
+  $"21 00 00 00"    \\   LD HL, 0
+  $"DD 6E 06"       \\   LD L, (IX + 0x06)
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+end \\ 9541
 
 \ Blocking read of next native key event: (vkeycode << 8) | keyascii.
 fn rawkey ( -> :i )
@@ -107,20 +107,20 @@ fn key ( -> :i )
     __agon_keymods -> var mods :i
     k 8 >> -> var vk :i
     k 255 and -> var ch :i
-    vk 0x96 = vk 0x97 = or if 0x4800 return then \ key_up
-    vk 0x98 = vk 0x99 = or if 0x5000 return then \ key_down
-    vk 0x9A = vk 0x9B = or if 0x4B00 return then \ key_left
-    vk 0x9C = vk 0x9D = or if 0x4D00 return then \ key_right
-    vk 0x85 = vk 0x86 = or if 0x4700 return then \ key_home
-    vk 0x87 = vk 0x88 = or if 0x4F00 return then \ key_end
-    vk 0x92 = vk 0x93 = or if 0x4900 return then \ key_pgup
-    vk 0x94 = vk 0x95 = or if 0x5100 return then \ key_pgdn
-    vk 0x82 = vk 0x83 = or if 0x5300 return then \ key_del
-    vk 0xA1 = if 0x3D00 return then              \ key_f3
-    vk 0xA8 = if 0x4400 return then              \ key_f10
+    vk $96 = vk $97 = or if $4800 return then \ key_up
+    vk $98 = vk $99 = or if $5000 return then \ key_down
+    vk $9A = vk $9B = or if $4B00 return then \ key_left
+    vk $9C = vk $9D = or if $4D00 return then \ key_right
+    vk $85 = vk $86 = or if $4700 return then \ key_home
+    vk $87 = vk $88 = or if $4F00 return then \ key_end
+    vk $92 = vk $93 = or if $4900 return then \ key_pgup
+    vk $94 = vk $95 = or if $5100 return then \ key_pgdn
+    vk $82 = vk $83 = or if $5300 return then \ key_del
+    vk $A1 = if $3D00 return then              \ key_f3
+    vk $A8 = if $4400 return then              \ key_f10
     mods 1 and 0 <> if
-      vk 0x16 >= vk 0x2F <= and if vk 0x16 - 1 + return then
-      vk 0x30 >= vk 0x49 <= and if vk 0x30 - 1 + return then
+      vk $16 >= vk $2F <= and if vk $16 - 1 + return then
+      vk $30 >= vk $49 <= and if vk $30 - 1 + return then
       ch 65 >= ch 90 <= and ch 97 >= ch 122 <= and or if ch 31 and return then
     then
     ch 0 <> if ch return then

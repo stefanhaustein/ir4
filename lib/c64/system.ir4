@@ -20,7 +20,7 @@ fn __syssleep ( ms :i )
 end
 
 fn __heap_end ( -> :a )
-  0xCC00 i>a
+  $CC00 i>a
 end
 
 data __c64_bin_ext ".prg" end

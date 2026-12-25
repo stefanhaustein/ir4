@@ -8,8 +8,8 @@ require "string.ir4"
 
 data s_exp "HiWorld" 0:i8 end
 data s_short "Hi" 0:i8 end
-data s_hi 0xFF:i8 0:i8 end
-data s_lo 0x01:i8 0:i8 end
+data s_hi $FF:i8 0:i8 end
+data s_lo $01:i8 0:i8 end
 data s_empty 0:i8 end
 data c_msg "RTL:" 0:i8 end
 
@@ -29,21 +29,21 @@ fn test_rtl_bank_cross ( -> :i )
   target_65816 target_z80_24 or 0 = if 0 return then
   __heap_start 256 a+ -> base
   base a>i -> lo
-  0 lo - 0x7FFF and -> rem
-  lo 0x8000 and 0 = if
+  0 lo - $7FFF and -> rem
+  lo $8000 and 0 = if
     base 32767 a+ 1 a+ rem a+ -> bndry
   else
     base rem a+ -> bndry
   then
   \ memfill odd length straddling $xx:FFFF <-> $(xx+1):0000
-  bndry 5 a- 11 0x5A memfill
-  bndry 5 a- u8@ 0x5A 40 assert_eq
+  bndry 5 a- 11 $5A memfill
+  bndry 5 a- u8@ $5A 40 assert_eq
   dup 0 <> if return then drop
-  bndry 1 a- u8@ 0x5A 41 assert_eq
+  bndry 1 a- u8@ $5A 41 assert_eq
   dup 0 <> if return then drop
-  bndry u8@ 0x5A 42 assert_eq
+  bndry u8@ $5A 42 assert_eq
   dup 0 <> if return then drop
-  bndry 5 a+ u8@ 0x5A 43 assert_eq
+  bndry 5 a+ u8@ $5A 43 assert_eq
   dup 0 <> if return then drop
   \ memcpy forward + memcmp across boundary
   bndry 3 a- s_exp 8 memcpy
@@ -83,7 +83,7 @@ fn main ( -> :i )
   32 rawemit
   7 4 typeiw
   32 rawemit
-  0xBEEF 4 typehw
+  $BEEF 4 typehw
   32 rawemit
 
   \ memory.ir4: memfill, memcpy, memcmp
@@ -128,8 +128,8 @@ fn main ( -> :i )
   buf2 s_exp 7 memcpy
   buf1 buf2 7 memcmp 0 29 assert_eq
   dup 0 <> if return then drop
-  0xFF buf1 6 a+ i8!
-  0x01 buf2 6 a+ i8!
+  $FF buf1 6 a+ i8!
+  $01 buf2 6 a+ i8!
   buf1 buf2 7 memcmp 0 > -1 30 assert_eq
   dup 0 <> if return then drop
   buf2 buf1 7 memcmp 0 < -1 31 assert_eq
@@ -178,15 +178,15 @@ fn main ( -> :i )
   0 i>a 16 i>i32 heaprealloc -> p1
   p1 0 i>a a<> -1 24 assert_eq
   dup 0 <> if return then drop
-  0x5A p1 i8!
-  0xA5 p1 15 a+ i8!
+  $5A p1 i8!
+  $A5 p1 15 a+ i8!
   \ grow at top of heap in place
   p1 40 i>i32 heaprealloc -> p2
   p2 p1 a= -1 25 assert_eq
   dup 0 <> if return then drop
-  p2 u8@ 0x5A 26 assert_eq
+  p2 u8@ $5A 26 assert_eq
   dup 0 <> if return then drop
-  p2 15 a+ u8@ 0xA5 27 assert_eq
+  p2 15 a+ u8@ $A5 27 assert_eq
   dup 0 <> if return then drop
   \ shrink in place at top of heap (reclaims tail into __heap_ptr)
   p2 16 i>i32 heaprealloc -> p2
@@ -203,9 +203,9 @@ fn main ( -> :i )
   p1 64 i>i32 heaprealloc -> p2
   p2 p1 a<> -1 30 assert_eq
   dup 0 <> if return then drop
-  p2 u8@ 0x5A 31 assert_eq
+  p2 u8@ $5A 31 assert_eq
   dup 0 <> if return then drop
-  p2 15 a+ u8@ 0xA5 32 assert_eq
+  p2 15 a+ u8@ $A5 32 assert_eq
   dup 0 <> if return then drop
   \ size 0 frees block and returns 0
   p2 0 i>i32 heaprealloc 0 i>a a= -1 33 assert_eq
@@ -217,13 +217,13 @@ fn main ( -> :i )
 
   \ OOM on grow: p1 must stay valid with original bytes and still be freeable
   16 i>i32 heapalloc -> p1
-  0x5A p1 i8!
-  0xA5 p1 15 a+ i8!
+  $5A p1 i8!
+  $A5 p1 15 a+ i8!
   p1 1000000000 i>i32 heaprealloc 0 i>a a= -1 35 assert_eq
   dup 0 <> if return then drop
-  p1 u8@ 0x5A 36 assert_eq
+  p1 u8@ $5A 36 assert_eq
   dup 0 <> if return then drop
-  p1 15 a+ u8@ 0xA5 37 assert_eq
+  p1 15 a+ u8@ $A5 37 assert_eq
   dup 0 <> if return then drop
   p1 heapfree
   heapreset

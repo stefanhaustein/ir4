@@ -12,277 +12,277 @@ var __zxn_pal_mod :i
 var __zxn_pal :bytes 768
 
 init
-  0xFF -> __zxn_gcol
+  $FF -> __zxn_gcol
 end
 
 \ Shared Layer 2 epilogue: restore MMU7 ($57) from ($7E0D) and return via IY
 pinned code zxnext __zxn_l2_tail ( )
-  0x3A:i8 0x0D:i8 0x7E:i8       \\   LD A, (0x7E0D)
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ f192
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"FD E9"          \\   JP (IY)
+end \\ fb65
 
 \ Enable Layer 2 (256x192x8 RGB332 at banks 9..11 = 8K pages 18..23)
 code zxnext __zxn_l2_on ( )
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0xED:i8 0x91:i8 0x12:i8 0x09:i8  \\   DEFB 0xED, 0x91, 0x12, 0x09 ; NEXTREG 0x12, 9
-  0xED:i8 0x91:i8 0x14:i8 0xE2:i8  \\   DEFB 0xED, 0x91, 0x14, 0xE2 ; NEXTREG 0x14, 0xE2
-  0xED:i8 0x91:i8 0x4A:i8 0xE2:i8  \\   DEFB 0xED, 0x91, 0x4A, 0xE2 ; NEXTREG 0x4A, 0xE2
-  0xED:i8 0x91:i8 0x68:i8 0x80:i8  \\   DEFB 0xED, 0x91, 0x68, 0x80 ; NEXTREG 0x68, 0x80
-  0x01:i8 0x3B:i8 0x12:i8          \\   LD BC, 0x123B
-  0x3E:i8 0x02:i8                  \\   LD A, 2
-  0xED:i8 0x79:i8                  \\   OUT (C), A
-  0xFD:i8 0xE9:i8                  \\   JP (IY)
-end \\ 7683
+  $"FD E1"          \\   POP IY
+  $"ED 91 12 09"    \\   DEFB 0xED, 0x91, 0x12, 0x09 ; NEXTREG 0x12, 9
+  $"ED 91 14 E2"    \\   DEFB 0xED, 0x91, 0x14, 0xE2 ; NEXTREG 0x14, 0xE2
+  $"ED 91 4A E2"    \\   DEFB 0xED, 0x91, 0x4A, 0xE2 ; NEXTREG 0x4A, 0xE2
+  $"ED 91 68 80"    \\   DEFB 0xED, 0x91, 0x68, 0x80 ; NEXTREG 0x68, 0x80
+  $"01 3B 12"       \\   LD BC, 0x123B
+  $"3E 02"          \\   LD A, 2
+  $"ED 79"          \\   OUT (C), A
+  $"FD E9"          \\   JP (IY)
+end \\ 85c3
 
 \ Disable Layer 2 and return to ULA display
 code zxnext __zxn_l2_off ( )
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0x01:i8 0x3B:i8 0x12:i8          \\   LD BC, 0x123B
-  0xAF:i8                          \\   XOR A
-  0xED:i8 0x79:i8                  \\   OUT (C), A
-  0xED:i8 0x91:i8 0x68:i8 0x00:i8  \\   DEFB 0xED, 0x91, 0x68, 0x00 ; NEXTREG 0x68, 0
-  0xED:i8 0x91:i8 0x4A:i8 0x00:i8  \\   DEFB 0xED, 0x91, 0x4A, 0x00 ; NEXTREG 0x4A, 0
-  0xFD:i8 0xE9:i8                  \\   JP (IY)
-end \\ 64e5
+  $"FD E1"          \\   POP IY
+  $"01 3B 12"       \\   LD BC, 0x123B
+  $"AF"             \\   XOR A
+  $"ED 79"          \\   OUT (C), A
+  $"ED 91 68 00"    \\   DEFB 0xED, 0x91, 0x68, 0x00 ; NEXTREG 0x68, 0
+  $"ED 91 4A 00"    \\   DEFB 0xED, 0x91, 0x4A, 0x00 ; NEXTREG 0x4A, 0
+  $"FD E9"          \\   JP (IY)
+end \\ c2d7
 
 \ Fill *len* (> 0) bytes in Layer 2 *page* (18..23) at *off16* ($E000..$FFFF) with *col*, restoring MMU7
 pinned code zxnext __zxn_l2_fillrow ( page :i off16 :i len :i col :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE                      ; E = col
-  0xC1:i8                       \\   POP BC                      ; BC = len
-  0xE1:i8                       \\   POP HL                      ; HL = off16
-  0x53:i8                       \\   LD D, E
-  0xE3:i8                       \\   EX (SP), HL                 ; L = page, [SP] = off16
-  0x7D:i8                       \\   LD A, L
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0x7A:i8                       \\   LD A, D
-  0xE1:i8                       \\   POP HL
-  0x77:i8                       \\   LD (HL), A
-  0x0B:i8                       \\   DEC BC
-  0x78:i8                       \\   LD A, B
-  0xB1:i8                       \\   OR C
-  0x28:i8 0x05:i8               \\   JR Z, fill_done
-  0x54:i8                       \\   LD D, H
-  0x5D:i8                       \\   LD E, L
-  0x13:i8                       \\   INC DE
-  0xED:i8 0xB0:i8               \\   LDIR
-                                \\ fill_done:
-  0xC3:i8 & __zxn_l2_tail       \\   JP __zxn_l2_tail
-end \\ d105
+  $"FD E1"               \\   POP IY
+  $"D1"                  \\   POP DE                      ; E = col
+  $"C1"                  \\   POP BC                      ; BC = len
+  $"E1"                  \\   POP HL                      ; HL = off16
+  $"53"                  \\   LD D, E
+  $"E3"                  \\   EX (SP), HL                 ; L = page, [SP] = off16
+  $"7D"                  \\   LD A, L
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"7A"                  \\   LD A, D
+  $"E1"                  \\   POP HL
+  $"77"                  \\   LD (HL), A
+  $"0B"                  \\   DEC BC
+  $"78"                  \\   LD A, B
+  $"B1"                  \\   OR C
+  $"28 05"               \\   JR Z, fill_done
+  $"54"                  \\   LD D, H
+  $"5D"                  \\   LD E, L
+  $"13"                  \\   INC DE
+  $"ED B0"               \\   LDIR
+                         \\ fill_done:
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+end \\ ecb1
 
 \ Read byte from pinned ROM ($0000..$3FFF, e.g. font at $3D00)
 code zxnext __zxn_rom_u8 ( addr16 :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xE1:i8                       \\   POP HL
-  0x6E:i8                       \\   LD L, (HL)
-  0x26:i8 0x00:i8               \\   LD H, 0
-  0xE5:i8                       \\   PUSH HL
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ 199a
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"6E"             \\   LD L, (HL)
+  $"26 00"          \\   LD H, 0
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ c9dd
 
 \ Plot RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
 pinned code zxnext __zxn_l2_px ( x :i y :i col :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC                      ; C = col
-  0xD1:i8                       \\   POP DE                      ; E = y
-  0xE1:i8                       \\   POP HL                      ; L = x
-  0x7B:i8                       \\   LD A, E
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0xE6:i8 0x07:i8               \\   AND 7
-  0xC6:i8 0x12:i8               \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0x7B:i8                       \\   LD A, E
-  0xE6:i8 0x1F:i8               \\   AND 0x1F
-  0xF6:i8 0xE0:i8               \\   OR 0xE0
-  0x67:i8                       \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
-  0x71:i8                       \\   LD (HL), C
-  0xC3:i8 & __zxn_l2_tail       \\   JP __zxn_l2_tail
-end \\ 7829
+  $"FD E1"               \\   POP IY
+  $"C1"                  \\   POP BC                      ; C = col
+  $"D1"                  \\   POP DE                      ; E = y
+  $"E1"                  \\   POP HL                      ; L = x
+  $"7B"                  \\   LD A, E
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"E6 07"               \\   AND 7
+  $"C6 12"               \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"7B"                  \\   LD A, E
+  $"E6 1F"               \\   AND 0x1F
+  $"F6 E0"               \\   OR 0xE0
+  $"67"                  \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
+  $"71"                  \\   LD (HL), C
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+end \\ 3d6f
 
 \ Read RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
 pinned code zxnext __zxn_l2_getpx ( x :i y :i -> :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xD1:i8                       \\   POP DE                      ; E = y
-  0xE1:i8                       \\   POP HL                      ; L = x
-  0x7B:i8                       \\   LD A, E
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0xE6:i8 0x07:i8               \\   AND 7
-  0xC6:i8 0x12:i8               \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0x7B:i8                       \\   LD A, E
-  0xE6:i8 0x1F:i8               \\   AND 0x1F
-  0xF6:i8 0xE0:i8               \\   OR 0xE0
-  0x67:i8                       \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
-  0x6E:i8                       \\   LD L, (HL)
-  0x26:i8 0x00:i8               \\   LD H, 0
-  0x3A:i8 0x0D:i8 0x7E:i8       \\   LD A, (0x7E0D)
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xE5:i8                       \\   PUSH HL
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ 3cf4
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE                      ; E = y
+  $"E1"             \\   POP HL                      ; L = x
+  $"7B"             \\   LD A, E
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"E6 07"          \\   AND 7
+  $"C6 12"          \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"7B"             \\   LD A, E
+  $"E6 1F"          \\   AND 0x1F
+  $"F6 E0"          \\   OR 0xE0
+  $"67"             \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
+  $"6E"             \\   LD L, (HL)
+  $"26 00"          \\   LD H, 0
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ 04cf
 
 \ Draw clipped Layer 2 Bresenham line from (x1, y1) to (x2, y2) in RGB332 color col
 pinned code zxnext __zxn_l2_line ( x1 :i y1 :i x2 :i y2 :i col :i )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0xC1:i8                       \\   POP BC                      ; C = col
-  0xD1:i8                       \\   POP DE                      ; E = y2
-  0xE1:i8                       \\   POP HL                      ; L = x2
-  0x55:i8                       \\   LD D, L                     ; D = x2, E = y2
-  0xE1:i8                       \\   POP HL                      ; L = y1
-  0x7D:i8                       \\   LD A, L
-  0xE1:i8                       \\   POP HL                      ; L = x1
-  0x67:i8                       \\   LD H, A                     ; H = y1, L = x1
-  0x7B:i8                       \\   LD A, E                     ; order y1 <= y2
-  0xBC:i8                       \\   CP H
-  0x30:i8 0x06:i8               \\   JR NC, y_ord
-  0x7D:i8                       \\   LD A, L
-  0x6A:i8                       \\   LD L, D
-  0x57:i8                       \\   LD D, A
-  0x7C:i8                       \\   LD A, H
-  0x63:i8                       \\   LD H, E
-  0x5F:i8                       \\   LD E, A
-                                \\ y_ord:
-  0x7C:i8                       \\   LD A, H                     ; initial MMU7 page = 18 + (y1 >> 5)
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0x0F:i8                       \\   RRCA
-  0xE6:i8 0x07:i8               \\   AND 7
-  0xC6:i8 0x12:i8               \\   ADD A, 18
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xD9:i8                       \\   EXX
-  0x4F:i8                       \\   LD C, A                     ; C' = cur_page
-  0xD9:i8                       \\   EXX
-  0x7B:i8                       \\   LD A, E                     ; A = y2
-  0x94:i8                       \\   SUB H                       ; A = dy (0..191)
-  0x47:i8                       \\   LD B, A                     ; B = dy
-  0x7C:i8                       \\   LD A, H                     ; H = $E0 | (y1 & 31)
-  0xE6:i8 0x1F:i8               \\   AND 0x1F
-  0xF6:i8 0xE0:i8               \\   OR 0xE0
-  0x67:i8                       \\   LD H, A                     ; HL = start pixel addr
-  0x7A:i8                       \\   LD A, D                     ; A = x2
-  0x50:i8                       \\   LD D, B                     ; D = dy
-  0x95:i8                       \\   SUB L                       ; A = x2 - x1; C set if x2 < x1
-  0x38:i8 0x3F:i8               \\   JR C, go_left
-  0x5F:i8                       \\   LD E, A                     ; E = dx (0..255)
-  0xBA:i8                       \\   CP D                        ; dx < dy?
-  0x38:i8 0x1D:i8               \\   JR C, steep_r
-  0x43:i8                       \\   LD B, E
-  0x04:i8                       \\   INC B                       ; B = (dx + 1) & 0xFF (0 = 256)
-  0xCB:i8 0x3F:i8               \\   SRL A                       ; A = err = dx >> 1
-                                \\ loop_xr:
-  0x71:i8                       \\   LD (HL), C
-  0x2C:i8                       \\   INC L
-  0x92:i8                       \\   SUB D
-  0x30:i8 0x0F:i8               \\   JR NC, xr_next
-  0x83:i8                       \\   ADD A, E
-  0x24:i8                       \\   INC H
-  0x20:i8 0x0B:i8               \\   JR NZ, xr_next
-  0x26:i8 0xE0:i8               \\   LD H, 0xE0
-  0xF5:i8                       \\   PUSH AF
-  0xD9:i8                       \\   EXX
-  0x0C:i8                       \\   INC C
-  0x79:i8                       \\   LD A, C
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xD9:i8                       \\   EXX
-  0xF1:i8                       \\   POP AF
-                                \\ xr_next:
-  0x10:i8 0xEA:i8               \\   DJNZ loop_xr
-  0xC3:i8 & __zxn_l2_tail       \\   JP __zxn_l2_tail
-                                \\ steep_r:
-  0x42:i8                       \\   LD B, D
-  0x04:i8                       \\   INC B                       ; B = dy + 1
-  0x7A:i8                       \\   LD A, D
-  0xCB:i8 0x3F:i8               \\   SRL A                       ; A = err = dy >> 1
-                                \\ loop_yr:
-  0x71:i8                       \\   LD (HL), C
-  0x24:i8                       \\   INC H
-  0x20:i8 0x0B:i8               \\   JR NZ, yr_nobank
-  0x26:i8 0xE0:i8               \\   LD H, 0xE0
-  0xF5:i8                       \\   PUSH AF
-  0xD9:i8                       \\   EXX
-  0x0C:i8                       \\   INC C
-  0x79:i8                       \\   LD A, C
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xD9:i8                       \\   EXX
-  0xF1:i8                       \\   POP AF
-                                \\ yr_nobank:
-  0x93:i8                       \\   SUB E
-  0x30:i8 0x02:i8               \\   JR NC, yr_next
-  0x82:i8                       \\   ADD A, D
-  0x2C:i8                       \\   INC L
-                                \\ yr_next:
-  0x10:i8 0xEA:i8               \\   DJNZ loop_yr
-  0xC3:i8 & __zxn_l2_tail       \\   JP __zxn_l2_tail
-                                \\ go_left:
-  0xED:i8 0x44:i8               \\   NEG                         ; A = dx = x1 - x2 (1..255)
-  0x5F:i8                       \\   LD E, A                     ; E = dx
-  0xBA:i8                       \\   CP D                        ; dx < dy?
-  0x38:i8 0x1D:i8               \\   JR C, steep_l
-  0x43:i8                       \\   LD B, E
-  0x04:i8                       \\   INC B
-  0xCB:i8 0x3F:i8               \\   SRL A                       ; A = err = dx >> 1
-                                \\ loop_xl:
-  0x71:i8                       \\   LD (HL), C
-  0x2D:i8                       \\   DEC L
-  0x92:i8                       \\   SUB D
-  0x30:i8 0x0F:i8               \\   JR NC, xl_next
-  0x83:i8                       \\   ADD A, E
-  0x24:i8                       \\   INC H
-  0x20:i8 0x0B:i8               \\   JR NZ, xl_next
-  0x26:i8 0xE0:i8               \\   LD H, 0xE0
-  0xF5:i8                       \\   PUSH AF
-  0xD9:i8                       \\   EXX
-  0x0C:i8                       \\   INC C
-  0x79:i8                       \\   LD A, C
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xD9:i8                       \\   EXX
-  0xF1:i8                       \\   POP AF
-                                \\ xl_next:
-  0x10:i8 0xEA:i8               \\   DJNZ loop_xl
-  0xC3:i8 & __zxn_l2_tail       \\   JP __zxn_l2_tail
-                                \\ steep_l:
-  0x42:i8                       \\   LD B, D
-  0x04:i8                       \\   INC B
-  0x7A:i8                       \\   LD A, D
-  0xCB:i8 0x3F:i8               \\   SRL A                       ; A = err = dy >> 1
-                                \\ loop_yl:
-  0x71:i8                       \\   LD (HL), C
-  0x24:i8                       \\   INC H
-  0x20:i8 0x0B:i8               \\   JR NZ, yl_nobank
-  0x26:i8 0xE0:i8               \\   LD H, 0xE0
-  0xF5:i8                       \\   PUSH AF
-  0xD9:i8                       \\   EXX
-  0x0C:i8                       \\   INC C
-  0x79:i8                       \\   LD A, C
-  0xED:i8 0x92:i8 0x57:i8       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
-  0xD9:i8                       \\   EXX
-  0xF1:i8                       \\   POP AF
-                                \\ yl_nobank:
-  0x93:i8                       \\   SUB E
-  0x30:i8 0x02:i8               \\   JR NC, yl_next
-  0x82:i8                       \\   ADD A, D
-  0x2D:i8                       \\   DEC L
-                                \\ yl_next:
-  0x10:i8 0xEA:i8               \\   DJNZ loop_yl
-  0xC3:i8 & __zxn_l2_tail       \\   JP __zxn_l2_tail
-end \\ b6d8
+  $"FD E1"               \\   POP IY
+  $"C1"                  \\   POP BC                      ; C = col
+  $"D1"                  \\   POP DE                      ; E = y2
+  $"E1"                  \\   POP HL                      ; L = x2
+  $"55"                  \\   LD D, L                     ; D = x2, E = y2
+  $"E1"                  \\   POP HL                      ; L = y1
+  $"7D"                  \\   LD A, L
+  $"E1"                  \\   POP HL                      ; L = x1
+  $"67"                  \\   LD H, A                     ; H = y1, L = x1
+  $"7B"                  \\   LD A, E                     ; order y1 <= y2
+  $"BC"                  \\   CP H
+  $"30 06"               \\   JR NC, y_ord
+  $"7D"                  \\   LD A, L
+  $"6A"                  \\   LD L, D
+  $"57"                  \\   LD D, A
+  $"7C"                  \\   LD A, H
+  $"63"                  \\   LD H, E
+  $"5F"                  \\   LD E, A
+                         \\ y_ord:
+  $"7C"                  \\   LD A, H                     ; initial MMU7 page = 18 + (y1 >> 5)
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"0F"                  \\   RRCA
+  $"E6 07"               \\   AND 7
+  $"C6 12"               \\   ADD A, 18
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"D9"                  \\   EXX
+  $"4F"                  \\   LD C, A                     ; C' = cur_page
+  $"D9"                  \\   EXX
+  $"7B"                  \\   LD A, E                     ; A = y2
+  $"94"                  \\   SUB H                       ; A = dy (0..191)
+  $"47"                  \\   LD B, A                     ; B = dy
+  $"7C"                  \\   LD A, H                     ; H = $E0 | (y1 & 31)
+  $"E6 1F"               \\   AND 0x1F
+  $"F6 E0"               \\   OR 0xE0
+  $"67"                  \\   LD H, A                     ; HL = start pixel addr
+  $"7A"                  \\   LD A, D                     ; A = x2
+  $"50"                  \\   LD D, B                     ; D = dy
+  $"95"                  \\   SUB L                       ; A = x2 - x1; C set if x2 < x1
+  $"38 3F"               \\   JR C, go_left
+  $"5F"                  \\   LD E, A                     ; E = dx (0..255)
+  $"BA"                  \\   CP D                        ; dx < dy?
+  $"38 1D"               \\   JR C, steep_r
+  $"43"                  \\   LD B, E
+  $"04"                  \\   INC B                       ; B = (dx + 1) & 0xFF (0 = 256)
+  $"CB 3F"               \\   SRL A                       ; A = err = dx >> 1
+                         \\ loop_xr:
+  $"71"                  \\   LD (HL), C
+  $"2C"                  \\   INC L
+  $"92"                  \\   SUB D
+  $"30 0F"               \\   JR NC, xr_next
+  $"83"                  \\   ADD A, E
+  $"24"                  \\   INC H
+  $"20 0B"               \\   JR NZ, xr_next
+  $"26 E0"               \\   LD H, 0xE0
+  $"F5"                  \\   PUSH AF
+  $"D9"                  \\   EXX
+  $"0C"                  \\   INC C
+  $"79"                  \\   LD A, C
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"D9"                  \\   EXX
+  $"F1"                  \\   POP AF
+                         \\ xr_next:
+  $"10 EA"               \\   DJNZ loop_xr
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+                         \\ steep_r:
+  $"42"                  \\   LD B, D
+  $"04"                  \\   INC B                       ; B = dy + 1
+  $"7A"                  \\   LD A, D
+  $"CB 3F"               \\   SRL A                       ; A = err = dy >> 1
+                         \\ loop_yr:
+  $"71"                  \\   LD (HL), C
+  $"24"                  \\   INC H
+  $"20 0B"               \\   JR NZ, yr_nobank
+  $"26 E0"               \\   LD H, 0xE0
+  $"F5"                  \\   PUSH AF
+  $"D9"                  \\   EXX
+  $"0C"                  \\   INC C
+  $"79"                  \\   LD A, C
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"D9"                  \\   EXX
+  $"F1"                  \\   POP AF
+                         \\ yr_nobank:
+  $"93"                  \\   SUB E
+  $"30 02"               \\   JR NC, yr_next
+  $"82"                  \\   ADD A, D
+  $"2C"                  \\   INC L
+                         \\ yr_next:
+  $"10 EA"               \\   DJNZ loop_yr
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+                         \\ go_left:
+  $"ED 44"               \\   NEG                         ; A = dx = x1 - x2 (1..255)
+  $"5F"                  \\   LD E, A                     ; E = dx
+  $"BA"                  \\   CP D                        ; dx < dy?
+  $"38 1D"               \\   JR C, steep_l
+  $"43"                  \\   LD B, E
+  $"04"                  \\   INC B
+  $"CB 3F"               \\   SRL A                       ; A = err = dx >> 1
+                         \\ loop_xl:
+  $"71"                  \\   LD (HL), C
+  $"2D"                  \\   DEC L
+  $"92"                  \\   SUB D
+  $"30 0F"               \\   JR NC, xl_next
+  $"83"                  \\   ADD A, E
+  $"24"                  \\   INC H
+  $"20 0B"               \\   JR NZ, xl_next
+  $"26 E0"               \\   LD H, 0xE0
+  $"F5"                  \\   PUSH AF
+  $"D9"                  \\   EXX
+  $"0C"                  \\   INC C
+  $"79"                  \\   LD A, C
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"D9"                  \\   EXX
+  $"F1"                  \\   POP AF
+                         \\ xl_next:
+  $"10 EA"               \\   DJNZ loop_xl
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+                         \\ steep_l:
+  $"42"                  \\   LD B, D
+  $"04"                  \\   INC B
+  $"7A"                  \\   LD A, D
+  $"CB 3F"               \\   SRL A                       ; A = err = dy >> 1
+                         \\ loop_yl:
+  $"71"                  \\   LD (HL), C
+  $"24"                  \\   INC H
+  $"20 0B"               \\   JR NZ, yl_nobank
+  $"26 E0"               \\   LD H, 0xE0
+  $"F5"                  \\   PUSH AF
+  $"D9"                  \\   EXX
+  $"0C"                  \\   INC C
+  $"79"                  \\   LD A, C
+  $"ED 92 57"            \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"D9"                  \\   EXX
+  $"F1"                  \\   POP AF
+                         \\ yl_nobank:
+  $"93"                  \\   SUB E
+  $"30 02"               \\   JR NC, yl_next
+  $"82"                  \\   ADD A, D
+  $"2D"                  \\   DEC L
+                         \\ yl_next:
+  $"10 EA"               \\   DJNZ loop_yl
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+end \\ 366a
 
 code zxnext __zxn_l2_vsync ( )
-  0xFD:i8 0xE1:i8               \\   POP IY
-  0x76:i8                       \\   HALT
-  0xFD:i8 0xE9:i8               \\   JP (IY)
-end \\ 4f8f
+  $"FD E1"          \\   POP IY
+  $"76"             \\   HALT
+  $"FD E9"          \\   JP (IY)
+end \\ f058
 
 fn gfxmodes ( -> :a :i )
   __zxn_modes 1
@@ -296,7 +296,7 @@ fn gfxpaldepth ( -> :i ) 9 end
 fn gfxclear ( )
   18 -> var pg :i
   begin pg 24 < while
-    pg 0xE000 8192 __zxn_gcol __zxn_l2_fillrow
+    pg $E000 8192 __zxn_gcol __zxn_l2_fillrow
     1 +-> pg
   repeat
 end
@@ -306,13 +306,13 @@ fn gfxmode ( mode :i )
   0 -> __zxn_gcol
   gfxclear
   __zxn_l2_on
-  0xFF -> __zxn_gcol
+  $FF -> __zxn_gcol
 end
 
 fn gfxdone ( )
   __zxn_l2_off
-  0x4000 i>a 6144 0 memfill
-  0x5800 i>a 768 0x38 memfill
+  $4000 i>a 6144 0 memfill
+  $5800 i>a 768 $38 memfill
   0 -> __zxn_tx
   0 -> __zxn_ty
   0 -> __zxn_cur_drawn
@@ -324,25 +324,25 @@ fn __gfxvsync ( )
 end
 
 fn gfxticks ( -> :i )
-  0x7E04 i>a @
+  $7E04 i>a @
 end
 
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
 
 code zxnext __zxn_l2_set_pal ( idx :i rgb332 :i b0 :i )
-  0xFD:i8 0xE1:i8                  \\   POP IY
-  0xD1:i8                          \\   POP DE                      ; E = b0
-  0xC1:i8                          \\   POP BC                      ; C = rgb332
-  0xE1:i8                          \\   POP HL                      ; L = idx
-  0xED:i8 0x91:i8 0x43:i8 0x10:i8  \\   DEFB 0xED, 0x91, 0x43, 0x10 ; NEXTREG 0x43, 0x10 (L2 pal 0)
-  0x7D:i8                          \\   LD A, L
-  0xED:i8 0x92:i8 0x40:i8          \\   DEFB 0xED, 0x92, 0x40       ; NEXTREG 0x40, A
-  0x79:i8                          \\   LD A, C
-  0xED:i8 0x92:i8 0x44:i8          \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A
-  0x7B:i8                          \\   LD A, E
-  0xED:i8 0x92:i8 0x44:i8          \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A
-  0xFD:i8 0xE9:i8                  \\   JP (IY)
-end \\ db8b
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE                      ; E = b0
+  $"C1"             \\   POP BC                      ; C = rgb332
+  $"E1"             \\   POP HL                      ; L = idx
+  $"ED 91 43 10"    \\   DEFB 0xED, 0x91, 0x43, 0x10 ; NEXTREG 0x43, 0x10 (L2 pal 0)
+  $"7D"             \\   LD A, L
+  $"ED 92 40"       \\   DEFB 0xED, 0x92, 0x40       ; NEXTREG 0x40, A
+  $"79"             \\   LD A, C
+  $"ED 92 44"       \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A
+  $"7B"             \\   LD A, E
+  $"ED 92 44"       \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A
+  $"FD E9"          \\   JP (IY)
+end \\ 18a2
 
 fn __zxn_def_rgb332 ( idx :i -> :i :i :i )
   idx 5 u>> 7 and 36 *
@@ -383,7 +383,7 @@ fn gfxsetpal ( idx :i r :i g :i b :i )
   g __zxn_pal off 1 + a+ i8!
   b __zxn_pal off 2 + a+ i8!
   idx
-  r 0xE0 and g 0xE0 and 3 u>> or b 6 u>> or
+  r $E0 and g $E0 and 3 u>> or b 6 u>> or
   b 5 u>> 1 and
   __zxn_l2_set_pal
 end
@@ -392,7 +392,7 @@ fn gfxrgb ( r :i g :i b :i -> :i )
   __zxn_pal_mod 0 <> if
     r g b 256 __gfx_match_pal return
   then
-  r 0xE0 and  g 0xE0 and 3 u>> or  b 6 u>> or
+  r $E0 and  g $E0 and 3 u>> or  b 6 u>> or
 end
 
 fn gfxcolor ( c :i )
@@ -418,9 +418,9 @@ fn __gfxfillrect ( x :i y :i w :i h :i )
     32 y 31 and - -> var rows :i
     rows h > if h -> rows then
     w 256 = if
-      pg 0xE000 y 31 and 8 << + rows 8 << __zxn_gcol __zxn_l2_fillrow
+      pg $E000 y 31 and 8 << + rows 8 << __zxn_gcol __zxn_l2_fillrow
     else
-      0xE000 y 31 and 8 << + x + -> var p16 :i
+      $E000 y 31 and 8 << + x + -> var p16 :i
       rows -> var r :i
       begin r 0 > while
         pg p16 w __zxn_gcol __zxn_l2_fillrow
@@ -445,14 +445,14 @@ fn gfxtext ( x :i y :i s :a len :i )
   begin len 0 > while
     s u8@ -> var ch :i
     ch 32 < ch 127 > or if 63 -> ch then
-    0x3D00 ch 32 - 3 << + -> var rom16 :i
+    $3D00 ch 32 - 3 << + -> var rom16 :i
     0 -> var r :i
     begin r 8 < while
       rom16 r + __zxn_rom_u8 -> var bits :i
       bits 0 <> if
         0 -> var c :i
         begin c 8 < while
-          bits 0x80 c u>> and 0 <> if
+          bits $80 c u>> and 0 <> if
             x c + y r + gfxpx
           then
           1 +-> c

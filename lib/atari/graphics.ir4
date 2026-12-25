@@ -37,23 +37,23 @@ end
 
 \ Line-A $A000 -> MOVEA.L 4(A1), A0 -> MOVE.L A0, D0 -> RTS (returns 8x8 FONT_HDR*)
 data __tos_linea_f8
-  0xA0:i8 0x00:i8 0x20:i8 0x69:i8 0x00:i8 0x04:i8 0x20:i8 0x08:i8 0x4E:i8 0x75:i8
+  $A0:i8 $00:i8 $20:i8 $69:i8 $00:i8 $04:i8 $20:i8 $08:i8 $4E:i8 $75:i8
 end
 
 \ Supervisor _VDO cookie lookup (_p_cookies at $05A0.W -> high word of '_VDO', 0=ST 1=STE 2=TT 3=Falcon)
 data __tos_rd_vdo
-  0x20:i8 0x78:i8 0x05:i8 0xA0:i8
-  0x70:i8 0x00:i8
-  0x22:i8 0x08:i8
-  0x67:i8 0x12:i8
-  0x22:i8 0x18:i8
-  0x67:i8 0x0E:i8
-  0x0C:i8 0x81:i8 0x5F:i8 0x56:i8 0x44:i8 0x4F:i8
-  0x67:i8 0x04:i8
-  0x58:i8 0x88:i8
-  0x60:i8 0xF0:i8
-  0x30:i8 0x10:i8
-  0x4E:i8 0x75:i8
+  $20:i8 $78:i8 $05:i8 $A0:i8
+  $70:i8 $00:i8
+  $22:i8 $08:i8
+  $67:i8 $12:i8
+  $22:i8 $18:i8
+  $67:i8 $0E:i8
+  $0C:i8 $81:i8 $5F:i8 $56:i8 $44:i8 $4F:i8
+  $67:i8 $04:i8
+  $58:i8 $88:i8
+  $60:i8 $F0:i8
+  $30:i8 $10:i8
+  $4E:i8 $75:i8
 end
 
 data __tos_cga16_rgb
@@ -175,7 +175,7 @@ end
 
 fn __tos_free_fb ( )
   __tos_alloc_raw 0 i>a a<> if
-    0x49 __tos_alloc_raw a>i tos_gemdos1l drop
+    $49 __tos_alloc_raw a>i tos_gemdos1l drop
     0 i>a -> __tos_alloc_raw
   then
 end
@@ -309,9 +309,9 @@ fn gfxcolor ( c :i )
   c 1 __tos_gd << 1 - and -> __tos_col
   __tos_col 1 and 0 <> if -1 else 0 then -> __tos_f0
   __tos_col 1 and 0 <> if -65536 else 0 then
-  __tos_col 2 and 0 <> if 0xFFFF or then -> __tos_f01
+  __tos_col 2 and 0 <> if $FFFF or then -> __tos_f01
   __tos_col 4 and 0 <> if -65536 else 0 then
-  __tos_col 8 and 0 <> if 0xFFFF or then -> __tos_f23
+  __tos_col 8 and 0 <> if $FFFF or then -> __tos_f23
 end
 
 fn __tos_init_pal ( )
@@ -359,28 +359,28 @@ fn gfxmode ( mode :i )
   __tos_get_vdo -> vdo
 
   vdo 3 = if
-    __tos_orig_fmode 0x20 and -> pal
+    __tos_orig_fmode $20 and -> pal
     __tos_mon 0 = if
       640 -> __tos_gw  400 -> __tos_gh  1 -> __tos_gd
       __tos_orig_fmode -> fmode
     else __tos_mon 2 = if
       mode 1 = if
         640 -> __tos_gw  480 -> __tos_gh  4 -> __tos_gd
-        0x001A -> fmode
+        $001A -> fmode
       else
         320 -> __tos_gw  240 -> __tos_gh  4 -> __tos_gd
-        0x0112 -> fmode
+        $0112 -> fmode
       then
     else
       mode 2 = if
         640 -> __tos_gw  400 -> __tos_gh  4 -> __tos_gd
-        0x010A pal or -> fmode
+        $010A pal or -> fmode
       else mode 1 = if
         640 -> __tos_gw  200 -> __tos_gh  2 -> __tos_gd
-        0x0009 pal or -> fmode
+        $0009 pal or -> fmode
       else
         320 -> __tos_gw  200 -> __tos_gh  4 -> __tos_gd
-        0x0002 pal or -> fmode
+        $0002 pal or -> fmode
       then then
     then then
     __tos_gw 3 >> __tos_gd * -> __tos_rowb
@@ -395,7 +395,7 @@ fn gfxmode ( mode :i )
     else
       91 fmode tos_xbios1w -> sz
       sz __tos_fbsz < if __tos_fbsz -> sz then
-      0x44 sz 256 + 0 tos_gemdos1l1w i>a -> raw
+      $44 sz 256 + 0 tos_gemdos1l1w i>a -> raw
       raw 0 i>a a<> if
         raw a>i 255 + -256 and i>a -> fb
         fb sz __tos_zero_fb
@@ -430,7 +430,7 @@ fn gfxmode ( mode :i )
       then
       __tos_orig_fb -> __tos_fb
     else rez 4 = if
-      0x44 __tos_fbsz 256 + 0 tos_gemdos1l1w i>a -> raw
+      $44 __tos_fbsz 256 + 0 tos_gemdos1l1w i>a -> raw
       raw 0 i>a a<> if
         raw a>i 255 + -256 and i>a -> fb
         fb __tos_fbsz __tos_zero_fb
@@ -593,7 +593,7 @@ fn __gfxfillrect ( x :i y :i w :i h :i )
   x 4 >> -> g0
   x1 4 >> -> g1
   1 16 x 15 and - << 1 - -> lmask
-  0xFFFF 15 x1 15 and - << 0xFFFF and -> rmask
+  $FFFF 15 x1 15 and - << $FFFF and -> rmask
   __tos_rowb -> rowb
   __tos_gd -> gd
   __tos_f0 -> f0
@@ -748,13 +748,13 @@ fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
         ystep +-> ptr
         dx +-> err
         bit 1 u>> -> bit
-        bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+        bit 0 = if $8000 -> bit  grpb +-> ptr then
       else
         bit 1 u>> -> bit
         bit 0 = if
           ptr wmask __tos_flush_mask
           0 -> wmask
-          0x8000 -> bit
+          $8000 -> bit
           grpb +-> ptr
         then
       then
@@ -775,7 +775,7 @@ fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
         err 0 < if
           dy +-> err
           bit 1 u>> -> bit
-          bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+          bit 0 = if $8000 -> bit  grpb +-> ptr then
           bit 16 << bit or -> m32
           m32 -1 xor -> nm32  m32 f01 and -> m01  m32 f23 and -> m23
         then
@@ -791,7 +791,7 @@ fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
         err 0 < if
           dy +-> err
           bit 1 u>> -> bit
-          bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+          bit 0 = if $8000 -> bit  grpb +-> ptr then
           bit 16 << bit or -> m32
           m32 -1 xor -> nm32  m32 f01 and -> m01
         then
@@ -806,7 +806,7 @@ fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
         err 0 < if
           dy +-> err
           bit 1 u>> -> bit
-          bit 0 = if 0x8000 -> bit  grpb +-> ptr then
+          bit 0 = if $8000 -> bit  grpb +-> ptr then
           bit -1 xor -> nbit  bit f0 and -> b0
         then
         -1 +-> cnt

@@ -186,8 +186,8 @@ void lex_init(FILE *in, const char *path) {
     cur_src.req_group = 0;
     cur_src.req_rank = 0;
     cur_src.can_reopen = 0;
-    cur_src.buf_pos = 1;
-    cur_src.buf_len = 1;
+    cur_src.buf_pos = 2;
+    cur_src.buf_len = 2;
     next_req_group = 1;
     code_asm_active = 0;
     code_asm_seen = 0;
@@ -236,10 +236,10 @@ int cur_src_getc(void) {
                 ir4_die("cannot open required file");
             cur_src.can_reopen = 0;
         }
-        n = (int)fread(cur_src.buf + 1, 1, sizeof(cur_src.buf) - 1, cur_src.fp);
-        cur_src.buf_pos = 1;
-        cur_src.buf_len = 1 + n;
-        if (n < (int)(sizeof(cur_src.buf) - 1)) {
+        n = (int)fread(cur_src.buf + 2, 1, sizeof(cur_src.buf) - 2, cur_src.fp);
+        cur_src.buf_pos = 2;
+        cur_src.buf_len = 2 + n;
+        if (n < (int)(sizeof(cur_src.buf) - 2)) {
             if (cur_src.fp != stdin)
                 fclose(cur_src.fp);
             cur_src.fp = NULL;
@@ -446,6 +446,54 @@ void lex_feed_code_tok(const char *tok) {
     code_tok_hash = ir4_hash_u8(code_tok_hash, (u8)'\n');
 }
 
+void lex_feed_code_hex_byte(u8 b) {
+    static const char hex[] = "0123456789ABCDEF";
+    char buf[4];
+    buf[0] = '$';
+    buf[1] = hex[(b >> 4) & 0xFU];
+    buf[2] = hex[b & 0xFU];
+    buf[3] = '\0';
+    lex_feed_code_tok(buf);
+}
+
+static int lex_hex_digit(int c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return 10 + (c - 'a');
+    if (c >= 'A' && c <= 'F')
+        return 10 + (c - 'A');
+    return -1;
+}
+
+int lex_next_hex_byte(u8 *out_byte) {
+    int c, c2, hi, lo;
+    for (;;) {
+        c = cur_src_getc();
+        if (c == ' ' || c == '\t' || c == '\r')
+            continue;
+        break;
+    }
+    if (c == '"')
+        return 0;
+    if (c == EOF || c == '\n')
+        ir4_die("unterminated hex string literal");
+    hi = lex_hex_digit(c);
+    if (hi < 0)
+        ir4_die("invalid hex digit in hex string literal");
+    c2 = cur_src_getc();
+    lo = lex_hex_digit(c2);
+    if (lo < 0) {
+        if (c2 == EOF || c2 == '\n')
+            ir4_die("unterminated hex string literal");
+        if (c2 == '"' || c2 == ' ' || c2 == '\t' || c2 == '\r')
+            ir4_die("odd number of hex digits in hex string literal");
+        ir4_die("invalid hex digit in hex string literal");
+    }
+    *out_byte = (u8)((hi << 4) | lo);
+    return 1;
+}
+
 void lex_finish_code_asm(void) {
     u32 mix = code_asm_hash ^ ((code_tok_hash << 1) | (code_tok_hash >> 31));
     u16 expected = (u16)((mix ^ (mix >> 16)) & 0xFFFFUL);
@@ -569,8 +617,8 @@ static void push_src_file(FILE *fp, const char *path, u16 req_group, u8 req_rank
     cur_src.req_group = req_group;
     cur_src.req_rank = req_rank;
     cur_src.can_reopen = (fp == NULL) ? 1 : 0;
-    cur_src.buf_pos = 1;
-    cur_src.buf_len = 1;
+    cur_src.buf_pos = 2;
+    cur_src.buf_len = 2;
 }
 
 static void probe_require_cands(const char *base_dir, int use_resolve, const char *const *cands,
@@ -795,9 +843,6 @@ static int parse_u32_prefixed(const char *p, u32 *out) {
     } else if (*p == '%') {
         base = 2;
         p++;
-    } else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
-        base = 16;
-        p += 2;
     }
     return parse_u32_digits(p, base, out);
 }

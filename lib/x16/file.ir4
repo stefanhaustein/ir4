@@ -168,7 +168,7 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
             c 58 = if 2 -> sep_cur then
             c __x16_hex_val -> var hv :i
             hv 0 >= if
-              tok_cur 0x08000000 i>i32 u32< 0 = if 1 -> sz_clamp then
+              tok_cur $08000000 i>i32 u32< 0 = if 1 -> sz_clamp then
               tok_cur 4 i32<< hv i>i32 i32or -> tok_cur
             then
           then

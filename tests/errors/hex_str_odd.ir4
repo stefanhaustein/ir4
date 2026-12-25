@@ -1,0 +1,5 @@
+\ Reject odd hex digit count in $"..."
+data bad
+  $"123"
+end
+fn main ( -> :i ) 0 end

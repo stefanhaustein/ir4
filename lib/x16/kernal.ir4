@@ -1,190 +1,190 @@
 \ lib/x16/kernal.ir4 - Commander X16 KERNAL bindings ($FF5F..$FFF0)
 
-extern kernal_set_charset 0xFF62 ( A :i )
-extern kernal_readst      0xFFB7 ( -> A :i )
-extern kernal_close       0xFFC3 ( A :i )
-extern kernal_clrchn      0xFFCC ( )
-extern kernal_chrin       0xFFCF ( -> A :i )
-extern kernal_chrout      0xFFD2 ( A :i )
-extern kernal_rdtim       0xFFDE ( -> A :i )
-extern kernal_getin       0xFFE4 ( -> A :i )
+extern kernal_set_charset $FF62 ( A :i )
+extern kernal_readst      $FFB7 ( -> A :i )
+extern kernal_close       $FFC3 ( A :i )
+extern kernal_clrchn      $FFCC ( )
+extern kernal_chrin       $FFCF ( -> A :i )
+extern kernal_chrout      $FFD2 ( A :i )
+extern kernal_rdtim       $FFDE ( -> A :i )
+extern kernal_getin       $FFE4 ( -> A :i )
 
 \ kernal_setlfs ( lfn :i dev :i sa :i ) -> SETLFS $FFBA (A=lfn, X=dev, Y=sa)
 pinned code x16 kernal_setlfs ( lfn :i dev :i sa :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0xA8:i8                       \\   TAY
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0x85:i8 0x03:i8               \\   STA $03
-  0xBD:i8 4:as                  \\   LDA STACK+4,X
-  0x85:i8 0x02:i8               \\   STA $02
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0xA6:i8 0x03:i8               \\   LDX $03
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x20:i8 0xBA:i8 0xFF:i8       \\   JSR $FFBA
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-end \\ 9d7f
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"A8"             \\   TAY
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 03"          \\   STA $03
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 02"          \\   STA $02
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A6 03"          \\   LDX $03
+  $"A5 02"          \\   LDA $02
+  $"20 BA FF"       \\   JSR $FFBA
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+end \\ 4146
 
 \ kernal_setnam ( addr :a len :i ) -> SETNAM $FFBD (A=len, X=lo, Y=hi)
 pinned code x16 kernal_setnam ( addr :a len :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x02:i8               \\   STA $02
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0x85:i8 0x03:i8               \\   STA $03
-  0xBD:i8 3:as                  \\   LDA STACK+3,X
-  0xA8:i8                       \\   TAY
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0xA6:i8 0x03:i8               \\   LDX $03
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x20:i8 0xBD:i8 0xFF:i8       \\   JSR $FFBD
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-end \\ 8f50
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 02"          \\   STA $02
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 03"          \\   STA $03
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"A8"             \\   TAY
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A6 03"          \\   LDX $03
+  $"A5 02"          \\   LDA $02
+  $"20 BD FF"       \\   JSR $FFBD
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+end \\ 8c7d
 
 \ kernal_open ( -> :i ) -> OPEN $FFC0 (0 ok, -1 on C=1)
 pinned code x16 kernal_open ( -> :i )
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0x20:i8 0xC0:i8 0xFF:i8       \\   JSR $FFC0
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-  0xCA:i8                       \\   DEX
-  0xCA:i8                       \\   DEX
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x90:i8 0x02:i8               \\   BCC ok
-  0xA9:i8 0xFF:i8               \\   LDA #$FF
-                                \\ ok:
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-end \\ eac3
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"20 C0 FF"       \\   JSR $FFC0
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"CA"             \\   DEX
+  $"CA"             \\   DEX
+  $"A9 00"          \\   LDA #$00
+  $"90 02"          \\   BCC ok
+  $"A9 FF"          \\   LDA #$FF
+                    \\ ok:
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ 97ee
 
 \ kernal_chkin ( lfn :i -> :i ) -> CHKIN $FFC6 (0 ok, -1 on C=1)
 pinned code x16 kernal_chkin ( lfn :i -> :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x02:i8               \\   STA $02
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0xA6:i8 0x02:i8               \\   LDX $02
-  0x20:i8 0xC6:i8 0xFF:i8       \\   JSR $FFC6
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-  0xB0:i8 0x09:i8               \\   BCS err
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-  0x60:i8                       \\   RTS
-                                \\ err:
-  0xA9:i8 0xFF:i8               \\   LDA #$FF
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-end \\ b4e9
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 02"          \\   STA $02
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A6 02"          \\   LDX $02
+  $"20 C6 FF"       \\   JSR $FFC6
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"B0 09"          \\   BCS err
+  $"A9 00"          \\   LDA #$00
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ err:
+  $"A9 FF"          \\   LDA #$FF
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ a692
 
 \ kernal_ckout ( lfn :i -> :i ) -> CKOUT $FFC9 (0 ok, -1 on C=1)
 pinned code x16 kernal_ckout ( lfn :i -> :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x02:i8               \\   STA $02
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0xA6:i8 0x02:i8               \\   LDX $02
-  0x20:i8 0xC9:i8 0xFF:i8       \\   JSR $FFC9
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-  0xB0:i8 0x09:i8               \\   BCS err
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-  0x60:i8                       \\   RTS
-                                \\ err:
-  0xA9:i8 0xFF:i8               \\   LDA #$FF
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-end \\ 6cfd
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 02"          \\   STA $02
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A6 02"          \\   LDX $02
+  $"20 C9 FF"       \\   JSR $FFC9
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"B0 09"          \\   BCS err
+  $"A9 00"          \\   LDA #$00
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ err:
+  $"A9 FF"          \\   LDA #$FF
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ 37c6
 
 \ kernal_rdtim32 ( -> :i32 )  RDTIM $FFDE: A=LSB, X=mid, Y=MSB -> 4-byte :i32
 pinned code x16 kernal_rdtim32 ( -> :i32 )
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0x20:i8 0xDE:i8 0xFF:i8       \\   JSR $FFDE
-  0x85:i8 0x02:i8               \\   STA $02
-  0x86:i8 0x03:i8               \\   STX $03
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-  0xCA:i8                       \\   DEX
-  0xCA:i8                       \\   DEX
-  0xCA:i8                       \\   DEX
-  0xCA:i8                       \\   DEX
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0xA5:i8 0x03:i8               \\   LDA $03
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-  0x98:i8                       \\   TYA
-  0x9D:i8 2:as                  \\   STA STACK+2,X
-  0xA9:i8 0x00:i8               \\   LDA #$00
-  0x9D:i8 3:as                  \\   STA STACK+3,X
-end \\ 6f44
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"20 DE FF"       \\   JSR $FFDE
+  $"85 02"          \\   STA $02
+  $"86 03"          \\   STX $03
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"CA"             \\   DEX
+  $"CA"             \\   DEX
+  $"CA"             \\   DEX
+  $"CA"             \\   DEX
+  $"A5 02"          \\   LDA $02
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"A5 03"          \\   LDA $03
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"98"             \\   TYA
+  $"9D" 2:as        \\   STA STACK+2,X
+  $"A9 00"          \\   LDA #$00
+  $"9D" 3:as        \\   STA STACK+3,X
+end \\ 579c
 
 \ kernal_screen ( -> :i )  SCREEN $FFED: X=cols, Y=rows -> (rows<<8)|cols
 pinned code x16 kernal_screen ( -> :i )
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0x20:i8 0xED:i8 0xFF:i8       \\   JSR $FFED
-  0x8A:i8                       \\   TXA
-  0x85:i8 0x02:i8               \\   STA $02
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-  0xCA:i8                       \\   DEX
-  0xCA:i8                       \\   DEX
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x98:i8                       \\   TYA
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-end \\ e0b7
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"20 ED FF"       \\   JSR $FFED
+  $"8A"             \\   TXA
+  $"85 02"          \\   STA $02
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"CA"             \\   DEX
+  $"CA"             \\   DEX
+  $"A5 02"          \\   LDA $02
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"98"             \\   TYA
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ 5fe9
 
 \ kernal_plot ( x :i y :i )  PLOT $FFF0, C=0: X=row, Y=col
 pinned code x16 kernal_plot ( x :i y :i )
-  0xBD:i8 0:as                  \\   LDA STACK+0,X
-  0x85:i8 0x02:i8               \\   STA $02
-  0xBD:i8 2:as                  \\   LDA STACK+2,X
-  0xA8:i8                       \\   TAY
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0xE8:i8                       \\   INX
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0xA6:i8 0x02:i8               \\   LDX $02
-  0x18:i8                       \\   CLC
-  0x20:i8 0xF0:i8 0xFF:i8       \\   JSR $FFF0
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-end \\ 127e
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 02"          \\   STA $02
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"A8"             \\   TAY
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A6 02"          \\   LDX $02
+  $"18"             \\   CLC
+  $"20 F0 FF"       \\   JSR $FFF0
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+end \\ 3945
 
 \ kernal_plot_get ( -> :i )  PLOT $FFF0, C=1 -> X=row, Y=col -> (col<<8)|row
 pinned code x16 kernal_plot_get ( -> :i )
-  0x8A:i8                       \\   TXA
-  0x48:i8                       \\   PHA
-  0x38:i8                       \\   SEC
-  0x20:i8 0xF0:i8 0xFF:i8       \\   JSR $FFF0
-  0x8A:i8                       \\   TXA
-  0x85:i8 0x02:i8               \\   STA $02
-  0x68:i8                       \\   PLA
-  0xAA:i8                       \\   TAX
-  0xCA:i8                       \\   DEX
-  0xCA:i8                       \\   DEX
-  0xA5:i8 0x02:i8               \\   LDA $02
-  0x9D:i8 0:as                  \\   STA STACK+0,X
-  0x98:i8                       \\   TYA
-  0x9D:i8 1:as                  \\   STA STACK+1,X
-end \\ 0e34
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"38"             \\   SEC
+  $"20 F0 FF"       \\   JSR $FFF0
+  $"8A"             \\   TXA
+  $"85 02"          \\   STA $02
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"CA"             \\   DEX
+  $"CA"             \\   DEX
+  $"A5 02"          \\   LDA $02
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"98"             \\   TYA
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ 18ba
