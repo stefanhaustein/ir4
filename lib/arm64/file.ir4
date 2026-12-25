@@ -60,7 +60,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   __arm64_path path len __arm64_copy_path 0 <> if -1 return then
   0 -> var fd :i
   begin
-    fd 16 < if fd __arm64_fp_addr a@ 0 i>a a<> else false then
+    fd 16 < if fd __arm64_fp_addr a@ 0 i>a a<> else 0 then
   while
     1 +-> fd
   repeat
@@ -166,7 +166,7 @@ fn fsdiropen ( path :a len :i -> :i )
   len 0 < len 240 > or if -1 return then
   0 -> var dd :i
   begin
-    dd 8 < if dd __arm64_dir_addr a@ 0 i>a a<> else false then
+    dd 8 < if dd __arm64_dir_addr a@ 0 i>a a<> else 0 then
   while
     1 +-> dd
   repeat

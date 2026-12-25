@@ -48,25 +48,25 @@ fn test_alu ( -> :i )
 end
 
 fn test_cmp ( -> :i )
-  5 5 = -1 20 assert_eq
+  5 5 = 1 20 assert_eq
   dup 0 <> if return then drop
-  5 6 <> -1 21 assert_eq
+  5 6 <> 1 21 assert_eq
   dup 0 <> if return then drop
-  -5 3 < -1 22 assert_eq
+  -5 3 < 1 22 assert_eq
   dup 0 <> if return then drop
-  3 -5 > -1 23 assert_eq
+  3 -5 > 1 23 assert_eq
   dup 0 <> if return then drop
-  -5 -5 <= -1 24 assert_eq
+  -5 -5 <= 1 24 assert_eq
   dup 0 <> if return then drop
-  5 5 >= -1 25 assert_eq
+  5 5 >= 1 25 assert_eq
   dup 0 <> if return then drop
-  1 -1 u< -1 26 assert_eq
+  1 -1 u< 1 26 assert_eq
   dup 0 <> if return then drop
-  -1 1 u> -1 27 assert_eq
+  -1 1 u> 1 27 assert_eq
   dup 0 <> if return then drop
-  1 1 u<= -1 28 assert_eq
+  1 1 u<= 1 28 assert_eq
   dup 0 <> if return then drop
-  -1 -1 u>= -1 29 assert_eq
+  -1 -1 u>= 1 29 assert_eq
 end
 
 fn test_addr ( -> :i )
@@ -76,13 +76,13 @@ fn test_addr ( -> :i )
   p 16 a+ 4 a- -> q
   q p adiff 12 30 assert_eq
   dup 0 <> if return then drop
-  p q a< -1 31 assert_eq
+  p q a< 1 31 assert_eq
   dup 0 <> if return then drop
-  q p a> -1 32 assert_eq
+  q p a> 1 32 assert_eq
   dup 0 <> if return then drop
-  p p a= -1 33 assert_eq
+  p p a= 1 33 assert_eq
   dup 0 <> if return then drop
-  p q a<> -1 34 assert_eq
+  p q a<> 1 34 assert_eq
   dup 0 <> if return then drop
   q a>i $100C 35 assert_eq
 end
@@ -350,10 +350,6 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   CORE_C3 i>a a>i 256 51 assert_eq
   dup 0 <> if return then drop
-  true -1 52 assert_eq
-  dup 0 <> if return then drop
-  false 0 53 assert_eq
-  dup 0 <> if return then drop
   0 test_jtab 10 54 assert_eq
   dup 0 <> if return then drop
   1 test_jtab 25 55 assert_eq
@@ -362,14 +358,14 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   3 test_jtab 5 57 assert_eq
   dup 0 <> if return then drop
-  size_i 2 >= true 58 assert_eq
+  size_i 2 >= 1 58 assert_eq
   dup 0 <> if return then drop
-  size_a 2 >= true 59 assert_eq
+  size_a 2 >= 1 59 assert_eq
   dup 0 <> if return then drop
-  size_f 4 >= true 60 assert_eq
+  size_f 4 >= 1 60 assert_eq
   dup 0 <> if return then drop
   target_z80 target_z80_24 or target_6502 or target_65816 or target_arm64 or target_rv32 or target_m68k or target_ez80 or target_bc or target_bc32 or
-  true 61 assert_eq
+  1 61 assert_eq
   dup 0 <> if return then drop
   %101010 42 62 assert_eq
   dup 0 <> if return then drop
@@ -377,9 +373,9 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   CORE_ADDR a>i $1234 64 assert_eq
   dup 0 <> if return then drop
-  CORE_I32 100000 i>i32 i32= true 65 assert_eq
+  CORE_I32 100000 i>i32 i32= 1 65 assert_eq
   dup 0 <> if return then drop
-  CORE_F1 CORE_F2 f* 5.0 f= true 66 assert_eq
+  CORE_F1 CORE_F2 f* 5.0 f= 1 66 assert_eq
   dup 0 <> if return then drop
   1 2 3 4 ret4 + + + 19 67 assert_eq
   dup 0 <> if return then drop

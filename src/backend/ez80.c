@@ -1118,7 +1118,7 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_JP_PE); /* ov */
             ov_pc = cb_pc();
             cb_emit24(0);
-            emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
+            emit8_24(EZ80_LD_HL_N24, 1UL);
             cb_emit8(j_noov);
             t_pc = cb_pc();
             cb_emit24(0);
@@ -1127,7 +1127,7 @@ static void ez_op(IrOp op) {
             done_pc = cb_pc();
             cb_emit24(0);
             ez_patch_addr24(ov_pc, cb_cur_addr());
-            emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
+            emit8_24(EZ80_LD_HL_N24, 1UL);
             cb_emit8(j_ov);
             skip_t = cb_pc();
             cb_emit24(0);
@@ -1138,7 +1138,7 @@ static void ez_op(IrOp op) {
             ez_push_hl();
             break;
         }
-        emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
+        emit8_24(EZ80_LD_HL_N24, 1UL);
         cb_emit8(jcc);
         skip_t = cb_pc();
         cb_emit24(0);
@@ -1550,7 +1550,7 @@ static void ez_op(IrOp op) {
                             ez_patch_addr24(ret_t_pc, cb_cur_addr());
                             ez_patch_addr24(t2, cb_cur_addr());
                             ez_patch_addr24(t3, cb_cur_addr());
-                            emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
+                            emit8_24(EZ80_LD_HL_N24, 1UL);
                             ez_patch_addr24(done_pc, cb_cur_addr());
                         }
                     }
@@ -1588,7 +1588,7 @@ static void ez_op(IrOp op) {
             if (op != OP_EQ32)
                 ez_patch_addr24(ret_t_pc, cb_cur_addr());
             ez_patch_addr24(t3, cb_cur_addr());
-            emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
+            emit8_24(EZ80_LD_HL_N24, 1UL);
             ez_patch_addr24(done_pc, cb_cur_addr());
         }
         ez_push_hl();
@@ -1651,7 +1651,7 @@ static void ez_op(IrOp op) {
             cb_emit8(EZ80_POP_HL);
         }
         ez_call_helper(HEZ_FCMP, 0);
-        emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
+        emit8_24(EZ80_LD_HL_N24, 1UL);
         cb_emit8(jcc);
         skip_t = cb_pc();
         cb_emit24(0);

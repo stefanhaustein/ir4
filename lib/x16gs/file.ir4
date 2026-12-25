@@ -319,7 +319,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   mode 0 < mode 3 > or len 1 < or len 80 > or if -1 return then
   0 -> var fd :i
   begin
-    fd 8 < if __x16_fmode fd a+ u8@ 0 <> else false then
+    fd 8 < if __x16_fmode fd a+ u8@ 0 <> else 0 then
   while
     1 +-> fd
   repeat
@@ -406,7 +406,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
   fd 2 + kernal_chkin 0 <> if kernal_clrchn -1 return then
   0 -> var total :i
   begin
-    total len < if __x16_feof fd a+ u8@ 0 = else false then
+    total len < if __x16_feof fd a+ u8@ 0 = else 0 then
   while
     len total - -> var rem :i
     rem 256 > if 256 else rem then -> var chunk :i

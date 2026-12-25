@@ -778,7 +778,7 @@ static void z24_emit_signed_cmp_result(u8 invert) {
     cb_emit8_16(Z80_LD_HL_NN, 0x0000);
     cb_emit8_8(Z80_JR, 0x06);
     z24_emit_jp(cc, (u16)(a0 + 6));
-    cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+    cb_emit8_16(Z80_LD_HL_NN, 0x0001);
 }
 
 static void z24_int_alu(IrOp op) {
@@ -859,24 +859,24 @@ static void z24_int_alu(IrOp op) {
 static void z24_emit_cmp16_flags_to_bool(IrOp op) {
     switch (op) {
     case OP_EQ:
-        cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+        cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         cb_emit8_8(Z80_JR_Z, 3);
         cb_emit8_16(Z80_LD_HL_NN, 0x0000);
         break;
     case OP_NE:
-        cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+        cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         cb_emit8_8(Z80_JR_NZ, 3);
         cb_emit8_16(Z80_LD_HL_NN, 0x0000);
         break;
     case OP_ULT:
     case OP_UGT:
-        cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+        cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         cb_emit8_8(Z80_JR_C, 3);
         cb_emit8_16(Z80_LD_HL_NN, 0x0000);
         break;
     case OP_UGE:
     case OP_ULE:
-        cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+        cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         cb_emit8_8(Z80_JR_NC, 3);
         cb_emit8_16(Z80_LD_HL_NN, 0x0000);
         break;
@@ -928,10 +928,10 @@ static int z24_cmp_imm(IrOp op, i32 imm) {
             cb_emit8(Z80_LD_A_H);
             if (op == OP_GE)
                 cb_emit8(Z80_CPL);
-            cb_emit8(Z80_RLA);
-            cb_emit8(Z80_SBC_A_A);
-            cb_emit8(Z80_LD_H_A);
+            cb_emit8(Z80_RLCA);
+            cb_emit8_8(Z80_AND_N, 0x01);
             cb_emit8(Z80_LD_L_A);
+            cb_emit8_8(Z80_LD_H_N, 0x00);
             z24_push(Z80_PUSH_HL);
             return 1;
         }
@@ -1508,7 +1508,7 @@ static void z24_op(IrOp op) {
         cb_emit8_8(op == OP_EQ32 ? Z80_JR_Z : Z80_JR_NZ, 0x05);
         cb_emit8_16(Z80_LD_HL_NN, 0x0000);
         cb_emit8_8(Z80_JR, 0x03);
-        cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+        cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         z24_push(Z80_PUSH_HL);
         break;
     case OP_ULT32:
@@ -1534,7 +1534,7 @@ static void z24_op(IrOp op) {
             cb_emit8_8(invert ? Z80_JR_NC : Z80_JR_C, 0x05);
             cb_emit8_16(Z80_LD_HL_NN, 0x0000);
             cb_emit8_8(Z80_JR, 0x03);
-            cb_emit8_16(Z80_LD_HL_NN, 0xFFFF);
+            cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         }
         z24_push(Z80_PUSH_HL);
         break;

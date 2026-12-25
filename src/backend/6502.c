@@ -880,7 +880,7 @@ static void m6502_push2(void) {
     cb_emit8(M6502_DEX);
 }
 
-/* Emit boolean tail from processor flags: Bxx +4; LDA #0; BEQ +2; LDA #$FF; STA 2/0,X.
+/* Emit boolean tail from processor flags: Bxx +4; LDA #0; BEQ +2; LDA #1; STA dst,X; LDA #0; STA dst+1,X.
    If pops > 0, records peephole fusion metadata for m6502_emit_br_fwd/back. */
 static void emit_bool_from_branch(u8 true_op, u8 pops) {
     u8 dst = (pops == 2) ? 2 : 0;
@@ -891,8 +891,9 @@ static void emit_bool_from_branch(u8 true_op, u8 pops) {
     cb_emit8_8(true_op, 0x04); /* Bxx true */
     cb_emit8_8(M6502_LDA_IMM, 0x00);
     cb_emit8_8(M6502_BEQ, 0x02); /* BEQ store */
-    cb_emit8_8(M6502_LDA_IMM, 0xFF);
+    cb_emit8_8(M6502_LDA_IMM, 0x01);
     m6502_sta_stk(dst);
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
     m6502_sta_stk((u8)(dst + 1));
     if (pops == 2)
         emit_inx_n(2);

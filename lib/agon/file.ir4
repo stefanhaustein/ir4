@@ -65,7 +65,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   __agon_path path len __agon_copy_path 0 <> if -1 return then
   0 -> var fd :i
   begin
-    fd 8 < if __agon_handles fd a+ u8@ 0 <> else false then
+    fd 8 < if __agon_handles fd a+ u8@ 0 <> else 0 then
   while
     1 +-> fd
   repeat
@@ -312,7 +312,7 @@ fn fsdiropen ( path :a len :i -> :i )
   len 0 < len 255 > or if -1 return then
   0 -> var dd :i
   begin
-    dd 4 < if __agon_diropen dd a+ u8@ 0 <> else false then
+    dd 4 < if __agon_diropen dd a+ u8@ 0 <> else 0 then
   while
     1 +-> dd
   repeat

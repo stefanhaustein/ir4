@@ -877,34 +877,34 @@ static int try_fold_const_w(IrOp op, i32 a, i32 b, i32 *out) {
                 *out = sext_word((ua >> ub) | (~0UL << (be->word_bytes * 8 - ub)), be->word_bytes);
             return 1;
         case OP_EQ:
-            *out = (sa == sb) ? -1 : 0;
+            *out = (sa == sb) ? 1 : 0;
             return 1;
         case OP_NE:
-            *out = (sa != sb) ? -1 : 0;
+            *out = (sa != sb) ? 1 : 0;
             return 1;
         case OP_LT:
-            *out = (sa < sb) ? -1 : 0;
+            *out = (sa < sb) ? 1 : 0;
             return 1;
         case OP_GT:
-            *out = (sa > sb) ? -1 : 0;
+            *out = (sa > sb) ? 1 : 0;
             return 1;
         case OP_LE:
-            *out = (sa <= sb) ? -1 : 0;
+            *out = (sa <= sb) ? 1 : 0;
             return 1;
         case OP_GE:
-            *out = (sa >= sb) ? -1 : 0;
+            *out = (sa >= sb) ? 1 : 0;
             return 1;
         case OP_ULT:
-            *out = (ua < ub) ? -1 : 0;
+            *out = (ua < ub) ? 1 : 0;
             return 1;
         case OP_UGT:
-            *out = (ua > ub) ? -1 : 0;
+            *out = (ua > ub) ? 1 : 0;
             return 1;
         case OP_ULE:
-            *out = (ua <= ub) ? -1 : 0;
+            *out = (ua <= ub) ? 1 : 0;
             return 1;
         case OP_UGE:
-            *out = (ua >= ub) ? -1 : 0;
+            *out = (ua >= ub) ? 1 : 0;
             return 1;
         default:
             return 0;
@@ -959,34 +959,34 @@ static int try_fold_const_w(IrOp op, i32 a, i32 b, i32 *out) {
             *out = (i32)(((u32)a >> (u32)b) | (~0UL << (32 - (u32)b)));
         return 1;
     case OP_EQ:
-        *out = (a == b) ? -1 : 0;
+        *out = (a == b) ? 1 : 0;
         return 1;
     case OP_NE:
-        *out = (a != b) ? -1 : 0;
+        *out = (a != b) ? 1 : 0;
         return 1;
     case OP_LT:
-        *out = (a < b) ? -1 : 0;
+        *out = (a < b) ? 1 : 0;
         return 1;
     case OP_GT:
-        *out = (a > b) ? -1 : 0;
+        *out = (a > b) ? 1 : 0;
         return 1;
     case OP_LE:
-        *out = (a <= b) ? -1 : 0;
+        *out = (a <= b) ? 1 : 0;
         return 1;
     case OP_GE:
-        *out = (a >= b) ? -1 : 0;
+        *out = (a >= b) ? 1 : 0;
         return 1;
     case OP_ULT:
-        *out = ((u32)a < (u32)b) ? -1 : 0;
+        *out = ((u32)a < (u32)b) ? 1 : 0;
         return 1;
     case OP_UGT:
-        *out = ((u32)a > (u32)b) ? -1 : 0;
+        *out = ((u32)a > (u32)b) ? 1 : 0;
         return 1;
     case OP_ULE:
-        *out = ((u32)a <= (u32)b) ? -1 : 0;
+        *out = ((u32)a <= (u32)b) ? 1 : 0;
         return 1;
     case OP_UGE:
-        *out = ((u32)a >= (u32)b) ? -1 : 0;
+        *out = ((u32)a >= (u32)b) ? 1 : 0;
         return 1;
     default:
         return 0;
@@ -3163,8 +3163,6 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     units.len = 0;
     active_unit_id = 0;
     cb_set_cur_unit(0);
-    add_builtin_const("true", -1);
-    add_builtin_const("false", 0);
     add_builtin_const("size_i", (i32)be->word_bytes);
     add_builtin_const("size_a", (i32)be->addr_bytes);
     add_builtin_const("size_f", (i32)be->float_bytes);
@@ -3178,7 +3176,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
             strcpy(cname, "target_");
             strcat(cname, t);
             {
-                i32 cval = active ? -1 : 0;
+                i32 cval = active ? 1 : 0;
                 add_builtin_const(cname, cval);
             }
         }

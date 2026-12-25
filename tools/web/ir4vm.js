@@ -478,68 +478,68 @@
             case OP_EQ:
             case OP_EQ32:
               b = dv.getInt32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getInt32(sp, true) === b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getInt32(sp, true) === b ? 1 : 0, true);
               break;
             case OP_NE:
             case OP_NE32:
               b = dv.getInt32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getInt32(sp, true) !== b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getInt32(sp, true) !== b ? 1 : 0, true);
               break;
             case OP_LT:
             case OP_LT32:
               b = dv.getInt32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getInt32(sp, true) < b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getInt32(sp, true) < b ? 1 : 0, true);
               break;
             case OP_GT:
             case OP_GT32:
               b = dv.getInt32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getInt32(sp, true) > b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getInt32(sp, true) > b ? 1 : 0, true);
               break;
             case OP_LE:
             case OP_LE32:
               b = dv.getInt32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getInt32(sp, true) <= b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getInt32(sp, true) <= b ? 1 : 0, true);
               break;
             case OP_GE:
             case OP_GE32:
               b = dv.getInt32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getInt32(sp, true) >= b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getInt32(sp, true) >= b ? 1 : 0, true);
               break;
             case OP_ULT:
             case OP_ULT32:
               b = dv.getUint32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getUint32(sp, true) < b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getUint32(sp, true) < b ? 1 : 0, true);
               break;
             case OP_UGT:
             case OP_UGT32:
               b = dv.getUint32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getUint32(sp, true) > b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getUint32(sp, true) > b ? 1 : 0, true);
               break;
             case OP_ULE:
             case OP_ULE32:
               b = dv.getUint32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getUint32(sp, true) <= b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getUint32(sp, true) <= b ? 1 : 0, true);
               break;
             case OP_UGE:
             case OP_UGE32:
               b = dv.getUint32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getUint32(sp, true) >= b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getUint32(sp, true) >= b ? 1 : 0, true);
               break;
             case OP_FEQ:
               b = dv.getFloat32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getFloat32(sp, true) === b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getFloat32(sp, true) === b ? 1 : 0, true);
               break;
             case OP_FNE:
               b = dv.getFloat32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getFloat32(sp, true) !== b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getFloat32(sp, true) !== b ? 1 : 0, true);
               break;
             case OP_FLT:
               b = dv.getFloat32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getFloat32(sp, true) < b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getFloat32(sp, true) < b ? 1 : 0, true);
               break;
             case OP_FGT:
               b = dv.getFloat32(sp, true); sp += 4;
-              dv.setInt32(sp, dv.getFloat32(sp, true) > b ? -1 : 0, true);
+              dv.setInt32(sp, dv.getFloat32(sp, true) > b ? 1 : 0, true);
               break;
             case OP_I8FETCH:
               addr = dv.getUint32(sp, true);

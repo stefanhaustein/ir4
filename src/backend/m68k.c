@@ -661,6 +661,7 @@ static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst (0xFF / 0x00) */
         cb_emit_be16((u16)(0x4880U | REG3(dst)));              /* EXT.W dst */
         cb_emit_be16((u16)(0x48C0U | REG3(dst)));              /* EXT.L dst (-1 / 0) */
+        cb_emit_be16((u16)(0x4480U | REG3(dst)));              /* NEG.L dst (1 / 0) */
         return;
     }
     switch (op) {
@@ -800,6 +801,7 @@ static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
         cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst */
         cb_emit_be16((u16)(0x4880U | REG3(dst)));              /* EXT.W dst */
         cb_emit_be16((u16)(0x48C0U | REG3(dst)));              /* EXT.L dst */
+        cb_emit_be16((u16)(0x4480U | REG3(dst)));              /* NEG.L dst (1 / 0) */
         return 1;
     }
     switch (op) {
@@ -1007,6 +1009,7 @@ static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst */
         cb_emit_be16((u16)(0x4880U | REG3(dst)));             /* EXT.W dst */
         cb_emit_be16((u16)(0x48C0U | REG3(dst)));             /* EXT.L dst */
+        cb_emit_be16((u16)(0x4480U | REG3(dst)));             /* NEG.L dst (1 / 0) */
     } else {
         m68r_mov_reg(dst, M68K_D0, TY_W);
     }

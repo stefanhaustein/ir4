@@ -46,7 +46,7 @@ IR4(th) defines **four stack types** on a **single unified stack** with **explic
 * **Bare Integer Literals** (`0`, `1`, `-42`, `$10`, `$FF`, `%1010`) implicitly default to **`:i`**.
 * **Bare Floating-Point Literals** (`3.14`, `-0.5`, `1e-3` — containing `.` or `e`/`E`) implicitly default to **`:f`**.
 * **Typed Literals (`<lit>:<type>`):** Any numeric literal in a function, `init`, or `cleanup` body may carry an attached `:i`, `:i32`, `:a`, or `:f` suffix with no intervening whitespace (e.g., `65535:i32`, `-1:i32`, `$FFFFFFFF:i32`, `$1234:a`, `42:i`, `1:f`). Integer literals with `:i` are range-checked against `word_bytes`; `:a` accepts unsigned integer literals checked against `addr_bytes`; `:f` accepts float or integer literals. Typed literals push their exact type directly under both `-O0` and `-O1`.
-* **Built-in Boolean Constants:** `true` (`-1`) and `false` (`0`) are predefined `:i` constants.
+* **Signedness:** `:i` and `:i32` represent two's-complement integers; comparisons produce `1` for true and `0` for false.
 * **Literal Cast Folding:** Under `-O1`, applying `i>i32`, `i>u32`, or `i>a` directly to a bare integer literal folds to a single `:i32` or `:a` push at compile time. Prefer explicit `<lit>:i32` and `<lit>:a` literals for values outside the native `:i` range so behavior is identical under `-O0` and `-O1`.
 * **Literal Width Restriction:** In the current implementation, integer and address literals are restricted to 32-bit values (`-2147483648..2147483647` for `:i` / `:i32`, `0..$FFFFFFFF` for `:a`), even on 64-bit targets.
 
@@ -117,7 +117,7 @@ default const SCREEN_W 80:i
 * Syntax: `const <name> <val>:<type>` (or `default const <name> <val>:<type>`). Integer literals are checked against `word_bytes` for `:i` or 32-bit range for `:i32`; `:a` accepts unsigned integer literals checked against `addr_bytes`; `:f` accepts floating-point or integer literals.
 * Referencing `<name>` inside a function pushes the literal directly onto the stack with its declared type (participating in constant folding and immediate instruction fusion). Unlike `fn`, `const` cannot be used with `&`.
 * Constants declared with `default const` may be overridden by a `const` with the same type — or 1:1 by a nullary `fn <name> ( -> :<type> )` — within the same `require` group; likewise, a `default fn <name> ( -> :<type> )` may be overridden by a matching `const` within the same `require` group (Uniform Access Principle).
-* **Built-in Target Constants:** `size_i`, `size_a`, and `size_f` provide the target `:i` byte sizes of `:i`, `:a`, and `:f`. Boolean `target_<name>` constants (`true` / `false`) are predefined for each architecture (`z80`, `z80_24`, `ez80`, `6502`, `65816`, `m68k`, `arm64`, `rv32`, `bc`, `bc32`) and platform (`cpm`, `zx81`, `spectrum`, `zxnext`, `agon`, `sim65`, `sim65816`, `x16gs`, `c64`, `x16`, `amiga`, `atari`, `virt`, `obj`, `jit`, `web`), with both the active `platform` and `architecture` set to `true`.
+* **Built-in Target Constants:** `size_i`, `size_a`, and `size_f` provide the target `:i` byte sizes of `:i`, `:a`, and `:f`. Target flag `target_<name>` constants (`1` when active, `0` otherwise) are predefined for each architecture (`z80`, `z80_24`, `ez80`, `6502`, `65816`, `m68k`, `arm64`, `rv32`, `bc`, `bc32`) and platform (`cpm`, `zx81`, `spectrum`, `zxnext`, `agon`, `sim65`, `sim65816`, `x16gs`, `c64`, `x16`, `amiga`, `atari`, `virt`, `obj`, `jit`, `web`), with both the active `platform` and `architecture` set to `1`.
 
 ### 3.4 Pre-Initialized Data (`data ... end`)
 Top-level read-only tables and constants can be defined outside word definitions:
@@ -225,7 +225,7 @@ Byte offsets passed to `a+` and `a-` are signed `:i` values (sign-extended to `s
 | `fnegate` | `( :f -- :f )` | Floating-point negation (`-a`) |
 
 ### 4.5 Comparisons (`:i`, `:i32`, `:a`, and `:f`)
-All comparisons consume two values and push a boolean flag of type **`:i`** (`-1` for true, `0` for false).
+All comparisons consume two values and push a boolean flag of type **`:i`** (`1` for true, `0` for false).
 
 | Instruction | Stack Effect | Semantics |
 | :--- | :--- | :--- |

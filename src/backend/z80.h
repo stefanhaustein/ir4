@@ -55,6 +55,7 @@ enum {
     Z80_LD_MHL_A = 0x77,
     Z80_LD_MHL_N = 0x36,
     Z80_INC_B = 0x04,
+    Z80_RLCA = 0x07,
     Z80_INC_C = 0x0C,
     Z80_DEC_C = 0x0D,
     Z80_RRCA = 0x0F,

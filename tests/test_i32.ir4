@@ -109,18 +109,18 @@ fn main ( -> :i )
   123456 i>i32 0 i32<< 123456 i>i32 34 check32 dup if return then drop
 
   \ 7. Comparisons (i32=, i32<>, i32<, i32>, i32<=, i32>=, u32<, u32>, u32<=, u32>=)
-  100000 i>i32 100000 i>i32 i32= -1 35 checkw dup if return then drop
-  100000 i>i32 100001 i>i32 i32<> -1 36 checkw dup if return then drop
-  -100000 i>i32 100000 i>i32 i32< -1 37 checkw dup if return then drop
+  100000 i>i32 100000 i>i32 i32= 1 35 checkw dup if return then drop
+  100000 i>i32 100001 i>i32 i32<> 1 36 checkw dup if return then drop
+  -100000 i>i32 100000 i>i32 i32< 1 37 checkw dup if return then drop
   100000 i>i32 -100000 i>i32 i32< 0 38 checkw dup if return then drop
-  -$70000000 i>i32 $70000000 i>i32 i32< -1 39 checkw dup if return then drop
-  $70000000 i>i32 -$70000000 i>i32 i32> -1 40 checkw dup if return then drop
-  100000 i>i32 100000 i>i32 i32<= -1 41 checkw dup if return then drop
-  100000 i>i32 100000 i>i32 i32>= -1 42 checkw dup if return then drop
-  -1 i>i32 1 i>i32 u32> -1 43 checkw dup if return then drop
-  1 i>i32 -1 i>i32 u32< -1 44 checkw dup if return then drop
-  $80000000 i>i32 $80000000 i>i32 u32<= -1 45 checkw dup if return then drop
-  $80000000 i>i32 1 i>i32 u32>= -1 46 checkw dup if return then drop
+  -$70000000 i>i32 $70000000 i>i32 i32< 1 39 checkw dup if return then drop
+  $70000000 i>i32 -$70000000 i>i32 i32> 1 40 checkw dup if return then drop
+  100000 i>i32 100000 i>i32 i32<= 1 41 checkw dup if return then drop
+  100000 i>i32 100000 i>i32 i32>= 1 42 checkw dup if return then drop
+  -1 i>i32 1 i>i32 u32> 1 43 checkw dup if return then drop
+  1 i>i32 -1 i>i32 u32< 1 44 checkw dup if return then drop
+  $80000000 i>i32 $80000000 i>i32 u32<= 1 45 checkw dup if return then drop
+  $80000000 i>i32 1 i>i32 u32>= 1 46 checkw dup if return then drop
 
   \ 8. Immediate shifts & power-of-2 strength reduction
   $1234 0 + 8 << $3400 and $3400 47 checkw dup if return then drop
@@ -135,12 +135,12 @@ fn main ( -> :i )
   100000 i>i32 1 i32<< 200000 i>i32 56 check32 dup if return then drop
 
   \ 9. Address + 32-bit offset (a32+): negative and >64KB offsets
-  g_buf 4 a+ -4 i>i32 a32+ g_buf a= -1 57 checkw dup if return then drop
-  g_buf $10000 i>i32 a32+ -$10000 i>i32 a32+ g_buf a= -1 58 checkw dup if return then drop
+  g_buf 4 a+ -4 i>i32 a32+ g_buf a= 1 57 checkw dup if return then drop
+  g_buf $10000 i>i32 a32+ -$10000 i>i32 a32+ g_buf a= 1 58 checkw dup if return then drop
   size_a 3 >= if
     g_buf $10004 i>i32 a32+ g_buf adiff32 $10004 i>i32 59 check32 dup if return then drop
     -4 i>i32 -> var neg_off :i32
-    g_buf 4 a+ neg_off a32+ g_buf a= -1 60 checkw dup if return then drop
+    g_buf 4 a+ neg_off a32+ g_buf a= 1 60 checkw dup if return then drop
   then
 
   \ 10. Global :i32 +-> and 16-bit constant folding i>i32 / i>u32
@@ -155,7 +155,7 @@ fn main ( -> :i )
   $8000:i32 32768:i32 75 check32 dup if return then drop
   -1:i32 $FFFFFFFF:i32 76 check32 dup if return then drop
   67108863 i>u32 $03FFFFFF:i32 77 check32 dup if return then drop
-  $1234:a $1234 i>a a= -1 78 checkw dup if return then drop
+  $1234:a $1234 i>a a= 1 78 checkw dup if return then drop
 
   \ 11. muldiv: (a * b) / d with >= 32-bit intermediate precision
   20000 3000 10000 muldiv 6000 64 checkw dup if return then drop

@@ -520,51 +520,41 @@ static void rvr_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_AEQ:
         cb_emit32(enc_r(0x00, rhs, lhs, 4, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 3, dst, 0x13UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_NE:
     case OP_ANE:
         cb_emit32(enc_r(0x00, rhs, lhs, 4, dst, 0x33UL));
         cb_emit32(enc_r(0x00, dst, RV_ZERO, 3, dst, 0x33UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_LT:
         cb_emit32(enc_r(0x00, rhs, lhs, 2, dst, 0x33UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_GT:
         cb_emit32(enc_r(0x00, lhs, rhs, 2, dst, 0x33UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_LE:
         cb_emit32(enc_r(0x00, lhs, rhs, 2, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_GE:
         cb_emit32(enc_r(0x00, rhs, lhs, 2, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_ULT:
     case OP_ALT:
         cb_emit32(enc_r(0x00, rhs, lhs, 3, dst, 0x33UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_UGT:
     case OP_AGT:
         cb_emit32(enc_r(0x00, lhs, rhs, 3, dst, 0x33UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_ULE:
         cb_emit32(enc_r(0x00, lhs, rhs, 3, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     case OP_UGE:
         cb_emit32(enc_r(0x00, rhs, lhs, 3, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
         break;
     default:
         ir4_die("unimplemented RV32 reg ALU op");
@@ -624,21 +614,18 @@ static int rvr_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
                 cb_emit32(enc_i(1, dst, 3, dst, 0x13UL));
             else
                 cb_emit32(enc_r(0x00, dst, RV_ZERO, 3, dst, 0x33UL));
-            cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
             return 1;
         case OP_LT:
         case OP_GE:
             cb_emit32(enc_i(imm, lhs, 2, dst, 0x13UL));
             if (op == OP_GE)
                 cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-            cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
             return 1;
         case OP_ULT:
         case OP_UGE:
             cb_emit32(enc_i(imm, lhs, 3, dst, 0x13UL));
             if (op == OP_UGE)
                 cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-            cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
             return 1;
         case OP_LE:
         case OP_GT:
@@ -647,7 +634,6 @@ static int rvr_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
             cb_emit32(enc_i(imm + 1, lhs, 2, dst, 0x13UL));
             if (op == OP_GT)
                 cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
-            cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
             return 1;
         default:
             break;
@@ -709,7 +695,6 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             cb_emit32(enc_r(0x00, RV_ZERO, RV_A0, 2, dst, 0x33UL));
         else
             cb_emit32(enc_r(0x00, RV_A0, RV_ZERO, 2, dst, 0x33UL));
-        cb_emit32(enc_r(0x20, dst, RV_ZERO, 0, dst, 0x33UL));
     } else if (op == OP_W2F || op == OP_I322F) {
         if (rv_obj_mode) {
             rv_emit_extern_call("__floatsisf");

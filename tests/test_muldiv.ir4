@@ -88,7 +88,7 @@ fn main ( -> :i )
   -1 10 u/mod -> var uq :i -> var ur :i
   ur 5 28 assert_eq
   dup 0 <> if return then drop
-  uq 0 > -1 29 assert_eq
+  uq 0 > 1 29 assert_eq
   dup 0 <> if return then drop
   uq 10 * ur + -1 30 assert_eq
   dup 0 <> if return then drop

@@ -384,7 +384,7 @@ static void a64r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         int is32 = (op >= OP_EQ32 && op <= OP_UGE32);
         u32 cond = a64_cmp_cond(op);
         cb_emit32((is32 ? 0x6B00001FUL : 0xEB00001FUL) | ((u32)rhs << 16) | ((u32)lhs << 5));
-        cb_emit32(0xDA9F03E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
+        cb_emit32(0x9A9F07E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
         return;
     }
     switch (op) {
@@ -532,7 +532,7 @@ static int a64r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
     if (op >= OP_EQ && op <= OP_AGT && imm >= 0 && imm <= 4095) {
         u32 cond = a64_cmp_cond(op);
         cb_emit32(0xF100001FUL | ((u32)imm << 10) | ((u32)lhs << 5));
-        cb_emit32(0xDA9F03E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
+        cb_emit32(0x9A9F07E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
         return 1;
     }
     if (op == OP_LSHIFT || op == OP_RSHIFT || op == OP_ARSHIFT ||
@@ -602,7 +602,7 @@ static void a64r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_FGT: {
         u32 cond = (op == OP_FEQ) ? 0x0 : (op == OP_FNE) ? 0x1 : (op == OP_FLT) ? 0x4 : 0xC;
         cb_emit32(0x1E602000UL | ((u32)rhs << 16) | ((u32)lhs << 5));
-        cb_emit32(0xDA9F03E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
+        cb_emit32(0x9A9F07E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
         break;
     }
     case OP_W2F:

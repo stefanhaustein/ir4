@@ -1665,7 +1665,7 @@ static void reg816_emit_bool_from_branch(u8 dst, size_t true_br) {
     done_br = cb_pc();
     cb_emit8_8(M816_BRA, 0);
     cb_patch_locally8(true_br + 1, (u8)(cb_pc() - (true_br + 2)));
-    emit8_16(M816_LDA_IMM, 0xFFFF);
+    emit8_16(M816_LDA_IMM, 1);
     cb_emit8_8(M816_STA_DP, dst);
     cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
 }
@@ -1719,7 +1719,7 @@ static void reg816_cmp24_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             emit_rep_m();
             f2 = cb_pc();
             cb_emit8_8(M816_BNE, 0);
-            emit8_16(M816_LDA_IMM, 0xFFFF);
+            emit8_16(M816_LDA_IMM, 1);
             cb_emit8_8(M816_STA_DP, dst);
             done_br = cb_pc();
             cb_emit8_8(M816_BRA, 0);
@@ -1741,7 +1741,7 @@ static void reg816_cmp24_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             cb_emit8_8(M816_BRA, 0);
             cb_patch_locally8(t_br + 1, (u8)(cb_pc() - (t_br + 2)));
             cb_patch_locally8(f1 + 1, (u8)(cb_pc() - (f1 + 2)));
-            emit8_16(M816_LDA_IMM, 0xFFFF);
+            emit8_16(M816_LDA_IMM, 1);
             cb_emit8_8(M816_STA_DP, dst);
             cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
         }
@@ -1766,7 +1766,7 @@ static void reg816_cmp24_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     cb_emit8_8(M816_BRA, 0);
     cb_patch_locally8(t_br + 1, (u8)(cb_pc() - (t_br + 2)));
     cb_patch_locally8(f2 + 1, (u8)(cb_pc() - (f2 + 2)));
-    emit8_16(M816_LDA_IMM, 0xFFFF);
+    emit8_16(M816_LDA_IMM, 1);
     cb_emit8_8(M816_STA_DP, dst);
     cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
 }
@@ -1789,7 +1789,7 @@ static void reg816_cmp32_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             cb_emit8_8(M816_CMP_DP, (u8)(b + 2));
             lo_t = cb_pc();
             cb_emit8_8(M816_BNE, 0);
-            emit8_16(M816_LDA_IMM, 0xFFFF);
+            emit8_16(M816_LDA_IMM, 1);
             cb_emit8_8(M816_STA_DP, dst);
             done_br = cb_pc();
             cb_emit8_8(M816_BRA, 0);
@@ -1809,7 +1809,7 @@ static void reg816_cmp32_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             cb_emit8_8(M816_BRA, 0);
             cb_patch_locally8(hi_t + 1, (u8)(cb_pc() - (hi_t + 2)));
             cb_patch_locally8(lo_t + 1, (u8)(cb_pc() - (lo_t + 2)));
-            emit8_16(M816_LDA_IMM, 0xFFFF);
+            emit8_16(M816_LDA_IMM, 1);
             cb_emit8_8(M816_STA_DP, dst);
             cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
         }
@@ -1844,7 +1844,7 @@ static void reg816_cmp32_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit8_8(M816_BRA, 0);
         cb_patch_locally8(hi_t + 1, (u8)(cb_pc() - (hi_t + 2)));
         cb_patch_locally8(lo_t + 1, (u8)(cb_pc() - (lo_t + 2)));
-        emit8_16(M816_LDA_IMM, 0xFFFF);
+        emit8_16(M816_LDA_IMM, 1);
         cb_emit8_8(M816_STA_DP, dst);
         cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
     } else {
@@ -1868,7 +1868,7 @@ static void reg816_cmp32_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit8_8(M816_BRA, 0);
         cb_patch_locally8(hi_t + 1, (u8)(cb_pc() - (hi_t + 2)));
         cb_patch_locally8(lo_t + 1, (u8)(cb_pc() - (lo_t + 2)));
-        emit8_16(M816_LDA_IMM, 0xFFFF);
+        emit8_16(M816_LDA_IMM, 1);
         cb_emit8_8(M816_STA_DP, dst);
         cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
     }

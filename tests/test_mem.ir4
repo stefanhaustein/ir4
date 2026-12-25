@@ -47,7 +47,7 @@ fn main ( -> :i )
   \ Address store / fetch (a!, a@)
   buf_a 1 a+ buf_b 16 a+ a!
   buf_b 16 a+ a@ -> p
-  p buf_a 1 a+ a= -1 6 assert_eq
+  p buf_a 1 a+ a= 1 6 assert_eq
   dup 0 <> if return then drop
   p u8@ sext -1 7 assert_eq
   dup 0 <> if return then drop
@@ -92,9 +92,9 @@ fn main ( -> :i )
   dup 0 <> if return then drop
 
   buf_b 16 a+ buf_a 3 a+ swap a!
-  buf_b 16 a+ a@ buf_a 3 a+ a= -1 18 assert_eq
+  buf_b 16 a+ a@ buf_a 3 a+ a= 1 18 assert_eq
   dup 0 <> if return then drop
 
   buf_b 24 a+ 2.5 swap f!
-  buf_b 24 a+ f@ 2.5 f= -1 19 assert_eq
+  buf_b 24 a+ f@ 2.5 f= 1 19 assert_eq
 end

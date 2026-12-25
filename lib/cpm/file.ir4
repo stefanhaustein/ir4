@@ -59,7 +59,7 @@ fn __cpm_parse_fcb ( fcb :a path :a len :i -> :i )
     i len < if
       path i a+ u8@ -> ch
       ch 46 <>
-    else false then
+    else 0 then
   while
     pos 9 < if
       ch __cpm_upper fcb pos a+ i8!
@@ -123,7 +123,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   mode 0 < mode 3 > or if -1 return then
   0 -> var fd :i
   begin
-    fd 4 < if fd __cpm_slot 164 a+ u8@ 0 <> else false then
+    fd 4 < if fd __cpm_slot 164 a+ u8@ 0 <> else 0 then
   while
     1 +-> fd
   repeat

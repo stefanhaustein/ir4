@@ -54,7 +54,7 @@ fn test_rtl_bank_cross ( -> :i )
   dup 0 <> if return then drop
   bndry 3 a- s_exp strcmp0 0 46 assert_eq
   dup 0 <> if return then drop
-  bndry 3 a- s_short strcmp0 0 > -1 47 assert_eq
+  bndry 3 a- s_short strcmp0 0 > 1 47 assert_eq
   dup 0 <> if return then drop
   \ backward overlapping memcpy (+1 shift of 7 bytes across boundary)
   bndry 2 a- bndry 3 a- 7 memcpy
@@ -98,7 +98,7 @@ fn main ( -> :i )
   dup 0 <> if return then drop
 
   66 buf2 3 a+ i8!
-  buf1 buf2 8 memcmp 0 < -1 4 assert_eq
+  buf1 buf2 8 memcmp 0 < 1 4 assert_eq
   dup 0 <> if return then drop
 
   \ overlapping memcpy (dst > src, e.g. shifting "HiWorld" right by 2 and by 1)
@@ -130,9 +130,9 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   $FF buf1 6 a+ i8!
   $01 buf2 6 a+ i8!
-  buf1 buf2 7 memcmp 0 > -1 30 assert_eq
+  buf1 buf2 7 memcmp 0 > 1 30 assert_eq
   dup 0 <> if return then drop
-  buf2 buf1 7 memcmp 0 < -1 31 assert_eq
+  buf2 buf1 7 memcmp 0 < 1 31 assert_eq
   dup 0 <> if return then drop
   buf1 buf2 0 memcmp 0 32 assert_eq
   dup 0 <> if return then drop
@@ -144,45 +144,45 @@ fn main ( -> :i )
   4 i>i32 heapalloc -> p2
   p2 p1 adiff 24 5 assert_eq
   dup 0 <> if return then drop
-  p1 __heap_start 8 a+ a= -1 6 assert_eq
+  p1 __heap_start 8 a+ a= 1 6 assert_eq
   dup 0 <> if return then drop
   p1 heapfree
   p2 heapfree
-  32 i>i32 heapalloc p1 a= -1 7 assert_eq
+  32 i>i32 heapalloc p1 a= 1 7 assert_eq
   dup 0 <> if return then drop
   heapreset
-  8 i>i32 heapalloc p1 a= -1 14 assert_eq
+  8 i>i32 heapalloc p1 a= 1 14 assert_eq
   dup 0 <> if return then drop
   heapreset
-  heaptail 0 i>i32 i32> -1 15 assert_eq
+  heaptail 0 i>i32 i32> 1 15 assert_eq
   dup 0 <> if return then drop
-  heapinfo i32>= -1 16 assert_eq
+  heapinfo i32>= 1 16 assert_eq
   dup 0 <> if return then drop
   heapinfo drop -> var av0 :i32
   16000 i>i32 heapalloc -> p1
   heapinfo drop -> var av1 :i32
-  av1 av0 i32< -1 21 assert_eq
+  av1 av0 i32< 1 21 assert_eq
   dup 0 <> if return then drop
   p1 heapfree
-  heapinfo drop av0 i32= -1 22 assert_eq
+  heapinfo drop av0 i32= 1 22 assert_eq
   dup 0 <> if return then drop
   16 i>i32 heapalloc -> p1
   16 i>i32 heapalloc -> p2
   p1 heapfree
   p2 heapfree
-  heapinfo drop av0 i32= -1 23 assert_eq
+  heapinfo drop av0 i32= 1 23 assert_eq
   dup 0 <> if return then drop
   heapreset
 
   \ heaprealloc: NULL -> alloc, top-of-heap grow, shrink, adjacent-free grow, move, 0 -> free
   0 i>a 16 i>i32 heaprealloc -> p1
-  p1 0 i>a a<> -1 24 assert_eq
+  p1 0 i>a a<> 1 24 assert_eq
   dup 0 <> if return then drop
   $5A p1 i8!
   $A5 p1 15 a+ i8!
   \ grow at top of heap in place
   p1 40 i>i32 heaprealloc -> p2
-  p2 p1 a= -1 25 assert_eq
+  p2 p1 a= 1 25 assert_eq
   dup 0 <> if return then drop
   p2 u8@ $5A 26 assert_eq
   dup 0 <> if return then drop
@@ -190,28 +190,28 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   \ shrink in place at top of heap (reclaims tail into __heap_ptr)
   p2 16 i>i32 heaprealloc -> p2
-  p2 p1 a= -1 28 assert_eq
+  p2 p1 a= 1 28 assert_eq
   dup 0 <> if return then drop
   \ allocate p2 after p1, then p3 after p2; free p2 and grow p1 into p2 in place
   16 i>i32 heapalloc -> p2
   16 i>i32 heapalloc -> var p3 :a
   p2 heapfree
   p1 32 i>i32 heaprealloc -> p2
-  p2 p1 a= -1 29 assert_eq
+  p2 p1 a= 1 29 assert_eq
   dup 0 <> if return then drop
   \ grow p1 past p3 (must move and preserve bytes)
   p1 64 i>i32 heaprealloc -> p2
-  p2 p1 a<> -1 30 assert_eq
+  p2 p1 a<> 1 30 assert_eq
   dup 0 <> if return then drop
   p2 u8@ $5A 31 assert_eq
   dup 0 <> if return then drop
   p2 15 a+ u8@ $A5 32 assert_eq
   dup 0 <> if return then drop
   \ size 0 frees block and returns 0
-  p2 0 i>i32 heaprealloc 0 i>a a= -1 33 assert_eq
+  p2 0 i>i32 heaprealloc 0 i>a a= 1 33 assert_eq
   dup 0 <> if return then drop
   p3 heapfree
-  heapinfo drop av0 i32= -1 34 assert_eq
+  heapinfo drop av0 i32= 1 34 assert_eq
   dup 0 <> if return then drop
   heapreset
 
@@ -219,7 +219,7 @@ fn main ( -> :i )
   16 i>i32 heapalloc -> p1
   $5A p1 i8!
   $A5 p1 15 a+ i8!
-  p1 1000000000 i>i32 heaprealloc 0 i>a a= -1 35 assert_eq
+  p1 1000000000 i>i32 heaprealloc 0 i>a a= 1 35 assert_eq
   dup 0 <> if return then drop
   p1 u8@ $5A 36 assert_eq
   dup 0 <> if return then drop
@@ -232,9 +232,9 @@ fn main ( -> :i )
   24 i>i32 heapalloc -> p1
   16 i>i32 heapalloc -> p2
   heapinfo drop -> av1
-  p1 16 i>i32 heaprealloc p1 a= -1 38 assert_eq
+  p1 16 i>i32 heaprealloc p1 a= 1 38 assert_eq
   dup 0 <> if return then drop
-  heapinfo drop av1 i32= -1 39 assert_eq
+  heapinfo drop av1 i32= 1 39 assert_eq
   dup 0 <> if return then drop
   p1 heapfree
   p2 heapfree
@@ -245,15 +245,15 @@ fn main ( -> :i )
   16 i>i32 heapalloc -> p2
   16 i>i32 heapalloc -> p3
   p2 heapfree
-  p1 16 i>i32 heaprealloc p1 a= -1 40 assert_eq
+  p1 16 i>i32 heaprealloc p1 a= 1 40 assert_eq
   dup 0 <> if return then drop
   48 i>i32 heapalloc -> p2
-  p2 p1 24 a+ a= -1 41 assert_eq
+  p2 p1 24 a+ a= 1 41 assert_eq
   dup 0 <> if return then drop
   p1 heapfree
   p2 heapfree
   p3 heapfree
-  heapinfo drop av0 i32= -1 42 assert_eq
+  heapinfo drop av0 i32= 1 42 assert_eq
   dup 0 <> if return then drop
   heapreset
 
@@ -274,22 +274,22 @@ fn main ( -> :i )
   s_exp str0>str -> var slen :i -> p1
   slen 7 21 assert_eq
   dup 0 <> if return then drop
-  p1 s_exp a= -1 22 assert_eq
+  p1 s_exp a= 1 22 assert_eq
   dup 0 <> if return then drop
   s_empty str0>str -> slen -> p1
   slen 0 23 assert_eq
   dup 0 <> if return then drop
-  p1 s_empty a= -1 24 assert_eq
+  p1 s_empty a= 1 24 assert_eq
   dup 0 <> if return then drop
   s_exp s_exp strcmp0 0 34 assert_eq
   dup 0 <> if return then drop
-  s_short s_exp strcmp0 0 < -1 35 assert_eq
+  s_short s_exp strcmp0 0 < 1 35 assert_eq
   dup 0 <> if return then drop
-  s_exp s_short strcmp0 0 > -1 36 assert_eq
+  s_exp s_short strcmp0 0 > 1 36 assert_eq
   dup 0 <> if return then drop
-  s_hi s_lo strcmp0 0 > -1 37 assert_eq
+  s_hi s_lo strcmp0 0 > 1 37 assert_eq
   dup 0 <> if return then drop
-  s_lo s_hi strcmp0 0 < -1 38 assert_eq
+  s_lo s_hi strcmp0 0 < 1 38 assert_eq
   dup 0 <> if return then drop
   test_rtl_bank_cross -> var berr :i
   berr 0 <> if berr return then

@@ -336,14 +336,14 @@ code z80 f= ( a :f b :f -> :i )
   $"D1"             \\   POP DE
   $"C5"             \\   PUSH BC
   $"CD" & __fp_cmp  \\   CALL __fp_cmp
-  $"21 FF FF"       \\   LD HL, 0xFFFF
+  $"21 01 00"       \\   LD HL, 1
   $"28 01"          \\   JR Z, feq_t
-  $"23"             \\   INC HL
+  $"2B"             \\   DEC HL
                     \\   feq_t:
   $"E5"             \\   PUSH HL
   $"C5"             \\   PUSH BC
   $"C9"             \\   RET
-end \\ 622d
+end \\ 7841
 
 code z80 f<> ( a :f b :f -> :i )
   $"C1"             \\   POP BC
@@ -351,14 +351,14 @@ code z80 f<> ( a :f b :f -> :i )
   $"D1"             \\   POP DE
   $"C5"             \\   PUSH BC
   $"CD" & __fp_cmp  \\   CALL __fp_cmp
-  $"21 FF FF"       \\   LD HL, 0xFFFF
+  $"21 01 00"       \\   LD HL, 1
   $"20 01"          \\   JR NZ, fne_t
-  $"23"             \\   INC HL
+  $"2B"             \\   DEC HL
                     \\   fne_t:
   $"E5"             \\   PUSH HL
   $"C5"             \\   PUSH BC
   $"C9"             \\   RET
-end \\ 3bd0
+end \\ a2be
 
 code z80 f< ( a :f b :f -> :i )
   $"C1"             \\   POP BC
@@ -366,14 +366,14 @@ code z80 f< ( a :f b :f -> :i )
   $"D1"             \\   POP DE
   $"C5"             \\   PUSH BC
   $"CD" & __fp_cmp  \\   CALL __fp_cmp
-  $"21 FF FF"       \\   LD HL, 0xFFFF
+  $"21 01 00"       \\   LD HL, 1
   $"38 01"          \\   JR C, flt_t
-  $"23"             \\   INC HL
+  $"2B"             \\   DEC HL
                     \\   flt_t:
   $"E5"             \\   PUSH HL
   $"C5"             \\   PUSH BC
   $"C9"             \\   RET
-end \\ 337e
+end \\ dd19
 
 code z80 f> ( a :f b :f -> :i )
   $"C1"             \\   POP BC
@@ -382,14 +382,14 @@ code z80 f> ( a :f b :f -> :i )
   $"C5"             \\   PUSH BC
   $"CD" & __fp_cmp  \\   CALL __fp_cmp
   $"3D"             \\   DEC A
-  $"21 FF FF"       \\   LD HL, 0xFFFF
+  $"21 01 00"       \\   LD HL, 1
   $"28 01"          \\   JR Z, fgt_t
-  $"23"             \\   INC HL
+  $"2B"             \\   DEC HL
                     \\   fgt_t:
   $"E5"             \\   PUSH HL
   $"C5"             \\   PUSH BC
   $"C9"             \\   RET
-end \\ bd1d
+end \\ 2f50
 
 code z80 __fp_add ( )
   $"7B"                    \\   LD A, E
