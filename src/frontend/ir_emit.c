@@ -962,7 +962,6 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units, FILE *i4o_fp)
 
     cur_emit_uid = uid;
     memset(&out->cb, 0, sizeof(out->cb));
-    out->fwd_calls = NULL;
     out->fwd_calls_len = 0;
     for (f = 0; f < n_fns; f++) {
         FnSig *s = &ir_unit.fn_sigs.data[f];
@@ -1045,7 +1044,6 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units, FILE *i4o_fp)
     fwd_calls.data = NULL;
     fwd_calls.len = 0;
     fwd_calls.cap = 0;
-    out->fwd_calls = NULL;
     out->fwd_calls_len = total_fwd_len;
     cb_end_unit_emit(&out->cb);
     cb_set_data_default(0, CB_DATA_INIT);
@@ -1053,7 +1051,6 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units, FILE *i4o_fp)
 
 static void read_unit_sec_fwd(const CbUnitCode *uc, u32 sec_id, UnitFwdCallVec *out) {
     const CbCodeSec *s = &uc->secs[sec_id];
-    size_t i;
     out->len = 0;
     if (s->fwd_len == 0)
         return;
@@ -1062,9 +1059,13 @@ static void read_unit_sec_fwd(const CbUnitCode *uc, u32 sec_id, UnitFwdCallVec *
                           (size_t)s->fwd_len * sizeof(UnitFwdCall));
     out->len = s->fwd_len;
     if (uc->unit_remap) {
-        for (i = 0; i < out->len; i++) {
-            if (out->data[i].target_unit < uc->unit_remap_len)
-                out->data[i].target_unit = uc->unit_remap[out->data[i].target_unit];
+        size_t rem;
+        UnitFwdCall *fc = out->data;
+        const u16 *rm = uc->unit_remap;
+        size_t rmlen = uc->unit_remap_len;
+        for (rem = out->len; rem > 0; rem--, fc++) {
+            if (fc->target_unit < rmlen)
+                fc->target_unit = rm[fc->target_unit];
         }
     }
 }
@@ -2070,8 +2071,6 @@ void link_program(IrUnit *all_units, size_t num_units, int main_idx) {
         free(alive[u]);
         free(sec_map[u]);
         free(sec_alive[u]);
-        free(all_units[u].fwd_calls);
-        all_units[u].fwd_calls = NULL;
         all_units[u].fwd_calls_len = 0;
     }
     free(alive);

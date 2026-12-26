@@ -148,7 +148,6 @@ typedef struct {
     U16Vec deps;
     U32Vec src_paths;
     CbUnitCode cb;
-    UnitFwdCall *fwd_calls;
     size_t fwd_calls_len;
     u32 iface_hash;
 } IrUnit;

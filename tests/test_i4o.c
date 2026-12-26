@@ -19,6 +19,8 @@ void ir4_die(const char *msg) { fail(msg); }
         }                                                                                          \
     } while (0)
 
+static UnitFwdCall sample_fwd_calls[1];
+
 static void fill_sample_unit(IrUnit *ir) {
     static const char strs[] = "main\0helper\0buf0\0PI\0puts\0";
     static const u8 types[] = {TY_NONE, TY_W, TY_A, TY_F};
@@ -93,14 +95,14 @@ static void fill_sample_unit(IrUnit *ir) {
     ir->src_paths.data[0] = 20;
     ir->src_paths.len = ir->src_paths.cap = 1;
 
-    ir->fwd_calls = (UnitFwdCall *)calloc(1, sizeof(UnitFwdCall));
     ir->fwd_calls_len = 1;
-    ir->fwd_calls[0].target_unit = 2;
-    ir->fwd_calls[0].target_fn = 5;
-    ir->fwd_calls[0].sec_id = 0;
-    ir->fwd_calls[0].call_pc = 3;
-    ir->fwd_calls[0].call_addr = 0x1003;
-    ir->fwd_calls[0].is_fn_ptr = 1;
+    memset(sample_fwd_calls, 0, sizeof(sample_fwd_calls));
+    sample_fwd_calls[0].target_unit = 2;
+    sample_fwd_calls[0].target_fn = 5;
+    sample_fwd_calls[0].sec_id = 0;
+    sample_fwd_calls[0].call_pc = 3;
+    sample_fwd_calls[0].call_addr = 0x1003;
+    sample_fwd_calls[0].is_fn_ptr = 1;
 
     ir->cb.code = (u8 *)malloc(sizeof(code_bytes));
     memcpy(ir->cb.code, code_bytes, sizeof(code_bytes));
@@ -208,8 +210,6 @@ static void assert_units_equal(const IrUnit *a_ir, const IrUnit *b_ir, int check
     CHECK(memcmp(a_ir->src_paths.data, b_ir->src_paths.data, a_ir->src_paths.len * sizeof(u32)) == 0);
 
     CHECK(a_ir->fwd_calls_len == b_ir->fwd_calls_len);
-    if (check_code && a_ir->fwd_calls_len > 0)
-        CHECK(memcmp(a_ir->fwd_calls, b_ir->fwd_calls, a_ir->fwd_calls_len * sizeof(UnitFwdCall)) == 0);
 
     CHECK(a_ir->cb.code_len == b_ir->cb.code_len);
     if (check_code && a_ir->cb.code_len > 0)
@@ -260,8 +260,8 @@ static I4oStatus test_write_i4o(const char *path, const I4oHeader *hdr, IrUnit *
             }
         }
         for (f_idx = 0; f_idx < ir->fwd_calls_len; f_idx++) {
-            if (ir->fwd_calls[f_idx].sec_id == (u32)s) {
-                fwrite(&ir->fwd_calls[f_idx], sizeof(UnitFwdCall), 1, w.fp);
+            if (sample_fwd_calls[f_idx].sec_id == (u32)s) {
+                fwrite(&sample_fwd_calls[f_idx], sizeof(UnitFwdCall), 1, w.fp);
                 fcnt++;
             }
         }
@@ -396,7 +396,7 @@ int main(void) {
         rarr = cb_read_unit_sec_relocs(&ir_r.cb, 1, &rlen);
         CHECK(rlen == 3 && memcmp(ir_w.cb.relocs + 3, rarr, 3 * sizeof(CbReloc)) == 0);
         cb_read_unit_sec_tail(&ir_r.cb, 0, 4 + 3 * sizeof(CbReloc), &disk_fc, sizeof(UnitFwdCall));
-        CHECK(memcmp(ir_w.fwd_calls, &disk_fc, sizeof(UnitFwdCall)) == 0);
+        CHECK(memcmp(sample_fwd_calls, &disk_fc, sizeof(UnitFwdCall)) == 0);
     }
     fp = fopen(obj_path, "rb");
     CHECK(fp != NULL);

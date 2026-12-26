@@ -587,7 +587,6 @@ void i4o_free_unit(IrUnit *ir) {
         free(ir->deps.data);
         free(ir->src_paths.data);
         cb_free_unit_code(&ir->cb);
-        free(ir->fwd_calls);
         memset(ir, 0, sizeof(*ir));
     }
 }

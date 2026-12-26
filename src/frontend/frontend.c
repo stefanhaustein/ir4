@@ -3176,15 +3176,11 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     const_refs.len = 0;
     if (units.len > 0) {
         cb_free_unit_code(&units.data[0].cb);
-        free(units.data[0].fwd_calls);
-        units.data[0].fwd_calls = NULL;
         units.data[0].fwd_calls_len = 0;
     } else {
         cb_free_unit_code(&ir_unit.cb);
-        free(ir_unit.fwd_calls);
     }
     memset(&ir_unit.cb, 0, sizeof(ir_unit.cb));
-    ir_unit.fwd_calls = NULL;
     ir_unit.fwd_calls_len = 0;
     for (i = 1; i < units.len; i++) {
         i4o_free_unit(&units.data[i]);
@@ -3638,8 +3634,6 @@ static void finish_unit_i4o(I4oWriter *w, I4oHeader *hdr) {
     ir_unit.cb.data_init_relocs = NULL;
     free(ir_unit.cb.secs);
     ir_unit.cb.secs = NULL;
-    free(ir_unit.fwd_calls);
-    ir_unit.fwd_calls = NULL;
 }
 
 static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
@@ -3658,22 +3652,13 @@ static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
                 s->import_unit = remap[s->import_unit];
         }
     }
-    if (u->fwd_calls) {
-        UnitFwdCall *fc = u->fwd_calls;
-        for (rem = u->fwd_calls_len; rem > 0; rem--, fc++) {
-            if (fc->target_unit < remap_len)
-                fc->target_unit = remap[fc->target_unit];
-        }
-    }
-    if (!u->cb.relocs || !u->fwd_calls || !u->cb.data_init_relocs) {
-        if ((u->cb.relocs_len > 0 || u->fwd_calls_len > 0 || u->cb.data_init_relocs_len > 0) &&
-            !u->cb.unit_remap) {
-            u->cb.unit_remap = (u16 *)malloc(remap_len * sizeof(u16));
-            if (!u->cb.unit_remap)
-                ir4_die("out of memory");
-            memcpy(u->cb.unit_remap, remap, remap_len * sizeof(u16));
-            u->cb.unit_remap_len = remap_len;
-        }
+    if ((u->cb.relocs_len > 0 || u->fwd_calls_len > 0 || u->cb.data_init_relocs_len > 0) &&
+        !u->cb.unit_remap) {
+        u->cb.unit_remap = (u16 *)malloc(remap_len * sizeof(u16));
+        if (!u->cb.unit_remap)
+            ir4_die("out of memory");
+        memcpy(u->cb.unit_remap, remap, remap_len * sizeof(u16));
+        u->cb.unit_remap_len = remap_len;
     }
     if (u->cb.relocs) {
         CbReloc *r = u->cb.relocs;
@@ -4118,6 +4103,5 @@ void ir4_compile_stream(FILE *in, const char *path, const Backend *target_be,
     ir_spill_close();
     link_program(units.data, units.len, main_idx);
     memset(&ir_unit.cb, 0, sizeof(ir_unit.cb));
-    ir_unit.fwd_calls = NULL;
     ir_unit.fwd_calls_len = 0;
 }
