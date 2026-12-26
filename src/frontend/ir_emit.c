@@ -17,6 +17,7 @@ VEC_OF(UnitFwdCallVec, UnitFwdCall);
 
 static UnitFwdCallVec fwd_calls;
 static u16 cur_emit_uid = 0;
+static u8 sec_has_raw_fn = 0;
 
 #if IR4_HAS_STACK_BE
 typedef struct {
@@ -46,6 +47,8 @@ static void push_fwd_call(u32 sec, size_t call_pc, size_t call_addr, size_t fn_i
     ufc->call_pc = call_pc;
     ufc->call_addr = call_addr;
     ufc->is_fn_ptr = is_fn_ptr;
+    if (is_fn_ptr == FWD_RAW_FN)
+        sec_has_raw_fn = CB_SEC_HAS_RAW_FN;
     if (FN_FLAG(tsig, FN_FL_IMPORT)) {
         ufc->target_unit = tsig->import_unit;
         ufc->target_fn = tsig->import_idx;
@@ -1017,9 +1020,10 @@ void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units, FILE *i4o_fp)
             if (w->is_code)
                 FN_SET_FLAG(sig, FN_FL_IS_CODE);
             fwd_calls.len = 0;
+            sec_has_raw_fn = 0;
             sig->sec_id = emit_fn(f);
             cb_flush_unit_sec(sig->sec_id, fwd_calls.data, sizeof(UnitFwdCall),
-                              (u32)fwd_calls.len);
+                              (u32)fwd_calls.len, sec_has_raw_fn);
             total_fwd_len += fwd_calls.len;
             fwd_calls.len = 0;
         }
@@ -1415,7 +1419,7 @@ static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **al
             for (f = uu->fn_sigs.len; f > 0; f--, s++, al++) {
                 const UnitFwdCall *fc;
                 if (!*al || s->sec_id == CB_NO_SEC || s->bank != 0 ||
-                    uc->secs[s->sec_id].fwd_len == 0)
+                    !(uc->secs[s->sec_id].flags & CB_SEC_HAS_RAW_FN))
                     continue;
                 read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
                 fc = sec_fwd->data;
@@ -1453,7 +1457,7 @@ static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **al
             size_t ubase = base[u];
             for (f = 0; f < uu->fn_sigs.len; f++, s++) {
                 const UnitFwdCall *fc;
-                if (s->bank != 0xFFFFU || uc->secs[s->sec_id].fwd_len == 0)
+                if (s->bank != 0xFFFFU || !(uc->secs[s->sec_id].flags & CB_SEC_HAS_RAW_FN))
                     continue;
                 read_unit_sec_fwd(uc, s->sec_id, sec_fwd);
                 fc = sec_fwd->data;

@@ -225,6 +225,9 @@ typedef struct {
     Bool is_code;
 } CbDataInitReloc;
 
+#define CB_SEC_HAS_ABS_DATA 0x01U
+#define CB_SEC_HAS_RAW_FN   0x02U
+
 typedef struct {
     size_t start_pc;
     size_t start_addr;
@@ -232,7 +235,7 @@ typedef struct {
     u32 relocs_len;
     u32 fwd_len;
     u16 helpers_mask;
-    u8 has_abs_data;
+    u8 flags;
 } CbCodeSec;
 
 typedef struct {
@@ -262,7 +265,8 @@ typedef struct {
 
 void cb_save_prefix(void);
 void cb_begin_unit_emit(FILE *i4o_fp);
-void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len);
+void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len,
+                       u8 extra_flags);
 void cb_end_unit_emit(CbUnitCode *out);
 void cb_free_unit_code(CbUnitCode *uc);
 void cb_begin_link(void);

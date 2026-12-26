@@ -116,14 +116,14 @@ static void fill_sample_unit(IrUnit *ir) {
     ir->cb.secs[0].relocs_len = 3;
     ir->cb.secs[0].fwd_len = 1;
     ir->cb.secs[0].helpers_mask = 0;
-    ir->cb.secs[0].has_abs_data = 1;
+    ir->cb.secs[0].flags = CB_SEC_HAS_ABS_DATA;
     ir->cb.secs[1].start_pc = 4;
     ir->cb.secs[1].start_addr = 0x1004;
     ir->cb.secs[1].len = 3;
     ir->cb.secs[1].relocs_len = 3;
     ir->cb.secs[1].fwd_len = 0;
     ir->cb.secs[1].helpers_mask = (u16)(1U << 9);
-    ir->cb.secs[1].has_abs_data = 0;
+    ir->cb.secs[1].flags = 0;
 
     ir->cb.relocs = (CbReloc *)calloc(6, sizeof(CbReloc));
     ir->cb.relocs_len = 6;

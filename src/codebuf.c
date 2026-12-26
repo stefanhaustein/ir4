@@ -758,7 +758,7 @@ u32 cb_begin_sec(size_t start_addr) {
     s->relocs_len = 0;
     s->fwd_len = 0;
     s->helpers_mask = 0;
-    s->has_abs_data = 0;
+    s->flags = 0;
     cur_sec_id = (u32)(secs.len - 1);
     cur_sec_start = s->start_pc;
     return cur_sec_id;
@@ -1321,10 +1321,11 @@ void cb_begin_unit_emit(FILE *i4o_fp) {
     unit_has_rt_init_relocs = false;
 }
 
-void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len) {
+void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32 fwd_len,
+                       u8 extra_flags) {
     CodeSec *s;
     u16 hmask = 0;
-    u8 has_abs = 0;
+    u8 flags = extra_flags;
     size_t i;
     if (!unit_emit_fp || sec_id >= secs.len)
         ir4_die("invalid section flush in cb_flush_unit_sec");
@@ -1340,7 +1341,7 @@ void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32
                     unit_has_rt_init_relocs = true;
                 if (sk == CB_DREL_ABS || sk == CB_DREL_LO8 || sk == CB_DREL_HI8 ||
                     sk == CB_DREL_VPAGE || sk == CB_DREL_WIN16)
-                    has_abs = 1;
+                    flags |= CB_SEC_HAS_ABS_DATA;
             }
         }
     }
@@ -1349,7 +1350,7 @@ void cb_flush_unit_sec(u32 sec_id, const void *fwd_data, size_t fwd_elem_sz, u32
     s->relocs_len = (u32)relocs.len;
     s->fwd_len = fwd_len;
     s->helpers_mask = hmask;
-    s->has_abs_data = has_abs;
+    s->flags = flags;
     if (code_buf.len > 0 &&
         fwrite(code_buf.data, 1, code_buf.len, unit_emit_fp) != code_buf.len) {
         ir4_die("failed writing section code to .i4o");
@@ -1662,7 +1663,7 @@ u32 cb_append_unit_sec_bytes(const CbUnitCode *uc, u32 old_sec_id, size_t *out_a
                     nr->u.ext.name_off = add_ext_name(uc->ext_names + r->u.ext.name_off);
                 }
             }
-            if (s->has_abs_data) {
+            if (s->flags & CB_SEC_HAS_ABS_DATA) {
                 LinkedAbsSec *ls = VEC_ADD(linked_abs_secs);
                 ls->uc = uc;
                 ls->old_sec_id = old_sec_id;
