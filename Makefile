@@ -89,6 +89,9 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t z80   -o $(BUILD)/req_z80.bin       tests/test_req.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/req_6502.bin      tests/test_req.ir4
 	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/req_host tests/test_req.ir4 && ./$(BUILD)/req_host
+	./$(TARGET) -t z80   -o $(BUILD)/inc_z80.bin       tests/test_include.ir4
+	./$(TARGET) -t 6502  -o $(BUILD)/inc_6502.bin      tests/test_include.ir4
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/inc_host tests/test_include.ir4 && ./$(BUILD)/inc_host
 	./$(TARGET) -t z80   -o $(BUILD)/data_z80.bin      tests/test_data.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/data_6502.bin     tests/test_data.ir4
 	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/data_host tests/test_data.ir4 && ./$(BUILD)/data_host
@@ -231,6 +234,25 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	out=$$(./$(TARGET) -t sim65816 -o $(BUILD)/i4o_e2e/crel816_w.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
 	test "$$out" = "0" && \
 	cmp -s $(BUILD)/i4o_e2e/crel816_c.bin $(BUILD)/i4o_e2e/crel816_w.bin && \
+	printf 'fn inc_val ( -> :i ) 10 end\n' > $(BUILD)/i4o_e2e/inc_part.ir4 && \
+	printf 'include "inc_part.ir4"\nfn mod_val ( -> :i ) inc_val end\n' > $(BUILD)/i4o_e2e/inc_mod.ir4 && \
+	printf 'require "inc_mod.ir4"\nrequire "inc_part.ir4"\nfn main ( -> :i ) mod_val 10 - end\n' > $(BUILD)/i4o_e2e/inc_top.ir4 && \
+	./$(TARGET) -t z80 --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/inc_c.bin $(BUILD)/i4o_e2e/inc_top.ir4 >/dev/null && \
+	./$(TARGET) -t z80 -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/inc_w.bin $(BUILD)/i4o_e2e/inc_top.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/inc_c.bin $(BUILD)/i4o_e2e/inc_w.bin && \
+	./$(TARGET) -t $(HOST_TARGET) --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/inc_h $(BUILD)/i4o_e2e/inc_top.ir4 >/dev/null && \
+	./$(BUILD)/i4o_e2e/inc_h && \
+	printf 'fn inc_val ( -> :i ) 12345 end\n' > $(BUILD)/i4o_e2e/inc_part.ir4 && \
+	./$(TARGET) -t z80 -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/inc_chg.bin $(BUILD)/i4o_e2e/inc_top.ir4 >/dev/null && \
+	! cmp -s $(BUILD)/i4o_e2e/inc_w.bin $(BUILD)/i4o_e2e/inc_chg.bin && \
+	printf 'require "inc_mod.ir4"\nrequire "inc_part.ir4"\nfn main ( -> :i ) mod_val 12345 - end\n' > $(BUILD)/i4o_e2e/inc_top2.ir4 && \
+	./$(TARGET) -t $(HOST_TARGET) -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/inc_h2 $(BUILD)/i4o_e2e/inc_top2.ir4 >/dev/null && \
+	./$(BUILD)/i4o_e2e/inc_h2 && \
+	printf 'default fn cb_before ( x :i -> :i ) x 9 + end\ndefault fn cb_after ( x :i -> :i ) x 8 + end\nfn cb_run ( x :i -> :i ) x cb_before cb_after end\n' > $(BUILD)/i4o_e2e/cb_inc.ir4 && \
+	printf 'code z80 cb_before ( x :i -> :i ) $$"E1 23 E5" end\ninclude "cb_inc.ir4"\ncode z80 cb_after ( x :i -> :i ) $$"E1 23 23 E5" end\nfn main ( -> :i ) 39 cb_run 42 - end\n' > $(BUILD)/i4o_e2e/cb_top.ir4 && \
+	./$(TARGET) -t z80_24 --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/cb_c.bin $(BUILD)/i4o_e2e/cb_top.ir4 >/dev/null && \
+	./$(TARGET) -t z80_24 -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/cb_w.bin $(BUILD)/i4o_e2e/cb_top.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/cb_c.bin $(BUILD)/i4o_e2e/cb_w.bin && \
 	echo "OK: test_i4o_e2e" && \
 	rm -rf $(BUILD)/i4o_e2e
 
@@ -272,6 +294,27 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "pinned 'code' block cannot reference non-pinned function" || { echo "FAIL: expected pinned raw code '&' error, got: $$msg"; rm -f $(BUILD)/pin_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/pin_rel_err.ir4 $(BUILD)/pin_rel_err.i4o; \
 	echo "OK (rejected): pinned raw code referencing non-pinned '&' symbol"
+	@mkdir -p $(BUILD)/inc_err && \
+	printf 'fn get_p ( -> :i ) LATE_CONST end\n' > $(BUILD)/inc_err/use_late.ir4 && \
+	printf 'include "use_late.ir4"\nconst LATE_CONST 7:i\nfn main ( -> :i ) get_p end\n' > $(BUILD)/inc_err/late_top.ir4 && \
+	msg=$$(./$(TARGET) -t arm64 -o $(BUILD)/err.bin $(BUILD)/inc_err/late_top.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "unknown word 'LATE_CONST'" || { echo "FAIL: expected late const error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	printf 'include "cyc_b.ir4"\nfn main ( -> :i ) 0 end\n' > $(BUILD)/inc_err/cyc_a.ir4 && \
+	printf 'include "cyc_a.ir4"\n' > $(BUILD)/inc_err/cyc_b.ir4 && \
+	msg=$$(./$(TARGET) -t arm64 -o $(BUILD)/err.bin $(BUILD)/inc_err/cyc_a.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "file already included or required" || { echo "FAIL: expected include cycle error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	printf 'fn dup_h ( -> :i ) 1 end\n' > $(BUILD)/inc_err/dup_h.ir4 && \
+	printf 'include "dup_h.ir4"\ninclude "dup_h.ir4"\nfn main ( -> :i ) dup_h end\n' > $(BUILD)/inc_err/dup_top.ir4 && \
+	msg=$$(./$(TARGET) -t arm64 -o $(BUILD)/err.bin $(BUILD)/inc_err/dup_top.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "file already included or required" || { echo "FAIL: expected double-include error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	printf 'code z80 bad_ptr ( p :a -> :i ) $$"21 00 00" end\nfn main ( -> :i ) 0 i>a bad_ptr end\n' > $(BUILD)/inc_err/z80_ptr.ir4 && \
+	msg=$$(./$(TARGET) -t z80_24 -o $(BUILD)/err.bin $(BUILD)/inc_err/z80_ptr.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "cannot use ':a' in signature" || { echo "FAIL: expected z80_24 :a error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	printf 'var g_z24 :i\ncode z80 bad_data ( ) $$"2A" & g_z24 end\nfn main ( ) bad_data end\n' > $(BUILD)/inc_err/z80_data.ir4 && \
+	msg=$$(./$(TARGET) -t z80_24 -o $(BUILD)/err.bin $(BUILD)/inc_err/z80_data.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "cannot reference 'var' or 'data' with '&'" || { echo "FAIL: expected z80_24 & data error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	rm -rf $(BUILD)/inc_err && \
+	echo "OK (rejected): include ordering/cycle/duplicate and code z80 on z80_24 guards"
 
 test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/fib.com      tests/test_fib.ir4
@@ -704,7 +747,7 @@ ZXNEXT_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fro
 zxnext: $(BUILD)/zxnext/ir4c.nex
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/zxnext/dolce.nex; fi
 
-$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
@@ -728,7 +771,7 @@ $(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h 
 	./$(TARGET) -t zxnext -I lcc/lib -I $(BUILD)/zxnext-build -o $(BUILD)/zxnext/ir4c.nex $(BUILD)/zxnext-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/zxnext/ir4c.nex"
 
-$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
 	@mkdir -p $(BUILD)/zxnext
 	./$(TARGET) -t zxnext -I lib -o $(BUILD)/zxnext/dolce.nex pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/zxnext/dolce.nex"

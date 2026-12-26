@@ -16,7 +16,7 @@ IR4(th) compiles via direct 2-pass machine-code generation (with dead-code elimi
 
 ### 1.2 Lexical Categories
 * **Type Tokens (`TYPE`):** Any token starting with a leading colon (`:`) is strictly a type specifier (`:i`, `:i32`, `:a`, `:f`, `:bytes`).
-* **Keywords:** Reserved syntax and control-flow tokens (`fn`, `default`, `hot`, `pinned`, `const`, `fwd`, `init`, `cleanup`, `code`, `end`, `require`, `extern`, `var`, `:bytes`, `data`, `align`, `incbin`, `->`, `+->`, `&`, `__heap_start`, `return`, `if`, `else`, `then`, `begin`, `while`, `repeat`, `::`, `jmp`, `jz`, `jtab`, `(`, `)`).
+* **Keywords:** Reserved syntax and control-flow tokens (`fn`, `default`, `hot`, `pinned`, `const`, `fwd`, `init`, `cleanup`, `code`, `end`, `require`, `include`, `extern`, `var`, `:bytes`, `data`, `align`, `incbin`, `->`, `+->`, `&`, `__heap_start`, `return`, `if`, `else`, `then`, `begin`, `while`, `repeat`, `::`, `jmp`, `jz`, `jtab`, `(`, `)`).
 * **Numeric Literals:** Decimal (`0`, `42`, `-10`), hexadecimal (`$FF`, `$4000`), binary (`%10110000`, `-%101`), or floating-point (`3.14`, `-0.5`), optionally carrying an attached type or width suffix (`65535:i32`, `$1234:a`, `1:f`, `$FF:i8`, `1000:i16`, `12:ar`, `4:as`).
 * **Hex Byte Literals (`$"..."`):** Single-line hex byte sequences in `code` and `data` blocks (e.g., `$"ED 91 68 00"`, `$"3C42A581"`, `$""`), accepting uppercase or lowercase hex digits with optional whitespace between byte pairs (even-digit boundaries).
 * **Identifiers (`IDENT`):** Any non-numeric token without a leading colon that is not a keyword.
@@ -82,7 +82,7 @@ end
   * On code-banked targets (such as `-t zxnext`, `-t cpm-ovl`, and `-t x16-cart`), prefixing a `fn` or `code` definition with `pinned` forces placement into shared Bank 0 so the word remains mapped across bank switches (for example, MMU/banking trampolines, ROM/OS syscall wrappers, or cross-bank helpers). On non-banked targets, `pinned` is accepted as a no-op. `pinned` is not allowed on `const`.
   * A `pinned code` block referencing another function via `& <ident>` requires the target to also be `pinned` (or in Bank 0); non-pinned `code` blocks referencing each other via `&` are co-located in the same code bank automatically.
 * **Machine-Code Words (`code ... end`):**
-  * `code <target> <name> ( <inputs> -> <outputs> ) <bytes> end` (optionally prefixed with `hot` to inline short `<= 16`-byte blocks directly into callers, and/or `pinned` to place in Bank 0 on banked targets) defines a raw machine-code word emitted into the executable code segment (subject to DCE) using hex byte literals (`$"ED 91 68 00"`), attached-suffix literal tokens (`<val>:i8`, `<val>:i16`, `<val>:i32`, `<off>:ar` for a 16-bit address relative to the start of the `code` block, `<off>:as` for a 16-bit address relative to the 6502 data stack buffer), and `& <ident>` (relocated address of a `var`, `data`, or function symbol on 16-bit and 24-bit targets), following the target's `call` / `return` convention. `<target>` must be a valid architecture or platform name matching the active compilation target (`6502`, `65816`, `z80`, `z80_24`, `ez80`, `m68k`, `rv32`, `arm64`, `bc32`, `c64`, `x16`, `x16gs`, `agon`, `cpm`, `zx81`, `spectrum`, `zxnext`, `amiga`, `atari`, `sim65`, `sim65816`, `virt`, `web`, etc.; not supported on `-t bc`). On 6502, 65816, Z80/Z80-24/eZ80, and RV32, `end` implicitly emits `RTS` (`$60`), `RTL` (`$6B`), `RET` (`$C9`), or `RET` (`$00008067`) when the word is emitted out-of-line, and omits it when `hot code` is inlined into a caller. When `\\` assembly comments appear inside a `code ... end` block, `end` carries a 4-hex-digit sync hash (`end \\ <hex>`) verified by `ir4c` and maintained by `tools/sync_asm.py` (which formats raw byte runs as uppercase, byte-spaced `$"..."`). On `65816` targets (`65816`, `x16gs`, `sim65816`), `tools/sync_asm.py` automatically maps signature parameter names and `RET` / `RET0`..`RET7` in `\\` comments to Direct Page slots `$84`, `$88`, … (`$84 + 4*i`), matching `reg_lower`'s DP calling convention (avoiding `A`, `X`, or `Y` as parameter names since `ca65` reserves them). *(Note: `code` words are currently disabled on `arm64`, `rv32`, and `m68k` while their register calling conventions are being aligned.)*
+  * `code <target> <name> ( <inputs> -> <outputs> ) <bytes> end` (optionally prefixed with `hot` to inline short `<= 16`-byte blocks directly into callers, and/or `pinned` to place in Bank 0 on banked targets) defines a raw machine-code word emitted into the executable code segment (subject to DCE) using hex byte literals (`$"ED 91 68 00"`), attached-suffix literal tokens (`<val>:i8`, `<val>:i16`, `<val>:i32`, `<off>:ar` for a 16-bit address relative to the start of the `code` block, `<off>:as` for a 16-bit address relative to the 6502 data stack buffer), and `& <ident>` (relocated address of a `var`, `data`, or function symbol on 16-bit and 24-bit targets), following the target's `call` / `return` convention. `<target>` must be a valid architecture or platform name matching the active compilation target (`6502`, `65816`, `z80`, `z80_24`, `ez80`, `m68k`, `rv32`, `arm64`, `bc32`, `c64`, `x16`, `x16gs`, `agon`, `cpm`, `zx81`, `spectrum`, `zxnext`, `amiga`, `atari`, `sim65`, `sim65816`, `virt`, `web`, etc.; not supported on `-t bc`). As an ISA compatibility rule, `code z80` is also accepted on `z80_24` targets provided the signature does not use `:a` pointers and the body does not reference `var` or `data` symbols via `&` (`& <fn>` and block-relative relocations remain allowed). On 6502, 65816, Z80/Z80-24/eZ80, and RV32, `end` implicitly emits `RTS` (`$60`), `RTL` (`$6B`), `RET` (`$C9`), or `RET` (`$00008067`) when the word is emitted out-of-line, and omits it when `hot code` is inlined into a caller. When `\\` assembly comments appear inside a `code ... end` block, `end` carries a 4-hex-digit sync hash (`end \\ <hex>`) verified by `ir4c` and maintained by `tools/sync_asm.py` (which formats raw byte runs as uppercase, byte-spaced `$"..."`). On `65816` targets (`65816`, `x16gs`, `sim65816`), `tools/sync_asm.py` automatically maps signature parameter names and `RET` / `RET0`..`RET7` in `\\` comments to Direct Page slots `$84`, `$88`, … (`$84 + 4*i`), matching `reg_lower`'s DP calling convention (avoiding `A`, `X`, or `Y` as parameter names since `ca65` reserves them). *(Note: `code` words are currently disabled on `arm64`, `rv32`, and `m68k` while their register calling conventions are being aligned.)*
 
 ### 3.1 Accessing, Mutating & Addressing Locals
 * **Read (`<ident>`):** Pushes the value of parameter or local `<ident>` (of its declared type `T`) onto the stack.
@@ -116,7 +116,7 @@ default const SCREEN_W 80:i
 
 * Syntax: `const <name> <val>:<type>` (or `default const <name> <val>:<type>`). Integer literals are checked against `word_bytes` for `:i` or 32-bit range for `:i32`; `:a` accepts unsigned integer literals checked against `addr_bytes`; `:f` accepts floating-point or integer literals.
 * Referencing `<name>` inside a function pushes the literal directly onto the stack with its declared type (participating in constant folding and immediate instruction fusion). Unlike `fn`, `const` cannot be used with `&`.
-* Constants declared with `default const` may be overridden by a `const` with the same type — or 1:1 by a nullary `fn <name> ( -> :<type> )` — within the same `require` group; likewise, a `default fn <name> ( -> :<type> )` may be overridden by a matching `const` within the same `require` group (Uniform Access Principle).
+* Constants declared with `default const` may be overridden by a `const` with the same type — or 1:1 by a nullary `fn <name> ( -> :<type> )` — within the same compilation unit (`require` group or unit 0); likewise, a `default fn <name> ( -> :<type> )` may be overridden by a matching `const` within the same compilation unit (Uniform Access Principle).
 * **Built-in Target Constants:** `size_i`, `size_a`, and `size_f` provide the target `:i` byte sizes of `:i`, `:a`, and `:f`. Target flag `target_<name>` constants (`1` when active, `0` otherwise) are predefined for each architecture (`z80`, `z80_24`, `ez80`, `6502`, `65816`, `m68k`, `arm64`, `rv32`, `bc`, `bc32`) and platform (`cpm`, `zx81`, `spectrum`, `zxnext`, `agon`, `sim65`, `sim65816`, `x16gs`, `c64`, `x16`, `amiga`, `atari`, `virt`, `obj`, `jit`, `web`), with both the active `platform` and `architecture` set to `1`.
 
 ### 3.4 Pre-Initialized Data (`data ... end`)
@@ -142,8 +142,8 @@ end
 * `align` advances the data pointer to the next multiple of `word_bytes`.
 * `data` blocks are semantically read-only and must be declared before they are referenced.
 
-### 3.5 Including Files (`require`)
-Top-level `require` loads another `.ir4` source file at most once (include-once semantics):
+### 3.5 Including Files (`require` and `include`)
+Top-level `require` loads another `.ir4` module at most once as its own cached compilation unit (`.i4o`), with platform/CPU layering:
 
 ```forth
 require "<filename>"
@@ -154,8 +154,20 @@ require "<filename>"
   1. `<root>/<platform>/<filename>` (e.g. `c64/stdio.ir4`, `x16/graphics.ir4`, `agon/stdio.ir4`)
   2. `<root>/<cpu>/<filename>` (e.g. `6502/i32.ir4`, `z80/memory.ir4`, `ez80/...`)
   3. `<root>/<filename>` (portable fallback)
-* Functions declared with `default fn` and constants declared with `default const` may be overridden within the same `require` group by a non-default definition with a matching signature or type (including 1:1 `default const` ↔ `fn ( -> :<type> )` overrides). Overrides outside that `require` group, duplicate `default` declarations, and duplicate non-default definitions are rejected.
-* Repeated `require` directives for an already-loaded file path are ignored.
+* Functions declared with `default fn` and constants declared with `default const` may be overridden within the same compilation unit (`require` group or unit 0) by a non-default definition with a matching signature or type (including 1:1 `default const` ↔ `fn ( -> :<type> )` overrides). Overrides across different compilation units, duplicate `default` declarations, and duplicate non-default definitions are rejected.
+* Repeated `require` directives for an already-loaded file path are ignored (and record a dependency on the unit that loaded it).
+
+Top-level `include` splices a single `.ir4` file directly into the **current** compilation unit (same `require` group and specificity rank):
+
+```forth
+include "<filename>"
+```
+
+* `<filename>` is resolved relative to the including file first, then across `-I <dir>` and the compiler's `lib/` roots, without `<platform>/` or `<cpu>/` layering.
+* The included path is appended to the enclosing unit's tracked source list (so edits invalidate the enclosing unit's `.i4o` cache) and registered as seen under the enclosing unit's group. Re-including a file, self-includes, include cycles, or `include` after `require` fail with an error; a subsequent `require` of an already-included path resolves to the enclosing unit.
+* Top-level `\\` assembly-equate state is file-scoped and does not leak between includer and included file.
+* **Single-pass constant ordering:** `const` values are resolved as tokens are parsed, so compile-time parameter constants referenced by an included file (for example, buffer sizes or handle counts) must be defined **before** the `include` line.
+* **Same-rank override order:** within the same compilation unit and rank, **both orders** are valid for `default fn` + `fn` (or `code`): defining the non-default override before `include` discards the included `default fn`, while defining it after `include` replaces the earlier `default fn` in place (including calls already emitted inside the included file). Both orders are likewise valid for `default const` + `const`, except that because constants expand in a single pass, code inside the included file only observes an overridden `const` when the non-default `const` appears before `include`.
 
 ### 3.6 External Functions (`extern`)
 Top-level `extern` declares an external platform/OS function:

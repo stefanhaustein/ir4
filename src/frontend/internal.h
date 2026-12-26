@@ -219,6 +219,7 @@ void push_require_ex(const char *name, int flags);
 FILE *open_incbin(const char *rel_from, const char *name, const char **resolved_out);
 const char *read_require_path(void);
 void push_require(const char *name);
+void push_include(const char *name);
 StackType parse_type_tok(const char *tok);
 int parse_int(const char *s, i32 *val);
 int parse_addr(const char *s, u32 *val);

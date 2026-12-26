@@ -77,7 +77,7 @@ TARGETS = {
         "ext": ".nex",
         "dolce_subdir": "",
         "tool_subdir": "",
-        "lib_subdirs": ["z80_24", "zxnext"],
+        "lib_subdirs": ["z80", "z80_24", "zxnext"],
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,

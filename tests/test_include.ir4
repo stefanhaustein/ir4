@@ -1,0 +1,34 @@
+require "inc_mod.ir4"
+
+const ROOT_C 10:i
+
+fn root_fn_before ( x :i -> :i )
+  x 4 +
+end
+
+include "inc_root.ir4"
+
+fn root_fn_after ( x :i -> :i )
+  x 6 +
+end
+
+fn main ( -> :i )
+  0 -> var err :i
+
+  \ Inside inc_core (single-pass consts: INC_PARAM=30, INC_C_BEFORE=40, INC_C_AFTER=222 at parse time)
+  inc_read_consts -> var c_after_in :i -> var c_before_in :i -> var c_param :i
+  c_param 30 <> if 1 +-> err then
+  c_before_in 40 <> if 2 +-> err then
+  c_after_in 222 <> if 4 +-> err then
+
+  \ After override in inc_mod: INC_C_AFTER=50
+  inc_mod_after_const 50 <> if 8 +-> err then
+
+  \ Call chain in inc_core: 10 -> +1 (before) -> +2 (after) -> +5 (kept) -> +3 (fwd) = 21
+  10 inc_call_all 21 <> if 16 +-> err then
+
+  \ Direct unit-0 include: 100 -> +4 (before) -> +6 (after) + 10 (ROOT_C) = 120
+  100 root_inc_call 120 <> if 32 +-> err then
+
+  err
+end

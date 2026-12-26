@@ -564,11 +564,26 @@ const char *next_tok_intern(void) {
     return next_tok() ? intern_str_n(tok_buf, (size_t)tok_len) : NULL;
 }
 
+static int lex_is_seen_file(const char *path, u16 *grp_out) {
+    size_t i;
+    const char *p = intern_find(path);
+    if (!p)
+        return 0;
+    for (i = 0; i < seen_files.len; i++) {
+        if (seen_files.data[i].path == p) {
+            if (grp_out)
+                *grp_out = seen_files.data[i].req_group;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static FILE *try_open_require(const char *path, int *already_seen, u16 *seen_group) {
-    u16 grp = lex_find_seen_group(path);
+    u16 grp = 0;
     *already_seen = 0;
     *seen_group = 0;
-    if (grp != 0) {
+    if (lex_is_seen_file(path, &grp)) {
         *already_seen = 1;
         *seen_group = grp;
         return NULL;
@@ -577,15 +592,8 @@ static FILE *try_open_require(const char *path, int *already_seen, u16 *seen_gro
 }
 
 u16 lex_find_seen_group(const char *path) {
-    size_t i;
-    const char *p = intern_find(path);
-    if (!p)
-        return 0;
-    for (i = 0; i < seen_files.len; i++) {
-        if (seen_files.data[i].path == p)
-            return seen_files.data[i].req_group;
-    }
-    return 0;
+    u16 grp = 0;
+    return lex_is_seen_file(path, &grp) ? grp : 0;
 }
 
 void lex_mark_seen_file(const char *path, u16 req_group) {
@@ -647,6 +655,22 @@ static void probe_require_cands(const char *base_dir, int use_resolve, const cha
     }
 }
 
+static void collect_lib_roots(StrVec *roots) {
+    const char *exe_dir = path_exe_dir();
+    size_t r;
+    roots->data = NULL;
+    roots->len = 0;
+    roots->cap = 0;
+    for (r = 0; r < extra_lib_roots.len; r++) {
+        VEC_PUSH(*roots, extra_lib_roots.data[r]);
+    }
+    if (exe_dir != NULL) {
+        VEC_PUSH(*roots, path_join(exe_dir, "../lib"));
+        VEC_PUSH(*roots, path_join(exe_dir, "lib"));
+    }
+    VEC_PUSH(*roots, "lib");
+}
+
 void push_require_ex(const char *name, int flags) {
     int lib_only = (flags & REQ_LIB_ONLY) != 0;
     int plat_only = (flags & REQ_PLAT_ONLY) != 0;
@@ -683,19 +707,8 @@ void push_require_ex(const char *name, int flags) {
 
     if (found_cnt == 0 && seen_cnt == 0 && name[0] != '/') {
         StrVec roots;
-        const char *exe_dir = path_exe_dir();
         size_t r;
-        roots.data = NULL;
-        roots.len = 0;
-        roots.cap = 0;
-        for (r = 0; r < extra_lib_roots.len; r++) {
-            VEC_PUSH(roots, extra_lib_roots.data[r]);
-        }
-        if (exe_dir != NULL) {
-            VEC_PUSH(roots, path_join(exe_dir, "../lib"));
-            VEC_PUSH(roots, path_join(exe_dir, "lib"));
-        }
-        VEC_PUSH(roots, "lib");
+        collect_lib_roots(&roots);
         for (r = 0; r < roots.len && found_cnt == 0 && seen_cnt == 0; r++) {
             probe_require_cands(roots.data[r], 0, cands, n_cands, &found_fp0, found_paths,
                                 found_ranks, &found_cnt, &seen_group, &seen_cnt);
@@ -754,6 +767,46 @@ const char *read_require_path(void) {
 }
 
 void push_require(const char *name) { push_require_ex(name, 0); }
+
+void push_include(const char *name) {
+    const char *path;
+    FILE *fp = NULL;
+    char buf[300];
+
+    path = (name[0] != '/') ? path_resolve(cur_src.path, name) : intern_str(name);
+    if (lex_is_seen_file(path, NULL)) {
+        sprintf(buf, "file already included or required: '%.240s'", name);
+        ir4_die(buf);
+    }
+    fp = fopen(path, "r");
+
+    if (!fp && name[0] != '/') {
+        StrVec roots;
+        size_t r;
+        collect_lib_roots(&roots);
+        for (r = 0; r < roots.len && !fp; r++) {
+            const char *cand = path_join(roots.data[r], name);
+            if (lex_is_seen_file(cand, NULL)) {
+                free(roots.data);
+                sprintf(buf, "file already included or required: '%.240s'", name);
+                ir4_die(buf);
+            }
+            fp = fopen(cand, "r");
+            if (fp)
+                path = cand;
+        }
+        free(roots.data);
+    }
+
+    if (!fp) {
+        sprintf(buf, "cannot open included file '%.240s'", name);
+        ir4_die(buf);
+    }
+
+    push_src_file(fp, path, cur_src.req_group, cur_src.req_rank);
+    frontend_add_unit_src_path(path);
+    ir4_status_file("Parsing", cur_src.path, 0);
+}
 
 FILE *open_incbin(const char *rel_from, const char *name, const char **resolved_out) {
     FILE *fp = NULL;

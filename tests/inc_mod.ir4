@@ -1,0 +1,25 @@
+\ Required module that exercises include with parameter constants,
+\ shared fwd declarations, and both override orders for fn and const.
+
+const INC_PARAM    30:i
+const INC_C_BEFORE 40:i
+
+fn inc_fn_before ( x :i -> :i )
+  x 1 +
+end
+
+include "inc_core.ir4"
+
+const INC_C_AFTER  50:i
+
+fn inc_fn_after ( x :i -> :i )
+  x 2 +
+end
+
+fn inc_fwd_hook ( x :i -> :i )
+  x 3 +
+end
+
+fn inc_mod_after_const ( -> :i )
+  INC_C_AFTER
+end

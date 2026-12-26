@@ -1,0 +1,4 @@
+include "include_self.ir4"
+fn main ( -> :i )
+  0
+end

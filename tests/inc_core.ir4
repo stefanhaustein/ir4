@@ -1,0 +1,27 @@
+\ Shared included core used by tests/inc_mod.ir4.
+\ Expects parameter const INC_PARAM to be defined before include.
+
+default const INC_C_BEFORE 111:i
+default const INC_C_AFTER  222:i
+
+fwd inc_fwd_hook ( x :i -> :i )
+
+default fn inc_fn_before ( x :i -> :i )
+  x 100 +
+end
+
+default fn inc_fn_after ( x :i -> :i )
+  x 200 +
+end
+
+default fn inc_fn_kept ( x :i -> :i )
+  x 5 +
+end
+
+fn inc_read_consts ( -> :i :i :i )
+  INC_PARAM INC_C_BEFORE INC_C_AFTER
+end
+
+fn inc_call_all ( x :i -> :i )
+  x inc_fn_before inc_fn_after inc_fn_kept inc_fwd_hook
+end

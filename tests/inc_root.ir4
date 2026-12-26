@@ -1,0 +1,15 @@
+\ Helper included directly into unit 0 by tests/test_include.ir4.
+
+default const ROOT_C 77:i
+
+default fn root_fn_before ( x :i -> :i )
+  x 99 +
+end
+
+default fn root_fn_after ( x :i -> :i )
+  x 88 +
+end
+
+fn root_inc_call ( x :i -> :i )
+  x root_fn_before root_fn_after ROOT_C +
+end

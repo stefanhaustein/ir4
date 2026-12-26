@@ -119,9 +119,10 @@ static int is_known_raw_target(const char *tok) {
     return 0;
 }
 
-static void expect_raw_target(const char *kw) {
+static int expect_raw_target(const char *kw) {
     const char *targ = next_tok();
     int matches;
+    int isa_compat = 0;
     char msg[160];
 
     if (!targ || !is_known_raw_target(targ)) {
@@ -130,6 +131,10 @@ static void expect_raw_target(const char *kw) {
     }
     matches = (strcmp(be->name, targ) == 0) ||
               (platform_name && strcmp(platform_name, targ) == 0);
+    if (!matches && strcmp(be->name, "z80_24") == 0 && strcmp(targ, "z80") == 0) {
+        matches = 1;
+        isa_compat = 1;
+    }
     if (!matches) {
         if (platform_name) {
             sprintf(msg, "'%s' target '%.32s' does not match active target '%s' (%s)",
@@ -140,6 +145,7 @@ static void expect_raw_target(const char *kw) {
         }
         ir4_die(msg);
     }
+    return isa_compat;
 }
 
 static const char *type_name(StackType t) {
@@ -1633,7 +1639,7 @@ static void compile_fn(int is_default, int is_hot, int is_pinned) {
             ir4_die("duplicate function definition");
         }
         if (FN_FLAG(ex, FN_FL_DEFINED)) {
-            if (cur_grp == 0 || ex->req_group != cur_grp) {
+            if (ex->req_group != cur_grp) {
                 ir4_die("duplicate function definition");
             }
             if (cur_rank == ex->req_rank) {
@@ -1689,7 +1695,7 @@ static void compile_fn(int is_default, int is_hot, int is_pinned) {
             tstack.len = 0;
             blocks.len = 0;
             parse_sig_body(&fn_sig, &param_cnt, 1);
-            if (ex_c_unit != active_unit_id || cur_grp == 0 || cs->req_group != cur_grp)
+            if (ex_c_unit != active_unit_id || cs->req_group != cur_grp)
                 ir4_die("function name conflicts with existing constant");
             if (fn_sig.in_cnt != 0 || fn_sig.out_cnt != 1 ||
                 FN_OUT_TYPE(&fn_sig, 0) != cs->type) {
@@ -1770,7 +1776,7 @@ static int split_typed_lit(const char *tok, char *num_buf, const char **out_suff
 }
 
 static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_reloc_start,
-                                size_t *out_reloc_cnt) {
+                                size_t *out_reloc_cnt, int raw_isa_compat) {
     const char *tok;
     i32 num_val;
     char num_buf[IR4_MAX_TOK];
@@ -1823,6 +1829,8 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             sym = intern_find_n(tok, (size_t)lex_tok_len());
             bs = find_buffer_sym(sym, &bunit);
             if (bs) {
+                if (raw_isa_compat)
+                    ir4_die("'code z80' on z80_24 cannot reference 'var' or 'data' with '&'");
                 if (be->flags & BE_FL_CODE16)
                     ir4_die("24-bit 'var' or 'data' cannot be addressed with 16-bit '&' in raw code");
                 rel = VEC_ADD(ir_unit.code_relocs);
@@ -1900,10 +1908,11 @@ static void compile_code(int is_hot, int is_pinned) {
     size_t fidx;
 
     int existing;
+    int raw_isa_compat;
     u16 cur_grp = cur_src.req_group;
     u8 cur_rank = cur_src.req_rank;
 
-    expect_raw_target("code");
+    raw_isa_compat = expect_raw_target("code");
     name = next_tok_intern();
     if (!name)
         ir4_die("expected word name after 'code'");
@@ -1916,8 +1925,7 @@ static void compile_code(int is_hot, int is_pinned) {
         int was_defined = FN_FLAG(ex, FN_FL_DEFINED);
         u16 keep_flags = (u16)(ex->flags & FN_FL_ADDR_TAKEN);
         if (FN_FLAG(ex, FN_FL_IMPORT) || FN_FLAG(ex, FN_FL_EXTERN) ||
-            (was_defined && (!FN_FLAG(ex, FN_FL_DEFAULT) || cur_grp == 0 ||
-                             ex->req_group != cur_grp))) {
+            (was_defined && (!FN_FLAG(ex, FN_FL_DEFAULT) || ex->req_group != cur_grp))) {
             ir4_die("duplicate function definition");
         }
         tok = next_tok();
@@ -1958,8 +1966,20 @@ static void compile_code(int is_hot, int is_pinned) {
         parse_sig_body(sig, NULL, 0);
     }
 
+    if (raw_isa_compat) {
+        size_t i;
+        for (i = 0; i < sig->in_cnt; i++) {
+            if (FN_IN_TYPE(sig, i) == TY_A)
+                ir4_die("'code z80' on z80_24 cannot use ':a' in signature");
+        }
+        for (i = 0; i < sig->out_cnt; i++) {
+            if (FN_OUT_TYPE(sig, i) == TY_A)
+                ir4_die("'code z80' on z80_24 cannot use ':a' in signature");
+        }
+    }
+
     w->is_code = 1;
-    parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt);
+    parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt, raw_isa_compat);
 }
 
 static void compile_lifecycle_fn(const char *prefix, u16 flag, UnitFnRefVec *list) {
@@ -3085,7 +3105,7 @@ static void compile_const(int is_default) {
     if (ex_fn >= 0) {
         FnSig *fn = &ir_unit.fn_sigs.data[ex_fn];
         if (FN_FLAG(fn, FN_FL_IMPORT) || !FN_FLAG(fn, FN_FL_DEFINED) ||
-            FN_FLAG(fn, FN_FL_EXTERN) || cur_grp == 0 || fn->req_group != cur_grp)
+            FN_FLAG(fn, FN_FL_EXTERN) || fn->req_group != cur_grp)
             ir4_die("constant name conflicts with existing function");
         if (!const_matches_fn(ty, fn))
             ir4_die("override type does not match 'default' declaration");
@@ -3109,7 +3129,7 @@ static void compile_const(int is_default) {
     ex_cs = find_const_sym(name, &ex_c_unit, &ex_idx);
     if (ex_cs) {
         ConstSym *ex = ex_cs;
-        if (ex_c_unit != active_unit_id || cur_grp == 0 || ex->req_group != cur_grp)
+        if (ex_c_unit != active_unit_id || ex->req_group != cur_grp)
             ir4_die("duplicate constant definition");
         if (cur_rank == ex->req_rank) {
             if (is_default && ex->is_default)
@@ -3370,6 +3390,8 @@ static void parse_toplevel(void) {
             }
         } else if (strcmp(tok, "require") == 0) {
             push_require(read_require_path());
+        } else if (strcmp(tok, "include") == 0) {
+            push_include(read_require_path());
         } else if (strcmp(tok, "data") == 0) {
             compile_data();
         } else if (strcmp(tok, "var") == 0) {
