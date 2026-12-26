@@ -51,7 +51,7 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 
 ## Test Results
 
-Via `dolce.tos --selftest` in `hatari --machine tt --memsize 10 --tos-res ttmed` (EmuTOS 1.4, `_hz_200` timer):
+Benchmarks are cold-started from a freshly staged `make atari-pkg` directory (no pre-existing .i4o caches). Via `dolce.tos --selftest` in `hatari --machine tt --memsize 10 --tos-res ttmed` (EmuTOS 1.4, `_hz_200` timer):
 
 ```text
 ======================================
@@ -62,15 +62,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25    43.6s    79.5s    13.0s   136.1s
-    heap       26       17        9     3.4s     6.8s     5.1s    15.3s
-   files      194      194        0    16.0s    26.9s     7.7s    50.6s
-    more       49       45        4     4.6s     6.3s     0.5s    11.4s
-  params        6        5        1     1.1s     5.1s     0.3s     6.5s
-   sound        4        4        0     1.0s     5.3s     4.8s    11.1s
-overlays       32       32        0     4.1s     6.3s     0.3s    10.7s
+    core     1572     1547       25    13.6s   109.9s    12.9s   136.4s
+    heap       26       17        9     1.3s     2.8s     5.2s     9.3s
+   files      194      194        0     4.5s    35.8s     2.7s    43.0s
+    more       49       45        4     1.7s     3.4s     0.6s     5.7s
+  params        6        5        1     0.6s     0.8s     0.3s     1.7s
+   sound        4        4        0     0.6s     1.0s     4.8s     6.4s
+overlays       32       32        0     1.4s     2.2s     0.3s     3.9s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1844       39    73.8s   136.2s    31.7s   241.7s
+   Total     1883     1844       39    23.7s   155.9s    26.8s   206.4s
 ```
 
 (files, sound, and overlays pass 100%; core passes 1547/1572, heap passes 17/26, more has 4 assertion mismatches, and params fails 1 assertion.)
@@ -80,3 +80,4 @@ overlays       32       32        0     4.1s     6.3s     0.3s    10.7s
 | Date       | PASTA/80 |   ir4c |   Run |  Total | Notes |
 | ---        |     ---: |   ---: |  ---: |   ---: | --- |
 | 2026-12-15 |    73.8s | 136.2s | 31.7s | 241.7s | Initial Atari TT baseline (`--machine tt --memsize 10`, EmuTOS 1.4; 1844/1883 passed) |
+| 2026-12-26 |    23.7s | 155.9s | 26.8s | 206.4s | PASTA/80 hashing/const/RTL + `fsreaduntil` + 0/1 booleans + LCC scalar locals + unified file I/O (1844/1883 passed) |

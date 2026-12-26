@@ -70,15 +70,15 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1547       25    88.3s    70.5s     4.7s   163.5s
-    heap       26       26        0     7.9s    10.1s     6.1s    24.1s
-   files      194      194        0    35.3s    31.5s    14.0s    80.8s
-    more       49       45        4    11.8s     8.0s     0.8s    20.6s
-  params        6        5        1     3.6s     6.5s     0.4s    10.5s
-   sound        4        4        0     3.5s     9.2s     5.1s    17.8s
-overlays       32       32        0    10.2s     9.5s     0.5s    20.2s
+    core     1572     1547       25    31.2s    69.0s     4.4s   104.6s
+    heap       26       26        0     4.1s     9.9s     7.2s    21.2s
+   files      194      194        0    11.0s    32.2s     7.1s    50.3s
+    more       49       45        4     5.3s    11.2s     0.8s    17.3s
+  params        6        5        1     2.5s     6.0s     0.4s     8.9s
+   sound        4        4        0     2.5s     8.7s     5.0s    16.2s
+overlays       32       32        0     4.6s     9.6s     0.5s    14.7s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1853       30   160.6s   145.3s    31.6s   337.5s
+   Total     1883     1853       30    61.2s   146.6s    25.4s   233.2s
 ```
 
 (core passes 1547/1572; heap, files, sound, and overlays pass 100%, more has 4 assertion mismatches, and params fails 1 assertion at line 29.)
@@ -94,3 +94,4 @@ overlays       32       32        0    10.2s     9.5s     0.5s    20.2s
 | 2026-12-14 |   169.6s | 153.2s |  82.7s |  405.5s | Cold-started DOLCE.CHN / DOLCE.RES chain-loader (sysmillis timer; core `>NIL:` 1.7s wall vs 38.2s sysmillis under dolce printing/scrolling, overlays ir4c 23.0s standalone on cold .i4o cache; 1853/1883 passed) |
 | 2026-12-14 |   161.1s | 144.1s |  32.8s |  338.0s | Added `dolce --quiet` (skips console output during R chain steps) |
 | 2026-12-15 |   160.6s | 145.3s |  31.6s |  337.5s | Register allocation improvements |
+| 2026-12-26 |    61.2s | 146.6s |  25.4s |  233.2s | PASTA/80 hashing/const/RTL + `fsreaduntil` + 0/1 booleans + LCC scalar locals + unified file I/O (1853/1883 passed) |
