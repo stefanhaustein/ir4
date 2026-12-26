@@ -1,10 +1,10 @@
 # Self-Hosted PASTA/80 on Atari TT / Falcon
 
-This guide covers building and running the self-hosted `ir4c`, PASTA/80 Pascal compiler, and `dolce` / `pano` IDE on Atari TOS (`-t atari`) on Atari TT / Falcon hardware or in Hatari.
+This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal compiler, and dolce / pano IDE on Atari TOS (`-t atari`) on Atari TT / Falcon hardware or in Hatari.
 
 ## CPU Requirement (Atari TT030 / Falcon030)
 
-- **PASTA/80 and Pascal programs require an Atari TT or Falcon (68030 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (Atari ST / STE / Mega ST), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (2 bombs). The 68030 in the **Atari TT030** and **Atari Falcon030** supports unaligned accesses natively in hardware and provides sufficient RAM (>= 4 MB) for self-hosted `ir4c` and `pasta80`.
+- **PASTA/80 and Pascal programs require an Atari TT or Falcon (68030 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (Atari ST / STE / Mega ST), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (2 bombs). The 68030 in the Atari TT030 and Atari Falcon030 supports unaligned accesses natively in hardware and provides sufficient RAM (>= 4 MB) for self-hosted ir4c and pasta80.
 - C/IR4 programs compiled with `ir4c -t atari` follow C alignment and run on a standard 68000 Atari ST/STE as well.
 
 ## Basic Setup
@@ -15,7 +15,7 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 ./pasta84/pasta84.sh -t atari pasta84/examples/hello.pas
 ```
 
-Run the resulting `hello.tos` in Hatari (`--machine tt` or `--machine falcon`) or on Atari hardware to confirm your Atari target setup works.
+Run the resulting hello.tos in Hatari (`--machine tt` or `--machine falcon`) or on Atari hardware to confirm your Atari target setup works.
 
 ## Build and Stage the On-Atari Toolchain
 
@@ -25,7 +25,7 @@ From the IR4th repository root:
 make atari-pkg
 ```
 
-This builds `build/atari/ir4c.tos`, `build/atari/dolce.tos`, `pasta80.tos`, `pano.tos`, and `selftest.tos`, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in `build/atari-fs/` (plus `build/pasta80-atari.zip`):
+This builds build/atari/ir4c.tos, build/atari/dolce.tos, pasta80.tos, pano.tos, and selftest.tos, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in build/atari-fs/ (plus build/pasta80-atari.zip):
 
 ```text
 dolce.tos         <- build/atari/dolce.tos
@@ -73,10 +73,10 @@ overlays       32       32        0     4.1s     6.3s     0.3s    10.7s
    Total     1883     1844       39    73.8s   136.2s    31.7s   241.7s
 ```
 
-(`files`, `sound`, and `overlays` pass 100%; `core` passes 1547/1572, `heap` passes 17/26, `more` has 4 assertion mismatches, and `params` fails 1 assertion.)
+(files, sound, and overlays pass 100%; core passes 1547/1572, heap passes 17/26, more has 4 assertion mismatches, and params fails 1 assertion.)
 
 ## Performance Progression
 
 | Date       | PASTA/80 |   ir4c |   Run |  Total | Notes |
 | ---        |     ---: |   ---: |  ---: |   ---: | --- |
-| 2026-12-15 |    73.8s | 136.2s | 31.7s | 241.7s | Initial Atari TT baseline (`--machine tt --memsize 10`, EmuTOS 1.4; `1844/1883` passed) |
+| 2026-12-15 |    73.8s | 136.2s | 31.7s | 241.7s | Initial Atari TT baseline (`--machine tt --memsize 10`, EmuTOS 1.4; 1844/1883 passed) |

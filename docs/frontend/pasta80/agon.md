@@ -16,7 +16,7 @@ Run the resulting hello.bin in fab-agon-emulator or on Agon hardware to confirm 
 
 ## Additional Prerequisite
 
-- [agondev](https://github.com/pcawte/agondev) (with `agondev-config` in PATH or `~/opt/agondev/bin`) — needed to cross-compile ir4c for Agon.
+- [agondev](https://github.com/pcawte/agondev) (with agondev-config in PATH or ~/opt/agondev/bin) — needed to cross-compile ir4c for Agon.
 
 ## Build and Stage the On-Agon Toolchain
 
@@ -26,7 +26,7 @@ From the IR4th repository root:
 make agon-pkg
 ```
 
-This builds `build/agon/ir4c.bin`, `build/agon/dolce.bin`, `pasta80.bin`, `pano.bin`, and `selftest.bin`, stages a ready-to-copy SD directory in `build/agon-fs/` (and archive `build/pasta80-agon.zip`) with the following layout:
+This builds build/agon/ir4c.bin, build/agon/dolce.bin, pasta80.bin, pano.bin, and selftest.bin, and stages a ready-to-copy SD directory in build/agon-fs/ (plus build/pasta80-agon.zip) with the following layout:
 
 ```text
 /mos/dolce.bin        <- build/agon/dolce.bin ($B0000 MOSlet)
@@ -48,14 +48,14 @@ From the MOS prompt:
 dolce hello.pas
 ```
 
-`dolce` stays resident in `$B0000` MOSlet space and launches `pano` and compiled binaries at `$40000`. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+dolce stays resident in `$B0000` MOSlet space and launches pano and compiled binaries at `$40000`. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 
 Note that this is still pretty slow at the moment -- we might be able to squeeze a few seconds,
 but please don't expect too much.
 
 ## Test Results
 
-Via `dolce --selftest` (or `dolce --selftest <suite>`) in `fab-agon-emulator` at 18.432 MHz:
+Via `dolce --selftest` (or `dolce --selftest <suite>`) in fab-agon-emulator at 18.432 MHz:
 
 ```text
 ======================================
@@ -79,15 +79,15 @@ overlays       32       32        0    13.4s     3.2s     0.0s    16.6s
                              [  FAIL  ]
 ```
 
-(`heap`, `files`, `params`, `sound`, and `overlays` pass 100%; `core` and `more` fail only the 24-bit `Integer` size/overflow assertions, matching host-compiled Agon results.)
+(heap, files, params, sound, and overlays pass 100%; core and more fail only the 24-bit `Integer` size/overflow assertions, matching host-compiled Agon results.)
 
 ## Performance Progression
 
 | Date       | PASTA/80 |   ir4c |   Run |  Total | Notes |
-| ---        | ---      |   ---: |  ---: |   ---: | --- |
+| ---        |     ---: |   ---: |  ---: |   ---: | --- |
 | 2026-11-28 |   386.5s | 111.9s | 33.2s |        | |
 | 2026-11-29 |   263.5s |  65.8s | 33.1s | 362.4s | Dependency hack |
-| 2026-11-29 |   264.3s |  67.2s | 33.5s | 365.0s | 32-bit `heap.ir4` + `--verbose`/`--errfile` |
-| 2026-12-13 |   237.2s |  57.8s | 31.9s | 326.9s | `dolce.ir4` chain-loader (19 KB at `$B0000`) + user-space `selftest.bin` |
+| 2026-11-29 |   264.3s |  67.2s | 33.5s | 365.0s | 32-bit heap.ir4 + `--verbose`/`--errfile` |
+| 2026-12-13 |   237.2s |  57.8s | 31.9s | 326.9s | dolce.ir4 chain-loader (19 KB at `$B0000`) + user-space selftest.bin |
 | 2026-12-13 |   238.5s |  57.9s | 31.9s | 328.3s | Backported PASTA/80 improvements |
 

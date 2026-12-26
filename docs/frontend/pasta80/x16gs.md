@@ -22,7 +22,7 @@ From the IR4th repository root:
 make x16gs-pkg
 ```
 
-This builds `IR4C.PRG` (+ `IR4C.BIN`), resident Bank `$F0` `DOLCE.PRG` (+ `DOLCE.BIN`), `PASTA80.PRG`, `PANO.PRG`, and `SELFTEST.PRG` (with `.BIN` sidecars), and stages the HostFS / SD directory in `build/x16gs-fs/` (plus `build/pasta80-x16gs.zip`):
+This builds IR4C.PRG (+ IR4C.BIN), resident Bank `$F0` DOLCE.PRG (+ DOLCE.BIN), PASTA80.PRG, PANO.PRG, and SELFTEST.PRG (with .BIN sidecars), and stages the HostFS / SD directory in build/x16gs-fs/ (plus build/pasta80-x16gs.zip):
 
 ```text
 DOLCE.PRG, DOLCE.BIN       <- resident chain-loader at $F0:1000
@@ -38,13 +38,13 @@ examples/                  <- curated Pascal and IR4th examples
 
 ## Running the IDE
 
-`DOLCE fibo.pas` (with arguments passed via the `"IR4A"` mailbox described below) loads the `pano` editor. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+`DOLCE fibo.pas` (with arguments passed via the `"IR4A"` mailbox described below) loads the pano editor. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 
 ## Running the Self-Test
 
-DOLCE stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child `.PRG` binaries in Banks `$01+` (`$01:1000+`). Command-line arguments (`DOLCE --selftest` or `DOLCE --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
+DOLCE stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child .PRG binaries in Banks `$01+` (`$01:1000+`). Command-line arguments (`DOLCE --selftest` or `DOLCE --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
 
-To run `DOLCE --selftest` in `x16emu` from the command line, write `"IR4A"` + `argc` + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
+To run `DOLCE --selftest` in x16emu from the command line, write `"IR4A"` + argc + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
 
 ```sh
 python3 -c '
@@ -92,7 +92,7 @@ overlays        32        32         0     13.1s     20.9s      0.1s     34.1s
 | 2026-11-28     |   414.2s | 879.3s | 69.7s | 1363.2s |  |
 | 2026-11-29     |   289.4s | 435.5s | 75.0s |  799.9s | A ton of improvements |
 | 2026-12-01 (1) |   260.4s | 494.8s | 67.5s |  822.7s | Direct-Page register-stack 65816 backend (smaller faster gencode but slower ir4c for now) |
-| 2026-12-01 (2) |   260.5s | 450.7s | 68.6s |  779.8s | Inline a32+ |
+| 2026-12-01 (2) |   260.5s | 450.7s | 68.6s |  779.8s | Inline `a32+` |
 | 2026-12-01 (3) |   260.5s | 406.3s | 68.6s |  735.4s | Single-pass call-graph SCC recursion analysis |
 | 2026-12-01 (4) |   260.5s | 390.2s | 68.6s |  719.3s | 8-byte VSlot union + sequential `ins++` IR iteration |
-| 2026-12-01 (5) |   260.4s | 344.4s | 68.6s |  673.4s | First-character keyword dispatch + cached backend flags in `frontend.c` |
+| 2026-12-01 (5) |   260.4s | 344.4s | 68.6s |  673.4s | First-character keyword dispatch + cached backend flags in frontend.c |
