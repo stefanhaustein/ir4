@@ -55,7 +55,7 @@ See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`),
 
 - **CLI stack size:** AmigaOS defaults to a 4 KB shell stack, which is too small for ir4c and pasta80. Set `Stack 32768` (or `Stack 65536`) before invoking them (for example in S:Startup-Sequence).
 - **Volume and device paths:** Use Amiga `:` prefixes such as DH0: or RAM: (e.g. `C:pasta80 DH0:fibo.pas` and `C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:fibo.ir4`).
-- **Parent directory and T::** On AmigaOS, a leading `/` refers to the parent directory rather than the filesystem root, and AROS in fs-uae does not assign T: by default (use RAM: for temporary files).
+- **Parent directory and temporary files (T:):** On AmigaOS, a leading `/` refers to the parent directory rather than the filesystem root, and AROS in fs-uae does not assign T: by default (use RAM: for temporary files).
 
 ## Test Results
 
