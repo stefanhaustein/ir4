@@ -6,6 +6,7 @@ require "i32.ir4"
 extern fopen ( path0 :a mode0 :a -> :a )
 extern fclose ( fp :a -> :i )
 extern fread ( ptr :a size :i nmemb :i fp :a -> :i )
+extern ferror ( fp :a -> :i )
 extern fwrite ( ptr :a size :i nmemb :i fp :a -> :i )
 extern fseek ( fp :a offset :i whence :i -> :i )
 extern ftell ( fp :a -> :i )
@@ -55,26 +56,26 @@ fn __arm64_copy_path ( dst :a src :a len :i -> :i )
   0
 end
 
-fn fsopen ( path :a len :i mode :i -> :i )
-  mode 0 < mode 3 > or if -1 return then
-  __arm64_path path len __arm64_copy_path 0 <> if -1 return then
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  mode 0 < mode 3 > or if -1 -1 return then
+  __arm64_path path len __arm64_copy_path 0 <> if -1 -1 return then
   0 -> var fd :i
   begin
     fd 16 < if fd __arm64_fp_addr a@ 0 i>a a<> else 0 then
   while
     1 +-> fd
   repeat
-  fd 16 >= if -1 return then
+  fd 16 >= if -1 -1 return then
   __arm64_fmode_r -> var m0 :a
   mode 1 = if __arm64_fmode_w -> m0 then
   mode 2 = if __arm64_fmode_a -> m0 then
   mode 3 = if __arm64_fmode_rw -> m0 then
   __arm64_path m0 fopen -> var fp :a
-  fp 0 i>a a= if -1 return then
+  fp 0 i>a a= if -1 -1 return then
   mode 2 = if fp 0 2 fseek drop then
   fp fd __arm64_fp_addr a!
   0 __arm64_fdir fd a+ i8!
-  fd
+  fd 0
 end
 
 fn fsclose ( fd :i -> :i )
@@ -86,24 +87,29 @@ fn fsclose ( fd :i -> :i )
   rc 0 <> if -1 else 0 then
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
-  len 0 < if -1 return then
+fn fsread ( fd :i buf :a len :i -> :i :i )
+  len 0 < if 0 -1 return then
   fd __arm64_get_fp -> var fp :a
-  fp 0 i>a a= if -1 return then
-  len 0 = if 0 return then
+  fp 0 i>a a= if 0 -1 return then
+  len 0 = if 0 0 return then
   __arm64_fdir fd a+ u8@ 2 = if fp 0 1 fseek drop then
   1 __arm64_fdir fd a+ i8!
-  buf 1 len fp fread
+  buf 1 len fp fread -> var n :i
+  n 0 = if
+    fp ferror 0 <> if 0 -1 else 0 1 then return
+  then
+  n 0
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
-  len 0 < if -1 return then
+fn fswrite ( fd :i buf :a len :i -> :i :i )
+  len 0 < if 0 -1 return then
   fd __arm64_get_fp -> var fp :a
-  fp 0 i>a a= if -1 return then
-  len 0 = if 0 return then
+  fp 0 i>a a= if 0 -1 return then
+  len 0 = if 0 0 return then
   __arm64_fdir fd a+ u8@ 1 = if fp 0 1 fseek drop then
   2 __arm64_fdir fd a+ i8!
-  buf 1 len fp fwrite
+  buf 1 len fp fwrite -> var n :i
+  n len < if n -1 else n 0 then
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )
@@ -114,22 +120,22 @@ fn fsseek ( fd :i pos :i32 -> :i )
   fp pos i32>i 0 fseek 0 <> if -1 else 0 then
 end
 
-fn fspos ( fd :i -> :i32 )
+fn fspos ( fd :i -> :i32 :i )
   fd __arm64_get_fp -> var fp :a
-  fp 0 i>a a= if -1 i>i32 return then
+  fp 0 i>a a= if 0 i>i32 -1 return then
   fp ftell -> var pos :i
-  pos 0 < if -1 i>i32 else pos i>i32 then
+  pos 0 < if 0 i>i32 -1 else pos i>i32 0 then
 end
 
-fn fssize ( fd :i -> :i32 )
+fn fssize ( fd :i -> :i32 :i )
   fd __arm64_get_fp -> var fp :a
-  fp 0 i>a a= if -1 i>i32 return then
+  fp 0 i>a a= if 0 i>i32 -1 return then
   fp ftell -> var cur :i
-  cur 0 < if -1 i>i32 return then
-  fp 0 2 fseek 0 <> if -1 i>i32 return then
+  cur 0 < if 0 i>i32 -1 return then
+  fp 0 2 fseek 0 <> if 0 i>i32 -1 return then
   fp ftell -> var sz :i
   fp cur 0 fseek drop
-  sz i>i32
+  sz 0 < if 0 i>i32 -1 else sz i>i32 0 then
 end
 
 fn fsflush ( fd :i -> :i )
@@ -162,34 +168,35 @@ fn __arm64_dir_path ( dd :i -> :a )
   __arm64_dirpaths dd 8 << a+
 end
 
-fn fsdiropen ( path :a len :i -> :i )
-  len 0 < len 240 > or if -1 return then
+fn fsdiropen ( path :a len :i -> :i :i )
+  len 0 < len 240 > or if -1 -1 return then
   0 -> var dd :i
   begin
     dd 8 < if dd __arm64_dir_addr a@ 0 i>a a<> else 0 then
   while
     1 +-> dd
   repeat
-  dd 8 >= if -1 return then
+  dd 8 >= if -1 -1 return then
   len 0 = if
     46 __arm64_path i8!
     0 __arm64_path 1 a+ i8!
   else
-    __arm64_path path len __arm64_copy_path 0 <> if -1 return then
+    __arm64_path path len __arm64_copy_path 0 <> if -1 -1 return then
   then
   __arm64_path opendir -> var dp :a
-  dp 0 i>a a= if -1 return then
+  dp 0 i>a a= if -1 -1 return then
   dp dd __arm64_dir_addr a!
   dd __arm64_dir_path __arm64_path 256 memcpy
-  dd
+  dd 0
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
-  dd 0 < dd 7 > or max 0 < or if -1 0 0 i>i32 return then
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
+  dd 0 < dd 7 > or max 0 < or if 0 0 0 i>i32 -1 return then
   dd __arm64_dir_addr a@ -> var dp :a
-  dp 0 i>a a= if -1 0 0 i>i32 return then
+  dp 0 i>a a= if 0 0 0 i>i32 -1 return then
   dp buf max __arm64_dir_isdir __ir4_rt_dirread -> var namelen :i
-  namelen 0 <= if namelen 0 0 i>i32 return then
+  namelen 0 < if 0 0 0 i>i32 -1 return then
+  namelen 0 = if 0 0 0 i>i32 1 return then
   dd __arm64_dir_path -> var base :a
   base strlen -> var blen :i
   __arm64_path base blen memcpy
@@ -199,10 +206,10 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
     __arm64_path blen a+ buf namelen memcpy
     0 __arm64_path blen namelen + a+ i8!
     __arm64_path __arm64_stat_sz __arm64_stat_mt __arm64_stat_fl __ir4_rt_stat 0 = if
-      namelen __arm64_stat_fl @ __arm64_stat_sz @ i>i32 return
+      namelen __arm64_stat_fl @ __arm64_stat_sz @ i>i32 0 return
     then
   then
-  namelen __arm64_dir_isdir @ 0 i>i32
+  namelen __arm64_dir_isdir @ 0 i>i32 0
 end
 
 fn fsdirclose ( dd :i -> :i )
@@ -224,24 +231,25 @@ fn fsrmdir ( path :a len :i -> :i )
   __arm64_path rmdir 0 <> if -1 else 0 then
 end
 
-fn fsstat ( path :a len :i -> :i32 :i32 )
-  __arm64_path path len __arm64_copy_path 0 <> if -1 i>i32 0 i>i32 return then
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
+  __arm64_path path len __arm64_copy_path 0 <> if 0 i>i32 0 i>i32 -1 return then
   __arm64_path __arm64_stat_sz __arm64_stat_mt __arm64_stat_fl __ir4_rt_stat 0 <> if
-    -1 i>i32 0 i>i32 return
+    0 i>i32 0 i>i32 -1 return
   then
   __arm64_stat_sz @ i>i32
   __arm64_stat_mt @ $FFFFFFFF and i>i32
+  0
 end
 
-fn fscwd ( buf :a max :i -> :i )
-  max 0 < if -1 return then
+fn fscwd ( buf :a max :i -> :i :i )
+  max 0 < if 0 -1 return then
   __arm64_cwdbuf 4096 getcwd -> var res :a
-  res 0 i>a a= if -1 return then
+  res 0 i>a a= if 0 -1 return then
   0 -> var n :i
   begin n max < __arm64_cwdbuf n a+ u8@ 0 <> and while
     __arm64_cwdbuf n a+ u8@ buf n a+ i8!
     1 +-> n
   repeat
   n max < if 0 buf n a+ i8! then
-  n
+  n 0
 end

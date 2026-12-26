@@ -45,25 +45,34 @@ fn __test_c64 ( -> :i )
   test_fname fsdelete0 drop
   test_fname2 fsdelete0 drop
 
-  test_fname fsmode_write fsopen0 -> var fd :i
-  fd 0 < if 2 return then
-  fd test_payload 24 fswrite 24 <> if 3 return then
-  fd fspos 24 i>i32 i32<> if 4 return then
-  fd fssize 24 i>i32 i32<> if 5 return then
+  var st :i
+  var n :i
+  var p32 :i32
+  test_fname fsmode_write fsopen0 -> st -> var fd :i
+  st fs_ok <> fd 0 < or if 2 return then
+  fd test_payload 24 fswrite -> st -> n
+  st fs_ok <> n 24 <> or if 3 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 24 i>i32 i32<> or if 4 return then
+  fd fssize -> st -> p32
+  st fs_ok <> p32 24 i>i32 i32<> or if 5 return then
   fd fsflush 0 <> if 6 return then
   fd 24 i>i32 fsseek 0 <> if 7 return then
   fd 0 i>i32 fsseek 0 = if 8 return then
   fd fsclose 0 <> if 9 return then
 
-  test_fname fsmode_append fsopen0 -> fd
-  fd 0 < if 10 return then
-  fd test_app 3 fswrite 3 <> if 11 return then
+  test_fname fsmode_append fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 10 return then
+  fd test_app 3 fswrite -> st -> n
+  st fs_ok <> n 3 <> or if 11 return then
   fd fsclose 0 <> if 12 return then
 
-  test_fname fsmode_read fsopen0 -> fd
-  fd 0 < if 13 return then
-  fd fssize 508 i>i32 i32<> if 14 return then
-  fd rbuf 64 fsread 27 <> if 15 return then
+  test_fname fsmode_read fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 13 return then
+  fd fssize -> st -> p32
+  st fs_ok <> p32 508 i>i32 i32<> or if 14 return then
+  fd rbuf 64 fsread -> st -> n
+  st fs_ok <> n 27 <> or if 15 return then
   0 -> var i :i
   begin i 24 < while
     rbuf i a+ u8@ test_payload i a+ u8@ <> if 16 return then
@@ -73,22 +82,23 @@ fn __test_c64 ( -> :i )
     rbuf i a+ u8@ test_app i 24 - a+ u8@ <> if 17 return then
     1 +-> i
   repeat
-  fd rbuf 8 fsread 0 <> if 18 return then
+  fd rbuf 8 fsread -> st -> n
+  st fs_eof <> n 0 <> or if 18 return then
   fd fsclose 0 <> if 19 return then
 
   test_fname test_fname2 fsrename0 0 <> if 20 return then
-  test_fname fsmode_write fsopen0 -> fd
-  fd 0 < if 21 return then
+  test_fname fsmode_write fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 21 return then
   fd fsclose 0 <> if 22 return then
   test_fname test_fname2 fsrename0 0 = if 23 return then
 
-  str_empty 0 fsdiropen -> var dd :i
-  dd 0 < if 24 return then
+  str_empty 0 fsdiropen -> st -> var dd :i
+  st fs_ok <> dd 0 < or if 24 return then
   0 -> var seen2 :i
   begin
-    dd rbuf 64 fsdirread -> var esz :i32 -> var efl :i -> var en :i
-    en 0 < if 25 return then
-    en 0 >
+    dd rbuf 64 fsdirread -> st -> var esz :i32 -> var efl :i -> var en :i
+    st 0 < if 25 return then
+    st fs_ok =
   while
     rbuf en test_fname2 12 __str_eq if
       1 -> seen2
@@ -96,6 +106,7 @@ fn __test_c64 ( -> :i )
       esz 508 i>i32 i32<> if 27 return then
     then
   repeat
+  st fs_eof <> if 25 return then
   dd fsdirclose 0 <> if 28 return then
   seen2 1 <> if 29 return then
 
@@ -108,23 +119,33 @@ end
 fn main ( -> :i )
   target_c64 if __test_c64 return then
 
-  \ Fallback targets without a filesystem return < 0 on fsopen
+  \ Fallback targets without a filesystem return < 0 status on fsopen
   target_arm64 target_cpm or target_agon or target_x16 or target_x16gs or target_amiga or target_web or target_zxnext or 0 = if 0 return then
+
+  var st :i
+  var n :i
+  var ch :i
+  var p32 :i32
 
   \ Ensure clean starting state
   test_fname fsdelete0 drop
   test_fname2 fsdelete0 drop
 
   \ Write 24 bytes, verify fspos/fssize/fsflush/fsseek + readback before close
-  test_fname 11 fsmode_write fsopen -> var fd :i
-  fd 0 < if 1 return then
-  fd test_payload 24 fswrite 24 <> if 2 return then
-  fd fspos 24 i>i32 i32<> if 3 return then
-  fd fssize 24 i>i32 i32<> if 4 return then
+  test_fname 11 fsmode_write fsopen -> st -> var fd :i
+  st fs_ok <> fd 0 < or if 1 return then
+  fd test_payload 24 fswrite -> st -> n
+  st fs_ok <> n 24 <> or if 2 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 24 i>i32 i32<> or if 3 return then
+  fd fssize -> st -> p32
+  st fs_ok <> p32 24 i>i32 i32<> or if 4 return then
   fd fsflush 0 <> if 5 return then
   fd 0 i>i32 fsseek 0 <> if 6 return then
-  fd fspos 0 i>i32 i32<> if 7 return then
-  fd rbuf 24 fsread 24 <> if 8 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 0 i>i32 i32<> or if 7 return then
+  fd rbuf 24 fsread -> st -> n
+  st fs_ok <> n 24 <> or if 8 return then
   0 -> var i :i
   begin i 24 < while
     rbuf i a+ u8@ test_payload i a+ u8@ <> if 9 return then
@@ -133,19 +154,22 @@ fn main ( -> :i )
   fd fsclose 0 <> if 10 return then
 
   \ Test fsmode_append
-  test_fname 11 fsmode_append fsopen -> fd
-  fd 0 < if 11 return then
-  fd fspos -> var app_off :i32
-  app_off 24 i>i32 i32< if 12 return then
-  fd test_app 3 fswrite 3 <> if 13 return then
-  fd fspos app_off 3 i>i32 i32+ i32<> if 14 return then
+  test_fname 11 fsmode_append fsopen -> st -> fd
+  st fs_ok <> fd 0 < or if 11 return then
+  fd fspos -> st -> var app_off :i32
+  st fs_ok <> app_off 24 i>i32 i32< or if 12 return then
+  fd test_app 3 fswrite -> st -> n
+  st fs_ok <> n 3 <> or if 13 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 app_off 3 i>i32 i32+ i32<> or if 14 return then
   fd fsclose 0 <> if 15 return then
 
   \ Re-open read-only and verify appended bytes at app_off
-  test_fname 11 fsmode_read fsopen -> fd
-  fd 0 < if 16 return then
+  test_fname 11 fsmode_read fsopen -> st -> fd
+  st fs_ok <> fd 0 < or if 16 return then
   fd app_off fsseek 0 <> if 17 return then
-  fd rbuf 3 fsread 3 <> if 18 return then
+  fd rbuf 3 fsread -> st -> n
+  st fs_ok <> n 3 <> or if 18 return then
   0 -> i
   begin i 3 < while
     rbuf i a+ u8@ test_app i a+ u8@ <> if 19 return then
@@ -154,14 +178,17 @@ fn main ( -> :i )
   fd fsclose 0 <> if 20 return then
 
   \ Test fsmode_readwrite in-place seek + overwrite
-  test_fname 11 fsmode_readwrite fsopen -> fd
-  fd 0 < if 21 return then
+  test_fname 11 fsmode_readwrite fsopen -> st -> fd
+  st fs_ok <> fd 0 < or if 21 return then
   fd 7 i>i32 fsseek 0 <> if 22 return then
-  fd test_pat 4 fswrite 4 <> if 23 return then
-  fd fspos 11 i>i32 i32<> if 24 return then
+  fd test_pat 4 fswrite -> st -> n
+  st fs_ok <> n 4 <> or if 23 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 11 i>i32 i32<> or if 24 return then
   fd fsflush 0 <> if 25 return then
   fd 7 i>i32 fsseek 0 <> if 26 return then
-  fd rbuf 4 fsread 4 <> if 27 return then
+  fd rbuf 4 fsread -> st -> n
+  st fs_ok <> n 4 <> or if 27 return then
   0 -> i
   begin i 4 < while
     rbuf i a+ u8@ test_pat i a+ u8@ <> if 28 return then
@@ -172,44 +199,59 @@ fn main ( -> :i )
   \ Test fsrename and refusal to overwrite existing target
   test_fname 11 test_fname2 12 fsrename 0 <> if 30 return then
   test_fname fsdelete0 0 = if 31 return then
-  test_fname 11 fsmode_write fsopen -> fd
-  fd 0 < if 32 return then
+  test_fname 11 fsmode_write fsopen -> st -> fd
+  st fs_ok <> fd 0 < or if 32 return then
   fd fsclose 0 <> if 33 return then
   test_fname test_fname2 fsrename0 0 = if 34 return then
   test_fname fsdelete0 0 <> if 35 return then
 
-  \ Test fsopen0 + fsputc / fsgetc + fsdelete0
-  test_fname2 fsmode_write fsopen0 -> fd
-  fd 0 < if 36 return then
+  \ Test fsopen0 + fsputc / fsgetc + EOF + error status + fsdelete0
+  test_fname2 fsmode_write fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 36 return then
   fd 65 fsputc 0 <> if 37 return then
   fd 66 fsputc 0 <> if 38 return then
   fd 67 fsputc 0 <> if 39 return then
   fd fsclose 0 <> if 40 return then
 
-  test_fname2 fsmode_read fsopen0 -> fd
-  fd 0 < if 41 return then
-  fd fsgetc 65 <> if 42 return then
-  fd fsgetc 66 <> if 43 return then
-  fd fsgetc 67 <> if 44 return then
-  target_arm64 if fd fsgetc -1 <> if 45 return then then
+  test_fname2 fsmode_read fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 41 return then
+  fd fsgetc -> st -> ch
+  st fs_ok <> ch 65 <> or if 42 return then
+  fd fsgetc -> st -> ch
+  st fs_ok <> ch 66 <> or if 43 return then
+  fd fsgetc -> st -> ch
+  st fs_ok <> ch 67 <> or if 44 return then
+  fsgranularity 1 = if
+    fd fsgetc -> st -> ch
+    st fs_eof <> ch 0 <> or if 45 return then
+    fd rbuf 8 fsread -> st -> n
+    st fs_eof <> n 0 <> or if 45 return then
+  then
+  -1 fsgetc -> st -> ch
+  st 0 >= if 45 return then
   fd fsclose 0 <> if 46 return then
   test_fname2 fsdelete0 0 <> if 47 return then
   test_fname2 fsdelete0 0 = if 48 return then
 
   \ Test >1 KB buffered write/read across 1024 B boundary + read->write & write->read transitions
-  test_fname2 fsmode_write fsopen0 -> fd
-  fd 0 < if 80 return then
+  test_fname2 fsmode_write fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 80 return then
   0 -> i
   begin i 50 < while
-    fd test_payload 24 fswrite 24 <> if 81 return then
+    fd test_payload 24 fswrite -> st -> n
+    st fs_ok <> n 24 <> or if 81 return then
     1 +-> i
   repeat
-  fd fspos 1200 i>i32 i32<> if 82 return then
-  fd fssize 1200 i>i32 i32<> if 83 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 1200 i>i32 i32<> or if 82 return then
+  fd fssize -> st -> p32
+  st fs_ok <> p32 1200 i>i32 i32<> or if 83 return then
   \ Seek straddling 1024 B boundary (write->read transition via fsseek)
   fd 1012 i>i32 fsseek 0 <> if 84 return then
-  fd rbuf 8 fsread 8 <> if 85 return then
-  fd fspos 1020 i>i32 i32<> if 86 return then
+  fd rbuf 8 fsread -> st -> n
+  st fs_ok <> n 8 <> or if 85 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 1020 i>i32 i32<> or if 86 return then
   0 -> i
   begin i 8 < while
     rbuf i a+ u8@ test_payload 4 i + a+ u8@ <> if 87 return then
@@ -219,14 +261,18 @@ fn main ( -> :i )
   target_x16 target_x16gs or if
     fd 1020 i>i32 fsseek 0 <> if 88 return then
   then
-  fd test_pat 4 fswrite 4 <> if 88 return then
-  fd fspos 1024 i>i32 i32<> if 89 return then
+  fd test_pat 4 fswrite -> st -> n
+  st fs_ok <> n 4 <> or if 88 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 1024 i>i32 i32<> or if 89 return then
   \ Direct write->read transition at logical offset 1024
   target_x16 target_x16gs or if
     fd 1024 i>i32 fsseek 0 <> if 90 return then
   then
-  fd rbuf 4 fsread 4 <> if 90 return then
-  fd fspos 1028 i>i32 i32<> if 91 return then
+  fd rbuf 4 fsread -> st -> n
+  st fs_ok <> n 4 <> or if 90 return then
+  fd fspos -> st -> p32
+  st fs_ok <> p32 1028 i>i32 i32<> or if 91 return then
   0 -> i
   begin i 4 < while
     rbuf i a+ u8@ test_payload 16 i + a+ u8@ <> if 92 return then
@@ -236,20 +282,22 @@ fn main ( -> :i )
   fd 1020 i>i32 fsseek 0 <> if 93 return then
   0 -> i
   begin i 4 < while
-    fd fsgetc test_pat i a+ u8@ <> if 94 return then
+    fd fsgetc -> st -> ch
+    st fs_ok <> ch test_pat i a+ u8@ <> or if 94 return then
     1 +-> i
   repeat
   fd fsclose 0 <> if 95 return then
   test_fname2 fsdelete0 0 <> if 96 return then
 
   \ Test fsreaduntil: error checks, LF, empty delim, lossless chunking (fs_more), custom delim (: and NUL), EOF, and 128/256/512B boundary crossing
-  test_fname2 fsmode_write fsopen0 -> fd
-  fd 0 < if 100 return then
-  fd test_lines 30 fswrite 30 <> if 101 return then
+  test_fname2 fsmode_write fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 100 return then
+  fd test_lines 30 fswrite -> st -> n
+  st fs_ok <> n 30 <> or if 101 return then
   fd fsclose 0 <> if 102 return then
 
-  test_fname2 fsmode_read fsopen0 -> fd
-  fd 0 < if 103 return then
+  test_fname2 fsmode_read fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 103 return then
   \ Invalid max <= 0 and invalid fd return (0, < 0)
   fd rbuf 0 10 fsreaduntil -> var rst :i -> var rlen :i
   rst 0 >= rlen 0 <> or if 104 return then
@@ -299,19 +347,22 @@ fn main ( -> :i )
   fd fsclose 0 <> if 122 return then
 
   \ Cross 128/256/512B buffer boundary inside a single fsreaduntil call (offset 508..515)
-  test_fname2 fsmode_write fsopen0 -> fd
-  fd 0 < if 123 return then
+  test_fname2 fsmode_write fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 123 return then
   0 -> i
   begin i 31 < while
-    fd test_pad16 16 fswrite 16 <> if 124 return then
+    fd test_pad16 16 fswrite -> st -> n
+    st fs_ok <> n 16 <> or if 124 return then
     1 +-> i
   repeat
-  fd test_pad16 12 fswrite 12 <> if 125 return then
-  fd test_split 7 fswrite 7 <> if 126 return then
+  fd test_pad16 12 fswrite -> st -> n
+  st fs_ok <> n 12 <> or if 125 return then
+  fd test_split 7 fswrite -> st -> n
+  st fs_ok <> n 7 <> or if 126 return then
   fd fsclose 0 <> if 127 return then
 
-  test_fname2 fsmode_read fsopen0 -> fd
-  fd 0 < if 128 return then
+  test_fname2 fsmode_read fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 128 return then
   \ Drain 508 'A's + "BCD" across 128/256/512B refill boundaries in 64B chunks
   0 -> var total_a :i
   begin
@@ -335,7 +386,7 @@ fn main ( -> :i )
     fsgranularity 1 <> if 50 return then
   then
 
-  \ Directory lifecycle + 3-int fsdirread
+  \ Directory lifecycle + fsdirread (namelen, flags, size, status)
   target_arm64 target_agon or target_x16 or target_x16gs or target_amiga or target_web or target_zxnext or if
     test_dfile fsdelete0 drop
     test_dsub fsrmdir0 drop
@@ -344,34 +395,36 @@ fn main ( -> :i )
     test_dname fsrmdir0 0 = if 51 return then
     test_dname fsmkdir0 0 <> if 52 return then
     test_dsub fsmkdir0 0 <> if 53 return then
-    test_dfile fsmode_write fsopen0 -> fd
-    fd 0 < if 54 return then
-    fd test_subdata 5 fswrite 5 <> if 55 return then
+    test_dfile fsmode_write fsopen0 -> st -> fd
+    st fs_ok <> fd 0 < or if 54 return then
+    fd test_subdata 5 fswrite -> st -> n
+    st fs_ok <> n 5 <> or if 55 return then
     fd fsclose 0 <> if 56 return then
 
-    test_dfile fsstat0 -> var smtime :i32 -> var ssz :i32
-    ssz 5 i>i32 i32<> if 75 return then
+    test_dfile fsstat0 -> st -> var smtime :i32 -> var ssz :i32
+    st fs_ok <> ssz 5 i>i32 i32<> or if 75 return then
     smtime 0 i>i32 i32= if 76 return then
-    test_fname fsstat0 drop 0 i>i32 i32< 0 = if 77 return then
+    test_fname fsstat0 -> st drop drop
+    st 0 >= if 77 return then
 
     \ Non-empty rmdir should fail
     test_dname fsrmdir0 0 = if 57 return then
 
     \ Small buffer check
-    test_dname fsdiropen0 -> var dd :i
-    dd 0 < if 58 return then
-    dd rbuf 2 fsdirread -> var esz :i32 -> var efl :i -> var en :i
-    en 0 >= if 59 return then
+    test_dname fsdiropen0 -> st -> var dd :i
+    st fs_ok <> dd 0 < or if 58 return then
+    dd rbuf 2 fsdirread -> st -> var esz :i32 -> var efl :i -> var en :i
+    st 0 >= if 59 return then
     dd fsdirclose 0 <> if 60 return then
 
-    test_dname fsdiropen0 -> dd
-    dd 0 < if 61 return then
+    test_dname fsdiropen0 -> st -> dd
+    st fs_ok <> dd 0 < or if 61 return then
     0 -> var seen_file :i
     0 -> var seen_dir :i
     begin
-      dd rbuf 64 fsdirread -> esz -> efl -> en
-      en 0 < if 62 return then
-      en 0 >
+      dd rbuf 64 fsdirread -> st -> esz -> efl -> en
+      st 0 < if 62 return then
+      st fs_ok =
     while
       \ Must skip "." and ".."
       rbuf en str_dot 1 __str_eq if 63 return then
@@ -387,6 +440,7 @@ fn main ( -> :i )
         esz 0 i>i32 i32<> if 68 return then
       then
     repeat
+    st fs_eof <> if 62 return then
     dd fsdirclose 0 <> if 69 return then
     seen_file 1 <> if 70 return then
     seen_dir 1 <> if 71 return then
@@ -396,18 +450,20 @@ fn main ( -> :i )
     test_dname fsrmdir0 0 <> if 74 return then
   else
     \ Compile/exercise CP/M fsdiropen/fsdirread/fsdirclose path cleanly
-    str_empty 0 fsdiropen -> var dd2 :i
-    dd2 0 >= if
-      dd2 rbuf 64 fsdirread drop drop drop
+    str_empty 0 fsdiropen -> st -> var dd2 :i
+    st fs_ok = if
+      dd2 rbuf 64 fsdirread drop drop drop drop
       dd2 fsdirclose drop
     then
   then
 
-  rbuf -1 fscwd 0 >= if 75 return then
-  rbuf 64 fscwd -> var clen :i
-  clen 0 >= if
+  rbuf -1 fscwd -> st -> n
+  st 0 >= if 75 return then
+  rbuf 64 fscwd -> st -> var clen :i
+  st fs_ok = if
     clen 0 = if 76 return then
-    rbuf 32 a+ 1 fscwd 1 <> if 77 return then
+    rbuf 32 a+ 1 fscwd -> st -> n
+    st fs_ok <> n 1 <> or if 77 return then
     rbuf 32 a+ u8@ rbuf u8@ <> if 78 return then
   then
 

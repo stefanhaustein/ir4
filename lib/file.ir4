@@ -17,8 +17,8 @@ const fsmode_readwrite 3:i
 const fsattr_dir       1:i
 const fsattr_readonly  2:i
 
-\ Status codes returned on top of stack by multi-return file operations (< 0 = error):
-\   fs_ok   (0): completed normally (e.g. delimiter found and consumed)
+\ Status codes returned on top of stack by file operations (< 0 = error):
+\   fs_ok   (0): completed normally
 \   fs_eof  (1): end of file or directory reached
 \   fs_more (2): buffer full, unread bytes remain
 const fs_ok            0:i
@@ -28,10 +28,10 @@ const fs_more          2:i
 \ Byte granularity of fssize (1 on byte-exact filesystems, 128 on CP/M, 254 on C64 1541)
 default const fsgranularity 1:i
 
-\ Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns fd >= 0 or < 0 on invalid mode / error
-default fn fsopen ( path :a len :i mode :i -> :i )
+\ Open file at (path, len) with mode (fsmode_read..fsmode_readwrite); returns (fd, fs_ok) or (-1, -1) on invalid mode / error
+default fn fsopen ( path :a len :i mode :i -> :i :i )
   path drop len drop mode drop
-  -1
+  -1 -1
 end
 
 \ Close file descriptor fd; returns 0 on success or < 0 on error
@@ -40,16 +40,16 @@ default fn fsclose ( fd :i -> :i )
   -1
 end
 
-\ Read up to len bytes from fd into buf; returns bytes read (0 on EOF) or < 0 on error
-default fn fsread ( fd :i buf :a len :i -> :i )
+\ Read up to len bytes from fd into buf; returns (n, fs_ok) on read (n > 0 or len = 0), (0, fs_eof) at EOF, or (0, -1) on error
+default fn fsread ( fd :i buf :a len :i -> :i :i )
   fd drop buf drop len drop
-  -1
+  0 -1
 end
 
-\ Write len bytes from buf to fd; returns bytes written or < 0 on error
-default fn fswrite ( fd :i buf :a len :i -> :i )
+\ Write len bytes from buf to fd; returns (n, fs_ok) on success or (n, -1) on error / short write
+default fn fswrite ( fd :i buf :a len :i -> :i :i )
   fd drop buf drop len drop
-  -1
+  0 -1
 end
 
 \ Seek fd to 32-bit byte offset pos >= 0 from start (portable within 0..fssize; past-EOF is target-dependent;
@@ -59,16 +59,16 @@ default fn fsseek ( fd :i pos :i32 -> :i )
   -1
 end
 
-\ Return current 32-bit byte offset in fd or < 0 on error
-default fn fspos ( fd :i -> :i32 )
+\ Return current 32-bit byte offset in fd as (pos, fs_ok) or (0:i32, -1) on error
+default fn fspos ( fd :i -> :i32 :i )
   fd drop
-  -1 i>i32
+  0 i>i32 -1
 end
 
-\ Return total 32-bit size of open fd in bytes (rounded up to fsgranularity bytes on block-based targets) or < 0 on error
-default fn fssize ( fd :i -> :i32 )
+\ Return total 32-bit size of open fd in bytes (rounded up to fsgranularity bytes on block-based targets) as (size, fs_ok) or (0:i32, -1) on error
+default fn fssize ( fd :i -> :i32 :i )
   fd drop
-  -1 i>i32
+  0 i>i32 -1
 end
 
 \ Flush buffered writes on fd; returns 0 on success or < 0 on error
@@ -89,8 +89,8 @@ default fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   -1
 end
 
-\ Open NUL-terminated path0 with mode; returns fd >= 0 or < 0 on error
-fn fsopen0 ( path0 :a mode :i -> :i )
+\ Open NUL-terminated path0 with mode; returns (fd, fs_ok) or (-1, -1) on error
+fn fsopen0 ( path0 :a mode :i -> :i :i )
   path0 str0>str mode fsopen
 end
 
@@ -104,16 +104,17 @@ fn fsrename0 ( old0 :a new0 :a -> :i )
   old0 str0>str new0 str0>str fsrename
 end
 
-\ Open directory at (path, len) for iteration ("" and "." denote current directory); returns dd >= 0 or < 0 on error
-default fn fsdiropen ( path :a len :i -> :i )
+\ Open directory at (path, len) for iteration ("" and "." denote current directory); returns (dd, fs_ok) or (-1, -1) on error
+default fn fsdiropen ( path :a len :i -> :i :i )
   path drop len drop
-  -1
+  -1 -1
 end
 
-\ Read next directory entry into buf (up to max bytes); returns (namelen, flags, size) with namelen = 0 at end or < 0 on error (including name > max)
-default fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+\ Read next directory entry into buf (up to max bytes); returns (namelen, flags, size, fs_ok),
+\ (0, 0, 0:i32, fs_eof) at end, or (0, 0, 0:i32, -1) on error (including name > max)
+default fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
   dd drop buf drop max drop
-  -1 0 0 i>i32
+  0 0 0 i>i32 -1
 end
 
 \ Close directory descriptor dd; returns 0 on success or < 0 on error
@@ -134,8 +135,8 @@ default fn fsrmdir ( path :a len :i -> :i )
   -1
 end
 
-\ Open directory at NUL-terminated path0; returns dd >= 0 or < 0 on error
-fn fsdiropen0 ( path0 :a -> :i )
+\ Open directory at NUL-terminated path0; returns (dd, fs_ok) or (-1, -1) on error
+fn fsdiropen0 ( path0 :a -> :i :i )
   path0 str0>str fsdiropen
 end
 
@@ -149,36 +150,39 @@ fn fsrmdir0 ( path0 :a -> :i )
   path0 str0>str fsrmdir
 end
 
-\ Copy current working directory path into buf (at most max bytes); return length or < 0
-default fn fscwd ( buf :a max :i -> :i )
+\ Copy current working directory path into buf (at most max bytes); returns (len, fs_ok) or (0, -1) on error
+default fn fscwd ( buf :a max :i -> :i :i )
   buf drop max drop
-  -1
+  0 -1
 end
 
-\ Stat file at (path, len); returns (size, mtime) with size < 0 on error;
+\ Stat file at (path, len); returns (size, mtime, fs_ok) or (0:i32, 0:i32, -1) on error;
 \ mtime = 0 when modification times are unavailable on the target
-default fn fsstat ( path :a len :i -> :i32 :i32 )
+default fn fsstat ( path :a len :i -> :i32 :i32 :i )
   path drop len drop
-  -1 i>i32 0 i>i32
+  0 i>i32 0 i>i32 -1
 end
 
-\ Stat NUL-terminated path0; returns (size, mtime) with size < 0 on error
-fn fsstat0 ( path0 :a -> :i32 :i32 )
+\ Stat NUL-terminated path0; returns (size, mtime, fs_ok) or (0:i32, 0:i32, -1) on error
+fn fsstat0 ( path0 :a -> :i32 :i32 :i )
   path0 str0>str fsstat
 end
 
-\ Read a single byte from fd; returns 0..255 or -1 on EOF/error
-default fn fsgetc ( fd :i -> :i )
+\ Read a single byte from fd; returns (byte, fs_ok) with 0..255, (0, fs_eof) on EOF, or (0, -1) on error
+default fn fsgetc ( fd :i -> :i :i )
   var b :bytes 1
-  fd b 1 fsread 1 <> if -1 return then
-  b u8@
+  fd b 1 fsread -> var st :i -> var n :i
+  st 0 < if 0 -1 return then
+  st fs_eof = n 0 = or if 0 fs_eof return then
+  b u8@ fs_ok
 end
 
 \ Write a single byte c to fd; returns 0 on success or < 0 on error
 default fn fsputc ( fd :i c :i -> :i )
   var b :bytes 1
   c b i8!
-  fd b 1 fswrite 1 <> if -1 return then
+  fd b 1 fswrite -> var st :i -> var n :i
+  st 0 < n 1 <> or if -1 return then
   0
 end
 
@@ -193,9 +197,9 @@ default fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
   var b :bytes 1
   0 -> var out :i
   begin out max < while
-    fd b 1 fsread -> var r :i
-    r 0 < if 0 -1 return then
-    r 0 = if out fs_eof return then
+    fd b 1 fsread -> var st :i -> var r :i
+    st 0 < if 0 -1 return then
+    st fs_eof = r 0 = or if out fs_eof return then
     b u8@ -> var c :i
     c delim = if out fs_ok return then
     c buf out a+ i8!

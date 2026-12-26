@@ -20,32 +20,42 @@ extern vm_fsrmdir    ( path :a len :i -> :i )
 extern vm_fsstat     ( path :a len :i mtime_out :a -> :i32 )
 extern vm_syscwd     ( buf :a max :i -> :i )
 
-fn fsopen ( path :a len :i mode :i -> :i )
-  path len mode vm_fsopen
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  path len mode vm_fsopen -> var fd :i
+  fd 0 < if -1 -1 else fd 0 then
 end
 
 fn fsclose ( fd :i -> :i )
   fd vm_fsclose
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
-  fd buf len vm_fsread
+fn fsread ( fd :i buf :a len :i -> :i :i )
+  len 0 < if 0 -1 return then
+  fd buf len vm_fsread -> var n :i
+  n 0 < if 0 -1 return then
+  len 0 > n 0 = and if 0 1 return then
+  n 0
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
-  fd buf len vm_fswrite
+fn fswrite ( fd :i buf :a len :i -> :i :i )
+  len 0 < if 0 -1 return then
+  fd buf len vm_fswrite -> var n :i
+  n 0 < if 0 -1 return then
+  n len < if n -1 else n 0 then
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )
   fd pos vm_fsseek
 end
 
-fn fspos ( fd :i -> :i32 )
-  fd vm_fspos
+fn fspos ( fd :i -> :i32 :i )
+  fd vm_fspos -> var p :i32
+  p 0 i>i32 i32< if 0 i>i32 -1 else p 0 then
 end
 
-fn fssize ( fd :i -> :i32 )
-  fd vm_fssize
+fn fssize ( fd :i -> :i32 :i )
+  fd vm_fssize -> var s :i32
+  s 0 i>i32 i32< if 0 i>i32 -1 else s 0 then
 end
 
 fn fsflush ( fd :i -> :i )
@@ -60,16 +70,18 @@ fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   oldp oldlen newp newlen vm_fsrename
 end
 
-fn fsdiropen ( path :a len :i -> :i )
-  path len vm_fsdiropen
+fn fsdiropen ( path :a len :i -> :i :i )
+  path len vm_fsdiropen -> var dd :i
+  dd 0 < if -1 -1 else dd 0 then
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
   var fl :i
   var sz :i32
   dd buf max & fl & sz vm_fsdirread -> var n :i
-  n 0 <= if n 0 0 i>i32 return then
-  n fl sz
+  n 0 < if 0 0 0 i>i32 -1 return then
+  n 0 = if 0 0 0 i>i32 1 return then
+  n fl sz 0
 end
 
 fn fsdirclose ( dd :i -> :i )
@@ -84,15 +96,16 @@ fn fsrmdir ( path :a len :i -> :i )
   path len vm_fsrmdir
 end
 
-fn fsstat ( path :a len :i -> :i32 :i32 )
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
   var mtime :i32
   path len & mtime vm_fsstat -> var sz :i32
-  sz 0 i>i32 i32< if -1 i>i32 0 i>i32 return then
-  sz mtime
+  sz 0 i>i32 i32< if 0 i>i32 0 i>i32 -1 return then
+  sz mtime 0
 end
 
-fn fscwd ( buf :a max :i -> :i )
-  buf max vm_syscwd
+fn fscwd ( buf :a max :i -> :i :i )
+  buf max vm_syscwd -> var n :i
+  n 0 < if 0 -1 else n 0 then
 end
 
 cleanup

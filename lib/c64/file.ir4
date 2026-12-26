@@ -103,16 +103,16 @@ fn __c64_blocks_to_bytes ( blk :i -> :i32 )
 end
 
 \ Parse next CBM "$" directory entry from active CHKIN stream (LFN 6).
-\ Returns (namelen, flags, size) or (0, 0, 0) on end or (-1, 0, 0) on error.
-fn __c64_dir_next ( buf :a max :i -> :i :i :i32 )
-  6 kernal_chkin 0 <> if kernal_clrchn -1 0 0 i>i32 return then
+\ Returns (namelen, flags, size, status) with status = 0 (ok), 1 (eof), or -1 (error).
+fn __c64_dir_next ( buf :a max :i -> :i :i :i32 :i )
+  6 kernal_chkin 0 <> if kernal_clrchn 0 0 0 i>i32 -1 return then
   begin
     -1
   while
     kernal_chrin -> var lo :i
-    kernal_readst 131 and 0 <> if kernal_clrchn 0 0 0 i>i32 return then
+    kernal_readst 131 and 0 <> if kernal_clrchn 0 0 0 i>i32 1 return then
     kernal_chrin -> var hi :i
-    lo 0 = hi 0 = and if kernal_clrchn 0 0 0 i>i32 return then
+    lo 0 = hi 0 = and if kernal_clrchn 0 0 0 i>i32 1 return then
     kernal_chrin -> var blo :i
     kernal_chrin -> var bhi :i
     blo bhi 8 << + -> var blocks :i
@@ -153,16 +153,16 @@ fn __c64_dir_next ( buf :a max :i -> :i :i :i32 )
     while repeat
     is_hdr 0 = got_quote 0 <> and nlen 0 > and if
       kernal_clrchn
-      overflow 0 <> if -1 0 0 i>i32 return then
+      overflow 0 <> if 0 0 0 i>i32 -1 return then
       0 i>i32 -> var sz :i32
       flags 1 and 0 = if
         blocks __c64_blocks_to_bytes -> sz
       then
-      nlen flags sz return
+      nlen flags sz 0 return
     then
   repeat
   kernal_clrchn
-  0 0 0 i>i32
+  0 0 0 i>i32 1
 end
 
 \ Look up byte size of single file via "$0:NAME"; returns size or 0 if not listed
@@ -232,15 +232,15 @@ fn kernal_open_lfn ( lfn :i path :a len :i suffix1 :i -> :i )
   0
 end
 
-fn fsopen ( path :a len :i mode :i -> :i )
-  mode 0 < mode 2 > or len 1 < or len 53 > or if -1 return then
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  mode 0 < mode 2 > or len 1 < or len 53 > or if -1 -1 return then
   0 -> var fd :i
   begin
     fd 4 < if __c64_fmode fd a+ u8@ 0 <> else 0 then
   while
     1 +-> fd
   repeat
-  fd 4 >= if -1 return then
+  fd 4 >= if -1 -1 return then
   fd 2 + -> var lfn :i
   0 -> var smode :i
   0 i>i32 -> var sz :i32
@@ -251,11 +251,11 @@ fn fsopen ( path :a len :i mode :i -> :i )
     58 __c64_name 2 a+ i8!
     __c64_name 3 a+ path len __c64_to_petscii
     __c64_name len 3 + __c64_dos_cmd drop
-    lfn path len 87 kernal_open_lfn 0 <> if -1 return then
+    lfn path len 87 kernal_open_lfn 0 <> if -1 -1 return then
     2 -> smode
   else mode 2 = if
     lfn path len 65 kernal_open_lfn 0 <> if
-      lfn path len 87 kernal_open_lfn 0 <> if -1 return then
+      lfn path len 87 kernal_open_lfn 0 <> if -1 -1 return then
       0 i>i32 -> sz
     else
       path len __c64_lookup_size -> sz
@@ -264,14 +264,14 @@ fn fsopen ( path :a len :i mode :i -> :i )
     2 -> smode
   else
     path len __c64_lookup_size -> sz
-    lfn path len 82 kernal_open_lfn 0 <> if -1 return then
+    lfn path len 82 kernal_open_lfn 0 <> if -1 -1 return then
     1 -> smode
   then then
   smode __c64_fmode fd a+ i8!
   0 __c64_feof fd a+ i8!
   pos __c64_fpos fd 2 << a+ i32!
   sz __c64_fsize fd 2 << a+ i32!
-  fd
+  fd 0
 end
 
 fn fsclose ( fd :i -> :i )
@@ -284,12 +284,12 @@ fn fsclose ( fd :i -> :i )
   0
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
-  fd 0 < fd 3 > or len 0 < or if -1 return then
-  __c64_fmode fd a+ u8@ 1 <> if -1 return then
-  len 0 = if 0 return then
-  __c64_feof fd a+ u8@ 0 <> if 0 return then
-  fd 2 + kernal_chkin 0 <> if kernal_clrchn -1 return then
+fn fsread ( fd :i buf :a len :i -> :i :i )
+  fd 0 < fd 3 > or len 0 < or if 0 -1 return then
+  __c64_fmode fd a+ u8@ 1 <> if 0 -1 return then
+  len 0 = if 0 0 return then
+  __c64_feof fd a+ u8@ 0 <> if 0 1 return then
+  fd 2 + kernal_chkin 0 <> if kernal_clrchn 0 -1 return then
   0 -> var total :i
   begin
     total len < if __c64_feof fd a+ u8@ 0 = else 0 then
@@ -299,7 +299,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
     st 131 and 0 <> if
       1 __c64_feof fd a+ i8!
       kernal_clrchn
-      total 0 > if total else -1 then return
+      total 0 > if total 0 else 0 -1 then return
     then
     st 64 and 0 <> if 1 __c64_feof fd a+ i8! then
     b buf total a+ i8!
@@ -307,20 +307,20 @@ fn fsread ( fd :i buf :a len :i -> :i )
   repeat
   kernal_clrchn
   __c64_fpos fd 2 << a+ i32@ total i>i32 i32+ __c64_fpos fd 2 << a+ i32!
-  total
+  total 0 = if 0 1 else total 0 then
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
-  fd 0 < fd 3 > or len 0 < or if -1 return then
-  __c64_fmode fd a+ u8@ 2 <> if -1 return then
-  len 0 = if 0 return then
-  fd 2 + kernal_ckout 0 <> if kernal_clrchn -1 return then
+fn fswrite ( fd :i buf :a len :i -> :i :i )
+  fd 0 < fd 3 > or len 0 < or if 0 -1 return then
+  __c64_fmode fd a+ u8@ 2 <> if 0 -1 return then
+  len 0 = if 0 0 return then
+  fd 2 + kernal_ckout 0 <> if kernal_clrchn 0 -1 return then
   0 -> var total :i
   begin total len < while
     buf total a+ u8@ kernal_chrout
     kernal_readst 131 and 0 <> if
       kernal_clrchn
-      -1 return
+      total -1 return
     then
     1 +-> total
   repeat
@@ -330,7 +330,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   __c64_fsize fd 2 << a+ i32@ npos i32< if
     npos __c64_fsize fd 2 << a+ i32!
   then
-  total
+  total 0
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )
@@ -339,16 +339,16 @@ fn fsseek ( fd :i pos :i32 -> :i )
   __c64_fpos fd 2 << a+ i32@ pos i32= if 0 else -1 then
 end
 
-fn fspos ( fd :i -> :i32 )
-  fd 0 < fd 3 > or if -1 i>i32 return then
-  __c64_fmode fd a+ u8@ 0 = if -1 i>i32 return then
-  __c64_fpos fd 2 << a+ i32@
+fn fspos ( fd :i -> :i32 :i )
+  fd 0 < fd 3 > or if 0 i>i32 -1 return then
+  __c64_fmode fd a+ u8@ 0 = if 0 i>i32 -1 return then
+  __c64_fpos fd 2 << a+ i32@ 0
 end
 
-fn fssize ( fd :i -> :i32 )
-  fd 0 < fd 3 > or if -1 i>i32 return then
-  __c64_fmode fd a+ u8@ 0 = if -1 i>i32 return then
-  __c64_fsize fd 2 << a+ i32@
+fn fssize ( fd :i -> :i32 :i )
+  fd 0 < fd 3 > or if 0 i>i32 -1 return then
+  __c64_fmode fd a+ u8@ 0 = if 0 i>i32 -1 return then
+  __c64_fsize fd 2 << a+ i32@ 0
 end
 
 fn fsflush ( fd :i -> :i )
@@ -382,29 +382,29 @@ fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   __c64_name 4 newlen + oldlen + __c64_dos_cmd
 end
 
-fn fsdiropen ( path :a len :i -> :i )
-  __c64_diropen u8@ 0 <> if -1 return then
+fn fsdiropen ( path :a len :i -> :i :i )
+  __c64_diropen u8@ 0 <> if -1 -1 return then
   len 0 = if
     36 __c64_name i8!
     1 -> len
   else len 1 = path u8@ 46 = and if
     36 __c64_name i8!
   else
-    -1 return
+    -1 -1 return
   then then
   6 8 0 kernal_setlfs
   __c64_name len kernal_setnam
-  kernal_open 0 <> if -1 return then
-  6 kernal_chkin 0 <> if kernal_clrchn 6 kernal_close -1 return then
+  kernal_open 0 <> if -1 -1 return then
+  6 kernal_chkin 0 <> if kernal_clrchn 6 kernal_close -1 -1 return then
   kernal_chrin drop
   kernal_chrin drop
   kernal_clrchn
   1 __c64_diropen i8!
-  0
+  0 0
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
-  dd 0 <> __c64_diropen u8@ 0 = or max 0 < or if -1 0 0 i>i32 return then
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
+  dd 0 <> __c64_diropen u8@ 0 = or max 0 < or if 0 0 0 i>i32 -1 return then
   buf max __c64_dir_next
 end
 

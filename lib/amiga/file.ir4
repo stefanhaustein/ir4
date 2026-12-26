@@ -141,25 +141,25 @@ fn __ami_copy_path ( path :a len :i dst :a -> :i )
   0
 end
 
-fn fsopen ( path :a len :i mode :i -> :i )
+fn fsopen ( path :a len :i mode :i -> :i :i )
   var dos :a
   var amode :i
   var fh :i
   var opos :i
   var i :i
-  mode 0 < mode 3 > or if -1 return then
-  dos_base 0 i>a a= if -1 return then
-  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+  mode 0 < mode 3 > or if -1 -1 return then
+  dos_base 0 i>a a= if -1 -1 return then
+  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 -1 return then
   MODE_OLDFILE -> amode
   mode 1 = if MODE_NEWFILE -> amode then
   mode 2 = if MODE_READWRITE -> amode then
   __ami_pbuf1 amode dos_open -> fh
-  fh 0 = if -1 return then
+  fh 0 = if -1 -1 return then
   0 -> opos
   mode 2 = if
     fh 0 OFFSET_END dos_seek 0 < if
       fh dos_close drop
-      -1 return
+      -1 -1 return
     then
     fh 0 OFFSET_CURRENT dos_seek -> opos
   then
@@ -168,12 +168,12 @@ fn fsopen ( path :a len :i mode :i -> :i )
     __ami_fds i 2 << a+ @ 0 = if
       fh __ami_fds i 2 << a+ !
       opos __ami_opos i 2 << a+ !
-      i return
+      i 0 return
     then
     1 +-> i
   repeat
   fh dos_close drop
-  -1
+  -1 -1
 end
 
 fn fsclose ( fd :i -> :i )
@@ -197,17 +197,17 @@ fn fsclose ( fd :i -> :i )
   rc
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
+fn fsread ( fd :i buf :a len :i -> :i :i )
   var fh :i
-  dos_base 0 i>a a= if -1 return then
+  dos_base 0 i>a a= if 0 -1 return then
   fd __ami_get_fh -> fh
-  fh 0 = len 0 < or if -1 return then
-  len 0 = if 0 return then
+  fh 0 = len 0 < or if 0 -1 return then
+  len 0 = if 0 0 return then
   __ami_w_fd fd = if
-    __ami_flush_w 0 <> if -1 return then
+    __ami_flush_w 0 <> if 0 -1 return then
   then
   __ami_r_fd 0 >= __ami_r_fd fd <> and if
-    __ami_sync_r 0 <> if -1 return then
+    __ami_sync_r 0 <> if 0 -1 return then
   then
   fd 2 << -> var slot :i
   0 -> var total :i
@@ -239,18 +239,21 @@ fn fsread ( fd :i buf :a len :i -> :i )
         fh buf total a+ rem dos_read -> var dgot :i
         dgot 0 < if
           -1 __ami_opos slot a+ !
-          total 0 > if total else -1 then return
+          total 0 > if total 0 else 0 -1 then return
         then
         __ami_opos slot a+ @ -> var op1 :i
         op1 0 >= if op1 dgot + __ami_opos slot a+ ! then
-        total dgot + return
+        total dgot + -> total
+        total 0 = if 0 1 else total 0 then return
       then
       fh __ami_rbuf __ami_fbuf_sz dos_read -> var got :i
       got 0 < if
         -1 __ami_opos slot a+ !
-        total 0 > if total else -1 then return
+        total 0 > if total 0 else 0 -1 then return
       then
-      got 0 = if total return then
+      got 0 = if
+        total 0 = if 0 1 else total 0 then return
+      then
       __ami_opos slot a+ @ -> var op2 :i
       op2 0 >= if op2 got + __ami_opos slot a+ ! then
       got rem < if got else rem then -> var copy_n :i
@@ -261,23 +264,23 @@ fn fsread ( fd :i buf :a len :i -> :i )
         copy_n -> __ami_r_pos
         got -> __ami_r_len
       then
-      got __ami_fbuf_sz < if total return then
+      got __ami_fbuf_sz < if total 0 return then
     then
   repeat
-  total
+  total 0
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
+fn fswrite ( fd :i buf :a len :i -> :i :i )
   var fh :i
-  dos_base 0 i>a a= if -1 return then
+  dos_base 0 i>a a= if 0 -1 return then
   fd __ami_get_fh -> fh
-  fh 0 = len 0 < or if -1 return then
-  len 0 = if 0 return then
+  fh 0 = len 0 < or if 0 -1 return then
+  len 0 = if 0 0 return then
   __ami_r_fd fd = if
-    __ami_sync_r 0 <> if -1 return then
+    __ami_sync_r 0 <> if 0 -1 return then
   then
   __ami_w_fd 0 >= __ami_w_fd fd <> and if
-    __ami_flush_w 0 <> if -1 return then
+    __ami_flush_w 0 <> if 0 -1 return then
   then
   fd 2 << -> var slot :i
   0 -> var total :i
@@ -292,19 +295,19 @@ fn fswrite ( fd :i buf :a len :i -> :i )
       bl -> __ami_w_len
       total take + -> total
       bl __ami_fbuf_sz >= if
-        __ami_flush_w 0 <> if -1 return then
+        __ami_flush_w 0 <> if total -1 return then
       then
     else
       rem __ami_fbuf_sz >= if
         fh buf total a+ rem dos_write -> var put :i
         put 0 < if
           -1 __ami_opos slot a+ !
-          -1 return
+          total -1 return
         then
         __ami_opos slot a+ @ -> var op :i
         op 0 >= if op put + __ami_opos slot a+ ! then
         total put + -> total
-        put rem < if total return then
+        put rem < if total -1 return then
       else
         __ami_wbuf buf total a+ rem memcpy
         fd -> __ami_w_fd
@@ -313,7 +316,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
       then
     then
   repeat
-  total
+  total 0
 end
 
 fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
@@ -436,44 +439,44 @@ fn fsseek ( fd :i pos :i32 -> :i )
   0
 end
 
-fn fspos ( fd :i -> :i32 )
+fn fspos ( fd :i -> :i32 :i )
   var fh :i
-  dos_base 0 i>a a= if -1 i>i32 return then
+  dos_base 0 i>a a= if 0 i>i32 -1 return then
   fd __ami_get_fh -> fh
-  fh 0 = if -1 i>i32 return then
+  fh 0 = if 0 i>i32 -1 return then
   fd fh __ami_get_opos -> var op :i
-  op 0 < if -1 i>i32 return then
+  op 0 < if 0 i>i32 -1 return then
   __ami_r_fd fd = if
-    op __ami_r_len __ami_r_pos - - i>i32 return
+    op __ami_r_len __ami_r_pos - - i>i32 0 return
   then
   __ami_w_fd fd = if
-    op __ami_w_len + i>i32 return
+    op __ami_w_len + i>i32 0 return
   then
-  op i>i32
+  op i>i32 0
 end
 
-fn fssize ( fd :i -> :i32 )
+fn fssize ( fd :i -> :i32 :i )
   var fh :i
   var cur :i
-  dos_base 0 i>a a= if -1 i>i32 return then
+  dos_base 0 i>a a= if 0 i>i32 -1 return then
   fd __ami_get_fh -> fh
-  fh 0 = if -1 i>i32 return then
+  fh 0 = if 0 i>i32 -1 return then
   __ami_w_fd fd = if
-    __ami_flush_w 0 <> if -1 i>i32 return then
+    __ami_flush_w 0 <> if 0 i>i32 -1 return then
   then
   fd fh __ami_get_opos -> cur
-  cur 0 < if -1 i>i32 return then
+  cur 0 < if 0 i>i32 -1 return then
   fh 0 OFFSET_END dos_seek 0 < if
     -1 __ami_opos fd 2 << a+ !
-    -1 i>i32 return
+    0 i>i32 -1 return
   then
   fh cur OFFSET_BEGINNING dos_seek -> var sz :i
   sz 0 < if
     -1 __ami_opos fd 2 << a+ !
-    -1 i>i32 return
+    0 i>i32 -1 return
   then
   cur __ami_opos fd 2 << a+ !
-  sz i>i32
+  sz i>i32 0
 end
 
 fn fsflush ( fd :i -> :i )
@@ -523,59 +526,59 @@ fn fsrmdir ( path :a len :i -> :i )
   path len fsdelete
 end
 
-fn fsdiropen ( path :a len :i -> :i )
+fn fsdiropen ( path :a len :i -> :i :i )
   var lk :i
   var fib :a
   var i :i
-  dos_base 0 i>a a= if -1 return then
+  dos_base 0 i>a a= if -1 -1 return then
   len 1 = path u8@ 46 = and if
     0 __ami_pbuf1 i8!
   else
-    path len __ami_pbuf1 __ami_copy_path 0 <> if -1 return then
+    path len __ami_pbuf1 __ami_copy_path 0 <> if -1 -1 return then
   then
   __ami_pbuf1 -2 dos_lock -> lk
-  lk 0 = if -1 return then
+  lk 0 = if -1 -1 return then
   __ami_fib_ptr -> fib
   lk fib dos_examine 0 = if
     lk dos_unlock
-    -1 return
+    -1 -1 return
   then
   fib 4 a+ @ 0 <= if
     lk dos_unlock
-    -1 return
+    -1 -1 return
   then
   0 -> i
   begin i 8 < while
     __ami_dlocks i 4 * a+ @ 0 = if
       lk __ami_dlocks i 4 * a+ !
-      i return
+      i 0 return
     then
     1 +-> i
   repeat
   lk dos_unlock
-  -1
+  -1 -1
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
   var lk :i
   var fib :a
   var n :i
   var i :i
   var fl :i
   var sz :i32
-  dd 0 < dd 7 > or max 0 < or if -1 0 0 i>i32 return then
-  dos_base 0 i>a a= if -1 0 0 i>i32 return then
+  dd 0 < dd 7 > or max 0 < or if 0 0 0 i>i32 -1 return then
+  dos_base 0 i>a a= if 0 0 0 i>i32 -1 return then
   __ami_dlocks dd 4 * a+ @ -> lk
-  lk 0 = if -1 0 0 i>i32 return then
+  lk 0 = if 0 0 0 i>i32 -1 return then
   __ami_fib_ptr -> fib
   lk fib dos_exnext 0 = if
-    dos_ioerr 232 = if 0 else -1 then 0 0 i>i32 return
+    0 0 0 i>i32 dos_ioerr 232 = if 1 else -1 then return
   then
   0 -> n
   begin n 107 < fib 8 n + a+ u8@ 0 <> and while
     1 +-> n
   repeat
-  n max > if -1 0 0 i>i32 return then
+  n max > if 0 0 0 i>i32 -1 return then
   0 -> i
   begin i n < while
     fib 8 i + a+ u8@ buf i a+ i8!
@@ -592,7 +595,7 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
   fib 116 a+ @ 8 and 0 <> if
     fl 2 or -> fl
   then
-  n fl sz
+  n fl sz 0
 end
 
 fn fsdirclose ( dd :i -> :i )
@@ -606,7 +609,7 @@ fn fsdirclose ( dd :i -> :i )
   0
 end
 
-fn fsstat ( path :a len :i -> :i32 :i32 )
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
   var lk :i
   var fib :a
   var sz :i32
@@ -614,14 +617,14 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   var mins :i
   var ticks :i
   var mtime :i32
-  dos_base 0 i>a a= if -1 i>i32 0 i>i32 return then
-  path len __ami_pbuf1 __ami_copy_path 0 <> if -1 i>i32 0 i>i32 return then
+  dos_base 0 i>a a= if 0 i>i32 0 i>i32 -1 return then
+  path len __ami_pbuf1 __ami_copy_path 0 <> if 0 i>i32 0 i>i32 -1 return then
   __ami_pbuf1 -2 dos_lock -> lk
-  lk 0 = if -1 i>i32 0 i>i32 return then
+  lk 0 = if 0 i>i32 0 i>i32 -1 return then
   __ami_fib_ptr -> fib
   lk fib dos_examine 0 = if
     lk dos_unlock
-    -1 i>i32 0 i>i32 return
+    0 i>i32 0 i>i32 -1 return
   then
   lk dos_unlock
   fib 4 a+ @ 0 > if
@@ -635,20 +638,20 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
   fib 140 a+ @ -> ticks
   days 1440 * mins + 3000 * ticks + i>i32 -> mtime
   mtime 0 i>i32 i32= if 1 i>i32 -> mtime then
-  sz mtime
+  sz mtime 0
 end
 
 var __ami_cwd_buf :bytes 256
 
-fn fscwd ( buf :a max :i -> :i )
+fn fscwd ( buf :a max :i -> :i :i )
   var dos :a
   var n :i
   var i :i
-  max 0 < if -1 return then
+  max 0 < if 0 -1 return then
   dos_base -> dos
-  dos 0 i>a a= if -1 return then
-  dos 20 a+ u16@ 36 < if -1 return then
-  __ami_cwd_buf 256 dos_getcwdname 0 = if -1 return then
+  dos 0 i>a a= if 0 -1 return then
+  dos 20 a+ u16@ 36 < if 0 -1 return then
+  __ami_cwd_buf 256 dos_getcwdname 0 = if 0 -1 return then
   0 -> n
   begin n 255 < __ami_cwd_buf n a+ u8@ 0 <> and while
     1 +-> n
@@ -660,5 +663,5 @@ fn fscwd ( buf :a max :i -> :i )
     1 +-> i
   repeat
   n max < if 0 buf n a+ i8! then
-  n
+  n 0
 end

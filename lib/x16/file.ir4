@@ -105,16 +105,16 @@ fn __x16_hex_val ( c :i -> :i )
 end
 
 \ Parse next entry from active "$=L" stream (LFN 6 or 7).
-\ Returns (namelen, flags, size) or (0, 0, 0) on end or (-1, 0, 0) on error.
-fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
-  lfn kernal_chkin 0 <> if kernal_clrchn -1 0 0 i>i32 return then
+\ Returns (namelen, flags, size, status) with status = 0 (ok), 1 (eof), or -1 (error).
+fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 :i )
+  lfn kernal_chkin 0 <> if kernal_clrchn 0 0 0 i>i32 -1 return then
   begin
     -1
   while
     kernal_chrin -> var lo :i
-    kernal_readst 131 and 0 <> if kernal_clrchn 0 0 0 i>i32 return then
+    kernal_readst 131 and 0 <> if kernal_clrchn 0 0 0 i>i32 1 return then
     kernal_chrin -> var hi :i
-    lo 0 = hi 0 = and if kernal_clrchn 0 0 0 i>i32 return then
+    lo 0 = hi 0 = and if kernal_clrchn 0 0 0 i>i32 1 return then
     kernal_chrin drop
     kernal_chrin drop
     0 -> var got_quote :i
@@ -179,7 +179,7 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
     non_dot 0 = nlen 2 <= and if 1 -> is_hdr then
     is_hdr 0 = got_quote 0 <> and nlen 0 > and if
       kernal_clrchn
-      overflow 0 <> if -1 0 0 i>i32 return then
+      overflow 0 <> if 0 0 0 i>i32 -1 return then
       in_tok 0 <> if
         sep_cur 1 = if tok_cur -> date_tok then
         sep_cur 2 = if tok_cur -> time_tok then
@@ -194,14 +194,14 @@ fn __x16_dir_next_lfn ( lfn :i buf :a max :i -> :i :i :i32 )
         sz_clamp 0 <> if 2147483647 i>i32 -> sz else tok_cur -> sz then
       then
       tok_prev 1 and 0 <> if flags 2 or -> flags then
-      nlen flags sz return
+      nlen flags sz 0 return
     then
   repeat
   kernal_clrchn
-  0 0 0 i>i32
+  0 0 0 i>i32 1
 end
 
-fn __x16_dir_next ( buf :a max :i -> :i :i :i32 )
+fn __x16_dir_next ( buf :a max :i -> :i :i :i32 :i )
   6 buf max __x16_dir_next_lfn
 end
 
@@ -256,12 +256,12 @@ fn __x16_lookup_entry ( name :a nlen :i -> :i :i32 )
   kernal_chrin drop
   kernal_chrin drop
   kernal_clrchn
-  7 0 i>a 128 __x16_dir_next_lfn -> var sz :i32 -> var fl :i -> var ln :i
+  7 0 i>a 128 __x16_dir_next_lfn -> var dst :i -> var sz :i32 -> var fl :i -> var ln :i
   fl drop
   kernal_clrchn
   7 kernal_close
   did_cd 0 <> if __x16_restore_cwd then
-  ln 0 > sz 0 i>i32 i32< if 0 i>i32 else sz then
+  dst 0 = ln 0 > and sz 0 i>i32 i32< if 0 i>i32 else sz then
 end
 
 fn __x16_lookup_size ( name :a nlen :i -> :i32 )
@@ -299,15 +299,15 @@ fn __x16_seek_sa ( sa :i pos :i32 -> :i )
   __x16_name 6 __x16_dos_cmd
 end
 
-fn fsopen ( path :a len :i mode :i -> :i )
-  mode 0 < mode 3 > or len 1 < or len 80 > or if -1 return then
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  mode 0 < mode 3 > or len 1 < or len 80 > or if -1 -1 return then
   0 -> var fd :i
   begin
     fd 4 < if __x16_fmode fd a+ u8@ 0 <> else 0 then
   while
     1 +-> fd
   repeat
-  fd 4 >= if -1 return then
+  fd 4 >= if -1 -1 return then
   fd 2 + -> var lfn :i
   0 -> var smode :i
   0 i>i32 -> var sz :i32
@@ -317,13 +317,13 @@ fn fsopen ( path :a len :i mode :i -> :i )
     58 __x16_name 1 a+ i8!
     __x16_name 2 a+ path len __x16_copy_name
     __x16_name len 2 + __x16_dos_cmd drop
-    lfn path len 87 kernal_open_lfn 0 <> if -1 return then
+    lfn path len 87 kernal_open_lfn 0 <> if -1 -1 return then
     lfn kernal_close
-    lfn path len 77 kernal_open_lfn 0 <> if -1 return then
+    lfn path len 77 kernal_open_lfn 0 <> if -1 -1 return then
     3 -> smode
   else mode 2 = if
     lfn path len 65 kernal_open_lfn 0 <> if
-      lfn path len 87 kernal_open_lfn 0 <> if -1 return then
+      lfn path len 87 kernal_open_lfn 0 <> if -1 -1 return then
       0 i>i32 -> sz
     else
       path len __x16_lookup_size -> sz
@@ -332,12 +332,12 @@ fn fsopen ( path :a len :i mode :i -> :i )
     2 -> smode
   else mode 3 = if
     path len __x16_lookup_entry -> sz -> var found :i
-    found 0 = if -1 return then
-    lfn path len 77 kernal_open_lfn 0 <> if -1 return then
+    found 0 = if -1 -1 return then
+    lfn path len 77 kernal_open_lfn 0 <> if -1 -1 return then
     3 -> smode
   else
     path len __x16_lookup_size -> sz
-    lfn path len 82 kernal_open_lfn 0 <> if -1 return then
+    lfn path len 82 kernal_open_lfn 0 <> if -1 -1 return then
     1 -> smode
   then then then
   __x16_fpath fd 80 * a+ path len memcpy
@@ -347,7 +347,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   0 __x16_fclosed fd a+ i8!
   pos __x16_fpos fd 2 << a+ i32!
   sz __x16_fsize fd 2 << a+ i32!
-  fd
+  fd 0
 end
 
 fn __x16_reopen_if_eoi ( fd :i -> :i )
@@ -372,13 +372,13 @@ fn fsclose ( fd :i -> :i )
   0
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
-  fd 0 < fd 3 > or len 0 < or if -1 return then
+fn fsread ( fd :i buf :a len :i -> :i :i )
+  fd 0 < fd 3 > or len 0 < or if 0 -1 return then
   __x16_fmode fd a+ u8@ -> var fm :i
-  fm 0 = fm 2 = or if -1 return then
-  len 0 = if 0 return then
-  __x16_feof fd a+ u8@ 0 <> if 0 return then
-  fd 2 + kernal_chkin 0 <> if kernal_clrchn -1 return then
+  fm 0 = fm 2 = or if 0 -1 return then
+  len 0 = if 0 0 return then
+  __x16_feof fd a+ u8@ 0 <> if 0 1 return then
+  fd 2 + kernal_chkin 0 <> if kernal_clrchn 0 -1 return then
   0 -> var total :i
   begin
     total len < if __x16_feof fd a+ u8@ 0 = else 0 then
@@ -388,7 +388,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
     st 131 and 0 <> if
       1 __x16_feof fd a+ i8!
       kernal_clrchn
-      total 0 > if total else -1 then return
+      total 0 > if total 0 else 0 -1 then return
     then
     st 64 and 0 <> if 1 __x16_feof fd a+ i8! 1 __x16_fclosed fd a+ i8! then
     b buf total a+ i8!
@@ -396,25 +396,25 @@ fn fsread ( fd :i buf :a len :i -> :i )
   repeat
   kernal_clrchn
   __x16_fpos fd 2 << a+ i32@ total i>i32 i32+ __x16_fpos fd 2 << a+ i32!
-  total
+  total 0 = if 0 1 else total 0 then
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
-  fd 0 < fd 3 > or len 0 < or if -1 return then
+fn fswrite ( fd :i buf :a len :i -> :i :i )
+  fd 0 < fd 3 > or len 0 < or if 0 -1 return then
   __x16_fmode fd a+ u8@ -> var fm :i
-  fm 0 = fm 1 = or if -1 return then
-  len 0 = if 0 return then
+  fm 0 = fm 1 = or if 0 -1 return then
+  len 0 = if 0 0 return then
   __x16_fclosed fd a+ u8@ 0 <> if
-    fd __x16_reopen_if_eoi 0 <> if -1 return then
-    fd 2 + __x16_fpos fd 2 << a+ i32@ __x16_seek_sa 0 <> if -1 return then
+    fd __x16_reopen_if_eoi 0 <> if 0 -1 return then
+    fd 2 + __x16_fpos fd 2 << a+ i32@ __x16_seek_sa 0 <> if 0 -1 return then
   then
-  fd 2 + kernal_ckout 0 <> if kernal_clrchn -1 return then
+  fd 2 + kernal_ckout 0 <> if kernal_clrchn 0 -1 return then
   0 -> var total :i
   begin total len < while
     buf total a+ u8@ kernal_chrout
     kernal_readst 131 and 0 <> if
       kernal_clrchn
-      -1 return
+      total -1 return
     then
     1 +-> total
   repeat
@@ -424,7 +424,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   __x16_fsize fd 2 << a+ i32@ npos i32< if
     npos __x16_fsize fd 2 << a+ i32!
   then
-  total
+  total 0
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )
@@ -437,16 +437,16 @@ fn fsseek ( fd :i pos :i32 -> :i )
   0
 end
 
-fn fspos ( fd :i -> :i32 )
-  fd 0 < fd 3 > or if -1 i>i32 return then
-  __x16_fmode fd a+ u8@ 0 = if -1 i>i32 return then
-  __x16_fpos fd 2 << a+ i32@
+fn fspos ( fd :i -> :i32 :i )
+  fd 0 < fd 3 > or if 0 i>i32 -1 return then
+  __x16_fmode fd a+ u8@ 0 = if 0 i>i32 -1 return then
+  __x16_fpos fd 2 << a+ i32@ 0
 end
 
-fn fssize ( fd :i -> :i32 )
-  fd 0 < fd 3 > or if -1 i>i32 return then
-  __x16_fmode fd a+ u8@ 0 = if -1 i>i32 return then
-  __x16_fsize fd 2 << a+ i32@
+fn fssize ( fd :i -> :i32 :i )
+  fd 0 < fd 3 > or if 0 i>i32 -1 return then
+  __x16_fmode fd a+ u8@ 0 = if 0 i>i32 -1 return then
+  __x16_fsize fd 2 << a+ i32@ 0
 end
 
 fn fsflush ( fd :i -> :i )
@@ -557,9 +557,9 @@ fn __x16_save_cwd ( )
   100 p - -> __x16_cwd_len
 end
 
-fn fsdiropen ( path :a len :i -> :i )
-  __x16_diropen u8@ 0 <> if -1 return then
-  len 80 > len 0 < or if -1 return then
+fn fsdiropen ( path :a len :i -> :i :i )
+  __x16_diropen u8@ 0 <> if -1 -1 return then
+  len 80 > len 0 < or if -1 -1 return then
   0 -> var used_cd :i
   len 0 > if len 1 = path u8@ 46 = and 0 = if
     __x16_save_cwd
@@ -567,7 +567,7 @@ fn fsdiropen ( path :a len :i -> :i )
     68 __x16_name 1 a+ i8!
     58 __x16_name 2 a+ i8!
     __x16_name 3 a+ path len __x16_copy_name
-    __x16_name len 3 + __x16_dos_cmd 0 <> if -1 return then
+    __x16_name len 3 + __x16_dos_cmd 0 <> if -1 -1 return then
     1 -> used_cd
   then then
   36 __x16_name i8!
@@ -577,29 +577,29 @@ fn fsdiropen ( path :a len :i -> :i )
   __x16_name 3 kernal_setnam
   kernal_open 0 <> if
     used_cd 0 <> if __x16_restore_cwd then
-    -1 return
+    -1 -1 return
   then
   __x16_dos_ok 0 <> if
     6 kernal_close
     used_cd 0 <> if __x16_restore_cwd then
-    -1 return
+    -1 -1 return
   then
   6 kernal_chkin 0 <> if
     kernal_clrchn
     6 kernal_close
     used_cd 0 <> if __x16_restore_cwd then
-    -1 return
+    -1 -1 return
   then
   kernal_chrin drop
   kernal_chrin drop
   kernal_clrchn
   1 __x16_diropen i8!
   used_cd __x16_dircd i8!
-  0
+  0 0
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
-  dd 0 <> __x16_diropen u8@ 0 = or max 0 < or if -1 0 0 i>i32 return then
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
+  dd 0 <> __x16_diropen u8@ 0 = or max 0 < or if 0 0 0 i>i32 -1 return then
   buf max __x16_dir_next
 end
 
@@ -633,29 +633,29 @@ fn fsrmdir ( path :a len :i -> :i )
   __x16_name len 3 + __x16_dos_cmd
 end
 
-fn fsstat ( path :a len :i -> :i32 :i32 )
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
   path len __x16_lookup_entry -> var sz :i32 -> var found :i
-  found 0 = if -1 i>i32 0 i>i32 return then
+  found 0 = if 0 i>i32 0 i>i32 -1 return then
   __x16_last_mtime_hi i32@ 16 i32<< __x16_last_mtime_lo i32@ i32xor -> var mtime :i32
-  sz mtime
+  sz mtime 0
 end
 
 var __x16_cwd_tok :bytes 64
 var __x16_cwd_buf :bytes 128
 
-fn fscwd ( buf :a max :i -> :i )
-  max 0 < if -1 return then
+fn fscwd ( buf :a max :i -> :i :i )
+  max 0 < if 0 -1 return then
   128 -> var p :i
   36 __x16_cwd_tok i8!
   61 __x16_cwd_tok 1 a+ i8!
   67 __x16_cwd_tok 2 a+ i8!
   14 8 0 kernal_setlfs
   __x16_cwd_tok 3 kernal_setnam
-  kernal_open 0 <> if -1 return then
+  kernal_open 0 <> if 0 -1 return then
   14 kernal_chkin 0 <> if
     kernal_clrchn
     14 kernal_close
-    -1 return
+    0 -1 return
   then
   kernal_chrin drop
   kernal_chrin drop
@@ -720,5 +720,5 @@ fn fscwd ( buf :a max :i -> :i )
   clen max > if max -> clen then
   buf __x16_cwd_buf p a+ clen memcpy
   clen max < if 0 buf clen a+ i8! then
-  clen
+  clen 0
 end

@@ -604,13 +604,13 @@ docs-web: $(TARGET) tools/web/ir4vm.js examples/spheres.ir4
 	fi
 
 rt-ez80:
-	python3 tools/ez80/gen_ez80_rt.py --output src/be_ez80_rt.h
+	python3 tools/ez80/gen_ez80_rt.py --output src/backend/ez80_rt.h
 
 rt-6502:
-	python3 tools/6502/gen_wozfp.py --input tools/6502/wozfp.asm --output src/be_6502_wozfp.h
+	python3 tools/6502/gen_wozfp.py --input tools/6502/wozfp.asm --output src/backend/6502_wozfp.h
 
 rt-rv32:
-	python3 tools/rv32/gen_rv32_fp.py --input tools/rv32/rv32_fp.c --output src/be_rv32_fp.h
+	python3 tools/rv32/gen_rv32_fp.py --input tools/rv32/rv32_fp.c --output src/backend/rv32_fp.h
 
 rt-m68k:
 	python3 tools/m68k/gen_m68k_fp.py --input tools/m68k/m68k_fp.c --output src/backend/m68k_fp.h

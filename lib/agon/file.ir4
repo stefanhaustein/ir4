@@ -60,16 +60,16 @@ fn __agon_copy_path ( dst :a src :a len :i -> :i )
   0
 end
 
-fn fsopen ( path :a len :i mode :i -> :i )
-  mode 0 < mode 3 > or if -1 return then
-  __agon_path path len __agon_copy_path 0 <> if -1 return then
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  mode 0 < mode 3 > or if -1 -1 return then
+  __agon_path path len __agon_copy_path 0 <> if -1 -1 return then
   0 -> var fd :i
   begin
     fd 8 < if __agon_handles fd a+ u8@ 0 <> else 0 then
   while
     1 +-> fd
   repeat
-  fd 8 >= if -1 return then
+  fd 8 >= if -1 -1 return then
   0 -> var h :i
   0 -> var smode :i
   mode 0 = if
@@ -86,7 +86,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
     __agon_path 3 mos_fopen -> h
     3 -> smode
   then then then
-  h 0 = if -1 return then
+  h 0 = if -1 -1 return then
   h mos_getfil 11 a+ i32@ -> var sz :i32
   sz 0 i>i32 i32< if 2147483647 i>i32 -> sz then
   0 i>i32 -> var pos :i32
@@ -103,7 +103,7 @@ fn fsopen ( path :a len :i mode :i -> :i )
   0 __agon_blen fd __agon_cell !
   pos __agon_pos fd __agon_cell32 i32!
   sz __agon_size fd __agon_cell32 i32!
-  fd
+  fd 0
 end
 
 fn fsclose ( fd :i -> :i )
@@ -116,12 +116,12 @@ fn fsclose ( fd :i -> :i )
   ferr
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
-  len 0 < fd __agon_valid_fd 0 = or if -1 return then
-  __agon_modes fd a+ u8@ 2 = if -1 return then
-  len 0 = if 0 return then
+fn fsread ( fd :i buf :a len :i -> :i :i )
+  len 0 < fd __agon_valid_fd 0 = or if 0 -1 return then
+  __agon_modes fd a+ u8@ 2 = if 0 -1 return then
+  len 0 = if 0 0 return then
   __agon_bkind fd a+ u8@ 2 = if
-    fd __agon_flush_buf 0 <> if -1 return then
+    fd __agon_flush_buf 0 <> if 0 -1 return then
   then
   0 -> var total :i
   __agon_bkind fd a+ u8@ 1 = if
@@ -137,7 +137,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
       buf take a+ -> buf
       len take - -> len
       take -> total
-      len 0 = if total return then
+      len 0 = if total 0 return then
     else
       0 __agon_bkind fd a+ i8!
     then
@@ -145,10 +145,13 @@ fn fsread ( fd :i buf :a len :i -> :i )
   len 256 >= if
     __agon_handles fd a+ u8@ buf len mos_fread -> var got :i
     __agon_pos fd __agon_cell32 i32@ got i>i32 i32+ __agon_pos fd __agon_cell32 i32!
-    total got + return
+    total got + -> total
+    total 0 = if 0 1 else total 0 then return
   then
   __agon_handles fd a+ u8@ fd __agon_fbuf 256 mos_fread -> var rgot :i
-  rgot 0 <= if total return then
+  rgot 0 <= if
+    total 0 = if 0 1 else total 0 then return
+  then
   len rgot < if len else rgot then -> var rtake :i
   buf fd __agon_fbuf rtake memcpy
   rgot rtake > if
@@ -159,15 +162,15 @@ fn fsread ( fd :i buf :a len :i -> :i )
     0 __agon_bkind fd a+ i8!
   then
   __agon_pos fd __agon_cell32 i32@ rtake i>i32 i32+ __agon_pos fd __agon_cell32 i32!
-  total rtake +
+  total rtake + 0
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
-  len 0 < fd __agon_valid_fd 0 = or if -1 return then
-  __agon_modes fd a+ u8@ 1 = if -1 return then
-  len 0 = if 0 return then
+fn fswrite ( fd :i buf :a len :i -> :i :i )
+  len 0 < fd __agon_valid_fd 0 = or if 0 -1 return then
+  __agon_modes fd a+ u8@ 1 = if 0 -1 return then
+  len 0 = if 0 0 return then
   __agon_bkind fd a+ u8@ 1 = if
-    fd __agon_flush_buf 0 <> if -1 return then
+    fd __agon_flush_buf 0 <> if 0 -1 return then
   then
   __agon_blen fd __agon_cell @ -> var bl :i
   __agon_bkind fd a+ u8@ 2 <> if 0 -> bl then
@@ -182,11 +185,11 @@ fn fswrite ( fd :i buf :a len :i -> :i )
       npos __agon_size fd __agon_cell32 i32!
     then
     bl 256 >= if
-      fd __agon_flush_buf 0 <> if -1 return then
+      fd __agon_flush_buf 0 <> if 0 -1 return then
     then
-    len return
+    len 0 return
   then
-  fd __agon_flush_buf 0 <> if -1 return then
+  fd __agon_flush_buf 0 <> if 0 -1 return then
   len 256 >= if
     __agon_handles fd a+ u8@ buf len mos_fwrite -> var put :i
     __agon_pos fd __agon_cell32 i32@ put i>i32 i32+ -> var npos2 :i32
@@ -194,7 +197,7 @@ fn fswrite ( fd :i buf :a len :i -> :i )
     __agon_size fd __agon_cell32 i32@ npos2 i32< if
       npos2 __agon_size fd __agon_cell32 i32!
     then
-    put return
+    put len < if put -1 else put 0 then return
   then
   fd __agon_fbuf buf len memcpy
   2 __agon_bkind fd a+ i8!
@@ -204,10 +207,10 @@ fn fswrite ( fd :i buf :a len :i -> :i )
   __agon_size fd __agon_cell32 i32@ npos3 i32< if
     npos3 __agon_size fd __agon_cell32 i32!
   then
-  len
+  len 0
 end
 
-fn fsgetc ( fd :i -> :i )
+fn fsgetc ( fd :i -> :i :i )
   fd 0 >= fd 7 <= and if
     __agon_bkind fd a+ u8@ 1 = if
       __agon_bpos fd __agon_cell @ -> var bp :i
@@ -215,23 +218,23 @@ fn fsgetc ( fd :i -> :i )
         fd __agon_fbuf bp a+ u8@ -> var ch :i
         bp 1 + __agon_bpos fd __agon_cell !
         __agon_pos fd __agon_cell32 i32@ 1 i>i32 i32+ __agon_pos fd __agon_cell32 i32!
-        ch return
+        ch 0 return
       then
     then
   then
-  fd __agon_valid_fd 0 = if -1 return then
-  __agon_modes fd a+ u8@ 2 = if -1 return then
+  fd __agon_valid_fd 0 = if 0 -1 return then
+  __agon_modes fd a+ u8@ 2 = if 0 -1 return then
   __agon_bkind fd a+ u8@ 2 = if
-    fd __agon_flush_buf 0 <> if -1 return then
+    fd __agon_flush_buf 0 <> if 0 -1 return then
   then
   0 __agon_bkind fd a+ i8!
   __agon_handles fd a+ u8@ fd __agon_fbuf 256 mos_fread -> var got :i
-  got 0 <= if -1 return then
+  got 0 <= if 0 1 return then
   1 __agon_bkind fd a+ i8!
   1 __agon_bpos fd __agon_cell !
   got __agon_blen fd __agon_cell !
   __agon_pos fd __agon_cell32 i32@ 1 i>i32 i32+ __agon_pos fd __agon_cell32 i32!
-  fd __agon_fbuf u8@
+  fd __agon_fbuf u8@ 0
 end
 
 fn fsputc ( fd :i c :i -> :i )
@@ -337,14 +340,14 @@ fn fsseek ( fd :i pos :i32 -> :i )
   0
 end
 
-fn fspos ( fd :i -> :i32 )
-  fd __agon_valid_fd 0 = if -1 i>i32 return then
-  __agon_pos fd __agon_cell32 i32@
+fn fspos ( fd :i -> :i32 :i )
+  fd __agon_valid_fd 0 = if 0 i>i32 -1 return then
+  __agon_pos fd __agon_cell32 i32@ 0
 end
 
-fn fssize ( fd :i -> :i32 )
-  fd __agon_valid_fd 0 = if -1 i>i32 return then
-  __agon_size fd __agon_cell32 i32@
+fn fssize ( fd :i -> :i32 :i )
+  fd __agon_valid_fd 0 = if 0 i>i32 -1 return then
+  __agon_size fd __agon_cell32 i32@ 0
 end
 
 fn fsflush ( fd :i -> :i )
@@ -376,45 +379,45 @@ fn __agon_dir_ptr ( dd :i -> :a )
   __agon_dirs dd 6 << a+
 end
 
-fn fsdiropen ( path :a len :i -> :i )
-  len 0 < len 255 > or if -1 return then
+fn fsdiropen ( path :a len :i -> :i :i )
+  len 0 < len 255 > or if -1 -1 return then
   0 -> var dd :i
   begin
     dd 4 < if __agon_diropen dd a+ u8@ 0 <> else 0 then
   while
     1 +-> dd
   repeat
-  dd 4 >= if -1 return then
+  dd 4 >= if -1 -1 return then
   len 0 = if
     46 __agon_path i8!
     0 __agon_path 1 a+ i8!
   else
-    __agon_path path len __agon_copy_path 0 <> if -1 return then
+    __agon_path path len __agon_copy_path 0 <> if -1 -1 return then
   then
   dd __agon_dir_ptr -> var dp :a
   dp 64 0 memfill
-  dp __agon_path ffs_dopen 0 <> if -1 return then
+  dp __agon_path ffs_dopen 0 <> if -1 -1 return then
   1 __agon_diropen dd a+ i8!
-  dd
+  dd 0
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
-  dd 0 < dd 3 > or max 0 < or if -1 0 0 i>i32 return then
-  __agon_diropen dd a+ u8@ 0 = if -1 0 0 i>i32 return then
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
+  dd 0 < dd 3 > or max 0 < or if 0 0 0 i>i32 -1 return then
+  __agon_diropen dd a+ u8@ 0 = if 0 0 0 i>i32 -1 return then
   dd __agon_dir_ptr -> var dp :a
   begin
     -1
   while
-    dp __agon_filinfo ffs_dread 0 <> if -1 0 0 i>i32 return then
+    dp __agon_filinfo ffs_dread 0 <> if 0 0 0 i>i32 -1 return then
     __agon_filinfo 22 a+ -> var namep :a
-    namep u8@ 0 = if 0 0 0 i>i32 return then
+    namep u8@ 0 = if 0 0 0 i>i32 1 return then
     namep strlen0 -> var namelen :i
     namelen 1 = namep u8@ 46 = and if
       \ skip "."
     else namelen 2 = namep u8@ 46 = and namep 1 a+ u8@ 46 = and if
       \ skip ".."
     else
-      namelen max > if -1 0 0 i>i32 return then
+      namelen max > if 0 0 0 i>i32 -1 return then
       buf namep namelen memcpy
       __agon_filinfo 8 a+ u8@ -> var attr :i
       0 -> var flags :i
@@ -426,10 +429,10 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
         sz 0 i>i32 i32< if 2147483647 i>i32 -> sz then
       then
       attr 1 and 0 <> if flags 2 or -> flags then
-      namelen flags sz return
+      namelen flags sz 0 return
     then then
   repeat
-  0 0 0 i>i32
+  0 0 0 i>i32 1
 end
 
 fn fsdirclose ( dd :i -> :i )
@@ -450,9 +453,9 @@ fn fsrmdir ( path :a len :i -> :i )
   __agon_path mos_del 0 <> if -1 else 0 then
 end
 
-fn fsstat ( path :a len :i -> :i32 :i32 )
-  __agon_path path len __agon_copy_path 0 <> if -1 i>i32 0 i>i32 return then
-  __agon_filinfo __agon_path ffs_stat 0 <> if -1 i>i32 0 i>i32 return then
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
+  __agon_path path len __agon_copy_path 0 <> if 0 i>i32 0 i>i32 -1 return then
+  __agon_filinfo __agon_path ffs_stat 0 <> if 0 i>i32 0 i>i32 -1 return then
   __agon_filinfo 8 a+ u8@ 16 and 0 <> if
     0 i>i32 -> var sz :i32
   else
@@ -460,21 +463,21 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
     sz 0 i>i32 i32< if 2147483647 i>i32 -> sz then
   then
   __agon_filinfo 4 a+ u16@ i>i32 16 i32<< __agon_filinfo 6 a+ u16@ i>i32 i32or -> var mtime :i32
-  sz mtime
+  sz mtime 0
 end
 
 var __agon_cwdbuf :bytes 256
 
-fn fscwd ( buf :a max :i -> :i )
-  max 0 < if -1 return then
-  __agon_cwdbuf 256 ffs_getcwd 0 <> if -1 return then
+fn fscwd ( buf :a max :i -> :i :i )
+  max 0 < if 0 -1 return then
+  __agon_cwdbuf 256 ffs_getcwd 0 <> if 0 -1 return then
   0 -> var n :i
   begin n max < __agon_cwdbuf n a+ u8@ 0 <> and while
     __agon_cwdbuf n a+ u8@ buf n a+ i8!
     1 +-> n
   repeat
   n max < if 0 buf n a+ i8! then
-  n
+  n 0
 end
 
 \ Flush and close all files still open when the program exits

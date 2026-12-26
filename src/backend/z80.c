@@ -17,6 +17,8 @@ static u16 z80_local_bytes = 0;
 static size_t z80_last_push_pc = 0;
 static u8 z80_last_push_op = 0;
 static u16 z80_bank_call_addr = 0;
+static size_t z80_rt_scratch_off = 0;
+static u8 z80_rt_scratch_inited = 0;
 
 void be_z80_set_trampoline(u16 bank_call_addr) {
     z80_bank_call_addr = bank_call_addr;
@@ -24,6 +26,21 @@ void be_z80_set_trampoline(u16 bank_call_addr) {
     rt_udivmod_addr = 0;
     rt_sdivmod_addr = 0;
     rt_icall_addr = 0;
+    z80_rt_scratch_off = 0;
+    z80_rt_scratch_inited = 0;
+}
+
+static void z80_alloc_rt_bss(void) {
+    if (!z80_rt_scratch_inited) {
+        z80_rt_scratch_off = cb_alloc_rt_bss(10, 2);
+        z80_rt_scratch_inited = 1;
+    }
+}
+
+static void z80_emit_scratch_addr(u8 off) {
+    z80_alloc_rt_bss();
+    cb_add_rt_bss_reloc(cb_pc(), z80_rt_scratch_off + off);
+    cb_emit16(0);
 }
 
 static void z80_emit_jp(u8 op, u16 addr) {
@@ -237,6 +254,7 @@ static void z80_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
     u16 param_bytes = 0;
     u16 out_bytes = 0;
     u8 out_words;
+    u8 extra_words = 0;
     (void)locals;
     (void)total_locals;
 
@@ -247,13 +265,13 @@ static void z80_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
         out_bytes += z80_type_bytes(FN_OUT_TYPE(sig, i));
     }
     out_words = (u8)(out_bytes / 2);
-    /* DE, BC, DE', BC' hold up to 4 16-bit fn_irs (note: :i32/:f take >1 word) */
+    /* DE, BC, DE', BC' hold up to 4 16-bit words; words 5..8 spill to RT BSS scratch */
     {
         typedef char ir4_z80_max_outs_check[(IR4_MAX_OUTS <= 4) ? 1 : -1];
         (void)sizeof(ir4_z80_max_outs_check);
     }
-    if (out_words > 4)
-        ir4_die("Z80 return values exceed 8 bytes");
+    if (out_words > 8)
+        ir4_die("Z80 return values exceed 16 bytes");
 
     /* Pop return values from evaluation stack before unwinding locals */
     if (out_words >= 1)
@@ -266,6 +284,15 @@ static void z80_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
         if (out_words >= 4)
             cb_emit8(Z80_POP_BC);
         cb_emit8(Z80_EXX);
+    }
+    if (out_words > 4) {
+        u8 k;
+        extra_words = (u8)(out_words - 4);
+        for (k = 0; k < extra_words; k++) {
+            cb_emit8(Z80_POP_HL);
+            cb_emit8(Z80_LD_NN_HL);
+            z80_emit_scratch_addr((u8)(k * 2));
+        }
     }
 
     /* Drop non-parameter locals without disturbing DE/BC/DE'/BC' */
@@ -291,6 +318,18 @@ static void z80_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
         cb_emit8(Z80_POP_AF);
     }
 
+    if (extra_words > 0) {
+        u8 k;
+        cb_emit8(Z80_LD_NN_HL);
+        z80_emit_scratch_addr(8);
+        for (k = extra_words; k > 0; k--) {
+            cb_emit8(Z80_LD_HL_MNN);
+            z80_emit_scratch_addr((u8)((k - 1) * 2));
+            cb_emit8(Z80_PUSH_HL);
+        }
+        cb_emit8(Z80_LD_HL_MNN);
+        z80_emit_scratch_addr(8);
+    }
     if (out_words >= 3) {
         cb_emit8(Z80_EXX);
         if (out_words >= 4)
@@ -1939,6 +1978,6 @@ const Backend be_z80 = {"z80",
                         BE_FL_RAW_CODE | BE_FL_LIB_FP,
                         NULL,
                         z80_emit_raw_ret,
-                        NULL,
+                        z80_alloc_rt_bss,
                         z80_emit_bank_veneer,
                         NULL};

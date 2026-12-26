@@ -507,23 +507,23 @@ fn __zxn_sync_buf ( fd :i fh :i -> :i )
   0
 end
 
-fn fsopen ( path :a len :i mode :i -> :i )
-  mode 0 < mode 3 > or if -1 return then
-  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  mode 0 < mode 3 > or if -1 -1 return then
+  path len $7B00 i>a __zxn_copy_path 0 <> if -1 -1 return then
   $01 -> var emode :i
   mode 1 = if $0F -> emode then
   mode 2 = if $0A -> emode then
   mode 3 = if $03 -> emode then
   __zxn_ensure_drv $7B00 emode __zxn_esx_open -> var fh :i
-  fh 0 < if -1 return then
+  fh 0 < if -1 -1 return then
   mode 2 = if
     fh $7B00 __zxn_esx_fstat 0 <> if
       fh __zxn_esx_close drop
-      -1 return
+      -1 -1 return
     then
     fh 0 $7B07 i>a u16@ $7B09 i>a u16@ __zxn_esx_seek 0 <> if
       fh __zxn_esx_close drop
-      -1 return
+      -1 -1 return
     then
   then
   0 -> var i :i
@@ -533,12 +533,12 @@ fn fsopen ( path :a len :i mode :i -> :i )
       0 __zxn_bkind i a+ i8!
       0 __zxn_bpos i 1 << a+ i16!
       0 __zxn_blen i 1 << a+ i16!
-      i return
+      i 0 return
     then
     1 +-> i
   repeat
   fh __zxn_esx_close drop
-  -1
+  -1 -1
 end
 
 fn fsclose ( fd :i -> :i )
@@ -557,13 +557,13 @@ fn fsclose ( fd :i -> :i )
   ferr 0 <> if ferr else crc then
 end
 
-fn fsread ( fd :i buf :a len :i -> :i )
+fn fsread ( fd :i buf :a len :i -> :i :i )
   fd __zxn_get_fh -> var fh :i
-  fh 0 < len 0 < or if -1 return then
-  len 0 = if 0 return then
+  fh 0 < len 0 < or if 0 -1 return then
+  len 0 = if 0 0 return then
   __zxn_bkind fd a+ u8@ -> var k :i
   k 2 = if
-    fd fh __zxn_sync_buf 0 <> if -1 return then
+    fd fh __zxn_sync_buf 0 <> if 0 -1 return then
     0 -> k
   then
   0 -> var total :i
@@ -578,7 +578,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
         bp 1 + -> bp
         bp __zxn_bpos off2 a+ i16!
         bp bl >= if 0 __zxn_bkind fd a+ i8! then
-        1 return
+        1 0 return
       then
       len avail < if len else avail then -> var take :i
       buf fd __zxn_fbuf bp a+ take memcpy
@@ -588,7 +588,7 @@ fn fsread ( fd :i buf :a len :i -> :i )
       take -> total
       buf take a+ -> buf
       len take - -> len
-      len 0 = if total return then
+      len 0 = if total 0 return then
     else
       0 __zxn_bkind fd a+ i8!
     then
@@ -596,15 +596,18 @@ fn fsread ( fd :i buf :a len :i -> :i )
   len __zxn_fbuf_sz >= if
     fh buf len __zxn_raw_read -> var dgot :i
     dgot 0 < if
-      total 0 > if total else -1 then return
+      total 0 > if total 0 else 0 -1 then return
     then
-    total dgot + return
+    total dgot + -> total
+    total 0 = if 0 1 else total 0 then return
   then
   fh fd __zxn_fbuf __zxn_fbuf_sz __zxn_raw_read -> var rgot :i
   rgot 0 < if
-    total 0 > if total else -1 then return
+    total 0 > if total 0 else 0 -1 then return
   then
-  rgot 0 = if total return then
+  rgot 0 = if
+    total 0 = if 0 1 else total 0 then return
+  then
   len rgot < if len else rgot then -> var rtake :i
   rtake 1 = if
     fd __zxn_fbuf u8@ buf i8!
@@ -618,16 +621,16 @@ fn fsread ( fd :i buf :a len :i -> :i )
   else
     0 __zxn_bkind fd a+ i8!
   then
-  total rtake +
+  total rtake + 0
 end
 
-fn fswrite ( fd :i buf :a len :i -> :i )
+fn fswrite ( fd :i buf :a len :i -> :i :i )
   fd __zxn_get_fh -> var fh :i
-  fh 0 < len 0 < or if -1 return then
-  len 0 = if 0 return then
+  fh 0 < len 0 < or if 0 -1 return then
+  len 0 = if 0 0 return then
   __zxn_bkind fd a+ u8@ -> var k :i
   k 1 = if
-    fd fh __zxn_sync_buf 0 <> if -1 return then
+    fd fh __zxn_sync_buf 0 <> if 0 -1 return then
     0 -> k
   then
   fd 1 << -> var off2 :i
@@ -643,9 +646,9 @@ fn fswrite ( fd :i buf :a len :i -> :i )
     2 __zxn_bkind fd a+ i8!
     bl __zxn_blen off2 a+ i16!
     bl __zxn_fbuf_sz >= if
-      fd fh __zxn_sync_buf 0 <> if -1 return then
+      fd fh __zxn_sync_buf 0 <> if 0 -1 return then
     then
-    len return
+    len 0 return
   then
   0 -> var total :i
   k 2 = if
@@ -657,22 +660,20 @@ fn fswrite ( fd :i buf :a len :i -> :i )
       len space - -> len
       space -> total
     then
-    fd fh __zxn_sync_buf 0 <> if -1 return then
+    fd fh __zxn_sync_buf 0 <> if 0 -1 return then
   then
   len __zxn_fbuf_sz >= if
     fh buf len __zxn_raw_write -> var put :i
-    put 0 < if
-      total 0 > if total else -1 then return
-    then
-    total put + return
+    put 0 < if total -1 return then
+    put len < if total put + -1 else total put + 0 then return
   then
   fd __zxn_fbuf buf len memcpy
   2 __zxn_bkind fd a+ i8!
   len __zxn_blen off2 a+ i16!
-  total len +
+  total len + 0
 end
 
-fn fsgetc ( fd :i -> :i )
+fn fsgetc ( fd :i -> :i :i )
   fd 0 >= fd 15 <= and if
     __zxn_bkind fd a+ u8@ 1 = if
       fd 1 << -> var off2 :i
@@ -683,25 +684,26 @@ fn fsgetc ( fd :i -> :i )
         bp 1 + -> bp
         bp __zxn_bpos off2 a+ i16!
         bp bl >= if 0 __zxn_bkind fd a+ i8! then
-        ch return
+        ch 0 return
       then
     then
   then
   fd __zxn_get_fh -> var fh :i
-  fh 0 < if -1 return then
+  fh 0 < if 0 -1 return then
   __zxn_bkind fd a+ u8@ 2 = if
-    fd fh __zxn_sync_buf 0 <> if -1 return then
+    fd fh __zxn_sync_buf 0 <> if 0 -1 return then
   then
   0 __zxn_bkind fd a+ i8!
   fh fd __zxn_fbuf __zxn_fbuf_sz __zxn_raw_read -> var got :i
-  got 0 <= if -1 return then
+  got 0 < if 0 -1 return then
+  got 0 = if 0 1 return then
   got 1 > if
     fd 1 << -> var off2b :i
     1 __zxn_bkind fd a+ i8!
     1 __zxn_bpos off2b a+ i16!
     got __zxn_blen off2b a+ i16!
   then
-  fd __zxn_fbuf u8@
+  fd __zxn_fbuf u8@ 0
 end
 
 fn fsputc ( fd :i c :i -> :i )
@@ -799,31 +801,31 @@ fn fsseek ( fd :i pos :i32 -> :i )
   fh 0 $7B00 i>a u16@ $7B02 i>a u16@ __zxn_esx_seek
 end
 
-fn fspos ( fd :i -> :i32 )
+fn fspos ( fd :i -> :i32 :i )
   fd __zxn_get_fh -> var fh :i
-  fh 0 < if -1 i>i32 return then
-  fh $7B00 __zxn_esx_getpos 0 <> if -1 i>i32 return then
+  fh 0 < if 0 i>i32 -1 return then
+  fh $7B00 __zxn_esx_getpos 0 <> if 0 i>i32 -1 return then
   $7B00 i>a i32@ -> var p :i32
   __zxn_bkind fd a+ u8@ -> var k :i
   k 1 = if
     fd 1 << -> var off2 :i
-    p __zxn_blen off2 a+ u16@ __zxn_bpos off2 a+ u16@ - i>i32 i32- return
+    p __zxn_blen off2 a+ u16@ __zxn_bpos off2 a+ u16@ - i>i32 i32- 0 return
   then
   k 2 = if
-    p __zxn_blen fd 1 << a+ u16@ i>i32 i32+ return
+    p __zxn_blen fd 1 << a+ u16@ i>i32 i32+ 0 return
   then
-  p
+  p 0
 end
 
-fn fssize ( fd :i -> :i32 )
+fn fssize ( fd :i -> :i32 :i )
   fd __zxn_get_fh -> var fh :i
-  fh 0 < if -1 i>i32 return then
+  fh 0 < if 0 i>i32 -1 return then
   __zxn_bkind fd a+ u8@ 2 = if
-    fd fh __zxn_sync_buf 0 <> if -1 i>i32 return then
+    fd fh __zxn_sync_buf 0 <> if 0 i>i32 -1 return then
   then
   fh __zxn_esx_sync drop
-  fh $7B00 __zxn_esx_fstat 0 <> if -1 i>i32 return then
-  $7B07 i>a i32@
+  fh $7B00 __zxn_esx_fstat 0 <> if 0 i>i32 -1 return then
+  $7B07 i>a i32@ 0
 end
 
 fn fsflush ( fd :i -> :i )
@@ -848,34 +850,35 @@ fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   drv __zxn_fs_bufs __zxn_fs_map_a dup 256 + __zxn_esx_rename
 end
 
-fn fsdiropen ( path :a len :i -> :i )
+fn fsdiropen ( path :a len :i -> :i :i )
   len 0 = if
     46 $7B00 i>a i8!
     0 $7B01 i>a i8!
   else
-    path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
+    path len $7B00 i>a __zxn_copy_path 0 <> if -1 -1 return then
   then
   __zxn_ensure_drv $7B00 __zxn_esx_opendir -> var dh :i
-  dh 0 < if -1 return then
+  dh 0 < if -1 -1 return then
   0 -> var i :i
   begin i 8 < while
     __zxn_dds i 1 << a+ u16@ 0 = if
       dh 1 + __zxn_dds i 1 << a+ i16!
-      i return
+      i 0 return
     then
     1 +-> i
   repeat
   dh __zxn_esx_close drop
-  -1
+  -1 -1
 end
 
-fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
   dd __zxn_get_dh -> var dh :i
-  dh 0 < max 0 < or if -1 0 0 i>i32 return then
+  dh 0 < max 0 < or if 0 0 0 i>i32 -1 return then
   __zxn_fs_bufs 512 a+ -> var dbuf :a
   begin
     dh __zxn_fs_bufs __zxn_fs_map_a 512 + __zxn_esx_readdir -> var got :i
-    got 0 <= if got 0 0 i>i32 return then
+    got 0 < if 0 0 0 i>i32 -1 return then
+    got 0 = if 0 0 0 i>i32 1 return then
     dbuf 1 a+ -> var np :a
     0 -> var nlen :i
     begin np nlen a+ u8@ 0 <> while
@@ -885,7 +888,7 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
     nlen 1 = if np u8@ 46 = if 1 -> skip then then
     nlen 2 = if np u8@ 46 = np 1 a+ u8@ 46 = and if 1 -> skip then then
     skip 0 = if
-      nlen max > if -1 0 0 i>i32 return then
+      nlen max > if 0 0 0 i>i32 -1 return then
       dbuf u8@ -> var attr :i
       0 -> var flags :i
       attr $10 and 0 <> if flags 1 or -> flags then
@@ -896,11 +899,11 @@ fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 )
       np nlen 5 + a+ -> var sp :a
       sp i32@ -> var sz :i32
       flags 1 and 0 <> if 0 i>i32 -> sz then
-      nlen flags sz return
+      nlen flags sz 0 return
     then
     1
   while repeat
-  -1 0 0 i>i32
+  0 0 0 i>i32 -1
 end
 
 fn fsdirclose ( dd :i -> :i )
@@ -920,10 +923,10 @@ fn fsrmdir ( path :a len :i -> :i )
   __zxn_ensure_drv $7B00 __zxn_esx_rmdir
 end
 
-fn fsstat ( path :a len :i -> :i32 :i32 )
-  path len __zxn_fs_bufs __zxn_copy_path 0 <> if -1 i>i32 0 i>i32 return then
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
+  path len __zxn_fs_bufs __zxn_copy_path 0 <> if 0 i>i32 0 i>i32 -1 return then
   __zxn_ensure_drv __zxn_fs_bufs __zxn_fs_map_a $7B00 __zxn_esx_stat 0 <> if
-    -1 i>i32 0 i>i32 return
+    0 i>i32 0 i>i32 -1 return
   then
   $7B02 i>a u8@ $10 and 0 <> if
     0 i>i32 -> var sz :i32
@@ -931,7 +934,7 @@ fn fsstat ( path :a len :i -> :i32 :i32 )
     $7B07 i>a i32@ -> sz
   then
   $7B03 i>a i32@ -> var mtime :i32
-  sz mtime
+  sz mtime 0
 end
 
 cleanup

@@ -167,7 +167,7 @@ static void ez_ensure_rt_data(void) {
     if (!ez_rt_inited) {
         ez_rstack_off = cb_alloc_rt_bss(256 * 3, 1);
         ez_rsp_off = cb_alloc_rt_bss(3, 1);
-        ez_tmp_off = cb_alloc_rt_bss(12, 1);
+        ez_tmp_off = cb_alloc_rt_bss(18, 1);
         ez_vm_ip_off = cb_alloc_rt_bss(3, 1);
         ez_vm_leave_off = cb_alloc_rt_bss(4, 1);
         ez_rt_inited = 1;
@@ -549,8 +549,8 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
                 StackType t = FN_OUT_TYPE(sig, i);
                 out_words += (t == TY_F || t == TY_I32) ? 2 : 1;
             }
-            if (out_words > 4)
-                ir4_die("eZ80 SP-frame return values exceed 12 bytes");
+            if (out_words > 8)
+                ir4_die("eZ80 SP-frame return values exceed 24 bytes");
             cb_emit8(BC_LEAVE);
             cb_emit24((u32)ez_frame_bytes);
             cb_emit8((u8)out_words);
@@ -559,34 +559,26 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
         return;
     }
     if (ez_frame_bytes > 0) {
-        size_t i, out_words = 0;
+        size_t i, k, out_words = 0;
         for (i = 0; i < sig->out_cnt; i++) {
             StackType t = FN_OUT_TYPE(sig, i);
             out_words += (t == TY_F || t == TY_I32) ? 2 : 1;
         }
-        if (out_words > 4)
-            ir4_die("eZ80 SP-frame return values exceed 12 bytes");
+        if (out_words > 8)
+            ir4_die("eZ80 SP-frame return values exceed 24 bytes");
         if (out_words >= 1)
             cb_emit8(EZ80_POP_DE);
         if (out_words >= 2)
             cb_emit8(EZ80_POP_BC);
-        if (out_words >= 3) {
+        for (k = 3; k <= out_words; k++) {
             cb_emit8(EZ80_POP_HL);
-            ez_ld_data_hl(ez_tmp_off);
-        }
-        if (out_words >= 4) {
-            cb_emit8(EZ80_POP_HL);
-            ez_ld_data_hl(ez_tmp_off + 3);
+            ez_ld_data_hl(ez_tmp_off + (k - 3) * 3);
         }
         emit8_24(EZ80_LD_HL_N24, (u32)ez_frame_bytes);
         cb_emit8(EZ80_ADD_HL_SP);
         cb_emit8(EZ80_LD_SP_HL);
-        if (out_words >= 4) {
-            ez_ld_hl_ind_data(ez_tmp_off + 3);
-            cb_emit8(EZ80_PUSH_HL);
-        }
-        if (out_words >= 3) {
-            ez_ld_hl_ind_data(ez_tmp_off);
+        for (k = out_words; k >= 3; k--) {
+            ez_ld_hl_ind_data(ez_tmp_off + (k - 3) * 3);
             cb_emit8(EZ80_PUSH_HL);
         }
         if (out_words >= 2)
@@ -2295,22 +2287,20 @@ static void ez_emit_bc_vm_helper(void) {
     cb_add_data_reloc24(cb_pc(), ez_vm_leave_off + 3);
     cb_emit24(0);
     {
-        size_t s1, s2, s3, s4, r4, r3, r2, r1;
+        size_t skip[8], r2, r1;
+        size_t k;
         cb_emit8(EZ80_OR_A);
-        cb_emit8(EZ80_JP_Z); s1 = cb_pc(); cb_emit24(0);
+        cb_emit8(EZ80_JP_Z); skip[0] = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_POP_DE);
-        cb_emit8_8(0xFE, 2); cb_emit8(EZ80_JP_C); s2 = cb_pc(); cb_emit24(0);
+        cb_emit8_8(0xFE, 2); cb_emit8(EZ80_JP_C); skip[1] = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_POP_BC);
-        cb_emit8_8(0xFE, 3); cb_emit8(EZ80_JP_C); s3 = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_POP_HL);
-        ez_ld_data_hl(ez_tmp_off);
-        cb_emit8_8(0xFE, 4); cb_emit8(EZ80_JP_C); s4 = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_POP_HL);
-        ez_ld_data_hl(ez_tmp_off + 3);
-        ez_patch_addr24(s1, cb_cur_addr());
-        ez_patch_addr24(s2, cb_cur_addr());
-        ez_patch_addr24(s3, cb_cur_addr());
-        ez_patch_addr24(s4, cb_cur_addr());
+        for (k = 3; k <= 8; k++) {
+            cb_emit8_8(0xFE, (u8)k); cb_emit8(EZ80_JP_C); skip[k - 1] = cb_pc(); cb_emit24(0);
+            cb_emit8(EZ80_POP_HL);
+            ez_ld_data_hl(ez_tmp_off + (k - 3) * 3);
+        }
+        for (k = 0; k < 8; k++)
+            ez_patch_addr24(skip[k], cb_cur_addr());
 
         ez_ld_hl_ind_data(ez_vm_leave_off);
         cb_emit8(EZ80_ADD_HL_SP);
@@ -2319,14 +2309,13 @@ static void ez_emit_bc_vm_helper(void) {
         cb_emit8(0x3A);
         cb_add_data_reloc24(cb_pc(), ez_vm_leave_off + 3);
         cb_emit24(0);
-        cb_emit8_8(0xFE, 4); cb_emit8(EZ80_JP_C); r4 = cb_pc(); cb_emit24(0);
-        ez_ld_hl_ind_data(ez_tmp_off + 3);
-        cb_emit8(EZ80_PUSH_HL);
-        ez_patch_addr24(r4, cb_cur_addr());
-        cb_emit8_8(0xFE, 3); cb_emit8(EZ80_JP_C); r3 = cb_pc(); cb_emit24(0);
-        ez_ld_hl_ind_data(ez_tmp_off);
-        cb_emit8(EZ80_PUSH_HL);
-        ez_patch_addr24(r3, cb_cur_addr());
+        for (k = 8; k >= 3; k--) {
+            size_t rk;
+            cb_emit8_8(0xFE, (u8)k); cb_emit8(EZ80_JP_C); rk = cb_pc(); cb_emit24(0);
+            ez_ld_hl_ind_data(ez_tmp_off + (k - 3) * 3);
+            cb_emit8(EZ80_PUSH_HL);
+            ez_patch_addr24(rk, cb_cur_addr());
+        }
         cb_emit8_8(0xFE, 2); cb_emit8(EZ80_JP_C); r2 = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_PUSH_BC);
         ez_patch_addr24(r2, cb_cur_addr());
