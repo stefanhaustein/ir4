@@ -75,7 +75,7 @@ static u32 hash_pool_str(u32 h, const IrUnit *ir, u32 off) {
 
 u32 i4o_compute_iface_hash(const IrUnit *ir) {
     u32 h = 5381UL;
-    size_t i;
+    int i;
     if (!ir)
         return 1UL;
 
@@ -179,6 +179,16 @@ static int rd_arr(FILE *fp, size_t elem_size, void **out, size_t *len_out, size_
     *len_out = n;
     if (cap_out)
         *cap_out = n;
+    return 0;
+}
+
+static int rd_arr_i(FILE *fp, size_t elem_size, void **out, int *len_out, int *cap_out) {
+    size_t n = 0;
+    if (rd_arr(fp, elem_size, out, &n, NULL) != 0)
+        return -1;
+    *len_out = (int)n;
+    if (cap_out)
+        *cap_out = (int)n;
     return 0;
 }
 
@@ -527,14 +537,14 @@ I4oStatus i4o_read(const char *path, const I4oHeader *expected, const char *expe
     cb->bss_align = dh.bss_align;
     cb->has_rt_init_relocs = dh.has_rt_init_relocs ? true : false;
 
-    if (rd_arr(fp, sizeof(u16), (void **)&ir->deps.data, &ir->deps.len, &ir->deps.cap) != 0 ||
-        rd_arr(fp, sizeof(FnSig), (void **)&ir->fn_sigs.data, &ir->fn_sigs.len, &ir->fn_sigs.cap) != 0 ||
-        rd_arr(fp, sizeof(BufferSym), (void **)&ir->buffers.data, &ir->buffers.len, &ir->buffers.cap) != 0 ||
-        rd_arr(fp, sizeof(ConstSym), (void **)&ir->consts.data, &ir->consts.len, &ir->consts.cap) != 0 ||
+    if (rd_arr_i(fp, sizeof(u16), (void **)&ir->deps.data, &ir->deps.len, &ir->deps.cap) != 0 ||
+        rd_arr_i(fp, sizeof(FnSig), (void **)&ir->fn_sigs.data, &ir->fn_sigs.len, &ir->fn_sigs.cap) != 0 ||
+        rd_arr_i(fp, sizeof(BufferSym), (void **)&ir->buffers.data, &ir->buffers.len, &ir->buffers.cap) != 0 ||
+        rd_arr_i(fp, sizeof(ConstSym), (void **)&ir->consts.data, &ir->consts.len, &ir->consts.cap) != 0 ||
         rd_arr(fp, 1, (void **)&ir->type_pool.data, &ir->type_pool.len, &ir->type_pool.cap) != 0 ||
         rd_arr(fp, 1, (void **)&ir->str_pool.data, &ir->str_pool.len, &ir->str_pool.cap) != 0 ||
-        rd_arr(fp, sizeof(u32), (void **)&ir->ext_pool.data, &ir->ext_pool.len, &ir->ext_pool.cap) != 0 ||
-        rd_arr(fp, sizeof(u32), (void **)&ir->src_paths.data, &ir->src_paths.len, &ir->src_paths.cap) != 0)
+        rd_arr_i(fp, sizeof(u32), (void **)&ir->ext_pool.data, &ir->ext_pool.len, &ir->ext_pool.cap) != 0 ||
+        rd_arr_i(fp, sizeof(u32), (void **)&ir->src_paths.data, &ir->src_paths.len, &ir->src_paths.cap) != 0)
         goto fail;
 
     cb->code_len = dh.code_len;

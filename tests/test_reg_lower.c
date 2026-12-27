@@ -321,7 +321,7 @@ static void push_stk(FnIR *fn, StackOp op) {
 static int test_aadd32_cases(void) {
     FnSigVec fn_sigs;
     FnIRVec fn_irs;
-    SizeVec jtab_targets;
+    IntVec jtab_targets;
     RegFwdCallVec fwd_calls;
     FnSig *sig;
     FnIR *fn;
@@ -419,7 +419,7 @@ static int test_aadd32_cases(void) {
 static int test_ext_overflow_cases(void) {
     FnSigVec fn_sigs;
     FnIRVec fn_irs;
-    SizeVec jtab_targets;
+    IntVec jtab_targets;
     RegFwdCallVec fwd_calls;
     FnSig *sig, *ext_sig;
     FnIR *fn, *ext_fn;
@@ -481,7 +481,7 @@ static int test_ext_overflow_cases(void) {
 int main(void) {
     FnSigVec fn_sigs;
     FnIRVec fn_irs;
-    SizeVec jtab_targets;
+    IntVec jtab_targets;
     RegFwdCallVec fwd_calls;
     FnSig *sig_main, *sig_callee, *sig_ext;
     FnIR *ir_main, *ir_callee, *ir_ext;

@@ -161,8 +161,8 @@ static void z80_fn_begin(const char *name, int param_cnt, const LocalVar *locals
         rt_icall_addr = 0;
     }
 
-    VEC_ENSURE(z80_local_off, (size_t)total_locals);
-    VEC_ENSURE(z80_is_static_slot, (size_t)total_locals);
+    VEC_ENSURE(z80_local_off, total_locals);
+    VEC_ENSURE(z80_is_static_slot, total_locals);
     for (i = 0; i < total_locals; i++)
         z80_is_static_slot.data[i] = 0;
     z80_static_base = 0;

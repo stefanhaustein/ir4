@@ -5,13 +5,13 @@
 
 typedef enum { BLOCK_IF = 1, BLOCK_BEGIN = 2 } BlockKind;
 
-VEC_OF(BlkPatchVec, size_t);
+VEC_OF(BlkPatchVec, int);
 
 typedef struct {
     BlockKind kind;
-    size_t patch_else;
-    size_t patch_end;
-    size_t loop_addr;
+    int patch_else;
+    int patch_end;
+    int loop_addr;
     BlkPatchVec while_patches;
     TypeVec saved_stack;
     TypeVec else_stack;
@@ -41,13 +41,13 @@ u32 ir_unit_add_str(const char *s) {
         s = "";
     len = strlen(s) + 1;
     while (len-- > 0)
-        VEC_PUSH(ir_unit.str_pool, (u8)*s++);
+        VEC_PUSH_L(ir_unit.str_pool, (u8)*s++);
     ir4_str_pool = (const char *)ir_unit.str_pool.data;
     return (u32)off;
 }
 
 static u32 ir4_opt_mask = IR4_OPT_ALL;
-static size_t fold_fence = 0;
+static int fold_fence = 0;
 static char obj_dir_buf[512];
 static int obj_rebuild = 0;
 static size_t obj_base_addr = 0;
@@ -86,8 +86,8 @@ u32 ir4_get_opt_mask(void) { return ir4_opt_mask; }
 int ir4_has_opt(u32 mask) { return (ir4_opt_mask & mask) != 0; }
 static LocalVec locals;
 static StrVec local_names;
-static ByteVec sig_in_buf;
-static ByteVec sig_out_buf;
+static U8Vec sig_in_buf;
+static U8Vec sig_out_buf;
 static StrVec sig_in_regs;
 static TypeVec cur_outs;
 static TypeVec tstack;
@@ -172,7 +172,7 @@ static int tstack_type_bytes(StackType t) {
 
 static int tstack_bytes(void) {
     int bytes = 0;
-    size_t rem = tstack.len;
+    int rem = tstack.len;
     const StackType *p = tstack.data;
     for (; rem > 0; rem--, p++) {
         bytes += tstack_type_bytes(*p);
@@ -198,7 +198,7 @@ static void tpop_expect(StackType expected) {
 }
 
 static void check_return_stack(void) {
-    size_t i;
+    int i;
     if (tstack.len != cur_outs.len)
         ir4_die("return stack depth mismatch");
     for (i = 0; i < cur_outs.len; i++) {
@@ -210,13 +210,13 @@ static void check_return_stack(void) {
 static void stack_copy(TypeVec *dst, const TypeVec *src) {
     VEC_ENSURE(*dst, src->len);
     if (src->len > 0)
-        memcpy(dst->data, src->data, src->len * sizeof(StackType));
+        memcpy(dst->data, src->data, (size_t)src->len * sizeof(StackType));
     dst->len = src->len;
 }
 
 static int stack_eq(const TypeVec *a, const TypeVec *b) {
     return a->len == b->len &&
-           (a->len == 0 || memcmp(a->data, b->data, a->len * sizeof(StackType)) == 0);
+           (a->len == 0 || memcmp(a->data, b->data, (size_t)a->len * sizeof(StackType)) == 0);
 }
 
 static void free_block(BlockInfo *b) {
@@ -226,7 +226,7 @@ static void free_block(BlockInfo *b) {
 }
 
 static int find_local(const char *name) {
-    size_t i;
+    int i;
     const char *const *p;
     char c0;
     if (!name)
@@ -236,7 +236,7 @@ static int find_local(const char *name) {
     for (i = 0; i < locals.len; i++, p++) {
         const char *ln = *p;
         if (ln && ln[0] == c0 && strcmp(ln, name) == 0)
-            return (int)i;
+            return i;
     }
     return -1;
 }
@@ -266,7 +266,7 @@ static void refresh_ir4_pools(void) {
 
 static void init_empty_unit(IrUnit *u) {
     memset(u, 0, sizeof(*u));
-    VEC_PUSH(u->str_pool, 0);
+    VEC_PUSH_L(u->str_pool, 0);
     VEC_PUSH(u->ext_pool, 0);
 }
 
@@ -299,7 +299,7 @@ static IrUnit *unit_ptr(u16 uid) {
 
 void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid) {
     IrUnit *pu;
-    size_t i;
+    int i;
     if (parent_uid == dep_uid || dep_uid == 0)
         return;
     ensure_units_vec();
@@ -317,11 +317,11 @@ void frontend_add_unit_src_path(const char *path) {
 }
 
 static int import_fn_sig(u16 src_unit, u32 src_idx) {
-    size_t i;
+    int i;
     IrUnit *su;
     const FnSig *src;
     FnSig *imp;
-    size_t fidx;
+    int fidx;
     const char *src_strs;
     const u8 *src_types;
 
@@ -333,7 +333,7 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
     for (i = 0; i < ir_unit.fn_sigs.len; i++) {
         const FnSig *s = &ir_unit.fn_sigs.data[i];
         if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit == src_unit && s->import_idx == src_idx)
-            return (int)i;
+            return i;
     }
 
     fidx = alloc_fn(&imp, NULL);
@@ -353,21 +353,21 @@ static int import_fn_sig(u16 src_unit, u32 src_idx) {
         imp->type_off = 0;
     }
     if (src->ext_off != 0) {
-        size_t k;
-        size_t ext_len = su->ext_pool.len;
-        u32 out_r = ((size_t)src->ext_off < ext_len) ? su->ext_pool.data[src->ext_off] : 0;
+        int k;
+        int ext_len = su->ext_pool.len;
+        u32 out_r = ((int)src->ext_off < ext_len) ? su->ext_pool.data[src->ext_off] : 0;
         u32 out_off = out_r ? ir_unit_add_str(src_strs + out_r) : 0;
         imp->ext_off = (u32)ir_unit.ext_pool.len;
         VEC_PUSH(ir_unit.ext_pool, out_off);
         for (k = 0; k < src->in_cnt; k++) {
-            size_t idx = (size_t)src->ext_off + 1 + k;
+            int idx = (int)src->ext_off + 1 + k;
             u32 in_r = (idx < ext_len) ? su->ext_pool.data[idx] : 0;
             u32 r_off = in_r ? ir_unit_add_str(src_strs + in_r) : 0;
             VEC_PUSH(ir_unit.ext_pool, r_off);
         }
         ir4_ext_pool = ir_unit.ext_pool.data;
     }
-    return (int)fidx;
+    return fidx;
 }
 
 static int find_fn_ref(const char *p, SymRef *out) {
@@ -380,7 +380,7 @@ static int find_fn_ref(const char *p, SymRef *out) {
 }
 
 static int find_local_fwd(const char *p) {
-    size_t i;
+    int i;
     const FnSig *s;
     char c0;
     if (!p)
@@ -392,7 +392,7 @@ static int find_local_fwd(const char *p) {
             !FN_FLAG(s, FN_FL_EXTERN) && s->name_off) {
             const char *nm = (const char *)(ir_unit.str_pool.data + s->name_off);
             if (nm[0] == c0 && strcmp(nm, p) == 0)
-                return (int)i;
+                return i;
         }
     }
     return -1;
@@ -409,20 +409,20 @@ static int find_fn(const char *p) {
 }
 
 int ir4_find_fn(const char *name) {
-    size_t i;
+    int i;
     if (!name)
         return -1;
     if (fn_ht.len > 0)
         return find_fn(intern_find(name));
     if (units.len > 0) {
-        size_t u, base = 0;
+        int u, base = 0;
         for (u = 0; u < units.len; u++) {
             const IrUnit *uu = &units.data[u];
             for (i = 0; i < uu->fn_sigs.len; i++) {
                 const FnSig *s = &uu->fn_sigs.data[i];
                 if (!FN_FLAG(s, FN_FL_IMPORT) && FN_FLAG(s, FN_FL_DEFINED) && s->name_off &&
                     strcmp((const char *)(uu->str_pool.data + s->name_off), name) == 0)
-                    return (int)(base + i);
+                    return base + i;
             }
             base += uu->fn_sigs.len;
         }
@@ -431,23 +431,23 @@ int ir4_find_fn(const char *name) {
     for (i = 0; i < ir_unit.fn_sigs.len; i++) {
         if (ir_unit.fn_sigs.data[i].name_off &&
             strcmp(FN_NAME(&ir_unit.fn_sigs.data[i]), name) == 0)
-            return (int)i;
+            return i;
     }
     return -1;
 }
 
-void register_fn_sym(const char *interned_name, size_t idx) {
+void register_fn_sym(const char *interned_name, int idx) {
     SymRef *r = VEC_ADD(fn_refs);
     r->unit_id = active_unit_id;
     r->idx = (u32)idx;
-    sym_ht_put(&fn_ht, interned_name, (int)(fn_refs.len - 1));
+    sym_ht_put(&fn_ht, interned_name, fn_refs.len - 1);
 }
 
-static void register_buf_sym(const char *interned_name, size_t idx) {
+static void register_buf_sym(const char *interned_name, int idx) {
     SymRef *r = VEC_ADD(buf_refs);
     r->unit_id = active_unit_id;
     r->idx = (u32)idx;
-    sym_ht_put(&buf_ht, interned_name, (int)(buf_refs.len - 1));
+    sym_ht_put(&buf_ht, interned_name, buf_refs.len - 1);
 }
 
 static const BufferSym *find_buffer_sym(const char *p, u16 *unit_out) {
@@ -463,14 +463,14 @@ static const BufferSym *find_buffer_sym(const char *p, u16 *unit_out) {
     return &unit_ptr(ref.unit_id)->buffers.data[ref.idx];
 }
 
-static void register_const_sym(const char *interned_name, size_t idx) {
+static void register_const_sym(const char *interned_name, int idx) {
     SymRef *r = VEC_ADD(const_refs);
     r->unit_id = active_unit_id;
     r->idx = (u32)idx;
-    sym_ht_put(&const_ht, interned_name, (int)(const_refs.len - 1));
+    sym_ht_put(&const_ht, interned_name, const_refs.len - 1);
 }
 
-static ConstSym *find_const_sym(const char *p, u16 *unit_out, size_t *idx_out) {
+static ConstSym *find_const_sym(const char *p, u16 *unit_out, int *idx_out) {
     int r = p ? sym_ht_find(&const_ht, p) : -1;
     SymRef ref;
     if (r < 0)
@@ -479,15 +479,15 @@ static ConstSym *find_const_sym(const char *p, u16 *unit_out, size_t *idx_out) {
     if (unit_out)
         *unit_out = ref.unit_id;
     if (idx_out)
-        *idx_out = ref.idx;
+        *idx_out = (int)ref.idx;
     return &unit_ptr(ref.unit_id)->consts.data[ref.idx];
 }
 
-static void remove_const(size_t idx) {
-    size_t i;
+static void remove_const(int idx) {
+    int i;
     if (idx + 1 < ir_unit.consts.len) {
         memmove(&ir_unit.consts.data[idx], &ir_unit.consts.data[idx + 1],
-                (ir_unit.consts.len - idx - 1) * sizeof(ConstSym));
+                (size_t)(ir_unit.consts.len - idx - 1) * sizeof(ConstSym));
     }
     ir_unit.consts.len--;
     sym_ht_clear(&const_ht);
@@ -506,7 +506,7 @@ static void remove_const(size_t idx) {
         {
             const IrUnit *u = unit_ptr(r->unit_id);
             const char *cname = (const char *)u->str_pool.data + u->consts.data[r->idx].name_off;
-            sym_ht_put(&const_ht, intern_str(cname), (int)i);
+            sym_ht_put(&const_ht, intern_str(cname), i);
         }
     }
 }
@@ -578,7 +578,7 @@ static void load_fn_ir(const FnIR *w) {
         return;
     }
     if (w->loc_len > 0) {
-        VEC_ENSURE(spill_locals, w->loc_len);
+        VEC_ENSURE(spill_locals, (int)w->loc_len);
         ir_spill_at_end = 0;
         if (fseek(ir_spill_fp, (long)w->loc_off, SEEK_SET) != 0 ||
             fread(spill_locals.data, sizeof(LocalVar), w->loc_len, ir_spill_fp) != w->loc_len) {
@@ -586,7 +586,7 @@ static void load_fn_ir(const FnIR *w) {
         }
     }
     if (w->ir_len > 0) {
-        VEC_ENSURE(spill_ir, w->ir_len);
+        VEC_ENSURE(spill_ir, (int)w->ir_len);
         ir_spill_at_end = 0;
         if (fseek(ir_spill_fp, (long)w->ir_off, SEEK_SET) != 0 ||
             fread(spill_ir.data, sizeof(IrInstr), w->ir_len, ir_spill_fp) != w->ir_len) {
@@ -623,9 +623,10 @@ static void fn_ir_commit(FnIR *w, const IrVec *ir, const LocalVec *locs) {
     if (locs && locs->len > 0) {
         w->loc_off = ir_spill_end;
         w->loc_len = (u16)locs->len;
-        if (fwrite(locs->data, sizeof(LocalVar), locs->len, ir_spill_fp) != locs->len)
+        if (fwrite(locs->data, sizeof(LocalVar), (size_t)locs->len, ir_spill_fp) !=
+            (size_t)locs->len)
             ir4_die("failed writing IR locals to spill file");
-        ir_spill_end += (u32)(locs->len * sizeof(LocalVar));
+        ir_spill_end += (u32)((size_t)locs->len * sizeof(LocalVar));
     } else {
         w->loc_off = 0;
         w->loc_len = 0;
@@ -633,9 +634,9 @@ static void fn_ir_commit(FnIR *w, const IrVec *ir, const LocalVec *locs) {
     if (ir && ir->len > 0) {
         w->ir_off = ir_spill_end;
         w->ir_len = (u32)ir->len;
-        if (fwrite(ir->data, sizeof(IrInstr), ir->len, ir_spill_fp) != ir->len)
+        if (fwrite(ir->data, sizeof(IrInstr), (size_t)ir->len, ir_spill_fp) != (size_t)ir->len)
             ir4_die("failed writing IR to spill file");
-        ir_spill_end += (u32)(ir->len * sizeof(IrInstr));
+        ir_spill_end += (u32)((size_t)ir->len * sizeof(IrInstr));
     } else {
         w->ir_off = 0;
         w->ir_len = 0;
@@ -672,7 +673,7 @@ const FnSig *ir4_fn_sig(int idx) {
     if (idx < 0)
         ir4_die("function index out of bounds");
     if (units.len > 0) {
-        size_t u, rem = (size_t)idx;
+        int u, rem = idx;
         for (u = 0; u < units.len; u++) {
             if (rem < units.data[u].fn_sigs.len)
                 return &units.data[u].fn_sigs.data[rem];
@@ -680,7 +681,7 @@ const FnSig *ir4_fn_sig(int idx) {
         }
         ir4_die("function index out of bounds");
     }
-    if ((size_t)idx >= ir_unit.fn_sigs.len)
+    if (idx >= ir_unit.fn_sigs.len)
         ir4_die("function index out of bounds");
     return &ir_unit.fn_sigs.data[idx];
 }
@@ -1287,7 +1288,7 @@ static int handle_builtin(const char *tok, IrVec *ir) {
             }
             matched_name = 1;
             need = (in2 != TY_NONE) ? 2 : 1;
-            if (tstack.len < (size_t)need)
+            if (tstack.len < need)
                 continue;
             if (tstack.data[tstack.len - 1] != in1)
                 continue;
@@ -1328,14 +1329,14 @@ VEC_OF(BytesCopyVec, BytesParamCopy);
 static BytesCopyVec cur_bytes_copies;
 
 static void flush_bytes_params(u8 *params_flushed) {
-    size_t k;
+    int k;
     BytesParamCopy *bp;
     if (*params_flushed)
         return;
     *params_flushed = 1;
     bp = cur_bytes_copies.data;
     for (k = cur_bytes_copies.len; k > 0; k--, bp++) {
-        size_t slot = locals.len;
+        int slot = locals.len;
         LocalVar *lv;
         if (slot >= IR4_MAX_LOCALS)
             ir4_die("too many local variables/parameters");
@@ -1344,12 +1345,13 @@ static void flush_bytes_params(u8 *params_flushed) {
         lv->type = (u8)TY_A;
         lv->slot = (u16)slot;
         lv->size = bp->size;
-        bp->dst_slot = (int)slot;
+        bp->dst_slot = slot;
     }
 }
 
-void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt) {
-    size_t total, off, i;
+void fn_sig_set_types(FnSig *sig, const u8 *ins, int in_cnt, const u8 *outs, int out_cnt) {
+    int total, i;
+    size_t off;
     int in_alias = 0, out_alias = 0;
     size_t in_off = 0, out_off = 0;
     if (in_cnt > 255 || out_cnt > IR4_MAX_OUTS)
@@ -1375,12 +1377,12 @@ void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, 
     }
     off = ir_unit.type_pool.len;
     for (i = 0; i < in_cnt; i++) {
-        u8 b = in_alias ? ir_unit.type_pool.data[in_off + i] : ins[i];
-        VEC_PUSH(ir_unit.type_pool, b);
+        u8 b = in_alias ? ir_unit.type_pool.data[in_off + (size_t)i] : ins[i];
+        VEC_PUSH_L(ir_unit.type_pool, b);
     }
     for (i = 0; i < out_cnt; i++) {
-        u8 b = out_alias ? ir_unit.type_pool.data[out_off + i] : outs[i];
-        VEC_PUSH(ir_unit.type_pool, b);
+        u8 b = out_alias ? ir_unit.type_pool.data[out_off + (size_t)i] : outs[i];
+        VEC_PUSH_L(ir_unit.type_pool, b);
     }
     ir4_type_pool = ir_unit.type_pool.data;
     sig->type_off = (u32)off;
@@ -1428,7 +1430,7 @@ static char *local_dup(const char *s) {
 }
 
 static void free_local_names(void) {
-    size_t i;
+    int i;
     for (i = 0; i < local_names.len; i++) {
         free((void *)local_names.data[i]);
         local_names.data[i] = NULL;
@@ -1436,9 +1438,9 @@ static void free_local_names(void) {
     local_names.len = 0;
 }
 
-static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
+static void parse_sig_body(FnSig *sig, int *param_cnt_out, int allow_bytes) {
     const char *tok;
-    size_t param_cnt = 0;
+    int param_cnt = 0;
     u8 in_outs = 0;
     u8 params_flushed = 0;
     const char *out_reg = "";
@@ -1462,7 +1464,7 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
             fn_sig_set_types(sig, sig_in_buf.data, sig_in_buf.len,
                              sig_out_buf.data, sig_out_buf.len);
             if (!allow_bytes && (sig_in_regs.len > 0 || out_reg[0] != '\0')) {
-                size_t k;
+                int k;
                 u32 out_off = out_reg[0] ? ir_unit_add_str(out_reg) : 0;
                 sig->ext_off = (u32)ir_unit.ext_pool.len;
                 VEC_PUSH(ir_unit.ext_pool, out_off);
@@ -1503,7 +1505,7 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
             VEC_PUSH(sig_out_buf, (u8)ty);
             VEC_PUSH(cur_outs, ty);
         } else {
-            size_t slot = locals.len;
+            int slot = locals.len;
             LocalVar *lv;
             char *lname;
             if (parse_type_tok(tok) != TY_NONE) {
@@ -1527,7 +1529,7 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
                 if (!allow_bytes)
                     ir4_die("':bytes' not allowed in extern signature");
                 bc = VEC_ADD(cur_bytes_copies);
-                bc->src_slot = (int)slot;
+                bc->src_slot = slot;
                 bc->size = (size_t)sz;
                 bc->name = lname;
                 sprintf(bp_name, "__bp%u", (unsigned)param_cnt);
@@ -1559,11 +1561,11 @@ static void parse_sig_body(FnSig *sig, size_t *param_cnt_out, int allow_bytes) {
 static void compile_body(IrVec *ir);
 
 static void emit_bytes_param_copies(IrVec *ir) {
-    size_t k;
+    int k;
     for (k = 0; k < cur_bytes_copies.len; k++) {
         IrInstr *ins;
-        size_t src = cur_bytes_copies.data[k].src_slot;
-        size_t dst = cur_bytes_copies.data[k].dst_slot;
+        int src = cur_bytes_copies.data[k].src_slot;
+        int dst = cur_bytes_copies.data[k].dst_slot;
         size_t sz = cur_bytes_copies.data[k].size;
 
         ins = emit_build_ir(IR_LOCAL_OP, ir);
@@ -1595,8 +1597,8 @@ static Bool sigs_match(const FnSig *a, const FnSig *b) {
     return memcmp(FN_TYPES_PTR(a), FN_TYPES_PTR(b), a->in_cnt + a->out_cnt) == 0;
 }
 
-size_t alloc_fn(FnSig **sig_out, FnIR **w_out) {
-    size_t idx = ir_unit.fn_sigs.len;
+int alloc_fn(FnSig **sig_out, FnIR **w_out) {
+    int idx = ir_unit.fn_sigs.len;
     FnSig sig_init;
     FnIR w_init;
     memset(&sig_init, 0, sizeof(sig_init));
@@ -1618,9 +1620,9 @@ static void compile_fn(int is_default, int is_hot, int is_pinned) {
     FnIR *w;
     FnIR discard_w;
     int discard_body = 0;
-    size_t fidx;
+    int fidx;
     int existing;
-    size_t param_cnt = 0;
+    int param_cnt = 0;
     u16 cur_grp = cur_src.req_group;
     u8 cur_rank = cur_src.req_rank;
 
@@ -1651,7 +1653,7 @@ static void compile_fn(int is_default, int is_hot, int is_pinned) {
                 }
             }
         }
-        fidx = (size_t)existing;
+        fidx = existing;
         memset(&fn_sig, 0, sizeof(FnSig));
         fn_sig.name_off = ex->name_off;
         tstack.len = 0;
@@ -1686,7 +1688,7 @@ static void compile_fn(int is_default, int is_hot, int is_pinned) {
         }
     } else {
         u16 ex_c_unit = 0;
-        size_t ex_const = 0;
+        int ex_const = 0;
         const ConstSym *cs = find_const_sym(name, &ex_c_unit, &ex_const);
         FnSig fn_sig;
         if (cs) {
@@ -1753,7 +1755,7 @@ static void compile_fn(int is_default, int is_hot, int is_pinned) {
 }
 
 static void raw_emit_u8(size_t *out_len, u8 b) {
-    VEC_PUSH(ir_unit.raw_code_buf, b);
+    VEC_PUSH_L(ir_unit.raw_code_buf, b);
     (*out_len)++;
 }
 
@@ -1908,7 +1910,7 @@ static void compile_code(int is_hot, int is_pinned) {
     FnSig discard_sig;
     FnIR discard_w;
     int discard_body = 0;
-    size_t fidx;
+    int fidx;
 
     int existing;
     int raw_isa_compat;
@@ -1937,7 +1939,7 @@ static void compile_code(int is_hot, int is_pinned) {
         tok = next_tok();
         if (!tok || strcmp(tok, "(") != 0)
             ir4_die("expected '(' after 'code' name");
-        fidx = (size_t)existing;
+        fidx = existing;
         memset(&code_sig, 0, sizeof(FnSig));
         code_sig.name_off = ex->name_off;
         parse_sig_body(&code_sig, NULL, 0);
@@ -1980,7 +1982,7 @@ static void compile_code(int is_hot, int is_pinned) {
     }
 
     if (raw_isa_compat) {
-        size_t i;
+        int i;
         for (i = 0; i < sig->in_cnt; i++) {
             if (FN_IN_TYPE(sig, i) == TY_A)
                 ir4_die("'code z80' on z80_24 cannot use ':a' in signature");
@@ -1993,7 +1995,7 @@ static void compile_code(int is_hot, int is_pinned) {
 
     if (discard_body) {
         size_t saved_raw = ir_unit.raw_code_buf.len;
-        size_t saved_rel = ir_unit.code_relocs.len;
+        int saved_rel = ir_unit.code_relocs.len;
         parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt,
                             raw_isa_compat);
         ir_unit.raw_code_buf.len = saved_raw;
@@ -2008,7 +2010,7 @@ static void compile_code(int is_hot, int is_pinned) {
 static void compile_lifecycle_fn(const char *prefix, u16 flag, UnitFnRefVec *list) {
     FnSig *sig;
     FnIR *w;
-    size_t fidx;
+    int fidx;
     char name[32];
 
     fidx = alloc_fn(&sig, &w);
@@ -2035,12 +2037,12 @@ static void compile_lifecycle_fn(const char *prefix, u16 flag, UnitFnRefVec *lis
 
 typedef struct {
     const char *name;
-    size_t target_ir;
+    int target_ir;
     Bool defined;
 } LabelInfo;
 
 typedef struct {
-    size_t ir_idx;
+    int ir_idx;
     int label_idx;
 } LabelRef;
 
@@ -2077,8 +2079,8 @@ static size_t global_type_bytes(StackType ty) {
     return be->word_bytes;
 }
 
-static size_t find_or_add_label(LabelVec *labels, const char *name) {
-    size_t i;
+static int find_or_add_label(LabelVec *labels, const char *name) {
+    int i;
     LabelInfo *li = labels->data;
     char c0 = name[0];
     for (i = 0; i < labels->len; i++, li++) {
@@ -2092,7 +2094,7 @@ static size_t find_or_add_label(LabelVec *labels, const char *name) {
     return labels->len - 1;
 }
 
-static void emit_label_br(IrVec *ir, LabelVec *labels, LabelRefVec *refs, size_t lidx,
+static void emit_label_br(IrVec *ir, LabelVec *labels, LabelRefVec *refs, int lidx,
                           BranchCond cond) {
     IrInstr *ins;
     if (labels->data[lidx].defined) {
@@ -2113,7 +2115,7 @@ static void emit_label_br(IrVec *ir, LabelVec *labels, LabelRefVec *refs, size_t
 static int parse_local_var(int allow_bytes) {
     const char *vname, *vtype;
     StackType ty;
-    size_t slot;
+    int slot;
     LocalVar *lv;
     vname = next_tok();
     if (!vname)
@@ -2372,7 +2374,7 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
         }
         if (strcmp(tok, "repeat") == 0) {
             BlockInfo *b;
-            size_t k;
+            int k;
             if (blocks.len == 0 || blocks.data[blocks.len - 1].kind != BLOCK_BEGIN)
                 ir4_die("'repeat' without 'begin'");
             b = &blocks.data[--blocks.len];
@@ -2382,7 +2384,7 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
             ins->u.br.cond = BR_JMP;
             ins->u.br.target = b->loop_addr;
             {
-                const size_t *wp = b->while_patches.data;
+                const int *wp = b->while_patches.data;
                 for (k = b->while_patches.len; k > 0; k--, wp++)
                     ir->data[*wp].u.br.target = ir->len;
             }
@@ -2493,7 +2495,7 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
         return 0;
     case ':':
         if (tok[1] == ':' && tok[2] == '\0') {
-            size_t lidx;
+            int lidx;
             if (blocks.len != 0)
                 ir4_die("'::' inside control block");
             tok = next_tok();
@@ -2517,7 +2519,7 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
         return 0;
     case 'j':
         if (tok[1] == 'm' && tok[2] == 'p' && tok[3] == '\0') {
-            size_t lidx;
+            int lidx;
             tok = next_tok();
             if (!tok)
                 ir4_die("expected label name after 'jmp'");
@@ -2531,7 +2533,7 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
             return 1;
         }
         if (tok[1] == 'z' && tok[2] == '\0') {
-            size_t lidx;
+            int lidx;
             tok = next_tok();
             if (!tok)
                 ir4_die("expected label name after 'jz'");
@@ -2545,8 +2547,8 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
             return 1;
         }
         if (strcmp(tok, "jtab") == 0) {
-            size_t start = ir_unit.jtab_targets.len;
-            size_t count = 0;
+            int start = ir_unit.jtab_targets.len;
+            int count = 0;
             tpop_expect(TY_W);
             if (!*unreachable && tstack.len != 0)
                 ir4_die("stack must be empty after index at 'jtab'");
@@ -2557,7 +2559,7 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
                 if (tok[0] == 'e' && tok[1] == 'n' && tok[2] == 'd' && tok[3] == '\0')
                     break;
                 if (!*unreachable) {
-                    size_t lidx = find_or_add_label(labels, tok);
+                    int lidx = find_or_add_label(labels, tok);
                     VEC_PUSH(ir_unit.jtab_targets, lidx);
                 }
                 count++;
@@ -2579,10 +2581,10 @@ static int handle_control_flow(const char *tok, IrVec *ir, Bool *unreachable,
 }
 
 static void resolve_word_labels(IrVec *ir, LabelVec *labels, LabelRefVec *label_refs,
-                                size_t jtab_start) {
-    size_t r;
+                                int jtab_start) {
+    int r;
     const LabelRef *lr = label_refs->data;
-    size_t *jt;
+    int *jt;
     LabelInfo *li;
 
     for (r = label_refs->len; r > 0; r--, lr++) {
@@ -2612,7 +2614,7 @@ static void compile_body(IrVec *ir) {
     i32 num_val;
     LabelVec labels;
     LabelRefVec label_refs;
-    size_t jtab_start = ir_unit.jtab_targets.len;
+    int jtab_start = ir_unit.jtab_targets.len;
 
     labels.data = NULL;
     labels.len = 0;
@@ -2719,7 +2721,7 @@ static void compile_body(IrVec *ir) {
             continue;
 
         if (tok[0] == '(' && tok[1] == '\0') {
-            size_t k;
+            int k;
             parse_icall_sig();
             tpop_expect(TY_A);
             for (k = sig_in_buf.len; k > 0; k--) {
@@ -3066,7 +3068,7 @@ static void compile_const(int is_default) {
     u8 cur_rank = cur_src.req_rank;
     int ex_fn;
     u16 ex_c_unit = 0;
-    size_t ex_idx = 0;
+    int ex_idx = 0;
     ConstSym *ex_cs;
     ConstSym cs;
 
@@ -3186,7 +3188,7 @@ static void add_builtin_const(const char *name, i32 val) {
 
 static void init_frontend(FILE *in, const char *path, const Backend *target_be,
                           const char *platform) {
-    size_t i;
+    int i;
     all_init_fns.len = 0;
     all_cleanup_fns.len = 0;
     pending_data_relocs.len = 0;
@@ -3254,10 +3256,11 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     ir_emit_reset();
     {
         FnSig *csig;
-        ir_unit.cleanup_dispatch_idx = alloc_fn(&csig, NULL);
+        int cidx = alloc_fn(&csig, NULL);
+        ir_unit.cleanup_dispatch_idx = (size_t)cidx;
         csig->name_off = ir_unit_add_str("__cleanup");
         FN_SET_FLAG(csig, FN_FL_DEFINED);
-        register_fn_sym(intern_str("__cleanup"), ir_unit.cleanup_dispatch_idx);
+        register_fn_sym(intern_str("__cleanup"), cidx);
     }
 
     if (be->flags & BE_FL_LIB_FP) {
@@ -3393,7 +3396,7 @@ static void parse_toplevel(void) {
                         ir4_die("extern signature does not match 'fwd' declaration");
                     ex_sig.name_off = ex->name_off;
                     *ex = ex_sig;
-                    register_fn_sym(name, (size_t)existing);
+                    register_fn_sym(name, existing);
                 } else if (cur_grp != 0 && ex->req_group == cur_grp && cur_rank != ex->req_rank) {
                     if (!sigs_match(&ex_sig, ex))
                         ir4_die("override extern signature does not match");
@@ -3406,7 +3409,7 @@ static void parse_toplevel(void) {
                 }
             } else {
                 FnSig *sig;
-                size_t fidx = alloc_fn(&sig, NULL);
+                int fidx = alloc_fn(&sig, NULL);
                 *sig = ex_sig;
                 sig->name_off = ir_unit_add_str(name);
                 register_fn_sym(name, fidx);
@@ -3523,9 +3526,9 @@ static void purge_pass1_tables(void) {
 }
 
 static int i4o_path_in_use(u16 uid, const char *path) {
-    size_t i;
+    int i;
     for (i = 0; i < units.len; i++) {
-        if (i != (size_t)uid && units.data[i].cb.code_path &&
+        if (i != (int)uid && units.data[i].cb.code_path &&
             strcmp(units.data[i].cb.code_path, path) == 0) {
             return 1;
         }
@@ -3737,7 +3740,7 @@ static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
 
 static void register_loaded_unit_syms(u16 uid, const IrUnit *u) {
     u16 saved_active = active_unit_id;
-    size_t i;
+    int i;
     const FnSig *s;
     const BufferSym *b;
     const ConstSym *c;
@@ -3802,7 +3805,7 @@ VEC_OF(StagedVec, StagedUnit);
 
 static int find_staged_unit(const StagedVec *staged, const char *path, u16 *uid_out,
                             u32 *hash_out) {
-    size_t i, j;
+    int i, j;
     const StagedUnit *su;
     if (!path)
         return 0;
@@ -3964,7 +3967,7 @@ int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
             u16 uid = su->uid;
             IrUnit *dst_u;
             const u32 *sp_off;
-            while (units.len <= (size_t)uid) {
+            while (units.len <= (int)uid) {
                 IrUnit *nu = VEC_ADD(units);
                 memset(nu, 0, sizeof(*nu));
             }
@@ -3993,7 +3996,7 @@ int frontend_try_load_cached_unit(const char *root_path, u16 *uid_out) {
 }
 
 static void resolve_pending_data_relocs(u16 uid) {
-    size_t i, keep = 0;
+    int i, keep = 0;
     const char *saved_path;
     u32 saved_line;
     if (pending_data_relocs.len == 0)
@@ -4086,14 +4089,14 @@ void frontend_finish_unit(u16 uid) {
 
 static int finalize_unit0_entry(void) {
     int main_idx = find_fn(intern_find("main"));
-    size_t k;
+    int k;
 
     /* Synthesize `__cleanup` dispatcher body in unit 0 */
     cur_ir.len = 0;
     for (k = all_cleanup_fns.len; k > 0; k--) {
         UnitFnRef ref = all_cleanup_fns.data[k - 1];
-        size_t fn_idx = (ref.unit_id == 0) ? (size_t)ref.fn_idx
-                                           : (size_t)import_fn_sig(ref.unit_id, ref.fn_idx);
+        int fn_idx = (ref.unit_id == 0) ? (int)ref.fn_idx
+                                        : import_fn_sig(ref.unit_id, ref.fn_idx);
         IrInstr *cins = emit_build_ir(IR_CALL, &cur_ir);
         cins->u.fn_idx = fn_idx;
     }
@@ -4101,12 +4104,12 @@ static int finalize_unit0_entry(void) {
     fn_ir_commit(&ir_unit.fn_irs.data[ir_unit.cleanup_dispatch_idx], &cur_ir, NULL);
 
     if (main_idx >= 0 && (all_init_fns.len > 0 || all_cleanup_fns.len > 0)) {
-        size_t wrap_idx;
+        int wrap_idx;
         FnSig *wsig;
         FnIR *ww;
         IrInstr *ins;
         ir_unit.fn_sigs.data[main_idx].name_off = ir_unit_add_str("__main_body");
-        register_fn_sym(intern_str("__main_body"), (size_t)main_idx);
+        register_fn_sym(intern_str("__main_body"), main_idx);
         wrap_idx = alloc_fn(&wsig, &ww);
         wsig->name_off = ir_unit_add_str("main");
         FN_SET_FLAG(wsig, FN_FL_DEFINED);
@@ -4120,20 +4123,20 @@ static int finalize_unit0_entry(void) {
         cur_ir.len = 0;
         for (k = 0; k < all_init_fns.len; k++) {
             UnitFnRef ref = all_init_fns.data[k];
-            size_t fn_idx = (ref.unit_id == 0) ? (size_t)ref.fn_idx
-                                               : (size_t)import_fn_sig(ref.unit_id, ref.fn_idx);
+            int fn_idx = (ref.unit_id == 0) ? (int)ref.fn_idx
+                                            : import_fn_sig(ref.unit_id, ref.fn_idx);
             ins = emit_build_ir(IR_CALL, &cur_ir);
             ins->u.fn_idx = fn_idx;
         }
         ins = emit_build_ir(IR_CALL, &cur_ir);
-        ins->u.fn_idx = (size_t)main_idx;
+        ins->u.fn_idx = main_idx;
         if (all_cleanup_fns.len > 0) {
             ins = emit_build_ir(IR_CALL, &cur_ir);
-            ins->u.fn_idx = ir_unit.cleanup_dispatch_idx;
+            ins->u.fn_idx = (int)ir_unit.cleanup_dispatch_idx;
         }
         emit_build_ir(IR_FN_END, &cur_ir);
         fn_ir_commit(&ir_unit.fn_irs.data[wrap_idx], &cur_ir, NULL);
-        main_idx = (int)wrap_idx;
+        main_idx = wrap_idx;
     }
     return main_idx;
 }

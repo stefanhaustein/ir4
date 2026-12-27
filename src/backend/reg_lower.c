@@ -451,7 +451,7 @@ static void save_branch_state(SavedStack *saved, const u16 *br_tgt_map, size_t t
 }
 
 static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
-                       const FnSigVec *fn_sigs, const SizeVec *jtab_targets,
+                       const FnSigVec *fn_sigs, const IntVec *jtab_targets,
                        u8 *loc_addr_taken, u32 *loc_weight, size_t *out_max_depth,
                        size_t *out_spill_depth, size_t *out_tgt_cnt) {
     size_t i;
@@ -488,10 +488,10 @@ static u16 *prescan_fn(const RegBackend *rbe, const FnSig *sig, const FnIR *w,
             (size_t)ins->u.br.target <= w->ir_len)
             br_tgt[ins->u.br.target] = 1;
         if (ins->kind == IR_JTAB) {
-            size_t k;
-            for (k = 0; k < (size_t)ins->u.jtab.count; k++) {
-                size_t t = jtab_targets->data[ins->u.jtab.start + k];
-                if (t <= w->ir_len)
+            int k;
+            for (k = 0; k < ins->u.jtab.count; k++) {
+                int t = jtab_targets->data[ins->u.jtab.start + k];
+                if (t <= (int)w->ir_len)
                     br_tgt[t] = 1;
             }
         }
@@ -975,9 +975,9 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
 
 void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     const FnSigVec *fn_sigs, const FnIRVec *fn_irs,
-                    const SizeVec *jtab_targets, size_t heap_start_off,
+                    const IntVec *jtab_targets, size_t heap_start_off,
                     RegFwdCallVec *fwd_calls) {
-    size_t i, p;
+    size_t i;
     size_t max_depth = 0, spill_depth = 0;
     u8 used_loc_regs[RB_COUNT] = {0, 0, 0};
     u8 *loc_addr_taken;
@@ -1093,23 +1093,24 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
             flush_all(&st);
 
         if (br_tgt) {
-            p = 0;
-            while (p < pending.len) {
-                if (pending.data[p].target_ir == i) {
-                    rbe->patch_fwd(pending.data[p].patch_offset);
-                    pending.data[p] = pending.data[--pending.len];
+            int pj;
+            pj = 0;
+            while (pj < pending.len) {
+                if (pending.data[pj].target_ir == i) {
+                    rbe->patch_fwd(pending.data[pj].patch_offset);
+                    pending.data[pj] = pending.data[--pending.len];
                 } else {
-                    p++;
+                    pj++;
                 }
             }
-            p = 0;
-            while (p < pending_jtab.len) {
-                if (pending_jtab.data[p].target_ir == i) {
-                    rbe->patch_jtab(pending_jtab.data[p].patch_offset, pending_jtab.data[p].idx,
-                                    pending_jtab.data[p].count, rbe->cur_addr());
-                    pending_jtab.data[p] = pending_jtab.data[--pending_jtab.len];
+            pj = 0;
+            while (pj < pending_jtab.len) {
+                if (pending_jtab.data[pj].target_ir == i) {
+                    rbe->patch_jtab(pending_jtab.data[pj].patch_offset, pending_jtab.data[pj].idx,
+                                    pending_jtab.data[pj].count, rbe->cur_addr());
+                    pending_jtab.data[pj] = pending_jtab.data[--pending_jtab.len];
                 } else {
-                    p++;
+                    pj++;
                 }
             }
         }
@@ -1703,7 +1704,7 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                 flush_all(&st);
                 tbl_off = rbe->emit_jtab(idx_reg, cnt);
                 for (k = 0; k < cnt; k++) {
-                    size_t tir = jtab_targets->data[ins->u.jtab.start + (unsigned int)k];
+                    size_t tir = (size_t)jtab_targets->data[ins->u.jtab.start + k];
                     if (tir <= i) {
                         rbe->patch_jtab(tbl_off, k, cnt, ir_addr[tir]);
                     } else {

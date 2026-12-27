@@ -13,7 +13,7 @@ void *vec_grow(void *data, size_t *cap, size_t elem_size, size_t need) {
     return p;
 }
 
-void *vec_grow_i(void *data, int *cap, int elem_size, int need) {
+void *vec_grow_i(void *data, int *cap, unsigned int elem_size, int need) {
     int new_cap = *cap ? *cap : 4;
     void *p;
     if (need < 0)

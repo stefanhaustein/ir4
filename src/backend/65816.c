@@ -1235,7 +1235,7 @@ static void m816_call(size_t target_addr) { emit8_24(M816_JSL, (u32)target_addr)
 
 static int m816_take_short_fwd(size_t *out_bidx) {
     size_t idx = m816_br_idx++;
-    if (idx >= m816_br_long.len)
+    if ((int)idx >= m816_br_long.len)
         VEC_PUSH(m816_br_long, 0);
     *out_bidx = idx;
     return ir4_has_opt(IR4_OPT_SHORT_BR) && !m816_br_long.data[idx];
@@ -1256,7 +1256,7 @@ static void m816_patch_fwd(size_t patch_offset) {
         if (rel >= -128 && rel <= 127) {
             cb_patch_locally8(patch_offset + 1, (u8)(i8)rel);
         } else {
-            size_t k;
+            int k;
             for (k = 0; k < m816_fwd_list.len; k++) {
                 if (m816_fwd_list.data[k].patch_pc == patch_offset) {
                     m816_br_long.data[m816_fwd_list.data[k].br_idx] = 1;
@@ -2817,7 +2817,7 @@ static void reg816_patch_jtab(size_t patch_offset, int idx, int count, size_t ta
     if (idx < 0) {
         m816_patch_fwd(patch_offset);
     } else {
-        size_t k;
+        int k;
         for (k = 0; k < m816_jtab_list.len; k++) {
             if (m816_jtab_list.data[k].key_pc == patch_offset) {
                 cb_patch_locally24(m816_jtab_list.data[k].val_off + (size_t)idx * 3, (u32)target_addr);

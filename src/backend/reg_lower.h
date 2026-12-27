@@ -90,7 +90,7 @@ VEC_OF(RegFwdCallVec, RegFwdCall);
 
 void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
                     const FnSigVec *fn_sigs, const FnIRVec *fn_irs,
-                    const SizeVec *jtab_targets, size_t heap_start_off,
+                    const IntVec *jtab_targets, size_t heap_start_off,
                     RegFwdCallVec *fwd_calls);
 
 extern const RegBackend reg_be_arm64;

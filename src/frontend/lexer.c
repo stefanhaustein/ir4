@@ -565,7 +565,7 @@ const char *next_tok_intern(void) {
 }
 
 static int lex_is_seen_file(const char *path, u16 *grp_out) {
-    size_t i;
+    int i;
     const char *p = intern_find(path);
     if (!p)
         return 0;
@@ -657,7 +657,7 @@ static void probe_require_cands(const char *base_dir, int use_resolve, const cha
 
 static void collect_lib_roots(StrVec *roots) {
     const char *exe_dir = path_exe_dir();
-    size_t r;
+    int r;
     roots->data = NULL;
     roots->len = 0;
     roots->cap = 0;
@@ -707,7 +707,7 @@ void push_require_ex(const char *name, int flags) {
 
     if (found_cnt == 0 && seen_cnt == 0 && name[0] != '/') {
         StrVec roots;
-        size_t r;
+        int r;
         collect_lib_roots(&roots);
         for (r = 0; r < roots.len && found_cnt == 0 && seen_cnt == 0; r++) {
             probe_require_cands(roots.data[r], 0, cands, n_cands, &found_fp0, found_paths,
@@ -782,7 +782,7 @@ void push_include(const char *name) {
 
     if (!fp && name[0] != '/') {
         StrVec roots;
-        size_t r;
+        int r;
         collect_lib_roots(&roots);
         for (r = 0; r < roots.len && !fp; r++) {
             const char *cand = path_join(roots.data[r], name);
@@ -811,7 +811,7 @@ void push_include(const char *name) {
 FILE *open_incbin(const char *rel_from, const char *name, const char **resolved_out) {
     FILE *fp = NULL;
     const char *path = NULL;
-    size_t r;
+    int r;
 
     if (rel_from != NULL && name[0] != '/') {
         path = path_resolve(rel_from, name);

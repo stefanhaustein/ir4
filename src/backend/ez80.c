@@ -451,8 +451,8 @@ static void ez_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
         cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
     }
 
-    VEC_ENSURE(ez_local_off, (size_t)total_locals);
-    VEC_ENSURE(ez_is_static, (size_t)total_locals);
+    VEC_ENSURE(ez_local_off, total_locals);
+    VEC_ENSURE(ez_is_static, total_locals);
     ez_frame_bytes = 0;
 
     if (!is_recursive) {

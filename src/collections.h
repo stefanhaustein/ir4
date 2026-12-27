@@ -5,34 +5,52 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Dynamic typed vector */
+/* Dynamic typed vector (int len/cap for <= INT_MAX elements) */
 #define VEC_OF(Name, T) \
     typedef struct {    \
         T *data;        \
-        size_t len;     \
-        size_t cap;     \
+        int len;        \
+        int cap;        \
+    } Name
+
+/* Large dynamic vector (size_t len/cap for >32K byte/link buffers) */
+#define VEC_OF_LARGE(Name, T) \
+    typedef struct {          \
+        T *data;              \
+        size_t len;           \
+        size_t cap;           \
     } Name
 
 void *vec_grow(void *data, size_t *cap, size_t elem_size, size_t need);
-void *vec_grow_i(void *data, int *cap, int elem_size, int need);
+void *vec_grow_i(void *data, int *cap, unsigned int elem_size, int need);
 void *vec_calloc(size_t n, size_t elem_size);
 
 #define NEW(T) ((T *)vec_calloc(1, sizeof(T)))
 
 #define VEC_ENSURE(v, need)                                                                       \
-    (((need) > (v).cap) ? ((v).data = vec_grow((v).data, &(v).cap, sizeof(*(v).data), (need)))    \
-                        : (v).data)
+    (((need) > (v).cap)                                                                           \
+         ? ((v).data = vec_grow_i((v).data, &(v).cap, (unsigned int)sizeof(*(v).data), (need)))   \
+         : (v).data)
 
 #define VEC_ADD(v) (VEC_ENSURE((v), (v).len + 1), &(v).data[(v).len++])
 
 #define VEC_PUSH(v, val) (*VEC_ADD(v) = (val))
 
+#define VEC_ENSURE_L(v, need)                                                                     \
+    (((need) > (v).cap) ? ((v).data = vec_grow((v).data, &(v).cap, sizeof(*(v).data), (need)))    \
+                        : (v).data)
+
+#define VEC_ADD_L(v) (VEC_ENSURE_L((v), (v).len + 1), &(v).data[(v).len++])
+
+#define VEC_PUSH_L(v, val) (*VEC_ADD_L(v) = (val))
+
 #define VEC_INSERT(v, idx, val)                                                                   \
     do {                                                                                          \
-        size_t _i = (idx);                                                                        \
+        int _i = (idx);                                                                           \
         VEC_ENSURE((v), (v).len + 1);                                                             \
         if (_i < (v).len) {                                                                       \
-            memmove(&(v).data[_i + 1], &(v).data[_i], ((v).len - _i) * sizeof(*(v).data));        \
+            memmove(&(v).data[_i + 1], &(v).data[_i],                                             \
+                    (size_t)((v).len - _i) * sizeof(*(v).data));                                  \
         }                                                                                         \
         (v).data[_i] = (val);                                                                     \
         (v).len++;                                                                                \

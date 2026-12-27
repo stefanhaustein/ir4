@@ -5,9 +5,11 @@
 #include "frontend.h"
 #include "codebuf.h"
 
-VEC_OF(ByteVec, u8);
+VEC_OF_LARGE(ByteVec, u8);
+VEC_OF(U8Vec, u8);
 VEC_OF(LocalVec, LocalVar);
 VEC_OF(SizeVec, size_t);
+VEC_OF(IntVec, int);
 VEC_OF(U16Vec, u16);
 VEC_OF(FnSigVec, FnSig);
 
@@ -44,7 +46,7 @@ typedef struct {
             u8 op;   /* LocalOp */
             u8 type; /* StackType */
             u16 stack_bytes;
-            unsigned int slot;
+            int slot;
         } loc;
         struct {
             u8 op; /* StackOp */
@@ -52,14 +54,14 @@ typedef struct {
             u8 t2; /* StackType */
         } stk;
         u8 op; /* IrOp */
-        unsigned int fn_idx;
+        int fn_idx;
         struct {
             u8 cond; /* BranchCond */
-            unsigned int target;
+            int target;
         } br;
         struct {
-            unsigned int start;
-            unsigned int count;
+            int start;
+            int count;
         } jtab;
         struct {
             u8 in_cnt;
@@ -136,7 +138,7 @@ typedef struct {
 typedef struct {
     FnSigVec fn_sigs;
     FnIRVec fn_irs;
-    SizeVec jtab_targets;
+    IntVec jtab_targets;
     ByteVec raw_code_buf;
     CodeRelocVec code_relocs;
     size_t cleanup_dispatch_idx;
@@ -181,10 +183,10 @@ extern const Backend *be;
 extern const char *platform_name;
 extern IrUnit ir_unit;
 
-size_t alloc_fn(FnSig **sig_out, FnIR **w_out);
+int alloc_fn(FnSig **sig_out, FnIR **w_out);
 u32 ir_unit_add_str(const char *s);
-void fn_sig_set_types(FnSig *sig, const u8 *ins, size_t in_cnt, const u8 *outs, size_t out_cnt);
-void register_fn_sym(const char *interned_name, size_t idx);
+void fn_sig_set_types(FnSig *sig, const u8 *ins, int in_cnt, const u8 *outs, int out_cnt);
+void register_fn_sym(const char *interned_name, int idx);
 void frontend_finish_unit(u16 uid);
 void frontend_add_unit_dep(u16 parent_uid, u16 dep_uid);
 void frontend_add_unit_src_path(const char *path);

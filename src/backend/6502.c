@@ -290,8 +290,8 @@ static void m6502_fn_begin(const char *name, int param_cnt, const LocalVar *loca
     int i;
     (void)name;
 
-    VEC_ENSURE(m6502_local_off, (size_t)total_locals);
-    VEC_ENSURE(m6502_local_is_big, (size_t)total_locals);
+    VEC_ENSURE(m6502_local_off, total_locals);
+    VEC_ENSURE(m6502_local_is_big, total_locals);
     m6502_frame_bytes = 0;
     m6502_big_bytes = 0;
     for (i = 0; i < total_locals; i++) {

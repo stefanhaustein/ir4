@@ -34,7 +34,6 @@ typedef struct {
 
 VEC_OF(PendingBrVec, PendingBr);
 VEC_OF(PendingJtabVec, PendingJtab);
-VEC_OF(U8Vec, u8);
 
 static SizeVec ir_addr;
 static U8Vec br_tgt;
@@ -409,8 +408,8 @@ static u32 emit_fn(size_t fidx) {
 #endif
 
 #if IR4_HAS_STACK_BE
-    VEC_ENSURE(ir_addr, w->ir_len + 1);
-    VEC_ENSURE(br_tgt, w->ir_len + 1);
+    VEC_ENSURE(ir_addr, (int)w->ir_len + 1);
+    VEC_ENSURE(br_tgt, (int)w->ir_len + 1);
     memset(br_tgt.data, 0, w->ir_len + 1);
     {
         const IrInstr *bi = FN_IR_PTR(w);
@@ -419,11 +418,11 @@ static u32 emit_fn(size_t fidx) {
                 (size_t)bi->u.br.target <= w->ir_len) {
                 br_tgt.data[bi->u.br.target] = 1;
             } else if (bi->kind == IR_JTAB) {
-                size_t k;
-                const size_t *jt = ir_unit.jtab_targets.data + bi->u.jtab.start;
-                for (k = (size_t)bi->u.jtab.count; k > 0; k--, jt++) {
-                    size_t tir = *jt;
-                    if (tir <= w->ir_len)
+                int k;
+                const int *jt = ir_unit.jtab_targets.data + bi->u.jtab.start;
+                for (k = bi->u.jtab.count; k > 0; k--, jt++) {
+                    int tir = *jt;
+                    if (tir <= (int)w->ir_len)
                         br_tgt.data[tir] = 1;
                 }
             }
@@ -561,14 +560,14 @@ static u32 emit_fn(size_t fidx) {
                     break;
                 case IR_JTAB: {
                     size_t tbl_off;
-                    int k, cnt = (int)ins->u.jtab.count;
-                    const size_t *jt;
+                    int k, cnt = ins->u.jtab.count;
+                    const int *jt;
                     if (!be->emit_jtab || !be->patch_jtab)
                         ir4_die("'jtab' is not supported on this backend");
                     tbl_off = be->emit_jtab(cnt);
                     jt = ir_unit.jtab_targets.data + ins->u.jtab.start;
                     for (k = 0; k < cnt; k++, jt++) {
-                        size_t tir = *jt;
+                        size_t tir = (size_t)*jt;
                         if (tir <= i) {
                             be->patch_jtab(tbl_off, k, cnt, ir_addr.data[tir]);
                         } else {
@@ -838,7 +837,7 @@ static Bool *select_compact_fns(void) {
     u32 compact_thresh = 10240;
     u32 native_budget = 6144;
     size_t max_ir = 1;
-    size_t f;
+    int f;
 
 #if IR4_TARGET_EZ80
     if (be == &be_ez80 && (cb_cur_addr() - cb_pc()) < 0x0B0000UL) {
@@ -913,7 +912,7 @@ static Bool *select_compact_fns(void) {
             }
         }
         for (;;) {
-            size_t best_f = ir_unit.fn_sigs.len;
+            int best_f = ir_unit.fn_sigs.len;
             u32 best_score = 0;
             for (f = 0; f < ir_unit.fn_sigs.len; f++) {
                 u32 score;
@@ -1059,7 +1058,7 @@ static void read_unit_sec_fwd(const CbUnitCode *uc, u32 sec_id, UnitFwdCallVec *
     out->len = 0;
     if (s->fwd_len == 0)
         return;
-    VEC_ENSURE(*out, s->fwd_len);
+    VEC_ENSURE(*out, (int)s->fwd_len);
     cb_read_unit_sec_tail(uc, sec_id, s->len + (size_t)s->relocs_len * sizeof(CbReloc), out->data,
                           (size_t)s->fwd_len * sizeof(UnitFwdCall));
     out->len = s->fwd_len;
@@ -1078,13 +1077,13 @@ static void read_unit_sec_fwd(const CbUnitCode *uc, u32 sec_id, UnitFwdCallVec *
 static void resolve_import_ref(const IrUnit *all_units, size_t num_units, u16 u, u32 f,
                                u16 *out_u, u32 *out_f) {
     const FnSig *s;
-    if ((size_t)u >= num_units || (size_t)f >= all_units[u].fn_sigs.len)
+    if ((size_t)u >= num_units || (int)f >= all_units[u].fn_sigs.len)
         ir4_die("corrupt .i4o function reference");
     s = &all_units[u].fn_sigs.data[f];
     if (FN_FLAG(s, FN_FL_IMPORT)) {
         u16 iu = s->import_unit;
         u32 ifn = s->import_idx;
-        if ((size_t)iu >= num_units || (size_t)ifn >= all_units[iu].fn_sigs.len)
+        if ((size_t)iu >= num_units || (int)ifn >= all_units[iu].fn_sigs.len)
             ir4_die("corrupt .i4o import reference");
         *out_u = iu;
         *out_f = ifn;
@@ -1161,7 +1160,8 @@ static void resolve_fwd_imports(IrUnit *all_units, size_t num_units) {
         for (f = uu->fn_sigs.len; f > 0; f--, s++) {
             const char *nm;
             char c0;
-            size_t du, df;
+            size_t du;
+            int df;
             IrUnit *duu;
             if (FN_FLAG(s, FN_FL_DEFINED) || FN_FLAG(s, FN_FL_IMPORT) ||
                 FN_FLAG(s, FN_FL_EXTERN) || !s->name_off)
@@ -1192,7 +1192,8 @@ static void resolve_fwd_imports(IrUnit *all_units, size_t num_units) {
 
 static int find_unit_fn(IrUnit *all_units, size_t num_units, const char *name,
                         u16 *out_u, u32 *out_f) {
-    size_t u, f;
+    size_t u;
+    int f;
     const IrUnit *uu = all_units;
     char c0 = name[0];
     for (u = 0; u < num_units; u++, uu++) {
@@ -1217,7 +1218,8 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
                                 UnitFwdCallVec *sec_fwd) {
     UnitFnRefVec q;
     u16 *dq = (u16 *)vec_calloc(num_units > 0 ? num_units : 1, sizeof(u16));
-    size_t qh = 0, dqh = 0, dqt = 0, u, f, c;
+    size_t dqh = 0, dqt = 0, u, c;
+    int qh = 0, f;
     u16 seen_helpers = 0;
 
     q.data = NULL;
@@ -1225,7 +1227,7 @@ static void mark_live_functions(IrUnit *all_units, size_t num_units, int main_id
     q.cap = 0;
 
     if (main_idx >= 0) {
-        if ((size_t)main_idx >= all_units[0].fn_sigs.len)
+        if (main_idx >= all_units[0].fn_sigs.len)
             ir4_die("main function index out of bounds");
         alive[0][main_idx] = 1;
         {
@@ -1456,7 +1458,7 @@ static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **al
             const CbUnitCode *uc = &uu->cb;
             const FnSig *s = uu->fn_sigs.data;
             size_t ubase = base[u];
-            for (f = 0; f < uu->fn_sigs.len; f++, s++) {
+            for (f = 0; f < (size_t)uu->fn_sigs.len; f++, s++) {
                 const UnitFwdCall *fc;
                 if (s->bank != 0xFFFFU || !(uc->secs[s->sec_id].flags & CB_SEC_HAS_RAW_FN))
                     continue;
@@ -1482,7 +1484,7 @@ static void build_raw_fn_components(IrUnit *all_units, size_t num_units, u8 **al
         const IrUnit *uu = &all_units[u];
         const FnSig *s = uu->fn_sigs.data;
         size_t ubase = base[u];
-        for (f = 0; f < uu->fn_sigs.len; f++, s++) {
+        for (f = 0; f < (size_t)uu->fn_sigs.len; f++, s++) {
             if (s->bank == 0xFFFFU) {
                 size_t gid = ubase + f;
                 size_t root = uf_find_fn(comp_parent, gid);
@@ -1535,7 +1537,7 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
         for (u = 0; u < num_units; u++, uu++) {
             FnSig *s = uu->fn_sigs.data;
             const u8 *al = alive[u];
-            for (f = 0; f < uu->fn_sigs.len; f++, s++, al++, gu++, gf++) {
+            for (f = 0; f < (size_t)uu->fn_sigs.len; f++, s++, al++, gu++, gf++) {
                 *gu = (u16)u;
                 *gf = (u32)f;
                 s->bank = (!*al || FN_FLAG(s, FN_FL_EXTERN) || FN_FLAG(s, FN_FL_IMPORT) ||
@@ -1565,7 +1567,7 @@ static u16 assign_live_code_banks(IrUnit *all_units, size_t num_units, int main_
         IrUnit *uu = &all_units[u];
         FnSig *s = uu->fn_sigs.data;
         size_t ubase = base[u];
-        for (f = 0; f < uu->fn_sigs.len; f++, s++) {
+        for (f = 0; f < (size_t)uu->fn_sigs.len; f++, s++) {
             size_t root, m, slen = 0, new_v = 0, reclaim = 0;
             int attempt;
             if (s->bank != 0xFFFFU)
@@ -1783,7 +1785,7 @@ static void layout_live_sections(IrUnit *all_units, size_t num_units, u16 max_ba
                 const FnSig *s = uu->fn_sigs.data;
                 const u8 *al = alive[u];
                 u32 *smap = sec_map[u];
-                for (f = 0; f < uu->fn_sigs.len; f++, s++, al++) {
+                for (f = 0; f < (size_t)uu->fn_sigs.len; f++, s++, al++) {
                     u32 old_sec, new_sec;
                     size_t final_addr = 0;
                     if (!*al || s->sec_id == CB_NO_SEC)

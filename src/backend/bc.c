@@ -130,7 +130,7 @@ static void bc32_call(size_t target_addr) {
 }
 
 static u16 intern_extern_name(const char *name) {
-    size_t i;
+    int i;
     for (i = 0; i < extern_names.len; i++) {
         if (strcmp(extern_names.data[i], name) == 0)
             return (u16)i;

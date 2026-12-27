@@ -243,8 +243,8 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
         rt_bframe_addr = 0;
     }
 
-    VEC_ENSURE(z24_local_off, (size_t)total_locals);
-    VEC_ENSURE(z24_slot_kind, (size_t)total_locals);
+    VEC_ENSURE(z24_local_off, total_locals);
+    VEC_ENSURE(z24_slot_kind, total_locals);
     z24_static_base = 0;
     z24_local_bytes = 0;
     z24_bframe_bytes = 0;

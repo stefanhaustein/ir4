@@ -6,7 +6,7 @@
 #include "plat_web_vm.h"
 #endif
 
-VEC_OF(U8Vec, u8);
+VEC_OF_LARGE(U8Vec, u8);
 
 static void wr32_mem(U8Vec *v, u32 val) {
     u8 b[4];
@@ -14,7 +14,7 @@ static void wr32_mem(U8Vec *v, u32 val) {
     {
         size_t i;
         for (i = 0; i < 4; i++)
-            VEC_PUSH(*v, b[i]);
+            VEC_PUSH_L(*v, b[i]);
     }
 }
 
@@ -39,7 +39,7 @@ static Bool bc32_build(U8Vec *out, size_t base) {
     ext_cnt = bc_extern_count();
     init_d = cb_init_data();
 
-    VEC_PUSH(*out, 'I'); VEC_PUSH(*out, 'R'); VEC_PUSH(*out, '4'); VEC_PUSH(*out, 'B');
+    VEC_PUSH_L(*out, 'I'); VEC_PUSH_L(*out, 'R'); VEC_PUSH_L(*out, '4'); VEC_PUSH_L(*out, 'B');
     wr32_mem(out, (u32)base);
     wr32_mem(out, entry);
     wr32_mem(out, code_sz);
@@ -50,16 +50,16 @@ static Bool bc32_build(U8Vec *out, size_t base) {
         const char *name = bc_extern_name(i);
         size_t j, len = strlen(name) + 1;
         for (j = 0; j < len; j++)
-            VEC_PUSH(*out, (u8)name[j]);
+            VEC_PUSH_L(*out, (u8)name[j]);
     }
     {
         u32 k;
         size_t old_len = out->len;
-        VEC_ENSURE(*out, old_len + code_sz);
+        VEC_ENSURE_L(*out, old_len + code_sz);
         cb_read_code(out->data + old_len, 0, code_sz);
         out->len = old_len + code_sz;
         for (k = 0; k < init_sz; k++)
-            VEC_PUSH(*out, init_d[k]);
+            VEC_PUSH_L(*out, init_d[k]);
     }
     return true;
 }
