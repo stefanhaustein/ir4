@@ -259,6 +259,11 @@ static void m68_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr)
     cb_patch_globally_be32(patch_pc + 2, (u32)(m68k_load_base + target_addr));
 }
 
+static u32 m68_config_hash(u32 h) {
+    h = ir4_hash_u8(h, (u8)(m68k_hunk_mode ? 1 : 0));
+    return ir4_hash_u32(h, m68k_load_base);
+}
+
 const Backend be_m68k = {"m68k",
                          4,
                          4,
@@ -307,7 +312,8 @@ const Backend be_m68k = {"m68k",
                          NULL,
                          NULL,
                          NULL,
-                         NULL};
+                         NULL,
+                         m68_config_hash};
 
 /* --- Register-Stack Backend (reg_be_m68k) --- */
 

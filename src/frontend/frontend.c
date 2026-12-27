@@ -3599,7 +3599,15 @@ static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out
 }
 
 static void init_i4o_header(I4oHeader *hdr, u32 code_len, u16 self_uid) {
-    hdr->flags = ir4_get_opt_mask();
+    u32 h = ir4_hash_u32(5381UL, ir4_get_opt_mask());
+    h = ir4_hash_u8(h, (u8)(cb_is_banked() ? 1 : 0));
+    if (cb_is_banked()) {
+        h = ir4_hash_u32(h, (u32)cb_bank_base());
+        h = ir4_hash_u32(h, (u32)cb_bank_size());
+    }
+    if (be && be->config_hash)
+        h = be->config_hash(h);
+    hdr->flags = h;
     hdr->base_addr = (u32)obj_base_addr;
     hdr->code_len = code_len;
     hdr->self_uid = self_uid;

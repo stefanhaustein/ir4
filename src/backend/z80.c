@@ -1943,6 +1943,8 @@ static size_t z80_emit_bank_veneer(u16 target_bank) {
     return patch_pc;
 }
 
+static u32 z80_config_hash(u32 h) { return ir4_hash_u32(h, (u32)z80_bank_call_addr); }
+
 const Backend be_z80 = {"z80",
                         2,
                         2,
@@ -1991,4 +1993,5 @@ const Backend be_z80 = {"z80",
                         z80_emit_raw_ret,
                         z80_alloc_rt_bss,
                         z80_emit_bank_veneer,
-                        NULL};
+                        NULL,
+                        z80_config_hash};

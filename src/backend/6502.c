@@ -3027,6 +3027,16 @@ static size_t m6502_emit_bank_veneer(u16 target_bank) {
     return patch_pc;
 }
 
+static u32 m6502_config_hash(u32 h) {
+    h = ir4_hash_u8(h, zp_scratch);
+    h = ir4_hash_u8(h, stack_zp_base);
+    h = ir4_hash_u8(h, stack_zp_init_x);
+    h = ir4_hash_u8(h, (u8)m6502_compact);
+    h = ir4_hash_u32(h, (u32)m6502_ram_top);
+    h = ir4_hash_u32(h, (u32)m6502_bank_call_addr);
+    return ir4_hash_u32(h, (u32)m6502_kernal_call_addr);
+}
+
 const Backend be_6502 = {"6502",
                          2,
                          2,
@@ -3075,4 +3085,5 @@ const Backend be_6502 = {"6502",
                          m6502_emit_raw_ret,
                          m6502_alloc_rt_bss,
                          m6502_emit_bank_veneer,
-                         NULL};
+                         NULL,
+                         m6502_config_hash};

@@ -323,6 +323,7 @@ typedef struct {
     void (*alloc_rt_bss)(void);
     size_t (*emit_bank_veneer)(u16 target_bank);
     const char *(*helper_fn_name)(u16 hid);
+    u32 (*config_hash)(u32 h);
 } Backend;
 
 #define BE_FL_HAS_I32     (1U << 0) /* Native 32-bit int ops even if word_bytes < 4 */
@@ -438,6 +439,7 @@ void be_z80_set_trampoline(u16 bank_call_addr);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_rv32_set_obj(int obj);
 u32 ir4_hash_u8(u32 h, u8 b);
+u32 ir4_hash_u32(u32 h, u32 v);
 u32 ir4_hash_bytes(u32 h, const void *buf, size_t n);
 
 #endif /* IR4_H */

@@ -197,6 +197,17 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t x16-cart --rebuild -o $(BUILD)/i4o_e2e/crt_c.bin examples/hello.ir4 >/dev/null && \
 	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_w.bin examples/hello.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_w.bin && \
+	./$(TARGET) -t x16 -o $(BUILD)/i4o_e2e/x16_zp.prg examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_x.bin examples/hello.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_x.bin && \
+	./$(TARGET) -t x16 -o $(BUILD)/i4o_e2e/x16_zp2.prg examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t x16 --no-stack-zp -o $(BUILD)/i4o_e2e/x16_nzp_w.prg examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t x16 --no-stack-zp --rebuild -o $(BUILD)/i4o_e2e/x16_nzp_c.prg examples/hello.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/x16_nzp_c.prg $(BUILD)/i4o_e2e/x16_nzp_w.prg && \
+	./$(TARGET) -t cpm -o $(BUILD)/i4o_e2e/cpm_flat.com tests/test_fnptr.ir4 >/dev/null && \
+	./$(TARGET) -t cpm-ovl -o $(BUILD)/i4o_e2e/ovl.com tests/test_fnptr.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/ovl_c.com $(BUILD)/i4o_e2e/ovl.com && \
+	cmp -s $(BUILD)/i4o_e2e/ovl_c.ovl $(BUILD)/i4o_e2e/ovl.ovl && \
 	python3 -c 'import sys; d=sys.argv[1]; body=" ".join(["1 + 2 - 3 + 2 -"]*120); fns=lambda p,n:"\n".join(f"fn {p}_{i} ( x :i -> :i ) x {body} end" for i in range(n)); chain=lambda p,n:" ".join(f"{p}_{i}" for i in range(n)); open(f"{d}/b1.ir4","w").write(fns("b1",12)+"\nfwd cross_fn ( x :i -> :i )\nfn run_b1 ( x :i -> :i ) x "+chain("b1",12)+" cross_fn end\n"); open(f"{d}/b2.ir4","w").write(fns("b2",12)+"\nfn cross_fn ( x :i -> :i ) x "+chain("b2",12)+" end\nfn apply1 ( x :i fp :a -> :i ) x fp ( :i -> :i ) end\n"); open(f"{d}/warm_seed.ir4","w").write("require \"b1.ir4\"\nfn cross_fn ( x :i -> :i ) x end\nfn main ( -> :i ) 7 run_b1 7 - end\n"); open(f"{d}/multi.ir4","w").write("require \"b1.ir4\"\nrequire \"b2.ir4\"\nfn main ( -> :i ) 19 & run_b1 apply1 19 - end\n")' $(BUILD)/i4o_e2e && \
 	./$(TARGET) -t cpm-ovl -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/seed.com $(BUILD)/i4o_e2e/warm_seed.ir4 >/dev/null && \
 	./$(TARGET) -t cpm-ovl -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/multi.ir4 >/dev/null && \

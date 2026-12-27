@@ -218,6 +218,8 @@ static void rv_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr) 
 
 static void rv_emit_raw_ret(void) { cb_emit32(0x00008067UL); }
 
+static u32 rv_config_hash(u32 h) { return ir4_hash_u8(h, (u8)(rv_obj_mode ? 1 : 0)); }
+
 const Backend be_rv32 = {"rv32",
                          4,
                          4,
@@ -266,7 +268,8 @@ const Backend be_rv32 = {"rv32",
                          rv_emit_raw_ret,
                          NULL,
                          NULL,
-                         NULL};
+                         NULL,
+                         rv_config_hash};
 
 /* --- Register-Stack Backend (reg_be_rv32) --- */
 static const u8 rvr_stk_regs[12] = {10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
