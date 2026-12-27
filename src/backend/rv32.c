@@ -549,10 +549,12 @@ static void rvr_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         cb_emit32(enc_r(0x00, lhs, rhs, 3, dst, 0x33UL));
         break;
     case OP_ULE:
+    case OP_ALE:
         cb_emit32(enc_r(0x00, lhs, rhs, 3, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
         break;
     case OP_UGE:
+    case OP_AGE:
         cb_emit32(enc_r(0x00, rhs, lhs, 3, dst, 0x33UL));
         cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
         break;
@@ -677,12 +679,14 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             rv_call_fp_helper(entry);
         }
         rvr_mov_reg(dst, RV_A0, TY_W);
-    } else if (op >= OP_FEQ && op <= OP_FGT) {
+    } else if (op >= OP_FEQ && op <= OP_FGE) {
         if (rv_obj_mode) {
             const char *fn = (op == OP_FEQ)   ? "__eqsf2"
                              : (op == OP_FNE) ? "__nesf2"
                              : (op == OP_FLT) ? "__ltsf2"
-                                              : "__gtsf2";
+                             : (op == OP_FGT) ? "__gtsf2"
+                             : (op == OP_FLE) ? "__lesf2"
+                                              : "__gesf2";
             rv_emit_extern_call(fn);
         } else {
             rv_call_fp_helper(RT_FP_CMP);
@@ -693,8 +697,15 @@ static void rvr_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             cb_emit32(enc_r(0x00, RV_A0, RV_ZERO, 3, dst, 0x33UL));
         else if (op == OP_FLT)
             cb_emit32(enc_r(0x00, RV_ZERO, RV_A0, 2, dst, 0x33UL));
-        else
+        else if (op == OP_FGT)
             cb_emit32(enc_r(0x00, RV_A0, RV_ZERO, 2, dst, 0x33UL));
+        else if (op == OP_FLE) {
+            cb_emit32(enc_r(0x00, RV_A0, RV_ZERO, 2, dst, 0x33UL));
+            cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
+        } else {
+            cb_emit32(enc_r(0x00, RV_ZERO, RV_A0, 2, dst, 0x33UL));
+            cb_emit32(enc_i(1, dst, 4, dst, 0x13UL));
+        }
     } else if (op == OP_W2F || op == OP_I322F) {
         if (rv_obj_mode) {
             rv_emit_extern_call("__floatsisf");
@@ -818,11 +829,13 @@ static int rvr_cmp_br_emit(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, int is
     case OP_ALT:
         f3_true = 6; f3_false = 7; break;
     case OP_UGE:
+    case OP_AGE:
         f3_true = 7; f3_false = 6; break;
     case OP_UGT:
     case OP_AGT:
         swap_ops = 1; f3_true = 6; f3_false = 7; break;
     case OP_ULE:
+    case OP_ALE:
         swap_ops = 1; f3_true = 7; f3_false = 6; break;
     default:
         return 0;

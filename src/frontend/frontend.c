@@ -731,6 +731,8 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"a<>", OP_ANE, TY_A, TY_A, TY_W},
                                       {"a<", OP_ALT, TY_A, TY_A, TY_W},
                                       {"a>", OP_AGT, TY_A, TY_A, TY_W},
+                                      {"a<=", OP_ALE, TY_A, TY_A, TY_W},
+                                      {"a>=", OP_AGE, TY_A, TY_A, TY_W},
 
                                       /* Floating-point (:f) arithmetic & comparisons */
                                       {"f+", OP_FADD, TY_F, TY_F, TY_F},
@@ -742,6 +744,8 @@ static const BuiltinDef builtins[] = {/* Native word (:i) arithmetic & bitwise *
                                       {"f<>", OP_FNE, TY_F, TY_F, TY_W},
                                       {"f<", OP_FLT, TY_F, TY_F, TY_W},
                                       {"f>", OP_FGT, TY_F, TY_F, TY_W},
+                                      {"f<=", OP_FLE, TY_F, TY_F, TY_W},
+                                      {"f>=", OP_FGE, TY_F, TY_F, TY_W},
 
                                       /* 32-bit integer (:i32) arithmetic, bitwise & comparisons */
                                       {"i32+", OP_ADD32, TY_I32, TY_I32, TY_I32},
@@ -1268,6 +1272,7 @@ static int handle_builtin(const char *tok, IrVec *ir) {
             if ((be->flags & BE_FL_LIB_FP) &&
                 (op == OP_FADD || op == OP_FSUB || op == OP_FMUL || op == OP_FDIV ||
                  op == OP_FEQ || op == OP_FNE || op == OP_FLT || op == OP_FGT ||
+                 op == OP_FLE || op == OP_FGE ||
                  op == OP_W2F || op == OP_F2W || op == OP_I322F || op == OP_F2I32))
                 continue;
             if (be->word_bytes < 4 && !(be->flags & BE_FL_HAS_I32) &&

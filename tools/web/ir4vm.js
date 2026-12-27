@@ -113,6 +113,8 @@
   var OP_UDIVMOD = 114;
   var OP_DIVMOD32 = 115;
   var OP_UDIVMOD32 = 116;
+  var OP_FLE = 119;
+  var OP_FGE = 120;
 
   function parseIr4Bin(bytes) {
     var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -540,6 +542,14 @@
             case OP_FGT:
               b = dv.getFloat32(sp, true); sp += 4;
               dv.setInt32(sp, dv.getFloat32(sp, true) > b ? 1 : 0, true);
+              break;
+            case OP_FLE:
+              b = dv.getFloat32(sp, true); sp += 4;
+              dv.setInt32(sp, dv.getFloat32(sp, true) <= b ? 1 : 0, true);
+              break;
+            case OP_FGE:
+              b = dv.getFloat32(sp, true); sp += 4;
+              dv.setInt32(sp, dv.getFloat32(sp, true) >= b ? 1 : 0, true);
               break;
             case OP_I8FETCH:
               addr = dv.getUint32(sp, true);

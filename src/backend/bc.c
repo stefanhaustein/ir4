@@ -435,9 +435,11 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
         cb_emit8(BC_UGT);
         break;
     case OP_ULE:
+    case OP_ALE:
         cb_emit8(BC_ULE);
         break;
     case OP_UGE:
+    case OP_AGE:
         cb_emit8(BC_UGE);
         break;
 
@@ -452,6 +454,12 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
         break;
     case OP_FGT:
         cb_emit8(BC_FGT);
+        break;
+    case OP_FLE:
+        cb_emit8(BC_FLE);
+        break;
+    case OP_FGE:
+        cb_emit8(BC_FGE);
         break;
 
     case OP_EQ32:

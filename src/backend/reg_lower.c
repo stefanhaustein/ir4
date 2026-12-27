@@ -214,7 +214,7 @@ static int is_mem_load(IrOp op) {
 
 static int is_fp_alu(IrOp op) {
     return (op >= OP_FADD && op <= OP_FNEG) ||
-           (op >= OP_FEQ && op <= OP_FGT) ||
+           (op >= OP_FEQ && op <= OP_FGE) ||
            op == OP_W2F || op == OP_F2W || op == OP_I322F || op == OP_F2I32;
 }
 
@@ -717,6 +717,10 @@ static int invert_cmp_op(IrOp op, IrOp *out) {
     case OP_ULE: *out = OP_UGT; return 1;
     case OP_AEQ: *out = OP_ANE; return 1;
     case OP_ANE: *out = OP_AEQ; return 1;
+    case OP_ALT: *out = OP_AGE; return 1;
+    case OP_AGE: *out = OP_ALT; return 1;
+    case OP_AGT: *out = OP_ALE; return 1;
+    case OP_ALE: *out = OP_AGT; return 1;
     default: return 0;
     }
 }
@@ -785,7 +789,7 @@ static void lower_alu_instr(RegState *st, const FnIR *w, const IrInstr *ins, con
     }
 
     /* Fused compare + conditional branch (including `<cmp> 0 = jz`) */
-    if (ir4_has_opt(IR4_OPT_CMP_BR) && op >= OP_EQ && op <= OP_AGT &&
+    if (ir4_has_opt(IR4_OPT_CMP_BR) && op >= OP_EQ && op <= OP_AGE &&
         i + 1 < ir_len && !br_tgt_map[i + 1]) {
         const IrInstr *bins = NULL;
         IrOp cmp_op = op;

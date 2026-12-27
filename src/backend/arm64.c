@@ -46,6 +46,7 @@ static u32 a64_cmp_cond(IrOp op) {
         return 0x3;
     case OP_UGE:
     case OP_UGE32:
+    case OP_AGE:
         return 0x2;
     case OP_UGT:
     case OP_UGT32:
@@ -53,6 +54,7 @@ static u32 a64_cmp_cond(IrOp op) {
         return 0x8;
     case OP_ULE:
     case OP_ULE32:
+    case OP_ALE:
         return 0x9;
     default:
         ir4_die("unimplemented ARM64 comparison op");
@@ -529,7 +531,7 @@ static int a64r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
         }
         return 0;
     }
-    if (op >= OP_EQ && op <= OP_AGT && imm >= 0 && imm <= 4095) {
+    if (op >= OP_EQ && op <= OP_AGE && imm >= 0 && imm <= 4095) {
         u32 cond = a64_cmp_cond(op);
         cb_emit32(0xF100001FUL | ((u32)imm << 10) | ((u32)lhs << 5));
         cb_emit32(0x9A9F07E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
@@ -599,8 +601,12 @@ static void a64r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_FEQ:
     case OP_FNE:
     case OP_FLT:
-    case OP_FGT: {
-        u32 cond = (op == OP_FEQ) ? 0x0 : (op == OP_FNE) ? 0x1 : (op == OP_FLT) ? 0x4 : 0xC;
+    case OP_FGT:
+    case OP_FLE:
+    case OP_FGE: {
+        u32 cond = (op == OP_FEQ) ? 0x0 : (op == OP_FNE) ? 0x1
+                 : (op == OP_FLT) ? 0x4 : (op == OP_FGT) ? 0xC
+                 : (op == OP_FLE) ? 0x9 : 0xA;
         cb_emit32(0x1E602000UL | ((u32)rhs << 16) | ((u32)lhs << 5));
         cb_emit32(0x9A9F07E0UL | ((cond ^ 1UL) << 12) | (u32)dst);
         break;
@@ -704,7 +710,7 @@ static void a64r_br_back(BranchCond cond, u8 reg, size_t target_addr) {
 static int a64r_cmp_br_emit(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, int is_fwd,
                             size_t target_addr, size_t *patch_off) {
     u32 cond;
-    if (op < OP_EQ || op > OP_AGT)
+    if (op < OP_EQ || op > OP_AGE)
         return 0;
     if (has_imm && (imm < 0 || imm > 4095))
         return 0;

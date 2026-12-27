@@ -1078,13 +1078,16 @@ static void ez_op(IrOp op) {
     case OP_UGE:
     case OP_ALT:
     case OP_AGT:
+    case OP_ALE:
+    case OP_AGE:
     case OP_LT:
     case OP_GT:
     case OP_LE:
     case OP_GE: {
         size_t skip_t;
         u8 jcc;
-        if (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT) {
+        if (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT ||
+            op == OP_ALE) {
             ez_pop_hl();
             ez_pop_de();
         } else {
@@ -1100,7 +1103,7 @@ static void ez_op(IrOp op) {
             jcc = EZ80_JP_NZ;
         else if (op == OP_ULT || op == OP_UGT || op == OP_ALT || op == OP_AGT)
             jcc = EZ80_JP_C;
-        else if (op == OP_ULE || op == OP_UGE)
+        else if (op == OP_ULE || op == OP_UGE || op == OP_ALE || op == OP_AGE)
             jcc = EZ80_JP_NC;
         else {
             /* Signed: (S ^ P/V) == 1 for LT/GT, 0 for GE/LE */
@@ -1622,10 +1625,15 @@ static void ez_op(IrOp op) {
     case OP_FEQ:
     case OP_FNE:
     case OP_FLT:
-    case OP_FGT: {
+    case OP_FGT:
+    case OP_FLE:
+    case OP_FGE: {
         size_t skip_t;
-        u8 jcc = (op == OP_FEQ) ? EZ80_JP_Z : ((op == OP_FNE) ? EZ80_JP_NZ : EZ80_JP_M);
-        if (op == OP_FLT) {
+        u8 jcc = (op == OP_FEQ)   ? EZ80_JP_Z
+                 : (op == OP_FNE) ? EZ80_JP_NZ
+                 : (op == OP_FLE || op == OP_FGE) ? EZ80_JP_P
+                                                  : EZ80_JP_M;
+        if (op == OP_FLT || op == OP_FGE) {
             /* ez_fcmp compares E:HL vs A:BC; for FLT we want E:HL=a, A:BC=b */
             cb_emit8(EZ80_POP_BC); /* BC = b_lo */
             cb_emit8(EZ80_POP_HL); /* L = b_hi */
@@ -1927,7 +1935,7 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
     if (ez_compact)
         return 0;
 
-    if (op < OP_EQ || op > OP_AGT)
+    if (op < OP_EQ || op > OP_AGE)
         return 0;
 
     if (has_imm && imm == 0 && (op == OP_EQ || op == OP_NE || op == OP_AEQ || op == OP_ANE)) {
@@ -1948,7 +1956,8 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
         return 1;
     }
 
-    swap_ops = (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT);
+    swap_ops = (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT ||
+                op == OP_ALE);
     if (has_imm) {
         if (swap_ops) {
             ez_pop_de();
@@ -1988,6 +1997,8 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
         break;
     case OP_UGE:
     case OP_ULE:
+    case OP_AGE:
+    case OP_ALE:
         jcc = EZ80_JP_C;
         break;
     case OP_LT:
@@ -2144,12 +2155,12 @@ static void ez_emit_bc_vm_helper(void) {
     size_t rpush_addr, rpop_addr, read_u24_addr;
     size_t vm_next_addr, vm_restore_ip_addr, vm_call_tmp_addr;
     size_t bmi_imm7_pc;
-    size_t handlers[BC_F2I32 + 1];
+    size_t handlers[BC_FGE + 1];
     int i;
 
     ez_compact = 0;
     ez_ensure_rt_data();
-    for (i = 0; i <= BC_F2I32; i++)
+    for (i = 0; i <= BC_FGE; i++)
         handlers[i] = 0;
 
     cb_begin_sec(cb_cur_addr());
@@ -2244,7 +2255,7 @@ static void ez_emit_bc_vm_helper(void) {
         vm_tbl_pc = cb_pc();
         vm_tbl_addr = cb_cur_addr();
         ez_patch_addr24(tbl_ref_pc, vm_tbl_addr);
-        for (i = 0; i <= BC_F2I32; i++)
+        for (i = 0; i <= BC_FGE; i++)
             cb_emit24(0);
     }
 
@@ -2584,6 +2595,7 @@ static void ez_emit_bc_vm_helper(void) {
             {BC_LE, OP_LE}, {BC_GE, OP_GE}, {BC_ULT, OP_ULT}, {BC_UGT, OP_UGT},
             {BC_ULE, OP_ULE}, {BC_UGE, OP_UGE},
             {BC_FEQ, OP_FEQ}, {BC_FNE, OP_FNE}, {BC_FLT, OP_FLT}, {BC_FGT, OP_FGT},
+            {BC_FLE, OP_FLE}, {BC_FGE, OP_FGE},
             {BC_EQ32, OP_EQ32}, {BC_NE32, OP_NE32}, {BC_LT32, OP_LT32}, {BC_GT32, OP_GT32},
             {BC_LE32, OP_LE32}, {BC_GE32, OP_GE32}, {BC_ULT32, OP_ULT32}, {BC_UGT32, OP_UGT32},
             {BC_ULE32, OP_ULE32}, {BC_UGE32, OP_UGE32},
@@ -2603,7 +2615,7 @@ static void ez_emit_bc_vm_helper(void) {
         }
     }
 
-    for (i = 0; i <= BC_F2I32; i++)
+    for (i = 0; i <= BC_FGE; i++)
         ez_patch_addr24(vm_tbl_pc + i * 3, handlers[i]);
     cb_end_sec();
     ez_compact = saved;

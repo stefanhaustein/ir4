@@ -914,6 +914,7 @@ static void m6502_int_cmp(IrOp op) {
     case OP_UGT:
     case OP_ULE:
     case OP_AGT:
+    case OP_ALE:
         lhs_off = 0;
         rhs_off = 2;
         break;
@@ -940,12 +941,16 @@ static void m6502_int_cmp(IrOp op) {
     case OP_AGT:
     case OP_UGE:
     case OP_ULE:
+    case OP_AGE:
+    case OP_ALE:
         cb_emit8(M6502_SEC);
         m6502_lda_stk(lhs_off);
         m6502_sbc_stk(rhs_off);
         m6502_lda_stk((u8)(lhs_off + 1));
         m6502_sbc_stk((u8)(rhs_off + 1));
-        true_op = (op == OP_UGE || op == OP_ULE) ? M6502_BCS : M6502_BCC;
+        true_op = (op == OP_UGE || op == OP_ULE || op == OP_AGE || op == OP_ALE)
+                      ? M6502_BCS
+                      : M6502_BCC;
         break;
     case OP_LT:
     case OP_GT:
@@ -1549,9 +1554,11 @@ static void m6502_op(IrOp op) {
     case OP_ULT:
     case OP_ALT:
     case OP_UGE:
+    case OP_AGE:
     case OP_UGT:
     case OP_AGT:
     case OP_ULE:
+    case OP_ALE:
         m6502_int_cmp(op);
         break;
     case OP_U8FETCH:
@@ -1830,9 +1837,12 @@ static void m6502_op(IrOp op) {
     case OP_FEQ:
     case OP_FNE:
     case OP_FLT:
-    case OP_FGT: {
-        static const u8 fp_cmp_imm[4] = {0x00, 0x00, 0xFF, 0x01};
-        static const u8 fp_cmp_br[4] = {M6502_BEQ, M6502_BNE, M6502_BEQ, M6502_BEQ};
+    case OP_FGT:
+    case OP_FLE:
+    case OP_FGE: {
+        static const u8 fp_cmp_imm[6] = {0x00, 0x00, 0xFF, 0x01, 0x01, 0xFF};
+        static const u8 fp_cmp_br[6] = {M6502_BEQ, M6502_BNE, M6502_BEQ,
+                                        M6502_BEQ, M6502_BNE, M6502_BNE};
         int fi = (int)(op - OP_FEQ);
         wozfp_pop_to(WOZFP_ZP_X1); /* rhs -> X1/M1 */
         wozfp_pop_to(WOZFP_ZP_X2); /* lhs -> X2/M2 */
@@ -2293,7 +2303,7 @@ static void emit_6502_vm_helper(void) {
     u16 vm_restore_ip_addr;
     u16 vm_call_tmp_addr;
     u16 tbl_lo_pc, tbl_hi_pc, vm_tbl_pc, vm_tbl_addr, bmi_imm7_pc;
-    u16 handlers[BC_F2I32 + 1];
+    u16 handlers[BC_FGE + 1];
     size_t i;
 
     int saved_compact;
@@ -2301,7 +2311,7 @@ static void emit_6502_vm_helper(void) {
     saved_compact = m6502_compact;
     m6502_compact = 0;
     ensure_data_alloc();
-    for (i = 0; i <= BC_F2I32; i++)
+    for (i = 0; i <= BC_FGE; i++)
         handlers[i] = 0;
 
     cb_begin_sec(cb_cur_addr());
@@ -2361,7 +2371,7 @@ static void emit_6502_vm_helper(void) {
     /* Jump table */
     vm_tbl_pc = cb_pc();
     vm_tbl_addr = cb_cur_addr();
-    for (i = 0; i <= BC_F2I32; i++)
+    for (i = 0; i <= BC_FGE; i++)
         cb_emit16(0x0000);
     cb_patch_locally16(tbl_lo_pc, vm_tbl_addr);
     cb_add_sec_reloc(2, tbl_lo_pc, vm_tbl_addr);
@@ -2744,6 +2754,8 @@ static void emit_6502_vm_helper(void) {
     VM_OP(BC_FNE, OP_FNE, 1);
     VM_OP(BC_FLT, OP_FLT, 1);
     VM_OP(BC_FGT, OP_FGT, 1);
+    VM_OP(BC_FLE, OP_FLE, 1);
+    VM_OP(BC_FGE, OP_FGE, 1);
 
     VM_OP(BC_EQ32, OP_EQ32, 1);
     VM_OP(BC_NE32, OP_NE32, 1);
@@ -2775,7 +2787,7 @@ static void emit_6502_vm_helper(void) {
     VM_OP(BC_I322W, OP_I322W, 0);
 #undef VM_OP
 
-    for (i = 0; i <= BC_F2I32; i++) {
+    for (i = 0; i <= BC_FGE; i++) {
         u16 h = handlers[i] ? handlers[i] : handlers[BC_RET];
         cb_patch_locally16((u16)(vm_tbl_pc + i * 2), h);
         cb_add_sec_reloc(2, (u16)(vm_tbl_pc + i * 2), h);

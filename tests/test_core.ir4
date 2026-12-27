@@ -84,6 +84,26 @@ fn test_addr ( -> :i )
   dup 0 <> if return then drop
   p q a<> 1 34 assert_eq
   dup 0 <> if return then drop
+  p q a<= 1 60 assert_eq
+  dup 0 <> if return then drop
+  p p a<= 1 61 assert_eq
+  dup 0 <> if return then drop
+  q p a<= 0 62 assert_eq
+  dup 0 <> if return then drop
+  q p a>= 1 63 assert_eq
+  dup 0 <> if return then drop
+  p p a>= 1 64 assert_eq
+  dup 0 <> if return then drop
+  p q a>= 0 65 assert_eq
+  dup 0 <> if return then drop
+  p q a<= if 1 else 0 then 1 66 assert_eq
+  dup 0 <> if return then drop
+  q p a<= if 1 else 0 then 0 67 assert_eq
+  dup 0 <> if return then drop
+  q p a>= if 1 else 0 then 1 68 assert_eq
+  dup 0 <> if return then drop
+  p q a>= if 1 else 0 then 0 69 assert_eq
+  dup 0 <> if return then drop
   q a>i $100C 35 assert_eq
 end
 

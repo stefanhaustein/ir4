@@ -199,7 +199,7 @@ static void emit_push_w_instr(const FnIR *w, const IrInstr *ins, int *ip, Pendin
                 *ip = i + 1;
                 return;
             }
-        } else if (aop >= OP_EQ && aop <= OP_AGT) {
+        } else if (aop >= OP_EQ && aop <= OP_AGE) {
             if (ir4_has_opt(IR4_OPT_CMP_BR) && ir_can_fuse(w, i, 2)) {
                 const IrInstr *bins = ins + 2;
                 if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {
@@ -511,7 +511,7 @@ static u32 emit_fn(int fidx) {
                     be->stack_op(ins->u.stk.op, ins->u.stk.t1, ins->u.stk.t2);
                     break;
                 case IR_ALU_OP:
-                    if (ir4_has_opt(IR4_OPT_CMP_BR) && ins->u.op >= OP_EQ && ins->u.op <= OP_AGT &&
+                    if (ir4_has_opt(IR4_OPT_CMP_BR) && ins->u.op >= OP_EQ && ins->u.op <= OP_AGE &&
                         ir_can_fuse(w, i, 1)) {
                         const IrInstr *bins = ins + 1;
                         if (bins->kind == IR_BR_FWD && bins->u.br.cond == BR_JZ && be->cmp_br_fwd) {

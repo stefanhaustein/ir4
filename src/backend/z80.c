@@ -968,6 +968,8 @@ static void z80_emit_cmp_flags_to_bool(IrOp op) {
         break;
     case OP_UGE:
     case OP_ULE:
+    case OP_AGE:
+    case OP_ALE:
         cb_emit8_16(Z80_LD_HL_NN, 0x0001);
         cb_emit8_8(Z80_JR_NC, 3);
         cb_emit8_16(Z80_LD_HL_NN, 0x0000);
@@ -987,7 +989,8 @@ static void z80_emit_cmp_flags_to_bool(IrOp op) {
 }
 
 static void z80_int_cmp(IrOp op) {
-    if (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT) {
+    if (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT ||
+        op == OP_ALE) {
         z80_pop(Z80_POP_HL); /* rhs */
         cb_emit8(Z80_POP_DE);   /* lhs */
     } else {
@@ -1297,6 +1300,8 @@ static void z80_op(IrOp op) {
     case OP_FNE:
     case OP_FLT:
     case OP_FGT:
+    case OP_FLE:
+    case OP_FGE:
     case OP_W2F:
     case OP_F2W:
     case OP_I322F:
@@ -1314,9 +1319,11 @@ static void z80_op(IrOp op) {
     case OP_ULT:
     case OP_ALT:
     case OP_UGE:
+    case OP_AGE:
     case OP_UGT:
     case OP_AGT:
     case OP_ULE:
+    case OP_ALE:
         z80_int_cmp(op);
         break;
     case OP_U8FETCH:
@@ -1567,7 +1574,7 @@ static int z80_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t tar
     u8 swap_ops;
     u8 jcc = 0;
 
-    if (op < OP_EQ || op > OP_AGT)
+    if (op < OP_EQ || op > OP_AGE)
         return 0;
 
     if (has_imm && imm == 0 && (op == OP_EQ || op == OP_NE || op == OP_AEQ || op == OP_ANE)) {
@@ -1585,7 +1592,8 @@ static int z80_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t tar
         return 1;
     }
 
-    swap_ops = (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT);
+    swap_ops = (op == OP_GT || op == OP_LE || op == OP_UGT || op == OP_ULE || op == OP_AGT ||
+                op == OP_ALE);
     if (has_imm) {
         if (swap_ops) {
             z80_pop(Z80_POP_DE);
@@ -1624,6 +1632,8 @@ static int z80_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t tar
         break;
     case OP_UGE:
     case OP_ULE:
+    case OP_AGE:
+    case OP_ALE:
         jcc = Z80_JP_C;
         break;
     case OP_LT:

@@ -11,3 +11,11 @@ end
 default fn f>i ( v :f -> :i )
   v f>i32 i32>i
 end
+
+default fn f<= ( a :f b :f -> :i )
+  a b f< a b f= or
+end
+
+default fn f>= ( a :f b :f -> :i )
+  a b f> a b f= or
+end

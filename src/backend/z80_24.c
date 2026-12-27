@@ -1366,6 +1366,8 @@ static void z24_op(IrOp op) {
     case OP_FNE:
     case OP_FLT:
     case OP_FGT:
+    case OP_FLE:
+    case OP_FGE:
     case OP_W2F:
     case OP_F2W:
     case OP_I322F:
@@ -1395,6 +1397,12 @@ static void z24_op(IrOp op) {
         break;
     case OP_AGT:
         z24_op(OP_UGT32);
+        break;
+    case OP_ALE:
+        z24_op(OP_ULE32);
+        break;
+    case OP_AGE:
+        z24_op(OP_UGE32);
         break;
     case OP_U8FETCH:
     case OP_I8FETCH:

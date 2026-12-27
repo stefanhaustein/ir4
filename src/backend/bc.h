@@ -141,7 +141,9 @@ typedef enum {
     BC_DIVMOD32,
     BC_UDIVMOD32,
     BC_I322F,
-    BC_F2I32
+    BC_F2I32,
+    BC_FLE,
+    BC_FGE
 } BcOp;
 
 void bc_resolve_externs(void);

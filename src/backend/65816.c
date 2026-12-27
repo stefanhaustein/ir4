@@ -1703,7 +1703,8 @@ static void reg816_cmp16_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
 static void reg816_cmp24_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     size_t f1 = 0, f2 = 0, t_br = 0, done_br;
     u8 a = lhs, b = rhs;
-    if (op == OP_AGT) {
+    int invert = (op == OP_ALE || op == OP_AGE);
+    if (op == OP_AGT || op == OP_ALE) {
         a = rhs;
         b = lhs;
     }
@@ -1747,7 +1748,7 @@ static void reg816_cmp24_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
         }
         return;
     }
-    /* OP_ALT or OP_AGT (swapped to a < b) */
+    /* OP_ALT/OP_AGT/OP_ALE/OP_AGE (normalized to a < b, inverted for ALE/AGE) */
     emit_sep_m();
     cb_emit8_8(M816_LDA_DP, (u8)(a + 2));
     cb_emit8_8(M816_CMP_DP, (u8)(b + 2));
@@ -1761,13 +1762,22 @@ static void reg816_cmp24_to_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     f2 = cb_pc();
     cb_emit8_8(M816_BCC, 0);
     cb_patch_locally8(f1 + 1, (u8)(cb_pc() - (f1 + 2)));
-    cb_emit8_8(M816_STZ_DP, dst);
+    if (invert) {
+        emit8_16(M816_LDA_IMM, 1);
+        cb_emit8_8(M816_STA_DP, dst);
+    } else {
+        cb_emit8_8(M816_STZ_DP, dst);
+    }
     done_br = cb_pc();
     cb_emit8_8(M816_BRA, 0);
     cb_patch_locally8(t_br + 1, (u8)(cb_pc() - (t_br + 2)));
     cb_patch_locally8(f2 + 1, (u8)(cb_pc() - (f2 + 2)));
-    emit8_16(M816_LDA_IMM, 1);
-    cb_emit8_8(M816_STA_DP, dst);
+    if (invert) {
+        cb_emit8_8(M816_STZ_DP, dst);
+    } else {
+        emit8_16(M816_LDA_IMM, 1);
+        cb_emit8_8(M816_STA_DP, dst);
+    }
     cb_patch_locally8(done_br + 1, (u8)(cb_pc() - (done_br + 2)));
 }
 
@@ -2026,6 +2036,8 @@ static void reg816_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_ANE:
     case OP_ALT:
     case OP_AGT:
+    case OP_ALE:
+    case OP_AGE:
         reg816_cmp24_to_reg(op, dst, lhs, rhs);
         break;
     case OP_W2A:
@@ -2300,7 +2312,8 @@ static void reg816_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     } else if (op == OP_F2I32) {
         m816_call_helper(H816_FP_F2I32);
         reg816_mov_reg(dst, M816_DP_TMP0, TY_F);
-    } else if (op == OP_FEQ || op == OP_FNE || op == OP_FLT || op == OP_FGT) {
+    } else if (op == OP_FEQ || op == OP_FNE || op == OP_FLT || op == OP_FGT ||
+               op == OP_FLE || op == OP_FGE) {
         size_t t_br;
         u8 br_op;
         m816_call_helper(H816_FP_FCMP);
@@ -2316,10 +2329,18 @@ static void reg816_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
             cb_emit8(M816_CMP_IMM);
             cb_emit16(0);
             br_op = M816_BMI;
-        } else {
+        } else if (op == OP_FGT) {
             cb_emit8(M816_CMP_IMM);
             cb_emit16(1);
             br_op = M816_BEQ;
+        } else if (op == OP_FLE) {
+            cb_emit8(M816_CMP_IMM);
+            cb_emit16(1);
+            br_op = M816_BNE;
+        } else {
+            cb_emit8(M816_CMP_IMM);
+            cb_emit16(0);
+            br_op = M816_BPL;
         }
         t_br = cb_pc();
         cb_emit8_8(br_op, 0);

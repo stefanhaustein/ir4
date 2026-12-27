@@ -579,8 +579,10 @@ static u16 m68_cond_code(IrOp op) {
     case OP_ALT: return 5;  /* CS / LO */
     case OP_UGT:
     case OP_AGT: return 2;  /* HI */
-    case OP_ULE: return 3;  /* LS */
-    case OP_UGE: return 4;  /* CC / HS */
+    case OP_ULE:
+    case OP_ALE: return 3;  /* LS */
+    case OP_UGE:
+    case OP_AGE: return 4;  /* CC / HS */
     default:
         ir4_die("bad m68k cmp op");
         return 0;
@@ -656,7 +658,7 @@ static void m68_load_d4_d5(u8 lhs, u8 rhs) {
 
 static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     op = m68_norm32(op);
-    if (op >= OP_EQ && op <= OP_AGT) {
+    if (op >= OP_EQ && op <= OP_AGE) {
         u16 cc = m68_cond_code(op);
         m68_emit_cmp(lhs, rhs);
         cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst (0xFF / 0x00) */
@@ -796,7 +798,7 @@ static void m68r_alu_reg(IrOp op, u8 dst, u8 lhs, u8 rhs) {
 
 static int m68r_alu_imm(IrOp op, u8 dst, u8 lhs, i32 imm) {
     op = m68_norm32(op);
-    if (op >= OP_EQ && op <= OP_AGT) {
+    if (op >= OP_EQ && op <= OP_AGE) {
         u16 cc = m68_cond_code(op);
         m68_emit_cmp_imm(lhs, imm);
         cb_emit_be16((u16)(0x50C0U | (cc << 8) | REG3(dst))); /* Scc dst */
@@ -983,7 +985,9 @@ static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     case OP_FEQ:
     case OP_FNE:
     case OP_FLT:
-    case OP_FGT:  entry = RT_FP_CMP; break;
+    case OP_FGT:
+    case OP_FLE:
+    case OP_FGE:  entry = RT_FP_CMP; break;
     case OP_W2F:
     case OP_I322F: entry = RT_FP_ITOF; ar = 1; break;
     case OP_F2W:
@@ -999,9 +1003,9 @@ static void m68r_fp_op(IrOp op, u8 dst, u8 lhs, u8 rhs) {
     m68_call_helper(HM68_FP, entry);
     m68_adda_imm32(M68K_SP, ar * 4);
 
-    if (op >= OP_FEQ && op <= OP_FGT) {
-        u16 cc = (op == OP_FNE) ? 6U : 7U;
-        if (op == OP_FLT || op == OP_FGT) {
+    if (op >= OP_FEQ && op <= OP_FGE) {
+        u16 cc = (op == OP_FNE) ? 6U : (op == OP_FLE) ? 15U : (op == OP_FGE) ? 3U : 7U;
+        if (op == OP_FLT || op == OP_FGT || op == OP_FGE) {
             cb_emit_be16(0x0C80U); /* CMPI.L #-1 or #1, D0 */
             cb_emit_be32((op == OP_FLT) ? 0xFFFFFFFFUL : 1UL);
         } else {
