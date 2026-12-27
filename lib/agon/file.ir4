@@ -5,18 +5,14 @@ require "string.ir4"
 require "i32.ir4"
 require "agon/mos.ir4"
 
-const __fsbuf_max   8:i
-const __fsbuf_shift 8:i
-const __fsbuf_sz    256:i
+const __fsbuf_sz 256:i
 
 var __agon_handles :bytes 8
 var __agon_modes   :bytes 8
 var __agon_pos     :bytes 32
 var __agon_size    :bytes 32
-var __fsbuf_bkind  :bytes 8
-var __fsbuf_bpos   :bytes 24
-var __fsbuf_blen   :bytes 24
-var __fsbuf_data   :bytes 2048
+var __fsbuf_rbuf   :bytes 256
+var __fsbuf_wbuf   :bytes 256
 var __agon_path    :bytes 256
 var __agon_path2   :bytes 256
 
@@ -24,19 +20,11 @@ fn __agon_cell32 ( base :a fd :i -> :a )
   base fd 2 << a+
 end
 
-fn __fs_raw_valid ( fd :i -> :i )
+fn __fs_raw_check ( fd :i rw :i -> :i )
   fd 0 < fd 7 > or if 0 return then
-  __agon_handles fd a+ u8@ 0 <>
-end
-
-fn __fs_raw_can_read ( fd :i -> :i )
-  fd __fs_raw_valid 0 = if 0 return then
-  __agon_modes fd a+ u8@ 2 <>
-end
-
-fn __fs_raw_can_write ( fd :i -> :i )
-  fd __fs_raw_valid 0 = if 0 return then
-  __agon_modes fd a+ u8@ 1 <>
+  __agon_handles fd a+ u8@ 0 = if 0 return then
+  rw 0 = if 1 return then
+  __agon_modes fd a+ u8@ rw and 0 <>
 end
 
 fn __fs_raw_read ( fd :i buf :a len :i -> :i )
@@ -128,10 +116,24 @@ fn fsopen ( path :a len :i mode :i -> :i :i )
   then
   h __agon_handles fd a+ i8!
   smode __agon_modes fd a+ i8!
-  fd __fsbuf_reset
   pos __agon_pos fd __agon_cell32 i32!
   sz __agon_size fd __agon_cell32 i32!
   fd 0
+end
+
+cleanup
+  __fsbuf_flush_w drop
+  -1 -> __fsbuf_r_fd
+  0 -> var i :i
+  begin i 8 < while
+    __agon_handles i a+ u8@ -> var h :i
+    h 0 <> if
+      h mos_fclose drop
+      0 __agon_handles i a+ i8!
+      0 __agon_modes i a+ i8!
+    then
+    1 +-> i
+  repeat
 end
 
 fn fsdelete ( path :a len :i -> :i )

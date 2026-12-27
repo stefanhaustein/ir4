@@ -1,16 +1,12 @@
-\ lib/__fsbuf.ir4 - Shared per-handle buffered file I/O core (included by target file.ir4)
+\ lib/__fsbuf.ir4 - Shared 2-buffer (rbuf + wbuf) file I/O core (included by target file.ir4)
 \
-\ Expects target constants and BSS buffers declared before `include "__fsbuf.ir4"`:
-\   const __fsbuf_max   <N>:i      \ max open file slots (0..N-1)
-\   const __fsbuf_shift <S>:i      \ log2(buffer size), e.g. 8 (256 B) or 9 (512 B)
-\   const __fsbuf_sz    <B>:i      \ buffer size in bytes (1 << __fsbuf_shift)
-\   var __fsbuf_bkind :bytes <N>
-\   var __fsbuf_bpos  :bytes <N * size_i>
-\   var __fsbuf_blen  :bytes <N * size_i>
-\   var __fsbuf_data  :bytes <N * B>
+\ Expects target constant and BSS buffers declared before `include "__fsbuf.ir4"`:
+\   const __fsbuf_sz  <B>:i        \ buffer size in bytes (e.g. 256 or 512)
+\   var __fsbuf_rbuf :bytes <B>
+\   var __fsbuf_wbuf :bytes <B>
 \
-\ Expects target raw hooks (defined before include, or via fwd/default override):
-\   __fs_raw_valid ( fd :i -> :i )
+\ Expects target raw hooks (defined before include):
+\   __fs_raw_check ( fd :i rw :i -> :i )   \ rw: 0=valid, 1=readable, 2=writable
 \   __fs_raw_read  ( fd :i buf :a len :i -> :i )
 \   __fs_raw_write ( fd :i buf :a len :i -> :i )
 \   __fs_raw_seek  ( fd :i pos :i32 -> :i )
@@ -19,18 +15,19 @@
 \   __fs_raw_close ( fd :i -> :i )
 \
 \ Optional default hooks targets may override:
-\   __fs_raw_can_read  ( fd :i -> :i )
-\   __fs_raw_can_write ( fd :i -> :i )
-\   __fs_raw_rewind    ( fd :i n :i -> :i )
-\   __fs_raw_sync      ( fd :i -> :i )
-\   __fsbuf_scan       ( ptr :a len :i byte :i -> :i )
+\   __fs_raw_rewind ( fd :i n :i -> :i )
+\   __fs_raw_sync   ( fd :i -> :i )
+\   __fsbuf_scan    ( ptr :a len :i byte :i -> :i )
 
-default fn __fs_raw_can_read ( fd :i -> :i )
-  fd __fs_raw_valid
-end
+var __fsbuf_r_fd  :i
+var __fsbuf_r_pos :i
+var __fsbuf_r_len :i
+var __fsbuf_w_fd  :i
+var __fsbuf_w_len :i
 
-default fn __fs_raw_can_write ( fd :i -> :i )
-  fd __fs_raw_valid
+init
+  -1 -> __fsbuf_r_fd
+  -1 -> __fsbuf_w_fd
 end
 
 default fn __fs_raw_rewind ( fd :i n :i -> :i )
@@ -54,77 +51,86 @@ default fn __fsbuf_scan ( ptr :a len :i byte :i -> :i )
   p ptr adiff
 end
 
-fn __fsbuf_fbuf ( fd :i -> :a )
-  __fsbuf_data fd __fsbuf_shift << a+
+fn __fsbuf_flush_w ( -> :i )
+  __fsbuf_w_fd -> var wfd :i
+  wfd 0 < if 0 return then
+  __fsbuf_w_len -> var n :i
+  -1 -> __fsbuf_w_fd
+  n 0 <= if 0 return then
+  wfd __fsbuf_wbuf n __fs_raw_write n <> if -1 return then
+  0
 end
 
-fn __fsbuf_reset ( fd :i )
-  fd size_i * -> var off :i
-  0 __fsbuf_bkind fd a+ i8!
-  0 __fsbuf_bpos off a+ !
-  0 __fsbuf_blen off a+ !
+fn __fsbuf_sync_r ( -> :i )
+  __fsbuf_r_fd -> var rfd :i
+  rfd 0 < if 0 return then
+  __fsbuf_r_len __fsbuf_r_pos - -> var rem :i
+  -1 -> __fsbuf_r_fd
+  rem 0 <= if 0 return then
+  rfd rem __fs_raw_rewind 0 <> if -1 return then
+  0
 end
 
-fn __fsbuf_sync ( fd :i -> :i )
-  __fsbuf_bkind fd a+ u8@ -> var k :i
-  k 0 = if 0 return then
-  0 __fsbuf_bkind fd a+ i8!
-  fd size_i * -> var off :i
-  __fsbuf_bpos off a+ @ -> var bp :i
-  __fsbuf_blen off a+ @ -> var bl :i
-  0 __fsbuf_bpos off a+ !
-  0 __fsbuf_blen off a+ !
-  k 2 = if
-    bl 0 > if
-      fd fd __fsbuf_fbuf bl __fs_raw_write bl <> if -1 return then
-    then
-    0 return
+fn __fsbuf_prep_r ( fd :i -> :i )
+  fd 1 __fs_raw_check 0 = if -1 return then
+  __fsbuf_w_fd fd = if
+    __fsbuf_flush_w 0 <> if -1 return then
   then
-  bl bp - -> var rem :i
-  rem 0 > if
-    fd rem __fs_raw_rewind 0 <> if -1 return then
+  __fsbuf_r_fd 0 >= __fsbuf_r_fd fd <> and if
+    __fsbuf_sync_r 0 <> if -1 return then
   then
   0
 end
 
-fn fsclose ( fd :i -> :i )
-  fd __fs_raw_valid 0 = if -1 return then
-  0 -> var ferr :i
-  __fsbuf_bkind fd a+ u8@ 2 = if
-    fd __fsbuf_sync -> ferr
-  else
-    fd __fsbuf_reset
+fn __fsbuf_prep_w ( fd :i -> :i )
+  fd 2 __fs_raw_check 0 = if -1 return then
+  __fsbuf_r_fd fd = if
+    __fsbuf_sync_r 0 <> if -1 return then
   then
+  __fsbuf_w_fd 0 >= __fsbuf_w_fd fd <> and if
+    __fsbuf_flush_w 0 <> if -1 return then
+  then
+  0
+end
+
+fn __fsbuf_refill ( fd :i -> :i )
+  fd __fsbuf_rbuf __fsbuf_sz __fs_raw_read -> var got :i
+  got 0 <= if got return then
+  fd -> __fsbuf_r_fd
+  0 -> __fsbuf_r_pos
+  got -> __fsbuf_r_len
+  got
+end
+
+fn fsclose ( fd :i -> :i )
+  fd 0 __fs_raw_check 0 = if -1 return then
+  0 -> var ferr :i
+  __fsbuf_w_fd fd = if
+    __fsbuf_flush_w -> ferr
+  then
+  __fsbuf_r_fd fd = if -1 -> __fsbuf_r_fd then
   fd __fs_raw_close -> var crc :i
   ferr 0 <> if ferr else crc then
 end
 
 fn fsread ( fd :i buf :a len :i -> :i :i )
-  len 0 < fd __fs_raw_can_read 0 = or if 0 -1 return then
+  len 0 < fd __fsbuf_prep_r 0 <> or if 0 -1 return then
   len 0 = if 0 0 return then
-  __fsbuf_bkind fd a+ u8@ -> var k :i
-  k 2 = if
-    fd __fsbuf_sync 0 <> if 0 -1 return then
-    0 -> k
-  then
   0 -> var total :i
-  fd size_i * -> var off :i
-  k 1 = if
-    __fsbuf_bpos off a+ @ -> var bp :i
-    __fsbuf_blen off a+ @ -> var bl :i
-    bl bp - -> var avail :i
+  __fsbuf_r_fd fd = if
+    __fsbuf_r_pos -> var bp :i
+    __fsbuf_r_len bp - -> var avail :i
     avail 0 > if
       len avail < if len else avail then -> var take :i
-      buf fd __fsbuf_fbuf bp a+ take memcpy
+      buf __fsbuf_rbuf bp a+ take memcpy
       bp take + -> bp
-      bp __fsbuf_bpos off a+ !
-      bp bl >= if 0 __fsbuf_bkind fd a+ i8! then
+      bp __fsbuf_r_len >= if -1 -> __fsbuf_r_fd else bp -> __fsbuf_r_pos then
       take -> total
       buf take a+ -> buf
       len take - -> len
       len 0 = if total 0 return then
     else
-      0 __fsbuf_bkind fd a+ i8!
+      -1 -> __fsbuf_r_fd
     then
   then
   len __fsbuf_sz >= if
@@ -135,7 +141,7 @@ fn fsread ( fd :i buf :a len :i -> :i :i )
     total dgot + -> total
     total 0 = if 0 1 else total 0 then return
   then
-  fd fd __fsbuf_fbuf __fsbuf_sz __fs_raw_read -> var rgot :i
+  fd __fsbuf_refill -> var rgot :i
   rgot 0 < if
     total 0 > if total 0 else 0 -1 then return
   then
@@ -143,151 +149,92 @@ fn fsread ( fd :i buf :a len :i -> :i :i )
     total 0 = if 0 1 else total 0 then return
   then
   len rgot < if len else rgot then -> var rtake :i
-  buf fd __fsbuf_fbuf rtake memcpy
-  rgot rtake > if
-    1 __fsbuf_bkind fd a+ i8!
-    rtake __fsbuf_bpos off a+ !
-    rgot __fsbuf_blen off a+ !
-  else
-    0 __fsbuf_bkind fd a+ i8!
-  then
+  buf __fsbuf_rbuf rtake memcpy
+  rgot rtake > if rtake -> __fsbuf_r_pos else -1 -> __fsbuf_r_fd then
   total rtake + 0
 end
 
 fn fswrite ( fd :i buf :a len :i -> :i :i )
-  len 0 < fd __fs_raw_can_write 0 = or if 0 -1 return then
+  len 0 < fd __fsbuf_prep_w 0 <> or if 0 -1 return then
   len 0 = if 0 0 return then
-  __fsbuf_bkind fd a+ u8@ -> var k :i
-  k 1 = if
-    fd __fsbuf_sync 0 <> if 0 -1 return then
-    0 -> k
-  then
-  fd size_i * -> var off :i
-  0 -> var bl :i
-  k 2 = if __fsbuf_blen off a+ @ -> bl then
-  bl len + __fsbuf_sz <= if
-    fd __fsbuf_fbuf bl a+ buf len memcpy
-    bl len + -> bl
-    2 __fsbuf_bkind fd a+ i8!
-    bl __fsbuf_blen off a+ !
-    bl __fsbuf_sz >= if
-      fd __fsbuf_sync 0 <> if 0 -1 return then
+  __fsbuf_w_fd fd = if
+    __fsbuf_w_len -> var bl :i
+    bl len + __fsbuf_sz <= if
+      __fsbuf_wbuf bl a+ buf len memcpy
+      bl len + -> bl
+      bl -> __fsbuf_w_len
+      bl __fsbuf_sz >= if
+        __fsbuf_flush_w 0 <> if 0 -1 return then
+      then
+      len 0 return
     then
-    len 0 return
-  then
-  0 -> var total :i
-  k 2 = if
-    __fsbuf_sz bl - -> var space :i
-    space 0 > if
-      fd __fsbuf_fbuf bl a+ buf space memcpy
-      __fsbuf_sz __fsbuf_blen off a+ !
-      buf space a+ -> buf
-      len space - -> len
-      space -> total
-    then
-    fd __fsbuf_sync 0 <> if 0 -1 return then
+    __fsbuf_flush_w 0 <> if 0 -1 return then
   then
   len __fsbuf_sz >= if
     fd buf len __fs_raw_write -> var put :i
-    put 0 < if total -1 return then
-    put len < if total put + -1 else total put + 0 then return
+    put 0 < if 0 -1 return then
+    put len < if put -1 else put 0 then return
   then
-  fd __fsbuf_fbuf buf len memcpy
-  2 __fsbuf_bkind fd a+ i8!
-  len __fsbuf_blen off a+ !
-  total len + 0
+  __fsbuf_wbuf buf len memcpy
+  fd -> __fsbuf_w_fd
+  len -> __fsbuf_w_len
+  len 0
 end
 
 fn fsgetc ( fd :i -> :i :i )
-  fd 0 >= fd __fsbuf_max < and if
-    __fsbuf_bkind fd a+ u8@ 1 = if
-      fd size_i * -> var off :i
-      __fsbuf_bpos off a+ @ -> var bp :i
-      __fsbuf_blen off a+ @ -> var bl :i
-      bp bl < if
-        __fsbuf_data fd __fsbuf_shift << a+ bp a+ u8@ -> var ch :i
-        bp 1 + -> bp
-        bp __fsbuf_bpos off a+ !
-        bp bl >= if 0 __fsbuf_bkind fd a+ i8! then
-        ch 0 return
-      then
+  fd 0 < if 0 -1 return then
+  __fsbuf_r_fd fd = if
+    __fsbuf_r_pos -> var bp :i
+    bp __fsbuf_r_len < if
+      __fsbuf_rbuf bp a+ u8@ -> var ch :i
+      bp 1 + -> __fsbuf_r_pos
+      ch 0 return
     then
+    -1 -> __fsbuf_r_fd
   then
-  fd __fs_raw_can_read 0 = if 0 -1 return then
-  __fsbuf_bkind fd a+ u8@ 2 = if
-    fd __fsbuf_sync 0 <> if 0 -1 return then
-  then
-  0 __fsbuf_bkind fd a+ i8!
-  fd fd __fsbuf_fbuf __fsbuf_sz __fs_raw_read -> var got :i
+  fd __fsbuf_prep_r 0 <> if 0 -1 return then
+  fd __fsbuf_refill -> var got :i
   got 0 < if 0 -1 return then
   got 0 = if 0 1 return then
-  got 1 > if
-    fd size_i * -> var offb :i
-    1 __fsbuf_bkind fd a+ i8!
-    1 __fsbuf_bpos offb a+ !
-    got __fsbuf_blen offb a+ !
-  then
-  fd __fsbuf_fbuf u8@ 0
+  1 -> __fsbuf_r_pos
+  __fsbuf_rbuf u8@ 0
 end
 
 fn fsputc ( fd :i c :i -> :i )
-  fd 0 >= fd __fsbuf_max < and if
-    __fsbuf_bkind fd a+ u8@ 2 = if
-      fd size_i * -> var off :i
-      __fsbuf_blen off a+ @ -> var bl :i
-      c __fsbuf_data fd __fsbuf_shift << a+ bl a+ i8!
-      bl 1 + -> bl
-      bl __fsbuf_blen off a+ !
-      bl __fsbuf_sz < if 0 return then
-      fd __fsbuf_sync return
-    then
+  fd 0 < if -1 return then
+  __fsbuf_w_fd fd = if
+    __fsbuf_w_len -> var bl :i
+    c __fsbuf_wbuf bl a+ i8!
+    bl 1 + -> bl
+    bl -> __fsbuf_w_len
+    bl __fsbuf_sz < if 0 return then
+    __fsbuf_flush_w return
   then
-  fd __fs_raw_can_write 0 = if -1 return then
-  __fsbuf_bkind fd a+ u8@ 1 = if
-    fd __fsbuf_sync 0 <> if -1 return then
-  then
-  c fd __fsbuf_fbuf i8!
-  2 __fsbuf_bkind fd a+ i8!
-  1 __fsbuf_blen fd size_i * a+ !
+  fd __fsbuf_prep_w 0 <> if -1 return then
+  c __fsbuf_wbuf i8!
+  fd -> __fsbuf_w_fd
+  1 -> __fsbuf_w_len
   0
 end
 
 fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
-  max 0 <= fd __fs_raw_can_read 0 = or if 0 -1 return then
-  __fsbuf_bkind fd a+ u8@ -> var k :i
-  k 2 = if
-    fd __fsbuf_sync 0 <> if 0 -1 return then
-    0 -> k
-  then
-  fd size_i * -> var off :i
-  fd __fsbuf_fbuf -> var fbuf :a
+  max 0 <= fd __fsbuf_prep_r 0 <> or if 0 -1 return then
   0 -> var out :i
   begin out max < while
-    0 -> var bp :i
-    0 -> var bl :i
-    k 1 = if
-      __fsbuf_bpos off a+ @ -> bp
-      __fsbuf_blen off a+ @ -> bl
-      bp bl >= if
-        0 __fsbuf_bkind fd a+ i8!
-        0 -> k
-      then
+    __fsbuf_r_fd fd = if
+      __fsbuf_r_pos __fsbuf_r_len >= if -1 -> __fsbuf_r_fd then
     then
-    k 1 <> if
-      fd fbuf __fsbuf_sz __fs_raw_read -> var rgot :i
+    __fsbuf_r_fd fd <> if
+      fd __fsbuf_refill -> var rgot :i
       rgot 0 < if 0 -1 return then
       rgot 0 = if out 1 return then
-      1 __fsbuf_bkind fd a+ i8!
-      0 __fsbuf_bpos off a+ !
-      rgot __fsbuf_blen off a+ !
-      1 -> k
-      0 -> bp
-      rgot -> bl
     then
+    __fsbuf_r_pos -> var bp :i
+    __fsbuf_r_len -> var bl :i
     bl bp - -> var avail :i
     max out - -> var rem :i
     avail rem < if avail else rem then -> var scan_n :i
-    fbuf bp a+ -> var src :a
+    __fsbuf_rbuf bp a+ -> var src :a
     src scan_n delim __fsbuf_scan -> var hit :i
     hit scan_n < if
       hit 0 > if
@@ -295,67 +242,51 @@ fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
         out hit + -> out
       then
       bp hit + 1 + -> bp
-      bp __fsbuf_bpos off a+ !
-      bp bl >= if 0 __fsbuf_bkind fd a+ i8! then
+      bp bl >= if -1 -> __fsbuf_r_fd else bp -> __fsbuf_r_pos then
       out 0 return
     then
     buf out a+ src scan_n memcpy
     out scan_n + -> out
     bp scan_n + -> bp
-    bp __fsbuf_bpos off a+ !
-    bp bl >= if
-      0 __fsbuf_bkind fd a+ i8!
-      0 -> k
-    then
+    bp bl >= if -1 -> __fsbuf_r_fd else bp -> __fsbuf_r_pos then
   repeat
   out 2
 end
 
 fn fsseek ( fd :i pos :i32 -> :i )
-  pos 0 i>i32 i32< fd __fs_raw_valid 0 = or if -1 return then
-  __fsbuf_bkind fd a+ u8@ 2 = if
-    fd __fsbuf_sync 0 <> if -1 return then
-  else
-    fd __fsbuf_reset
+  pos 0 i>i32 i32< fd 0 __fs_raw_check 0 = or if -1 return then
+  __fsbuf_w_fd fd = if
+    __fsbuf_flush_w 0 <> if -1 return then
   then
+  __fsbuf_r_fd fd = if -1 -> __fsbuf_r_fd then
   fd pos __fs_raw_seek
 end
 
 fn fspos ( fd :i -> :i32 :i )
-  fd __fs_raw_valid 0 = if 0 i>i32 -1 return then
+  fd 0 __fs_raw_check 0 = if 0 i>i32 -1 return then
   fd __fs_raw_pos -> var st :i -> var p :i32
   st 0 <> if 0 i>i32 -1 return then
-  __fsbuf_bkind fd a+ u8@ -> var k :i
-  k 1 = if
-    fd size_i * -> var off :i
-    p __fsbuf_blen off a+ @ __fsbuf_bpos off a+ @ - i>i32 i32- 0 return
+  __fsbuf_r_fd fd = if
+    p __fsbuf_r_len __fsbuf_r_pos - i>i32 i32- 0 return
   then
-  k 2 = if
-    p __fsbuf_blen fd size_i * a+ @ i>i32 i32+ 0 return
+  __fsbuf_w_fd fd = if
+    p __fsbuf_w_len i>i32 i32+ 0 return
   then
   p 0
 end
 
 fn fssize ( fd :i -> :i32 :i )
-  fd __fs_raw_valid 0 = if 0 i>i32 -1 return then
-  __fsbuf_bkind fd a+ u8@ 2 = if
-    fd __fsbuf_sync 0 <> if 0 i>i32 -1 return then
+  fd 0 __fs_raw_check 0 = if 0 i>i32 -1 return then
+  __fsbuf_w_fd fd = if
+    __fsbuf_flush_w 0 <> if 0 i>i32 -1 return then
   then
   fd __fs_raw_size
 end
 
 fn fsflush ( fd :i -> :i )
-  fd __fs_raw_valid 0 = if -1 return then
-  __fsbuf_bkind fd a+ u8@ 2 = if
-    fd __fsbuf_sync 0 <> if -1 return then
+  fd 0 __fs_raw_check 0 = if -1 return then
+  __fsbuf_w_fd fd = if
+    __fsbuf_flush_w 0 <> if -1 return then
   then
   fd __fs_raw_sync
-end
-
-cleanup
-  0 -> var i :i
-  begin i __fsbuf_max < while
-    i fsclose drop
-    1 +-> i
-  repeat
 end

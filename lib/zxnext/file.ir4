@@ -3,20 +3,16 @@
 require "i32.ir4"
 require "memory.ir4"
 
-const __fsbuf_max   16:i
-const __fsbuf_shift 9:i
-const __fsbuf_sz    512:i
+const __fsbuf_sz 512:i
 
 var __zxn_drv     :i
 var __zxn_fds     :bytes 32
-var __fsbuf_bkind :bytes 16
-var __fsbuf_bpos  :bytes 32
-var __fsbuf_blen  :bytes 32
 var __zxn_dds     :bytes 16
 \ Contiguous 800-byte scratch (pbuf1: +0..255, pbuf2: +256..511, dirbuf: +512..783)
 var __zxn_fs_bufs :bytes 800
-\ Per-fd 512-byte I/O buffers (16 * 512 = 8192 bytes in 24-bit BSS)
-var __fsbuf_data  :bytes 8192
+\ Shared 2 x 512-byte I/O buffers (1 KB total in 24-bit BSS)
+var __fsbuf_rbuf  :bytes 512
+var __fsbuf_wbuf  :bytes 512
 
 init
   0 -> __zxn_drv
@@ -450,7 +446,8 @@ fn __zxn_get_dh ( dd :i -> :i )
   __zxn_dds dd 1 << a+ u16@ 1 -
 end
 
-fn __fs_raw_valid ( fd :i -> :i )
+fn __fs_raw_check ( fd :i rw :i -> :i )
+  rw drop
   fd __zxn_get_fh 0 >=
 end
 
@@ -545,7 +542,6 @@ fn fsopen ( path :a len :i mode :i -> :i :i )
   begin i 16 < while
     __zxn_fds i 1 << a+ u16@ 0 = if
       fh 1 + __zxn_fds i 1 << a+ i16!
-      i __fsbuf_reset
       i 0 return
     then
     1 +-> i
@@ -655,7 +651,18 @@ fn fsstat ( path :a len :i -> :i32 :i32 :i )
 end
 
 cleanup
+  __fsbuf_flush_w drop
+  -1 -> __fsbuf_r_fd
   0 -> var i :i
+  begin i 16 < while
+    __zxn_fds i 1 << a+ u16@ -> var h :i
+    h 0 <> if
+      0 __zxn_fds i 1 << a+ i16!
+      h 1 - __zxn_esx_close drop
+    then
+    1 +-> i
+  repeat
+  0 -> i
   begin i 8 < while
     i fsdirclose drop
     1 +-> i
