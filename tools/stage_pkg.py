@@ -92,6 +92,12 @@ TOOL_SOURCES = {
     "tela": (os.path.join("ide", "tela.pas"), False),
 }
 
+IR4_TESTS = [
+    "fib", "core", "muldiv", "mem", "float", "req", "include", "data",
+    "math", "i32", "fnptr", "peephole", "file", "system", "rtl",
+    "stdio", "terminal", "graphics", "joystick", "sound", "sprite", "mouse",
+]
+
 
 def make_amiga_project_info(default_tool: str, stack_size: int = 65536) -> bytes:
     """Emit a minimal valid AmigaOS WBPROJECT .info (DiskObject + 1-plane icon)."""
@@ -215,6 +221,11 @@ def main():
     ap.add_argument("--zip", default="", help="Output zip path (default: build/pasta80-<target>.zip)")
     ap.add_argument("--no-zip", action="store_true", help="Skip creating .zip archive")
     ap.add_argument("--skip-make", action="store_true", help="Skip 'make <target>' if already built")
+    ap.add_argument(
+        "--with-ir4-tests",
+        action="store_true",
+        help="Also compile tests/test_*.ir4 into <out-dir>/ir4tests/ (off by default)",
+    )
     args = ap.parse_args()
 
     cfg = TARGETS[args.target]
@@ -350,11 +361,23 @@ def main():
                 shutil.copy2(p, os.path.join(dst_ex, f))
                 copied_ex += 1
 
-    # 6. Platform-specific extras (Amiga Workbench Start_IDE + C/ + S/Startup-Sequence)
+    # 6. Optional compiled IR4th unit/library tests (for hardware bring-up; off by default)
+    if args.with_ir4_tests:
+        ir4_tests_dir = os.path.join(out_dir, "ir4tests")
+        os.makedirs(ir4_tests_dir, exist_ok=True)
+        for name in IR4_TESTS:
+            src_ir4 = os.path.join(root, "tests", f"test_{name}.ir4")
+            out_bin = os.path.join(ir4_tests_dir, fmt_name(f"t_{name}", cfg["ext"], cfg["uppercase"]))
+            run_cmd([ir4c_host, "-t", cfg["ir4c_target"], "-o", out_bin, src_ir4], cwd=root)
+        for fn in os.listdir(ir4_tests_dir):
+            if fn.endswith(".i4o"):
+                os.remove(os.path.join(ir4_tests_dir, fn))
+
+    # 7. Platform-specific extras (Amiga Workbench Start_IDE + C/ + S/Startup-Sequence)
     if cfg.get("amiga_wb"):
         add_amiga_workbench(out_dir, amiga_startup)
 
-    # 7. Optional zip archive
+    # 8. Optional zip archive
     if not args.no_zip:
         os.makedirs(os.path.dirname(zip_path), exist_ok=True)
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:

@@ -14,7 +14,7 @@ X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg amiga amiga-pkg atari atari-pkg web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg amiga amiga-pkg atari atari-pkg web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -584,31 +584,19 @@ test-amiga-selfhost: amiga test-amiga
 	else \
 		set -e; \
 		HD="$(BUILD)/amiga_selfhost_hd"; \
-		rm -rf "$$HD"; \
-		mkdir -p "$$HD/C" "$$HD/S" "$$HD/lib" "$$HD/lib/amiga"; \
-		cp $(BUILD)/amiga/ir4c "$$HD/C/ir4c"; \
-		cp lib/*.ir4 "$$HD/lib/"; \
-		cp lib/amiga/*.ir4 "$$HD/lib/amiga/"; \
-		cp examples/hello.ir4 "$$HD/hello.ir4"; \
+		python3 tools/stage_pkg.py amiga --skip-make --no-zip --out-dir "$$HD"; \
 		printf "FailAt 1000000\nStack 65536\n" > "$$HD/S/Startup-Sequence"; \
-		printf "C:ir4c -t amiga -I DH0:lib -o DH0:hello_self DH0:hello.ir4 >DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+		printf "C:ir4c -t amiga -I DH0:lib -o DH0:hello_self DH0:examples/hello.ir4 >DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 		printf "Echo \"ir4c_hello=\$$RC\" >DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
 		printf "DH0:hello_self >DH0:hello_self.out\n" >> "$$HD/S/Startup-Sequence"; \
 		printf "Echo \"run_hello=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
 		HAS_PASTA=0; \
-		if [ -x pasta84/pasta80 ]; then \
+		if [ -f "$$HD/C/pasta80" ]; then \
 			HAS_PASTA=1; \
-			HOME=/tmp ./pasta84/pasta80 pasta84/pasta80.pas; \
-			./$(TARGET) -t amiga -I pasta84/rtl -o $(BUILD)/amiga/pasta80 pasta84/pasta80.i4g; \
-			rm -f pasta84/pasta80.i4g; \
-			python3 tools/m68k/check_hunk.py $(BUILD)/amiga/pasta80; \
-			mkdir -p "$$HD/rtl"; \
-			cp $(BUILD)/amiga/pasta80 "$$HD/C/pasta80"; \
-			cp -R pasta84/rtl/. "$$HD/rtl/"; \
-			cp pasta84/examples/fibo.pas "$$HD/fibo.pas"; \
-			printf "C:pasta80 DH0:fibo.pas >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			python3 tools/m68k/check_hunk.py "$$HD/C/pasta80"; \
+			printf "C:pasta80 DH0:examples/fibo.pas >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"pasta_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
-			printf "C:ir4c -t amiga -I DH0:lib -I DH0:rtl -o DH0:fibo DH0:fibo.i4g >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:examples/fibo.i4g >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"ir4c_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "DH0:fibo >DH0:fibo_run.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"run_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
@@ -616,7 +604,7 @@ test-amiga-selfhost: amiga test-amiga
 			echo "pasta84/pasta80 not found; skipping PASTA/80 self-host check"; \
 		fi; \
 		printf "Echo \"done\" >DH0:done.txt\n" >> "$$HD/S/Startup-Sequence"; \
-		printf "import subprocess, time, os, sys\nhd = os.path.abspath(sys.argv[1])\ndone = os.path.join(hd, 'done.txt')\np = subprocess.Popen(['fs-uae', '--amiga_model=A1200', '--floppy_drive_volume=0', '--volume=0', '--hard_drive_0=' + hd, '--console_debugger=0', '--video_format=none'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nt0 = time.time()\nok = False\nwhile time.time() - t0 < 45:\n    if os.path.isfile(done):\n        ok = True\n        break\n    if p.poll() is not None:\n        break\n    time.sleep(0.2)\np.terminate()\ntry:\n    p.wait(timeout=3)\nexcept Exception:\n    p.kill()\nsys.exit(0 if ok else 1)\n" | python3 - "$$HD"; \
+		printf "import subprocess, time, os, sys\nhd = os.path.abspath(sys.argv[1])\ndone = os.path.join(hd, 'done.txt')\np = subprocess.Popen(['fs-uae', '--amiga_model=A1200', '--floppy_drive_volume=0', '--floppy_drive_volume_empty=0', '--hard_drive_0=' + hd, '--console_debugger=0', '--video_format=none'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nt0 = time.time()\nok = False\nwhile time.time() - t0 < 45:\n    if os.path.isfile(done):\n        ok = True\n        break\n    if p.poll() is not None:\n        break\n    time.sleep(0.2)\np.terminate()\ntry:\n    p.wait(timeout=3)\nexcept Exception:\n    p.kill()\nsys.exit(0 if ok else 1)\n" | python3 - "$$HD"; \
 		grep -q "ir4c_hello=0" "$$HD/results.txt"; \
 		grep -q "run_hello=0" "$$HD/results.txt"; \
 		cmp -s $(BUILD)/hello_amiga "$$HD/hello_self"; \
@@ -938,40 +926,11 @@ $(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta8
 		echo "pasta84/pasta80 not found; skipping pasta80.bc"; \
 	fi
 
-test-x16gs: $(BUILD)/x16gs/ir4c.prg test-65816 examples/hello.ir4 examples/spheres.ir4
-	rm -f $(BUILD)/*.i4o
-	./$(TARGET) -t x16gs -o $(BUILD)/hello_x16gs.prg   examples/hello.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/spheres_x16gs.prg examples/spheres.ir4
-	@if [ -x "$(X16_EMU)" ] && [ -f "$(X16_ROM)" ]; then \
-		mkdir -p $(BUILD)/x16gs/lib; \
-		cp -R lib/* $(BUILD)/x16gs/lib/; \
-		: > $(BUILD)/x16gs/run_libs.bas; \
-		for name in stdio rtl system terminal graphics sprite sound joystick file; do \
-			uname=$$(echo $$name | tr 'a-z' 'A-Z'); \
-			cp $(BUILD)/$${name}_x16gs.prg $(BUILD)/x16gs/t_$${name}.prg; \
-			printf 'LOAD"T_%s.PRG"\nRUN\n\n\n\nPRINT"@@%s"\n' "$$uname" "$$uname" >> $(BUILD)/x16gs/run_libs.bas; \
-		done; \
-		printf 'POWEROFF\n' >> $(BUILD)/x16gs/run_libs.bas; \
-		SDL_VIDEODRIVER=dummy "$(X16_EMU)" -gs -mhz 40 -rom "$(X16_ROM)" -fsroot $(BUILD)/x16gs -bas $(BUILD)/x16gs/run_libs.bas -warp -echo raw -sound none > $(BUILD)/x16gs/libs.log; \
-		for name in stdio rtl system terminal graphics sprite sound joystick file; do \
-			uname=$$(echo $$name | tr 'a-z' 'A-Z'); \
-			res=$$(LC_ALL=C tr '\r' '\n' < $(BUILD)/x16gs/libs.log | LC_ALL=C tr -cd '\12\40-\176' | LC_ALL=C awk -v tag="@@$$uname" '$$0 == tag { print prev } match($$0, /-?[0-9]+$$/) { prev = substr($$0, RSTART, RLENGTH) }'); \
-			echo "x16emu -gs $${name}_x16gs.prg -> $$res"; \
-			test "$$res" = "0" || { LC_ALL=C tr '\r' '\n' < $(BUILD)/x16gs/libs.log | LC_ALL=C tr -cd '\12\40-\176' | tail -n 30; exit 1; }; \
-		done; \
-		cp examples/hello.ir4 $(BUILD)/x16gs/hello.ir4; \
-		cp examples/spheres.ir4 $(BUILD)/x16gs/spheres.ir4; \
-		rm -f $(BUILD)/x16gs/hello.prg $(BUILD)/x16gs/spheres.prg; \
-		printf 'LOAD"IR4C.PRG"\nRUN\nHELLO.IR4\nHELLO.PRG\nLOAD"HELLO.PRG"\nRUN\nLOAD"IR4C.PRG"\nRUN\nSPHERES.IR4\nSPHERES.PRG\nPOWEROFF\n' > $(BUILD)/x16gs/run_test.bas; \
-		SDL_VIDEODRIVER=dummy "$(X16_EMU)" -gs -mhz 40 -rom "$(X16_ROM)" -fsroot $(BUILD)/x16gs -bas $(BUILD)/x16gs/run_test.bas -warp -echo raw -sound none > $(BUILD)/x16gs/test.log; \
-		LC_ALL=C tr '\r' '\n' < $(BUILD)/x16gs/test.log | tail -n 20; \
-		cmp -s $(BUILD)/x16gs/hello.prg $(BUILD)/hello_x16gs.prg || { echo "MISMATCH: $(BUILD)/x16gs/hello.prg != $(BUILD)/hello_x16gs.prg"; exit 1; }; \
-		cmp -s $(BUILD)/x16gs/spheres.prg $(BUILD)/spheres_x16gs.prg || { echo "MISMATCH: $(BUILD)/x16gs/spheres.prg != $(BUILD)/spheres_x16gs.prg"; exit 1; }; \
-		LC_ALL=C tr '\r' '\n' < $(BUILD)/x16gs/test.log | grep -q "Hello, world!" || { echo "MISSING Hello, world! output"; exit 1; }; \
-		echo "OK (test-x16gs): all 9 X16GS lib tests + self-hosted HELLO.PRG and SPHERES.PRG verified"; \
-	else \
-		echo "x16emu or rom.bin not found; skipping X16GS self-host execution"; \
-	fi
+test-x16: $(BUILD)/.asm_sync $(TARGET)
+	python3 tools/run_x16.py --target x16 --target x16-cart --emu "$(X16_EMU)" --rom "$(X16_ROM)"
+
+test-x16gs: x16gs test-65816
+	python3 tools/run_x16.py --target x16gs --emu "$(X16_EMU)" --rom "$(X16_ROM)"
 
 clean:
 	rm -rf $(BUILD)

@@ -23,7 +23,7 @@ end
 
 \ Multiply *a* by *b* and divide by *d* using at least 32-bit intermediate precision
 default fn muldiv ( a :i b :i d :i -> :i )
-  size_i 2 > if a b * d / return then
+  size_i 4 >= if a b * d / return then
   a i>i32 b i>i32 i32* d i>i32 i32/ i32>i
 end
 
