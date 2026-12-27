@@ -1,6 +1,6 @@
 # Z80 and Z80-24 (-t z80, -t z80_24)
 
-16-bit integer Z80 backends: flat 16-bit addressing (`src/backend/z80.c`, used by `-t cpm`, `-t cpm-ovl`, `-t spectrum`, and `-t zx81`) and 24-bit virtual data / 16 KB banked code (`src/backend/z80_24.c`, used by `-t zxnext`).
+16-bit integer Z80 backends in `src/backend/z80.c`: flat 16-bit addressing (`-t z80`, used by `-t cpm`, `-t cpm-ovl`, `-t spectrum`, and `-t zx81`) and 24-bit virtual data / 16 KB banked code (`-t z80_24`, used by `-t zxnext`).
 
 ## Compiler Flags
 

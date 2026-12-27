@@ -25,9 +25,9 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
-\ Heap limit below stack top ($FCFE) and IM2 vector table ($FD00..$FFFF)
+\ Heap limit leaving ~4 KB stack below stack top ($FCFE) and IM2 vector table ($FD00..$FFFF)
 fn __heap_end ( -> :a )
-  $FA00 i>a
+  $EC00 i>a
 end
 
 data __zx_bin_ext ".tap" end

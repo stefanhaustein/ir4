@@ -1,6 +1,6 @@
 # ZX Spectrum Next (-t zxnext)
 
-24-bit banked Z80N platform targeting the Sinclair ZX Spectrum Next (`src/platform/zxnext.c`), emitting `.nex` v1.2 executables backed by the `z80_24` backend (`src/backend/z80_24.c`).
+24-bit banked Z80N platform targeting the Sinclair ZX Spectrum Next (`src/platform/zxnext.c`), emitting `.nex` v1.2 executables backed by the `z80_24` backend (`src/backend/z80.c`).
 
 ## Compiler Flags
 

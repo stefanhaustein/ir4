@@ -4,7 +4,7 @@ CFLAGS  = -std=c89 -Wall -Wextra -O2 -Isrc
 BUILD   = build
 TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
-          src/backend/z80.c src/backend/z80_24.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
+          src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
           src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
           src/platform/macho.c src/platform/elf64.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
@@ -42,8 +42,7 @@ $(BUILD)/frontend/i4o.o: src/codebuf.h src/frontend.h src/frontend/internal.h sr
 $(BUILD)/codebuf.o: src/codebuf.h
 $(BUILD)/path.o: src/path.h
 $(BUILD)/backend/bc.o: src/backend/bc.h src/codebuf.h
-$(BUILD)/backend/z80.o: src/codebuf.h src/backend/z80.h
-$(BUILD)/backend/z80_24.o: src/codebuf.h src/backend/z80.h src/backend/z80_24.h
+$(BUILD)/backend/z80.o: src/codebuf.h src/backend/z80.h src/backend/z80_24.h
 $(BUILD)/backend/ez80.o: src/codebuf.h src/backend/ez80.h src/backend/ez80_rt.h
 $(BUILD)/backend/6502.o: src/codebuf.h src/backend/6502.h src/backend/6502_wozfp.h src/backend/bc.h
 $(BUILD)/backend/arm64.o: src/codebuf.h src/backend/reg_lower.h
@@ -727,7 +726,7 @@ x16gs-pkg: x16gs
 
 ZXNEXT_SRCS = src/collections.c src/path.c src/codebuf.c \
               src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
-              src/backend/z80_24.c \
+              src/backend/z80.c \
               src/frontend/ir_emit.c src/platform/zxnext.c src/ir4c.c
 
 ZXNEXT_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \

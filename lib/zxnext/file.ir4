@@ -523,7 +523,7 @@ fn fsopen ( path :a len :i mode :i -> :i :i )
   mode 0 < mode 3 > or if -1 -1 return then
   path len $7B00 i>a __zxn_copy_path 0 <> if -1 -1 return then
   $01 -> var emode :i
-  mode 1 = if $0E -> emode then
+  mode 1 = if $0F -> emode then
   mode 2 = if $0A -> emode then
   mode 3 = if $03 -> emode then
   __zxn_ensure_drv $7B00 emode __zxn_esx_open -> var fh :i

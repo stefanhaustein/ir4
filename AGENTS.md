@@ -44,6 +44,7 @@
 
 ## Emulators, Staging & Verification
 - Standard emulators (`fab-agon-emulator`, `fs-uae`, `hatari`, `tnylpo`, `x16emu` + `rom.bin`, `x64sc`, `zesarux`, `qemu-system-m68k`, `qemu-system-riscv32`, `sim65`, `node`/`jsc`) are installed; if a sandboxed run reports "not found" or hangs (e.g. `~/opt/`, `/opt/homebrew/bin/`, `/opt/local/bin/`, `/Applications/`, or GUI access), retry with `BypassSandbox: true`.
+- Keep `BypassSandbox: true` commands prefix-matchable to avoid permission fatigue: never run inline `python3 -c` snippets or chained shell commands (`;`, `&&`, `|`, `>`) outside the sandbox. Do compilation and prep inside the sandbox, then invoke a stable runner (`make test-...`, `python3 pasta84/selftest.py ...`, or one reusable `scratch/probe.py` updated via `write_file`) or the emulator binary directly, batching related diagnostic probes into a single run.
 - Run interactive emulator sessions at real hardware speed (never `--warp_mode=1` or `-warp`; pass `-mhz 12` for `x16emu -gs`).
 - For timed batch captures, give generous timeout headroom (>=50% over expected runtime, accounting for cold `.i4o` rebuilds after updating `ir4c`).
 - For interactive `fs-uae`, pass `--joystick_port_1=none --floppy_drive_volume=0 --floppy_drive_volume_empty=0` (never `--volume=0`) and run with `BypassSandbox: true`.
