@@ -250,7 +250,7 @@ static U8Vec ez_is_static;
 static size_t ez_frame_bytes = 0;
 static size_t ez_static_base = 0;
 
-static int ez_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 imm) {
+static int ez_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm) {
     (void)type;
     (void)stack_bytes;
     if (imm == 0)
@@ -294,7 +294,7 @@ static int ez_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 im
     return 0;
 }
 
-static void ez_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes) {
+static void ez_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     size_t off;
     int is4 = (type == TY_F || type == TY_I32);
 
@@ -1871,7 +1871,7 @@ static int ez_data_mem(IrOp op, size_t data_offset) {
     return 0;
 }
 
-static int ez_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int ez_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
     (void)slot;
     (void)off;
     (void)op;
@@ -2052,8 +2052,9 @@ static int ez_cmp_br_back(IrOp op, int has_imm, i32 imm, size_t target_addr) {
     return ez_cmp_br_emit(op, has_imm, imm, 0, target_addr, NULL);
 }
 
-static size_t ez_emit_jtab(size_t count) {
-    size_t tbl_addr_pc, tbl_off, k;
+static size_t ez_emit_jtab(int count) {
+    size_t tbl_addr_pc, tbl_off;
+    int k;
     if (ez_compact) {
         cb_emit8(BC_JTAB);
         cb_emit24((u32)count);
@@ -2081,10 +2082,10 @@ static size_t ez_emit_jtab(size_t count) {
     return tbl_off;
 }
 
-static void ez_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void ez_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    cb_patch_locally24(patch_offset + idx * 3, (u32)target_addr);
-    cb_add_sec_reloc(3, patch_offset + idx * 3, target_addr);
+    cb_patch_locally24(patch_offset + (size_t)idx * 3, (u32)target_addr);
+    cb_add_sec_reloc(3, patch_offset + (size_t)idx * 3, target_addr);
 }
 
 static void ez_patch_fwd(size_t patch_offset) { ez_patch_addr24(patch_offset, cb_cur_addr()); }

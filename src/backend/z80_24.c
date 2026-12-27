@@ -560,7 +560,7 @@ static void z24_push_data(size_t offset) {
     z24_push(Z80_PUSH_HL);
 }
 
-static void z24_local_get(size_t slot, StackType type, u16 stack_bytes) {
+static void z24_local_get(int slot, StackType type, int stack_bytes) {
     u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
     if (z24_slot_bytes(type) == 4) {
         u8 i;
@@ -587,7 +587,7 @@ static void z24_local_get(size_t slot, StackType type, u16 stack_bytes) {
     }
 }
 
-static void z24_local_set(size_t slot, StackType type, u16 stack_bytes) {
+static void z24_local_set(int slot, StackType type, int stack_bytes) {
     u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
     if (z24_slot_bytes(type) == 4) {
         u8 i;
@@ -612,7 +612,7 @@ static void z24_local_set(size_t slot, StackType type, u16 stack_bytes) {
     }
 }
 
-static void z24_local_addr(size_t slot, u16 stack_bytes) {
+static void z24_local_addr(int slot, int stack_bytes) {
     u8 kind = z24_slot_kind.data[slot];
     if (kind == Z24_SLOT_STATIC) {
         z24_push_data(z24_static_base + z24_local_off.data[slot]);
@@ -634,7 +634,7 @@ static void z24_local_addr(size_t slot, u16 stack_bytes) {
     }
 }
 
-static void z24_local_add(size_t slot, StackType type, u16 stack_bytes) {
+static void z24_local_add(int slot, StackType type, int stack_bytes) {
     u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
     z24_pop(Z80_POP_DE);
     if (type == TY_A) {
@@ -660,7 +660,7 @@ static void z24_local_add(size_t slot, StackType type, u16 stack_bytes) {
     }
 }
 
-static int z24_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 imm) {
+static int z24_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm) {
     i16 d = (i16)imm;
     if (d == 0)
         return 1;
@@ -700,15 +700,15 @@ static int z24_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 i
     return 0;
 }
 
-static void z24_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes) {
+static void z24_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     if (op == LOCAL_GET)
-        z24_local_get((size_t)slot, type, (u16)stack_bytes);
+        z24_local_get(slot, type, stack_bytes);
     else if (op == LOCAL_ADDR)
-        z24_local_addr((size_t)slot, (u16)stack_bytes);
+        z24_local_addr(slot, stack_bytes);
     else if (op == LOCAL_ADD)
-        z24_local_add((size_t)slot, type, (u16)stack_bytes);
+        z24_local_add(slot, type, stack_bytes);
     else
-        z24_local_set((size_t)slot, type, (u16)stack_bytes);
+        z24_local_set(slot, type, stack_bytes);
 }
 
 static void z24_stack_op(StackOp op, StackType t1, StackType t2) {
@@ -1201,7 +1201,7 @@ static int z24_mem_imm(IrOp op, i32 off) {
     return 1;
 }
 
-static int z24_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int z24_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
     u8 kind = z24_slot_kind.data[slot];
     i32 disp;
     if (kind == Z24_SLOT_STATIC) {
@@ -1227,7 +1227,7 @@ static int z24_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
     return 1;
 }
 
-static int z24_local_deref(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int z24_local_deref(int slot, i32 off, IrOp op, int stack_bytes) {
     u16 sp_off;
     if (z24_slot_kind.data[slot] != Z24_SLOT_SP)
         return 0;
@@ -1704,8 +1704,9 @@ static int z24_cmp_br_back(IrOp op, int has_imm, i32 imm, size_t target_addr) {
     return z24_cmp_br_emit(op, has_imm, imm, 0, target_addr, NULL);
 }
 
-static size_t z24_emit_jtab(size_t count) {
-    size_t tbl_addr_pc, tbl_off, k;
+static size_t z24_emit_jtab(int count) {
+    size_t tbl_addr_pc, tbl_off;
+    int k;
     u16 tbl_addr;
     z24_pop(Z80_POP_HL);
     z24_mat_valid = 0;
@@ -1726,10 +1727,10 @@ static size_t z24_emit_jtab(size_t count) {
     return tbl_off;
 }
 
-static void z24_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void z24_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    cb_patch_locally16(patch_offset + idx * 2, (u16)target_addr);
-    cb_add_sec_reloc(2, patch_offset + idx * 2, target_addr);
+    cb_patch_locally16(patch_offset + (size_t)idx * 2, (u16)target_addr);
+    cb_add_sec_reloc(2, patch_offset + (size_t)idx * 2, target_addr);
 }
 
 static void z24_patch_fwd(size_t patch_offset) {

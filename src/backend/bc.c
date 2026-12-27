@@ -27,7 +27,7 @@ static u8 type_size_w(StackType t, u8 word_bytes) {
 
 static u8 type_size(StackType t) { return type_size_w(t, 2); }
 
-static void bc_local_op_w(LocalOp op, int slot, StackType type, size_t stack_bytes,
+static void bc_local_op_w(LocalOp op, int slot, StackType type, int stack_bytes,
                           u8 word_bytes) {
     u8 sz = type_size_w(type, word_bytes);
     size_t off = bc_local_off.data[slot];
@@ -59,7 +59,7 @@ static void bc_local_op_w(LocalOp op, int slot, StackType type, size_t stack_byt
     }
 }
 
-static void bc_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes) {
+static void bc_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     bc_local_op_w(op, slot, type, stack_bytes, 2);
 }
 
@@ -618,7 +618,7 @@ static int bc_data_mem(IrOp op, size_t data_offset) {
     return 0;
 }
 
-static int bc_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int bc_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
     (void)slot;
     (void)off;
     (void)op;
@@ -645,8 +645,9 @@ void bc_patch_fwd_op(size_t patch_offset, u8 addr_bytes) {
     cb_add_sec_reloc(addr_bytes, patch_offset, cb_cur_addr());
 }
 
-size_t bc_emit_jtab_op(size_t count, u8 addr_bytes) {
-    size_t tbl_off, k;
+size_t bc_emit_jtab_op(int count, u8 addr_bytes) {
+    size_t tbl_off;
+    int k;
     cb_emit8(BC_JTAB);
     tbl_off = cb_pc();
     for (k = 0; k < count; k++)
@@ -654,9 +655,9 @@ size_t bc_emit_jtab_op(size_t count, u8 addr_bytes) {
     return tbl_off;
 }
 
-void bc_patch_jtab_op(size_t patch_offset, size_t idx, size_t target_addr, u8 addr_bytes) {
-    bc_patch_addr(patch_offset + idx * addr_bytes, target_addr, addr_bytes);
-    cb_add_sec_reloc(addr_bytes, patch_offset + idx * addr_bytes, target_addr);
+void bc_patch_jtab_op(size_t patch_offset, int idx, size_t target_addr, u8 addr_bytes) {
+    bc_patch_addr(patch_offset + (size_t)idx * addr_bytes, target_addr, addr_bytes);
+    cb_add_sec_reloc(addr_bytes, patch_offset + (size_t)idx * addr_bytes, target_addr);
 }
 
 void bc_patch_call_op(size_t call_pc, size_t target_addr, u8 addr_bytes) {
@@ -678,8 +679,8 @@ void bc_patch_fn_op(size_t patch_pc, size_t target_addr, u8 addr_bytes) {
 static size_t bc_emit_br_fwd(BranchCond cond) { return bc_emit_br_fwd_op(cond, 2); }
 static void bc_emit_br_back(BranchCond cond, size_t target_addr) { bc_emit_br_back_op(cond, target_addr, 2); }
 static void bc_patch_fwd(size_t patch_offset) { bc_patch_fwd_op(patch_offset, 2); }
-static size_t bc_emit_jtab(size_t count) { return bc_emit_jtab_op(count, 2); }
-static void bc_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static size_t bc_emit_jtab(int count) { return bc_emit_jtab_op(count, 2); }
+static void bc_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
     bc_patch_jtab_op(patch_offset, idx, target_addr, 2);
 }
@@ -707,7 +708,7 @@ static void bc32_fn_end(const FnSig *sig, const LocalVar *locals, int total_loca
 static void bc32_push_w(i32 val) { bc_emit_push_w(val, 4); }
 static void bc32_push_a(u32 val) { bc_emit_push_a(val, 4); }
 static void bc32_push_data(size_t data_offset) { bc_emit_push_data(data_offset, 4); }
-static void bc32_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes) {
+static void bc32_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     bc_local_op_w(op, slot, type, stack_bytes, 4);
 }
 static void bc32_op(IrOp op) { bc_emit_op(op, 4); }
@@ -720,8 +721,8 @@ static void bc32_emit_br_back(BranchCond cond, size_t target_addr) {
     bc_emit_br_back_op(cond, target_addr, 4);
 }
 static void bc32_patch_fwd(size_t patch_offset) { bc_patch_fwd_op(patch_offset, 4); }
-static size_t bc32_emit_jtab(size_t count) { return bc_emit_jtab_op(count, 4); }
-static void bc32_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static size_t bc32_emit_jtab(int count) { return bc_emit_jtab_op(count, 4); }
+static void bc32_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
     bc_patch_jtab_op(patch_offset, idx, target_addr, 4);
 }

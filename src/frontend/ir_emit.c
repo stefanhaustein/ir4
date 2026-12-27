@@ -27,8 +27,8 @@ typedef struct {
 
 typedef struct {
     size_t patch_offset;
-    size_t idx;
-    size_t count;
+    int idx;
+    int count;
     size_t target_ir;
 } PendingJtab;
 
@@ -249,7 +249,7 @@ static void emit_local_instr(const FnIR *w, const IrInstr *ins, size_t *ip) {
     int is_deref = (ins->u.loc.op == LOCAL_GET && ins->u.loc.type == TY_A &&
                     be->local_deref != NULL);
     if (ir4_has_opt(IR4_OPT_LOCAL_MEM) && (is_addr || is_deref)) {
-        int (*fn)(int, i32, IrOp, size_t) = is_addr ? be->local_mem : be->local_deref;
+        int (*fn)(int, i32, IrOp, int) = is_addr ? be->local_mem : be->local_deref;
         if (ir_can_fuse(w, i, 3) && ins[1].kind == IR_PUSH_W &&
             ins[2].kind == IR_ALU_OP && ins[3].kind == IR_ALU_OP) {
             IrOp aop = ins[2].u.op;
@@ -560,21 +560,22 @@ static u32 emit_fn(size_t fidx) {
                     be->emit_br_back(ins->u.br.cond, ir_addr.data[ins->u.br.target]);
                     break;
                 case IR_JTAB: {
-                    size_t tbl_off, k;
+                    size_t tbl_off;
+                    int k, cnt = (int)ins->u.jtab.count;
                     const size_t *jt;
                     if (!be->emit_jtab || !be->patch_jtab)
                         ir4_die("'jtab' is not supported on this backend");
-                    tbl_off = be->emit_jtab(ins->u.jtab.count);
+                    tbl_off = be->emit_jtab(cnt);
                     jt = ir_unit.jtab_targets.data + ins->u.jtab.start;
-                    for (k = 0; k < (size_t)ins->u.jtab.count; k++, jt++) {
+                    for (k = 0; k < cnt; k++, jt++) {
                         size_t tir = *jt;
                         if (tir <= i) {
-                            be->patch_jtab(tbl_off, k, ins->u.jtab.count, ir_addr.data[tir]);
+                            be->patch_jtab(tbl_off, k, cnt, ir_addr.data[tir]);
                         } else {
                             PendingJtab *pj = VEC_ADD(pending_jtab);
                             pj->patch_offset = tbl_off;
                             pj->idx = k;
-                            pj->count = ins->u.jtab.count;
+                            pj->count = cnt;
                             pj->target_ir = tir;
                         }
                     }

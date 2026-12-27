@@ -60,9 +60,9 @@ static u32 a64_cmp_cond(IrOp op) {
     }
 }
 
-static void a64_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void a64_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    cb_patch_locally32(patch_offset + idx * 4, (u32)((i32)target_addr - (i32)patch_offset));
+    cb_patch_locally32(patch_offset + (size_t)idx * 4, (u32)((i32)target_addr - (i32)patch_offset));
 }
 
 static void a64_patch_fwd(size_t patch_offset) {
@@ -732,8 +732,9 @@ static int a64r_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_
     return a64r_cmp_br_emit(op, has_imm, imm, lhs, rhs, 0, target_addr, NULL);
 }
 
-static size_t a64r_emit_jtab(u8 reg, size_t count) {
-    size_t tbl_off, k;
+static size_t a64r_emit_jtab(u8 reg, int count) {
+    size_t tbl_off;
+    int k;
     cb_emit32(0x1000008FUL);                                /* ADR X15, +16 */
     cb_emit32(0xB8A079EFUL | ((u32)reg << 16));             /* LDRSW X15?, wait: LDRSW X8, [X15, Xr, LSL #2] */
     /* Correct: LDRSW X14, [X15, Xreg, LSL #2] -> 0xB8A079EE */

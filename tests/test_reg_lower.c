@@ -272,12 +272,12 @@ static int m_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t t
     return 0;
 }
 static void m_patch_fwd(size_t patch_off) { (void)patch_off; }
-static size_t m_emit_jtab(u8 reg, size_t count) {
+static size_t m_emit_jtab(u8 reg, int count) {
     (void)reg;
     (void)count;
     return 0;
 }
-static void m_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void m_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)patch_offset;
     (void)idx;
     (void)count;

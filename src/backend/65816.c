@@ -2764,8 +2764,9 @@ static int reg816_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, siz
     return 1;
 }
 
-static size_t reg816_emit_jtab(u8 reg, size_t count) {
-    size_t def_patch, lda_lo, lda_bk, tbl_addr, tbl_off, i;
+static size_t reg816_emit_jtab(u8 reg, int count) {
+    size_t def_patch, lda_lo, lda_bk, tbl_addr, tbl_off;
+    int i;
     M816PatchPair jp;
 
     cb_emit8_8(M816_LDA_DP, reg);
@@ -2811,16 +2812,16 @@ static size_t reg816_emit_jtab(u8 reg, size_t count) {
     return def_patch;
 }
 
-static void reg816_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void reg816_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    if (idx == (size_t)-1) {
+    if (idx < 0) {
         m816_patch_fwd(patch_offset);
     } else {
         size_t k;
         for (k = 0; k < m816_jtab_list.len; k++) {
             if (m816_jtab_list.data[k].key_pc == patch_offset) {
-                cb_patch_locally24(m816_jtab_list.data[k].val_off + idx * 3, (u32)target_addr);
-                cb_add_sec_reloc(3, m816_jtab_list.data[k].val_off + idx * 3, target_addr);
+                cb_patch_locally24(m816_jtab_list.data[k].val_off + (size_t)idx * 3, (u32)target_addr);
+                cb_add_sec_reloc(3, m816_jtab_list.data[k].val_off + (size_t)idx * 3, target_addr);
                 return;
             }
         }

@@ -192,9 +192,9 @@ static IrOp rv_norm32(IrOp op) {
     }
 }
 
-static void rv_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void rv_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    cb_patch_locally32(patch_offset + idx * 4, (u32)((i32)target_addr - (i32)patch_offset));
+    cb_patch_locally32(patch_offset + (size_t)idx * 4, (u32)((i32)target_addr - (i32)patch_offset));
 }
 
 static void rv_patch_fwd(size_t patch_offset) {
@@ -866,8 +866,9 @@ static int rvr_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t
     return rvr_cmp_br_emit(op, has_imm, imm, lhs, rhs, 0, target_addr, NULL);
 }
 
-static size_t rvr_emit_jtab(u8 reg, size_t count) {
-    size_t tbl_off, k;
+static size_t rvr_emit_jtab(u8 reg, int count) {
+    size_t tbl_off;
+    int k;
     cb_emit32(enc_i(2, reg, 1, RV_T0, 0x13UL));
     cb_emit32(0x00000317UL); /* AUIPC t1, 0 */
     cb_emit32(enc_i(24, RV_T1, 0, RV_T1, 0x13UL));

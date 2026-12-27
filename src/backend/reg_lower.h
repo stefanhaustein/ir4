@@ -61,8 +61,8 @@ typedef struct {
     int (*cmp_br_back)(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t target_addr);
     void (*patch_fwd)(size_t patch_off);
 
-    size_t (*emit_jtab)(u8 reg, size_t count);
-    void (*patch_jtab)(size_t patch_offset, size_t idx, size_t count, size_t target_addr);
+    size_t (*emit_jtab)(u8 reg, int count);
+    void (*patch_jtab)(size_t patch_offset, int idx, int count, size_t target_addr);
 
     void (*call)(size_t target_addr);
     void (*icall)(u8 reg);

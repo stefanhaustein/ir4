@@ -33,8 +33,8 @@ typedef struct {
 
 typedef struct {
     size_t patch_offset;
-    size_t idx;
-    size_t count;
+    int idx;
+    int count;
     size_t target_ir;
 } RegPendingJtab;
 
@@ -1697,19 +1697,20 @@ void reg_lower_fn(const RegBackend *rbe, FnSig *sig, FnIR *w,
 
             case IR_JTAB: {
                 u8 idx_reg = read_slot_typed(&st, st.depth - 1, 0);
-                size_t tbl_off, k;
+                size_t tbl_off;
+                int k, cnt = (int)ins->u.jtab.count;
                 st.depth--;
                 flush_all(&st);
-                tbl_off = rbe->emit_jtab(idx_reg, ins->u.jtab.count);
-                for (k = 0; k < (size_t)ins->u.jtab.count; k++) {
-                    size_t tir = jtab_targets->data[ins->u.jtab.start + k];
+                tbl_off = rbe->emit_jtab(idx_reg, cnt);
+                for (k = 0; k < cnt; k++) {
+                    size_t tir = jtab_targets->data[ins->u.jtab.start + (unsigned int)k];
                     if (tir <= i) {
-                        rbe->patch_jtab(tbl_off, k, ins->u.jtab.count, ir_addr[tir]);
+                        rbe->patch_jtab(tbl_off, k, cnt, ir_addr[tir]);
                     } else {
                         RegPendingJtab *pj = VEC_ADD(pending_jtab);
                         pj->patch_offset = tbl_off;
                         pj->idx = k;
-                        pj->count = ins->u.jtab.count;
+                        pj->count = cnt;
                         pj->target_ir = tir;
                     }
                 }

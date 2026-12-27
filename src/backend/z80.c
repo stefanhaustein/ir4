@@ -490,7 +490,7 @@ static void z80_push_data(size_t offset) {
     z80_push(Z80_PUSH_HL);
 }
 
-static void z80_local_get(size_t slot, StackType type, u16 stack_bytes) {
+static void z80_local_get(int slot, StackType type, int stack_bytes) {
     u16 off;
     if (z80_is_static_slot.data[slot]) {
         u16 addr_off = (u16)(z80_static_base + z80_local_off.data[slot]);
@@ -534,7 +534,7 @@ static void z80_local_get(size_t slot, StackType type, u16 stack_bytes) {
     }
 }
 
-static void z80_local_set(size_t slot, StackType type, u16 stack_bytes) {
+static void z80_local_set(int slot, StackType type, int stack_bytes) {
     u16 off;
     if (z80_is_static_slot.data[slot]) {
         u16 addr_off = (u16)(z80_static_base + z80_local_off.data[slot]);
@@ -578,7 +578,7 @@ static void z80_local_set(size_t slot, StackType type, u16 stack_bytes) {
     }
 }
 
-static void z80_local_addr(size_t slot, u16 stack_bytes) {
+static void z80_local_addr(int slot, int stack_bytes) {
     u16 off;
     if (z80_is_static_slot.data[slot]) {
         z80_push_data((u16)(z80_static_base + z80_local_off.data[slot]));
@@ -590,7 +590,7 @@ static void z80_local_addr(size_t slot, u16 stack_bytes) {
     z80_push(Z80_PUSH_HL);
 }
 
-static void z80_local_add(size_t slot, u16 stack_bytes) {
+static void z80_local_add(int slot, int stack_bytes) {
     u16 off;
     if (z80_is_static_slot.data[slot]) {
         u16 addr_off = (u16)(z80_static_base + z80_local_off.data[slot]);
@@ -617,7 +617,7 @@ static void z80_local_add(size_t slot, u16 stack_bytes) {
     cb_emit8(Z80_LD_MHL_A);
 }
 
-static int z80_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 imm) {
+static int z80_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm) {
     i16 d = (i16)imm;
     (void)type;
     if (d == 0)
@@ -662,15 +662,15 @@ static int z80_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 i
     return 0;
 }
 
-static void z80_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes) {
+static void z80_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     if (op == LOCAL_GET)
-        z80_local_get(slot, type, (u16)stack_bytes);
+        z80_local_get(slot, type, stack_bytes);
     else if (op == LOCAL_ADDR)
-        z80_local_addr(slot, (u16)stack_bytes);
+        z80_local_addr(slot, stack_bytes);
     else if (op == LOCAL_ADD)
-        z80_local_add(slot, (u16)stack_bytes);
+        z80_local_add(slot, stack_bytes);
     else
-        z80_local_set(slot, type, (u16)stack_bytes);
+        z80_local_set(slot, type, stack_bytes);
 }
 
 static void z80_stack_op(StackOp op, StackType t1, StackType t2) {
@@ -1495,14 +1495,14 @@ static void z80_op(IrOp op) {
     }
 }
 
-static int z80_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int z80_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
     (void)stack_bytes;
     if (!z80_is_static_slot.data[slot])
         return 0;
     return z80_data_mem(op, (u16)(z80_static_base + z80_local_off.data[slot] + off));
 }
 
-static int z80_local_deref(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int z80_local_deref(int slot, i32 off, IrOp op, int stack_bytes) {
     if (op < OP_I8FETCH || op > OP_I32STORE)
         return 0;
     z80_peep_barrier();
@@ -1674,8 +1674,9 @@ static int z80_cmp_br_back(IrOp op, int has_imm, i32 imm, size_t target_addr) {
     return z80_cmp_br_emit(op, has_imm, imm, 0, target_addr, NULL);
 }
 
-static size_t z80_emit_jtab(size_t count) {
-    size_t tbl_addr_pc, tbl_off, k;
+static size_t z80_emit_jtab(int count) {
+    size_t tbl_addr_pc, tbl_off;
+    int k;
     u16 tbl_addr;
     z80_pop(Z80_POP_HL);
     cb_emit8(Z80_ADD_HL_HL);
@@ -1695,10 +1696,10 @@ static size_t z80_emit_jtab(size_t count) {
     return tbl_off;
 }
 
-static void z80_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void z80_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    cb_patch_locally16(patch_offset + idx * 2, (u16)target_addr);
-    cb_add_sec_reloc(2, patch_offset + idx * 2, target_addr);
+    cb_patch_locally16(patch_offset + (size_t)idx * 2, (u16)target_addr);
+    cb_add_sec_reloc(2, patch_offset + (size_t)idx * 2, target_addr);
 }
 
 static void z80_patch_fwd(size_t patch_offset) {

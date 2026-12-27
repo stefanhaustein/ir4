@@ -243,9 +243,10 @@ static void m68_patch_fwd(size_t patch_offset) {
     cb_patch_locally_be16(patch_offset + 2, (u16)(i16)diff);
 }
 
-static void m68_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void m68_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     (void)count;
-    cb_patch_locally_be32(patch_offset + idx * 4, (u32)((i32)target_addr - (i32)patch_offset));
+    cb_patch_locally_be32(patch_offset + (size_t)idx * 4,
+                          (u32)((i32)target_addr - (i32)patch_offset));
 }
 
 static void m68_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
@@ -1288,9 +1289,9 @@ static int m68r_cmp_br_back(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_
     return 1;
 }
 
-static size_t m68r_emit_jtab(u8 reg, size_t count) {
+static size_t m68r_emit_jtab(u8 reg, int count) {
     size_t tbl_off;
-    size_t i;
+    int i;
     /* LSL.L #2, Dn */
     cb_emit_be16((u16)(0xE588U | REG3(reg)));
     /* LEA table(PC), A3 (table is 8 bytes after LEA ext word) */

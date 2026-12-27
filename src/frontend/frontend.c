@@ -160,7 +160,7 @@ static const char *type_name(StackType t) {
     return "?";
 }
 
-static size_t tstack_type_bytes(StackType t) {
+static int tstack_type_bytes(StackType t) {
     if (t == TY_F)
         return (be->word_bytes == 3) ? 6 : be->float_bytes;
     if (t == TY_A)
@@ -170,8 +170,8 @@ static size_t tstack_type_bytes(StackType t) {
     return be->word_bytes;
 }
 
-static size_t tstack_bytes(void) {
-    size_t bytes = 0;
+static int tstack_bytes(void) {
+    int bytes = 0;
     size_t rem = tstack.len;
     const StackType *p = tstack.data;
     for (; rem > 0; rem--, p++) {
@@ -2168,7 +2168,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             ins->u.loc.op = LOCAL_ADDR;
             ins->u.loc.slot = lv->slot;
             ins->u.loc.type = lv->type;
-            ins->u.loc.stack_bytes = tstack_bytes();
+            ins->u.loc.stack_bytes = (u16)tstack_bytes();
             tpush(TY_A);
             return 1;
         }
@@ -2218,13 +2218,13 @@ static int handle_var_op(const char *tok, IrVec *ir) {
                 ins->u.loc.op = LOCAL_ADD;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
-                ins->u.loc.stack_bytes = tstack_bytes();
+                ins->u.loc.stack_bytes = (u16)tstack_bytes();
             } else {
                 ins = emit_build_ir(IR_LOCAL_OP, ir);
                 ins->u.loc.op = LOCAL_GET;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
-                ins->u.loc.stack_bytes = tstack_bytes() + tstack_type_bytes(lv->type);
+                ins->u.loc.stack_bytes = (u16)(tstack_bytes() + tstack_type_bytes(lv->type));
                 if (lv->type == TY_F && (be->flags & BE_FL_LIB_FP)) {
                     int fadd_idx = find_fn(intern_find("f+"));
                     if (fadd_idx < 0)
@@ -2239,7 +2239,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
                 ins->u.loc.op = LOCAL_SET;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
-                ins->u.loc.stack_bytes = tstack_bytes();
+                ins->u.loc.stack_bytes = (u16)tstack_bytes();
             }
             return 1;
         }
@@ -2334,7 +2334,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             ins->u.loc.op = LOCAL_SET;
             ins->u.loc.slot = lv->slot;
             ins->u.loc.type = lv->type;
-            ins->u.loc.stack_bytes = tstack_bytes();
+            ins->u.loc.stack_bytes = (u16)tstack_bytes();
             return 1;
         }
         sym = intern_find_n(tok, lex_tok_len());
@@ -2764,7 +2764,7 @@ static void compile_body(IrVec *ir) {
                 ins->u.loc.op = (lv->size > 0) ? LOCAL_ADDR : LOCAL_GET;
                 ins->u.loc.slot = lv->slot;
                 ins->u.loc.type = lv->type;
-                ins->u.loc.stack_bytes = tstack_bytes();
+                ins->u.loc.stack_bytes = (u16)tstack_bytes();
                 tpush((lv->size > 0) ? TY_A : lv->type);
                 continue;
             }

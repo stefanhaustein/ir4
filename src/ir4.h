@@ -283,8 +283,8 @@ typedef struct {
     void (*push_f)(double val);
     void (*push_i32)(i32 val);
     void (*push_data)(size_t data_offset);
-    void (*local_op)(LocalOp op, int slot, StackType type, size_t stack_bytes);
-    int (*local_add_imm)(int slot, StackType type, size_t stack_bytes, i32 imm);
+    void (*local_op)(LocalOp op, int slot, StackType type, int stack_bytes);
+    int (*local_add_imm)(int slot, StackType type, int stack_bytes, i32 imm);
 
     void (*stack_op)(StackOp op, StackType t1, StackType t2);
     void (*op)(IrOp op);
@@ -294,16 +294,16 @@ typedef struct {
     int (*bit_imm)(IrOp op, i32 imm);
     int (*mem_imm)(IrOp op, i32 off);
     int (*data_mem)(IrOp op, size_t data_offset);
-    int (*local_mem)(int slot, i32 off, IrOp op, size_t stack_bytes);
-    int (*local_deref)(int slot, i32 off, IrOp op, size_t stack_bytes);
+    int (*local_mem)(int slot, i32 off, IrOp op, int stack_bytes);
+    int (*local_deref)(int slot, i32 off, IrOp op, int stack_bytes);
 
     size_t (*emit_br_fwd)(BranchCond cond);
     void (*emit_br_back)(BranchCond cond, size_t target_addr);
     int (*cmp_br_fwd)(IrOp op, int has_imm, i32 imm, size_t *patch_offset);
     int (*cmp_br_back)(IrOp op, int has_imm, i32 imm, size_t target_addr);
     void (*patch_fwd)(size_t patch_offset);
-    size_t (*emit_jtab)(size_t count);
-    void (*patch_jtab)(size_t patch_offset, size_t idx, size_t count, size_t target_addr);
+    size_t (*emit_jtab)(int count);
+    void (*patch_jtab)(size_t patch_offset, int idx, int count, size_t target_addr);
     void (*patch_call)(size_t call_pc, size_t call_addr, size_t target_addr);
     size_t (*push_fn)(size_t target_addr);
     void (*patch_fn)(size_t patch_pc, size_t patch_addr, size_t target_addr);

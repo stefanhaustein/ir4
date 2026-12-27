@@ -623,7 +623,7 @@ static void m6502_push_data(size_t offset) {
     cb_add_data_reloc_split(lo_pos, hi_pos, offset);
 }
 
-static void m6502_local_get(size_t slot, StackType type, u16 stack_bytes) {
+static void m6502_local_get(int slot, StackType type, int stack_bytes) {
     u16 off = m6502_local_off.data[slot];
     u8 sz = (u8)slot_bytes(type);
     u8 b;
@@ -646,7 +646,7 @@ static void m6502_local_get(size_t slot, StackType type, u16 stack_bytes) {
     }
 }
 
-static void m6502_local_set(size_t slot, StackType type, u16 stack_bytes) {
+static void m6502_local_set(int slot, StackType type, int stack_bytes) {
     u16 off = m6502_local_off.data[slot];
     u8 sz = (u8)slot_bytes(type);
     u8 b;
@@ -723,7 +723,7 @@ static void m6502_local_add(size_t slot) {
     m6502_pop2();
 }
 
-static int m6502_local_add_imm(int slot, StackType type, size_t stack_bytes, i32 imm) {
+static int m6502_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm) {
     u16 off = m6502_local_off.data[slot];
     u16 k = (u16)(i16)imm;
     (void)type;
@@ -777,19 +777,19 @@ static int m6502_local_add_imm(int slot, StackType type, size_t stack_bytes, i32
     return 1;
 }
 
-static void m6502_local_op(LocalOp op, int slot, StackType type, size_t stack_bytes) {
+static void m6502_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     if (m6502_compact) {
         m6502_bc_local_op(op, slot, type);
         return;
     }
     if (op == LOCAL_GET)
-        m6502_local_get(slot, type, (u16)stack_bytes);
+        m6502_local_get(slot, type, stack_bytes);
     else if (op == LOCAL_ADDR)
         m6502_local_addr(slot);
     else if (op == LOCAL_ADD)
         m6502_local_add(slot);
     else
-        m6502_local_set(slot, type, (u16)stack_bytes);
+        m6502_local_set(slot, type, stack_bytes);
 }
 
 static void m6502_stack_op(StackOp op, StackType t1, StackType t2) {
@@ -1905,7 +1905,7 @@ static void m6502_op(IrOp op) {
     }
 }
 
-static int m6502_local_mem(int slot, i32 off, IrOp op, size_t stack_bytes) {
+static int m6502_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
     int ok;
     (void)stack_bytes;
     if (m6502_compact || !m6502_static_frame)
@@ -1972,8 +1972,9 @@ static void m6502_emit_br_back(BranchCond cond, size_t target_addr) {
     m6502_emit_br_common(cond, 0, target_addr, NULL);
 }
 
-static size_t m6502_emit_jtab(size_t count) {
-    size_t lo_pc, hi_pc, tbl_off, k;
+static size_t m6502_emit_jtab(int count) {
+    size_t lo_pc, hi_pc, tbl_off;
+    int k;
     u16 tbl_addr;
     if (m6502_compact)
         return bc_emit_jtab_op(count, 2);
@@ -2003,14 +2004,15 @@ static size_t m6502_emit_jtab(size_t count) {
     return tbl_off;
 }
 
-static void m6502_patch_jtab(size_t patch_offset, size_t idx, size_t count, size_t target_addr) {
+static void m6502_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
     if (m6502_compact) {
         bc_patch_jtab_op(patch_offset, idx, target_addr, 2);
         return;
     }
-    cb_patch_locally8(patch_offset + idx, (u8)(target_addr & 0xFF));
-    cb_patch_locally8(patch_offset + count + idx, (u8)(target_addr >> 8));
-    cb_add_sec_reloc_split(patch_offset + idx, patch_offset + count + idx, target_addr);
+    cb_patch_locally8(patch_offset + (size_t)idx, (u8)(target_addr & 0xFF));
+    cb_patch_locally8(patch_offset + (size_t)count + (size_t)idx, (u8)(target_addr >> 8));
+    cb_add_sec_reloc_split(patch_offset + (size_t)idx,
+                           patch_offset + (size_t)count + (size_t)idx, target_addr);
 }
 
 static void m6502_patch_fwd(size_t patch_offset) {
