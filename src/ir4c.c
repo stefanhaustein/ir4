@@ -137,6 +137,7 @@ int main(int argc, char **argv) {
     int target_set = 0;
     int base_set = 0;
     int quiet = 0;
+    u32 cfg_hash = 5381UL;
     int i;
     int j;
     FILE *in_fp;
@@ -298,8 +299,11 @@ int main(int argc, char **argv) {
             platform = argv[i];
 #if IR4_TARGET_6502
         } else if (strcmp(argv[i], "--zp") == 0 && i + 1 < argc) {
+            u8 zp;
             i++;
-            be_6502_set_zp((u8)strtoul(argv[i], NULL, 0));
+            zp = (u8)strtoul(argv[i], NULL, 0);
+            be_6502_set_zp(zp);
+            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 1), zp);
         } else if (strcmp(argv[i], "--stack-zp") == 0 && i + 1 < argc) {
             const char *arg;
             char *colon;
@@ -312,14 +316,19 @@ int main(int argc, char **argv) {
                 zp_init = (u8)strtoul(colon + 1, NULL, 0);
             }
             be_6502_set_stack_zp(zp_base, zp_init);
+            cfg_hash = ir4_hash_u8(ir4_hash_u8(ir4_hash_u8(cfg_hash, 2), zp_base), zp_init);
         } else if (strcmp(argv[i], "--no-stack-zp") == 0) {
             be_6502_set_stack_zp(0, 0);
+            cfg_hash = ir4_hash_u8(ir4_hash_u8(ir4_hash_u8(cfg_hash, 2), 0), 0);
         } else if (strcmp(argv[i], "--compact") == 0) {
             be_6502_set_compact(1);
+            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), 1);
         } else if (strcmp(argv[i], "--no-compact") == 0) {
             be_6502_set_compact(0);
+            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), 0);
         } else if (strcmp(argv[i], "--auto-compact") == 0) {
             be_6502_set_compact(2);
+            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), 2);
 #endif
         } else if (strcmp(argv[i], "--rebuild") == 0) {
             ir4_set_rebuild(1);
@@ -421,7 +430,9 @@ int main(int argc, char **argv) {
     if (plat && plat->begin) {
         plat->begin(base);
     }
-    ir4_set_obj_dir(out_path, base);
+    if (plat && plat->flag)
+        cfg_hash = ir4_hash_bytes(cfg_hash, plat->flag, strlen(plat->flag));
+    ir4_set_obj_dir(out_path, base, cfg_hash);
     ir4_compile_stream(in_fp, in_path, be, platform);
     /* lexer.c closes sf->fp on EOF to conserve file handles on 8-slot targets */
 

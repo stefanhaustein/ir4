@@ -2231,18 +2231,6 @@ static const char *z24_helper_fn_name(u16 hid) {
     }
 }
 
-static u32 z24_config_hash(u32 h) {
-    h = ir4_hash_u32(h, (u32)z24_cfg.bank_call_addr);
-    h = ir4_hash_u32(h, (u32)z24_cfg.icall_addr);
-    h = ir4_hash_u32(h, (u32)z24_cfg.materialize_addr);
-    h = ir4_hash_u32(h, (u32)z24_cfg.bcopy_addr);
-    h = ir4_hash_u32(h, (u32)z24_cfg.ret_scratch_addr);
-    h = ir4_hash_u32(h, (u32)z24_cfg.max_win_off);
-    h = ir4_hash_u8(h, z24_cfg.has_z80n_mul);
-    h = ir4_hash_u8(h, z24_cfg.page_shift);
-    return ir4_hash_u8(h, z24_cfg.win_base_hi);
-}
-
 const Backend be_z80_24 = {"z80_24",
                            2,
                            3,
@@ -2292,5 +2280,4 @@ const Backend be_z80_24 = {"z80_24",
                            z24_emit_raw_ret,
                            z24_alloc_rt_bss,
                            z24_emit_bank_veneer,
-                           z24_helper_fn_name,
-                           z24_config_hash};
+                           z24_helper_fn_name};

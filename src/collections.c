@@ -283,13 +283,6 @@ u32 ir4_hash_u8(u32 h, u8 b) {
     return (((h << 5) + h) ^ (u32)b) & 0xFFFFFFFFUL;
 }
 
-u32 ir4_hash_u32(u32 h, u32 v) {
-    h = ir4_hash_u8(h, (u8)(v & 0xFFU));
-    h = ir4_hash_u8(h, (u8)((v >> 8) & 0xFFU));
-    h = ir4_hash_u8(h, (u8)((v >> 16) & 0xFFU));
-    return ir4_hash_u8(h, (u8)((v >> 24) & 0xFFU));
-}
-
 u32 ir4_hash_bytes(u32 h, const void *buf, size_t n) {
     const u8 *p = (const u8 *)buf;
     const u8 *end = p + n;

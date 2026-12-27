@@ -51,6 +51,7 @@ static int fold_fence = 0;
 static char obj_dir_buf[512];
 static int obj_rebuild = 0;
 static size_t obj_base_addr = 0;
+static u32 obj_cfg_hash = 0;
 
 static const char *last_path_sep(const char *p) {
     const char *slash = strrchr(p, '/');
@@ -62,8 +63,9 @@ static const char *last_path_sep(const char *p) {
 
 void ir4_set_rebuild(int rebuild) { obj_rebuild = rebuild ? 1 : 0; }
 
-void ir4_set_obj_dir(const char *out_path, size_t base_addr) {
+void ir4_set_obj_dir(const char *out_path, size_t base_addr, u32 cfg_hash) {
     obj_base_addr = base_addr;
+    obj_cfg_hash = cfg_hash;
     if (!out_path) {
         obj_dir_buf[0] = '\0';
         return;
@@ -3599,14 +3601,12 @@ static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out
 }
 
 static void init_i4o_header(I4oHeader *hdr, u32 code_len, u16 self_uid) {
-    u32 h = ir4_hash_u32(5381UL, ir4_get_opt_mask());
-    h = ir4_hash_u8(h, (u8)(cb_is_banked() ? 1 : 0));
-    if (cb_is_banked()) {
-        h = ir4_hash_u32(h, (u32)cb_bank_base());
-        h = ir4_hash_u32(h, (u32)cb_bank_size());
-    }
-    if (be && be->config_hash)
-        h = be->config_hash(h);
+    u32 opt = ir4_get_opt_mask();
+    u32 h = obj_cfg_hash;
+    h = ir4_hash_u8(h, (u8)(opt & 0xFFU));
+    h = ir4_hash_u8(h, (u8)((opt >> 8) & 0xFFU));
+    h = ir4_hash_u8(h, (u8)((opt >> 16) & 0xFFU));
+    h = ir4_hash_u8(h, (u8)((opt >> 24) & 0xFFU));
     hdr->flags = h;
     hdr->base_addr = (u32)obj_base_addr;
     hdr->code_len = code_len;
