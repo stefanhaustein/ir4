@@ -15,6 +15,7 @@
 - Do not commit or push unless asked.
 - When the user writes in ALL CAPS (a frustration signal) or after a mistake, stop without reverting or rushing edits; report what went wrong and the actual `git status` (never say "no files modified" if earlier turns left dirty files), and present a concrete, ready-to-approve fix plan (or short numbered options with a recommendation) instead of asking the user to spell out next steps.
 - Run commands and verification yourself instead of delegating them to the user (no "you can run..." checklists), unless human input, hardware, or missing permissions are genuinely required.
+- After finishing a large task or when the user switches to an unrelated task in a long thread, proactively suggest `/compact` (for related follow-ups) or a fresh chat with a 2–3 line handoff summary so stale context does not degrade accuracy.
 
 ## Verification & Engineering Rigor
 - Open actual image files with `read_file` for visual questions or screen captures (never infer visuals from source).
@@ -30,7 +31,7 @@
 - Measure before optimizing: verify what actually dominates runtime in the target environment before proposing an optimization, and use measurement precision tighter than the claimed delta (not a single coarse-polling sample).
 - Report optimization and simplification results honestly without spin: check and report before/after timing, binary size/bank count, generated hot-path IR/code, and net diff size (`git diff --stat`). Never label a regression "flat", omit size/complexity growth, or rationalize bad numbers with post-hoc excuses that contradict an earlier diagnosis — investigate the cause or propose reverting before reporting done.
 - Grep repo-wide (`src/`, `lib/`, `tests/`, `examples/`) before removing or renaming shared fields or symbols.
-- Before reporting a task done, verify every requirement in the prompt is 100% met (no "mostly fixed" handoffs or uninspected screenshots).
+- Before reporting a task done, review your `git diff` for leftover debug code, hardcoded paths, or layering violations, and verify every requirement in the prompt is 100% met (no "mostly fixed" handoffs or uninspected screenshots). Before multi-file edits under `src/` that add new files or cross module boundaries, state the file/layer scope first.
 
 ## Cross-Platform & 8/16-Bit Discipline
 - Implement new features across all applicable targets (see `src/ir4c.c` / `ir4c --help`) rather than `#else` stubs; omit a capability only when the hardware/OS genuinely lacks it (e.g. file timestamps on CP/M 2.2 or C64 1541) and document it.
