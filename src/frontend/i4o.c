@@ -83,7 +83,7 @@ u32 i4o_compute_iface_hash(const IrUnit *ir) {
     {
         const FnSig *s = ir->fn_sigs.data;
         for (i = 0; i < ir->fn_sigs.len; i++, s++) {
-            size_t ntypes;
+            int ntypes;
             if (FN_FLAG(s, FN_FL_IMPORT))
                 continue;
             h = hash_u32(h, (u32)i);
@@ -92,16 +92,18 @@ u32 i4o_compute_iface_hash(const IrUnit *ir) {
             h = hash_u8(h, s->req_rank);
             h = hash_u8(h, s->in_cnt);
             h = hash_u8(h, s->out_cnt);
-            ntypes = (size_t)s->in_cnt + (size_t)s->out_cnt;
-            if (ntypes > 0 && ir->type_pool.data && (size_t)s->type_off + ntypes <= ir->type_pool.len)
-                h = hash_bytes(h, ir->type_pool.data + s->type_off, ntypes);
+            ntypes = (int)s->in_cnt + (int)s->out_cnt;
+            if (ntypes > 0 && ir->type_pool.data &&
+                (size_t)s->type_off + (size_t)ntypes <= ir->type_pool.len)
+                h = hash_bytes(h, ir->type_pool.data + s->type_off, (size_t)ntypes);
             if (s->ext_off != 0 && ir->ext_pool.data) {
-                size_t k, ext_len = ir->ext_pool.len;
-                u32 out_r = ((size_t)s->ext_off < ext_len) ? ir->ext_pool.data[s->ext_off] : 0;
+                int k, ext_len = ir->ext_pool.len;
+                int eoff = (int)s->ext_off;
+                u32 out_r = (eoff < ext_len) ? ir->ext_pool.data[eoff] : 0;
                 h = hash_u8(h, 1);
                 h = hash_pool_str(h, ir, out_r);
-                for (k = 0; k < (size_t)s->in_cnt; k++) {
-                    size_t idx = (size_t)s->ext_off + 1 + k;
+                for (k = 0; k < (int)s->in_cnt; k++) {
+                    int idx = eoff + 1 + k;
                     u32 in_r = (idx < ext_len) ? ir->ext_pool.data[idx] : 0;
                     h = hash_pool_str(h, ir, in_r);
                 }
@@ -266,7 +268,7 @@ I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, 
     FILE *fp;
     I4oDiskHdr zero_dh;
     const char *tgt, *plat;
-    size_t i;
+    int i;
 
     if (!w)
         return I4O_ERR_FORMAT;
@@ -300,7 +302,7 @@ I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, 
 
     {
         const I4oSrcStat *ss = src_stats;
-        for (i = src_stats_len; i > 0; i--, ss++) {
+        for (i = (int)src_stats_len; i > 0; i--, ss++) {
             const char *sp = ss->path ? ss->path : "";
             u16 slen = (u16)strlen(sp);
             u32 meta[3];
@@ -315,7 +317,7 @@ I4oStatus i4o_begin_write(I4oWriter *w, const char *path, const I4oHeader *hdr, 
 
     {
         const I4oDep *dp = deps;
-        for (i = deps_len; i > 0; i--, dp++) {
+        for (i = (int)deps_len; i > 0; i--, dp++) {
             const char *dp_path = dp->path ? dp->path : "";
             u16 dlen = (u16)strlen(dp_path);
             if (wr_raw(fp, &dp->saved_uid, sizeof(u16)) != 0 ||
@@ -602,11 +604,11 @@ void i4o_free_unit(IrUnit *ir) {
 }
 
 void i4o_free_deps(I4oDep *deps, size_t deps_len) {
-    size_t i;
+    int i;
     I4oDep *dp = deps;
     if (!deps)
         return;
-    for (i = deps_len; i > 0; i--, dp++)
+    for (i = (int)deps_len; i > 0; i--, dp++)
         free(dp->path);
     free(deps);
 }

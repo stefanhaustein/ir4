@@ -236,7 +236,7 @@ typedef struct {
 VEC_OF(UnitFnRefVec, UnitFnRef);
 
 void ir_emit_reset(void);
-void emit_unit(u16 uid, const IrUnit *all_units, size_t num_units, FILE *i4o_fp);
-void link_program(IrUnit *all_units, size_t num_units, int main_idx);
+void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp);
+void link_program(IrUnit *all_units, int num_units, int main_idx);
 
 #endif /* FRONTEND_INT_H */

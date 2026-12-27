@@ -310,12 +310,12 @@ static void a64r_store_caller_ret(u8 src_reg, StackType type, u32 slot_idx) {
 }
 
 static void a64r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
-                          size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
-                          const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
+                          int param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                          const u8 *loc_reg, const i32 *loc_off, int total_locals) {
     u8 gp_used = used_loc_regs[RB_GP];
     u32 save_bytes = ((u32)(gp_used + 1U) & ~1U) * 8U;
     u32 total_frame = frame_bytes + save_bytes;
-    size_t i;
+    int i;
     (void)name;
 
     cb_emit32(0xA9BF7BFDUL); /* STP X29, X30, [SP, #-16]! */

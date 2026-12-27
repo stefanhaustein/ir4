@@ -501,7 +501,7 @@ static void ez_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
         }
         ez_frame_bytes = local_bytes;
         for (i = param_cnt; i > 0; i--) {
-            size_t p = i - 1;
+            int p = i - 1;
             size_t sz = (locals[p].type == TY_F || locals[p].type == TY_I32) ? 6 : 3;
             ez_local_off.data[p] = ez_frame_bytes;
             ez_is_static.data[p] = 0;
@@ -544,8 +544,8 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
     (void)total_locals;
     if (ez_compact) {
         if (ez_frame_bytes > 0) {
-            size_t i, out_words = 0;
-            for (i = 0; i < sig->out_cnt; i++) {
+            int i, out_words = 0;
+            for (i = 0; i < (int)sig->out_cnt; i++) {
                 StackType t = FN_OUT_TYPE(sig, i);
                 out_words += (t == TY_F || t == TY_I32) ? 2 : 1;
             }
@@ -559,8 +559,8 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
         return;
     }
     if (ez_frame_bytes > 0) {
-        size_t i, k, out_words = 0;
-        for (i = 0; i < sig->out_cnt; i++) {
+        int i, k, out_words = 0;
+        for (i = 0; i < (int)sig->out_cnt; i++) {
             StackType t = FN_OUT_TYPE(sig, i);
             out_words += (t == TY_F || t == TY_I32) ? 2 : 1;
         }
@@ -572,13 +572,13 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
             cb_emit8(EZ80_POP_BC);
         for (k = 3; k <= out_words; k++) {
             cb_emit8(EZ80_POP_HL);
-            ez_ld_data_hl(ez_tmp_off + (k - 3) * 3);
+            ez_ld_data_hl(ez_tmp_off + (size_t)(k - 3) * 3);
         }
         emit8_24(EZ80_LD_HL_N24, (u32)ez_frame_bytes);
         cb_emit8(EZ80_ADD_HL_SP);
         cb_emit8(EZ80_LD_SP_HL);
         for (k = out_words; k >= 3; k--) {
-            ez_ld_hl_ind_data(ez_tmp_off + (k - 3) * 3);
+            ez_ld_hl_ind_data(ez_tmp_off + (size_t)(k - 3) * 3);
             cb_emit8(EZ80_PUSH_HL);
         }
         if (out_words >= 2)
@@ -2145,7 +2145,7 @@ static void ez_emit_bc_vm_helper(void) {
     size_t vm_next_addr, vm_restore_ip_addr, vm_call_tmp_addr;
     size_t bmi_imm7_pc;
     size_t handlers[BC_F2I32 + 1];
-    size_t i;
+    int i;
 
     ez_compact = 0;
     ez_ensure_rt_data();
@@ -2289,7 +2289,7 @@ static void ez_emit_bc_vm_helper(void) {
     cb_emit24(0);
     {
         size_t skip[8], r2, r1;
-        size_t k;
+        int k;
         cb_emit8(EZ80_OR_A);
         cb_emit8(EZ80_JP_Z); skip[0] = cb_pc(); cb_emit24(0);
         cb_emit8(EZ80_POP_DE);
@@ -2298,7 +2298,7 @@ static void ez_emit_bc_vm_helper(void) {
         for (k = 3; k <= 8; k++) {
             cb_emit8_8(0xFE, (u8)k); cb_emit8(EZ80_JP_C); skip[k - 1] = cb_pc(); cb_emit24(0);
             cb_emit8(EZ80_POP_HL);
-            ez_ld_data_hl(ez_tmp_off + (k - 3) * 3);
+            ez_ld_data_hl(ez_tmp_off + (size_t)(k - 3) * 3);
         }
         for (k = 0; k < 8; k++)
             ez_patch_addr24(skip[k], cb_cur_addr());
@@ -2313,7 +2313,7 @@ static void ez_emit_bc_vm_helper(void) {
         for (k = 8; k >= 3; k--) {
             size_t rk;
             cb_emit8_8(0xFE, (u8)k); cb_emit8(EZ80_JP_C); rk = cb_pc(); cb_emit24(0);
-            ez_ld_hl_ind_data(ez_tmp_off + (k - 3) * 3);
+            ez_ld_hl_ind_data(ez_tmp_off + (size_t)(k - 3) * 3);
             cb_emit8(EZ80_PUSH_HL);
             ez_patch_addr24(rk, cb_cur_addr());
         }
@@ -2596,7 +2596,7 @@ static void ez_emit_bc_vm_helper(void) {
             {BC_I322F, OP_I322F}, {BC_F2I32, OP_F2I32},
             {BC_W2I32, OP_W2I32}, {BC_U2I32, OP_U2I32}, {BC_I322W, OP_I322W}
         };
-        for (i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+        for (i = 0; i < (int)(sizeof(map) / sizeof(map[0])); i++) {
             handlers[map[i].bc] = cb_cur_addr();
             ez_op(map[i].op);
             ez_emit_jp24(EZ80_JP, vm_next_addr);

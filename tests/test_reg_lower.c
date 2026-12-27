@@ -117,9 +117,9 @@ static MockLog g_log;
 static size_t m_cur_addr(void) { return cb_pc(); }
 
 static void m_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
-                       size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
-                       const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
-    size_t i;
+                       int param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                       const u8 *loc_reg, const i32 *loc_off, int total_locals) {
+    int i;
     (void)name;
     (void)frame_bytes;
     (void)param_cnt;

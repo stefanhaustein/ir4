@@ -437,16 +437,16 @@ static void m68r_emit_epilogue_unlk(const u8 used_loc_regs[RB_COUNT], u32 frame_
 }
 
 static void m68r_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
-                          size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
-                          const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
+                          int param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                          const u8 *loc_reg, const i32 *loc_off, int total_locals) {
     u8 gp_used = used_loc_regs[RB_GP];
     u8 addr_used = used_loc_regs[RB_ADDR];
     u8 cnt = (u8)(gp_used + addr_used);
     u32 save_bytes = (u32)cnt * 4U;
     u32 total_frame = frame_bytes + save_bytes;
     i32 save_disp = -(i32)total_frame;
-    size_t i;
-    size_t out_slot = 0;
+    int i;
+    int out_slot = 0;
     int zero_loaded = 0;
     int has_stack_param = 0;
     (void)name;

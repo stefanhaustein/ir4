@@ -30,8 +30,8 @@ typedef struct {
     size_t (*cur_addr)(void);
 
     void (*fn_begin)(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
-                     size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
-                     const u8 *loc_reg, const i32 *loc_off, size_t total_locals);
+                     int param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                     const u8 *loc_reg, const i32 *loc_off, int total_locals);
     void (*fn_end)(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes);
 
     void (*spill_store)(u8 reg, StackType type, i32 frame_off);
@@ -82,7 +82,7 @@ typedef struct {
     u32 sec_id;
     size_t call_pc;
     size_t call_addr;
-    size_t fn_idx;
+    int fn_idx;
     Bool is_fn_ptr;
 } RegFwdCall;
 

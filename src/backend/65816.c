@@ -33,7 +33,7 @@ static size_t m816_fp_fcmp_addr = 0;
 
 typedef struct {
     size_t patch_pc;
-    size_t br_idx;
+    int br_idx;
 } M816FwdPatch;
 
 typedef struct {
@@ -49,8 +49,8 @@ static M816ByteVec m816_br_long;
 static M816FwdPatchVec m816_fwd_list;
 static M816PatchPairVec m816_jtab_list;
 static M816PatchPairVec m816_fn_push_list;
-static size_t m816_fn_push_mark = 0;
-static size_t m816_br_idx = 0;
+static int m816_fn_push_mark = 0;
+static int m816_br_idx = 0;
 static int m816_br_need_relax = 0;
 
 void be_65816_relax_reset(void) {
@@ -1233,15 +1233,15 @@ static void m816_emit_helpers(void) {
 
 static void m816_call(size_t target_addr) { emit8_24(M816_JSL, (u32)target_addr); }
 
-static int m816_take_short_fwd(size_t *out_bidx) {
-    size_t idx = m816_br_idx++;
-    if ((int)idx >= m816_br_long.len)
+static int m816_take_short_fwd(int *out_bidx) {
+    int idx = m816_br_idx++;
+    if (idx >= m816_br_long.len)
         VEC_PUSH(m816_br_long, 0);
     *out_bidx = idx;
     return ir4_has_opt(IR4_OPT_SHORT_BR) && !m816_br_long.data[idx];
 }
 
-static size_t m816_emit_fwd_short(u8 op, size_t bidx) {
+static size_t m816_emit_fwd_short(u8 op, int bidx) {
     size_t pc = cb_pc();
     M816FwdPatch *fp = VEC_ADD(m816_fwd_list);
     fp->patch_pc = pc;
@@ -1502,10 +1502,10 @@ static size_t reg816_load_fn_addr(u8 dst, size_t target_addr) {
 }
 
 static void reg816_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], u32 frame_bytes,
-                            size_t param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
-                            const u8 *loc_reg, const i32 *loc_off, size_t total_locals) {
+                            int param_cnt, const LocalVar *locals, const u8 *loc_is_reg,
+                            const u8 *loc_reg, const i32 *loc_off, int total_locals) {
     u8 gp_used = used_loc_regs[RB_GP];
-    size_t i, out_slot = 0;
+    int i, out_slot = 0;
 
     ensure_rt_data();
     m816_br_idx = 0;
@@ -1521,7 +1521,7 @@ static void reg816_fn_begin(const char *name, const u8 used_loc_regs[RB_COUNT], 
         reg816_loc_bytes[i] = 2;
     for (i = 0; i < total_locals; i++) {
         if (loc_is_reg[i] && locals[i].type != TY_W) {
-            size_t j;
+            int j;
             for (j = 0; j < REG816_NUM_LOC; j++) {
                 if (reg816_gp_loc[j] == loc_reg[i]) {
                     reg816_loc_bytes[j] = 4;
@@ -2611,7 +2611,8 @@ static void reg816_emit_bcopy(u8 dst, u8 src, u8 len) {
 }
 
 static size_t reg816_br_fwd(BranchCond cond, u8 reg) {
-    size_t patch_off, bidx;
+    size_t patch_off;
+    int bidx;
     int is_short = m816_take_short_fwd(&bidx);
     if (cond == BR_JZ) {
         cb_emit8_8(M816_LDA_DP, reg);
@@ -2731,7 +2732,7 @@ static int reg816_emit_cmp_false_br(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rh
 
 static int reg816_cmp_br_fwd(IrOp op, int has_imm, i32 imm, u8 lhs, u8 rhs, size_t *patch_off) {
     u8 false_br;
-    size_t bidx;
+    int bidx;
     int is_short;
     if (op < OP_EQ || (op > OP_UGE && op != OP_AEQ && op != OP_ANE))
         return 0;

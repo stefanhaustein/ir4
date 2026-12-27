@@ -325,7 +325,7 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
 }
 
 static void z24_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals) {
-    size_t i;
+    int i;
     u16 param_bytes = 0;
     u16 out_bytes = 0;
     u8 out_words;
@@ -333,9 +333,9 @@ static void z24_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
     (void)locals;
     (void)total_locals;
 
-    for (i = 0; i < sig->in_cnt; i++)
+    for (i = 0; i < (int)sig->in_cnt; i++)
         param_bytes += z24_slot_bytes(FN_IN_TYPE(sig, i));
-    for (i = 0; i < sig->out_cnt; i++)
+    for (i = 0; i < (int)sig->out_cnt; i++)
         out_bytes += z24_slot_bytes(FN_OUT_TYPE(sig, i));
     out_words = (u8)(out_bytes / 2);
     if (out_words > 8)
@@ -385,7 +385,7 @@ static void z24_fn_end(const FnSig *sig, const LocalVar *locals, int total_local
     }
 
     cb_emit8(Z80_POP_HL); /* Return address */
-    for (i = 0; i < (size_t)(param_bytes / 2); i++)
+    for (i = 0; i < (int)(param_bytes / 2); i++)
         cb_emit8(Z80_POP_AF);
 
     if (extra_words > 0) {
@@ -433,7 +433,7 @@ static void z24_call_extern(const FnSig *sig) {
     u8 used_bc = 0;
     u8 used_de = 0;
     u8 used_hl = 0;
-    size_t i;
+    int i;
 
     if (!FN_FLAG(sig, FN_FL_HAS_ADDR))
         ir4_die("Z80_24 extern requires a fixed address");

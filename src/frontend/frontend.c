@@ -3700,16 +3700,17 @@ static void finish_unit_i4o(I4oWriter *w, I4oHeader *hdr) {
 
 static void remap_loaded_unit(IrUnit *u, const u16 *remap, size_t remap_len) {
     size_t rem;
+    int irem;
     {
         u16 *dp = u->deps.data;
-        for (rem = u->deps.len; rem > 0; rem--, dp++) {
+        for (irem = u->deps.len; irem > 0; irem--, dp++) {
             if (*dp < remap_len)
                 *dp = remap[*dp];
         }
     }
     {
         FnSig *s = u->fn_sigs.data;
-        for (rem = u->fn_sigs.len; rem > 0; rem--, s++) {
+        for (irem = u->fn_sigs.len; irem > 0; irem--, s++) {
             if (FN_FLAG(s, FN_FL_IMPORT) && s->import_unit < remap_len)
                 s->import_unit = remap[s->import_unit];
         }
@@ -3833,7 +3834,8 @@ static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *has
     long code_off = -1;
     u16 saved_uid = 0, new_uid, max_uid;
     I4oDep *deps = NULL;
-    size_t ndeps = 0, i, st_idx, plen;
+    size_t ndeps = 0, plen;
+    int i, st_idx;
     u16 *remap = NULL;
     int need_remap = 0;
 
@@ -3854,7 +3856,7 @@ static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *has
     max_uid = saved_uid;
     {
         const I4oDep *dp = deps;
-        for (i = ndeps; i > 0; i--, dp++) {
+        for (i = (int)ndeps; i > 0; i--, dp++) {
             if (dp->saved_uid > max_uid)
                 max_uid = dp->saved_uid;
         }
@@ -3889,7 +3891,7 @@ static int stage_cached_unit_depth(const char *root_path, u16 *uid_out, u32 *has
 
     {
         const I4oDep *dp = deps;
-        for (i = ndeps; i > 0; i--, dp++) {
+        for (i = (int)ndeps; i > 0; i--, dp++) {
             u16 cur_dep = 0;
             u32 cur_hash = 0;
             if (dp->saved_uid == 0 || dp->iface_hash == 0) {
