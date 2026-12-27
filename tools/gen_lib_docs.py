@@ -117,7 +117,10 @@ def collect_platform_notes(mod_name: str):
 
 
 def main():
-    files = sorted(LIB_DIR.glob("*.ir4"), key=lambda p: p.stem.lower())
+    files = sorted(
+        (p for p in LIB_DIR.glob("*.ir4") if not p.name.startswith("_")),
+        key=lambda p: p.stem.lower(),
+    )
 
     index_out = [
         "# IR4(th) Companion Library",
