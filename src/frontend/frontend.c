@@ -1905,6 +1905,9 @@ static void compile_code(int is_hot, int is_pinned) {
     const char *name;
     FnSig *sig;
     FnIR *w;
+    FnSig discard_sig;
+    FnIR discard_w;
+    int discard_body = 0;
     size_t fidx;
 
     int existing;
@@ -1924,8 +1927,11 @@ static void compile_code(int is_hot, int is_pinned) {
         FnSig *ex = &ir_unit.fn_sigs.data[existing];
         int was_defined = FN_FLAG(ex, FN_FL_DEFINED);
         u16 keep_flags = (u16)(ex->flags & FN_FL_ADDR_TAKEN);
-        if (FN_FLAG(ex, FN_FL_IMPORT) || FN_FLAG(ex, FN_FL_EXTERN) ||
-            (was_defined && (!FN_FLAG(ex, FN_FL_DEFAULT) || ex->req_group != cur_grp))) {
+        if (was_defined && !FN_FLAG(ex, FN_FL_IMPORT) && !FN_FLAG(ex, FN_FL_EXTERN) &&
+            ex->req_group == cur_grp && cur_rank > ex->req_rank) {
+            discard_body = 1;
+        } else if (FN_FLAG(ex, FN_FL_IMPORT) || FN_FLAG(ex, FN_FL_EXTERN) ||
+                   (was_defined && (!FN_FLAG(ex, FN_FL_DEFAULT) || ex->req_group != cur_grp))) {
             ir4_die("duplicate function definition");
         }
         tok = next_tok();
@@ -1939,18 +1945,25 @@ static void compile_code(int is_hot, int is_pinned) {
             ir4_die(was_defined ? "override signature does not match 'default' declaration"
                                 : "function signature does not match 'fwd' declaration");
         }
-        *ex = code_sig;
-        FN_SET_FLAG(ex, (u16)(FN_FL_DEFINED | keep_flags));
-        if (!was_defined)
-            register_fn_sym(name, fidx);
-        FN_CLR_FLAG(ex, FN_FL_DEFAULT);
-        if (is_hot) FN_SET_FLAG(ex, FN_FL_HOT);
-        if (is_pinned) FN_SET_FLAG(ex, FN_FL_PINNED);
-        ex->req_group = cur_grp;
-        ex->req_rank = cur_rank;
-        sig = ex;
-        w = &ir_unit.fn_irs.data[fidx];
-        reset_word_ir(w);
+        if (discard_body) {
+            discard_sig = code_sig;
+            memset(&discard_w, 0, sizeof(FnIR));
+            sig = &discard_sig;
+            w = &discard_w;
+        } else {
+            *ex = code_sig;
+            FN_SET_FLAG(ex, (u16)(FN_FL_DEFINED | keep_flags));
+            if (!was_defined)
+                register_fn_sym(name, fidx);
+            FN_CLR_FLAG(ex, FN_FL_DEFAULT);
+            if (is_hot) FN_SET_FLAG(ex, FN_FL_HOT);
+            if (is_pinned) FN_SET_FLAG(ex, FN_FL_PINNED);
+            ex->req_group = cur_grp;
+            ex->req_rank = cur_rank;
+            sig = ex;
+            w = &ir_unit.fn_irs.data[fidx];
+            reset_word_ir(w);
+        }
     } else {
         tok = next_tok();
         if (!tok || strcmp(tok, "(") != 0)
@@ -1976,6 +1989,16 @@ static void compile_code(int is_hot, int is_pinned) {
             if (FN_OUT_TYPE(sig, i) == TY_A)
                 ir4_die("'code z80' on z80_24 cannot use ':a' in signature");
         }
+    }
+
+    if (discard_body) {
+        size_t saved_raw = ir_unit.raw_code_buf.len;
+        size_t saved_rel = ir_unit.code_relocs.len;
+        parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt,
+                            raw_isa_compat);
+        ir_unit.raw_code_buf.len = saved_raw;
+        ir_unit.code_relocs.len = saved_rel;
+        return;
     }
 
     w->is_code = 1;

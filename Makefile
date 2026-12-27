@@ -747,7 +747,7 @@ ZXNEXT_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fro
 zxnext: $(BUILD)/zxnext/ir4c.nex
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/zxnext/dolce.nex; fi
 
-$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
@@ -771,7 +771,7 @@ $(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h 
 	./$(TARGET) -t zxnext -I lcc/lib -I $(BUILD)/zxnext-build -o $(BUILD)/zxnext/ir4c.nex $(BUILD)/zxnext-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/zxnext/ir4c.nex"
 
-$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
 	@mkdir -p $(BUILD)/zxnext
 	./$(TARGET) -t zxnext -I lib -o $(BUILD)/zxnext/dolce.nex pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/zxnext/dolce.nex"
