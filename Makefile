@@ -253,6 +253,14 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t z80_24 --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/cb_c.bin $(BUILD)/i4o_e2e/cb_top.ir4 >/dev/null && \
 	./$(TARGET) -t z80_24 -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/cb_w.bin $(BUILD)/i4o_e2e/cb_top.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/cb_c.bin $(BUILD)/i4o_e2e/cb_w.bin && \
+	printf 'fn main ( -> :i ) 0 end\n' > $(BUILD)/i4o_e2e/UPPER.IR4 && \
+	./$(TARGET) -t z80 --rebuild -o $(BUILD)/i4o_e2e/upper_c.bin $(BUILD)/i4o_e2e/UPPER.IR4 >/dev/null && \
+	test -f $(BUILD)/i4o_e2e/UPPER.i4o && test ! -e $(BUILD)/i4o_e2e/UPPER.IR4.i4o && \
+	./$(TARGET) -t z80 -o $(BUILD)/i4o_e2e/upper_w.bin $(BUILD)/i4o_e2e/UPPER.IR4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/upper_c.bin $(BUILD)/i4o_e2e/upper_w.bin && \
+	printf 'fn main ( -> :i ) 0 end\n' > $(BUILD)/i4o_e2e/alt.src && \
+	./$(TARGET) -t z80 --rebuild -o $(BUILD)/i4o_e2e/alt_c.bin $(BUILD)/i4o_e2e/alt.src >/dev/null && \
+	test -f $(BUILD)/i4o_e2e/alt_src.i4o && test ! -e $(BUILD)/i4o_e2e/alt.src.i4o && \
 	echo "OK: test_i4o_e2e" && \
 	rm -rf $(BUILD)/i4o_e2e
 

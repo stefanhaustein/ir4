@@ -560,9 +560,9 @@ static void ir_spill_open(void) {
             obj_dir_buf[dlen - 1] != ':') {
             join = "/";
         }
-        sprintf(ir_spill_path, "%.500s%s__ir4_spill.tmp", obj_dir_buf, join);
+        sprintf(ir_spill_path, "%.500s%s_ir4spil.tmp", obj_dir_buf, join);
     } else {
-        strcpy(ir_spill_path, "__ir4_spill.tmp");
+        strcpy(ir_spill_path, "_ir4spil.tmp");
     }
     ir_spill_fp = fopen(ir_spill_path, "w+b");
     if (!ir_spill_fp)
@@ -3533,17 +3533,30 @@ static int i4o_path_in_use(u16 uid, const char *path) {
     return 0;
 }
 
+static int ext4_eq_ci(const char *p, const char *ext4) {
+    int i;
+    for (i = 0; i < 4; i++) {
+        unsigned char a = (unsigned char)p[i];
+        unsigned char b = (unsigned char)ext4[i];
+        if (a >= 'A' && a <= 'Z')
+            a = (unsigned char)(a + ('a' - 'A'));
+        if (a != b)
+            return 0;
+    }
+    return 1;
+}
+
 static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out) {
     char stem[128];
     const char *base, *sep;
-    size_t slen;
+    size_t slen, i;
     if (!root_path || !root_path[0])
         root_path = "unit";
     sep = last_path_sep(root_path);
     base = sep ? (sep + 1) : root_path;
     slen = strlen(base);
-    if (slen > 4 && (strcmp(base + slen - 4, ".ir4") == 0 ||
-                     strcmp(base + slen - 4, ".i4g") == 0))
+    if (slen > 4 && (ext4_eq_ci(base + slen - 4, ".ir4") ||
+                     ext4_eq_ci(base + slen - 4, ".i4g")))
         slen -= 4;
     if (slen == 0) {
         base = "unit";
@@ -3551,7 +3564,8 @@ static void build_unit_i4o_path(const char *root_path, int suffix_uid, char *out
     }
     if (slen >= sizeof(stem))
         slen = sizeof(stem) - 1;
-    memcpy(stem, base, slen);
+    for (i = 0; i < slen; i++)
+        stem[i] = (base[i] == '.') ? '_' : base[i];
     stem[slen] = '\0';
 
     {
