@@ -364,7 +364,7 @@ static const char *read_quoted_intern(const char *err_unterm) {
     if (c != '"')
         ir4_die(err_unterm);
     tok_buf[n] = '\0';
-    return intern_str_n(tok_buf, (size_t)n);
+    return intern_str_n(tok_buf, n);
 }
 
 static void parse_line_directive(int last_c) {
@@ -561,7 +561,7 @@ void lex_finish_code_asm(void) {
 }
 
 const char *next_tok_intern(void) {
-    return next_tok() ? intern_str_n(tok_buf, (size_t)tok_len) : NULL;
+    return next_tok() ? intern_str_n(tok_buf, tok_len) : NULL;
 }
 
 static int lex_is_seen_file(const char *path, u16 *grp_out) {

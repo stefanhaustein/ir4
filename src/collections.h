@@ -14,6 +14,7 @@
     } Name
 
 void *vec_grow(void *data, size_t *cap, size_t elem_size, size_t need);
+void *vec_grow_i(void *data, int *cap, int elem_size, int need);
 void *vec_calloc(size_t n, size_t elem_size);
 
 #define NEW(T) ((T *)vec_calloc(1, sizeof(T)))
@@ -40,33 +41,34 @@ void *vec_calloc(size_t n, size_t elem_size);
 /* Growable string scratch buffer */
 typedef struct {
     char *data;
-    size_t len;
-    size_t cap;
+    int len;
+    int cap;
 } StrBuf;
 
 void sb_reset(StrBuf *sb);
+void sb_reserve(StrBuf *sb, int need);
 void sb_putc(StrBuf *sb, char c);
-void sb_append_n(StrBuf *sb, const char *s, size_t n);
+void sb_append_n(StrBuf *sb, const char *s, int n);
 void sb_append(StrBuf *sb, const char *s);
 const char *sb_intern(StrBuf *sb);
 
 /* String interning pool (DJB2a open-addressing) */
 const char *intern_find(const char *s);
-const char *intern_find_n(const char *s, size_t len);
+const char *intern_find_n(const char *s, int len);
 const char *intern_str(const char *s);
-const char *intern_str_n(const char *s, size_t len);
+const char *intern_str_n(const char *s, int len);
 void intern_drop_table(void);
 
 /* Pointer-keyed open-addressing hash table (for interned symbol -> index) */
 typedef struct {
     const char **keys;
-    size_t *vals;
-    size_t cap;
-    size_t len;
+    int *vals;
+    unsigned int cap;
+    int len;
 } SymHt;
 
 int sym_ht_find(const SymHt *ht, const char *p);
-void sym_ht_put(SymHt *ht, const char *p, size_t val);
+void sym_ht_put(SymHt *ht, const char *p, int val);
 void sym_ht_clear(SymHt *ht);
 void sym_ht_free(SymHt *ht);
 

@@ -440,14 +440,14 @@ void register_fn_sym(const char *interned_name, size_t idx) {
     SymRef *r = VEC_ADD(fn_refs);
     r->unit_id = active_unit_id;
     r->idx = (u32)idx;
-    sym_ht_put(&fn_ht, interned_name, fn_refs.len - 1);
+    sym_ht_put(&fn_ht, interned_name, (int)(fn_refs.len - 1));
 }
 
 static void register_buf_sym(const char *interned_name, size_t idx) {
     SymRef *r = VEC_ADD(buf_refs);
     r->unit_id = active_unit_id;
     r->idx = (u32)idx;
-    sym_ht_put(&buf_ht, interned_name, buf_refs.len - 1);
+    sym_ht_put(&buf_ht, interned_name, (int)(buf_refs.len - 1));
 }
 
 static const BufferSym *find_buffer_sym(const char *p, u16 *unit_out) {
@@ -467,7 +467,7 @@ static void register_const_sym(const char *interned_name, size_t idx) {
     SymRef *r = VEC_ADD(const_refs);
     r->unit_id = active_unit_id;
     r->idx = (u32)idx;
-    sym_ht_put(&const_ht, interned_name, const_refs.len - 1);
+    sym_ht_put(&const_ht, interned_name, (int)(const_refs.len - 1));
 }
 
 static ConstSym *find_const_sym(const char *p, u16 *unit_out, size_t *idx_out) {
@@ -506,7 +506,7 @@ static void remove_const(size_t idx) {
         {
             const IrUnit *u = unit_ptr(r->unit_id);
             const char *cname = (const char *)u->str_pool.data + u->consts.data[r->idx].name_off;
-            sym_ht_put(&const_ht, intern_str(cname), i);
+            sym_ht_put(&const_ht, intern_str(cname), (int)i);
         }
     }
 }
@@ -1826,7 +1826,7 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             if (!tok)
                 ir4_die("expected identifier after '&' in raw code");
             lex_feed_code_tok(tok);
-            sym = intern_find_n(tok, (size_t)lex_tok_len());
+            sym = intern_find_n(tok, lex_tok_len());
             bs = find_buffer_sym(sym, &bunit);
             if (bs) {
                 if (raw_isa_compat)
@@ -2172,7 +2172,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             tpush(TY_A);
             return 1;
         }
-        sym = intern_find_n(tok, (size_t)lex_tok_len());
+        sym = intern_find_n(tok, lex_tok_len());
         {
             u16 bunit = 0;
             const BufferSym *bs = find_buffer_sym(sym, &bunit);
@@ -2243,7 +2243,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             }
             return 1;
         }
-        sym = intern_find_n(tok, (size_t)lex_tok_len());
+        sym = intern_find_n(tok, lex_tok_len());
         {
             u16 bunit = 0;
             const BufferSym *bs = find_buffer_sym(sym, &bunit);
@@ -2299,7 +2299,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             idx = parse_local_var(0);
         } else {
             idx = find_local(tok);
-            sym = (idx < 0) ? intern_find_n(tok, (size_t)lex_tok_len()) : NULL;
+            sym = (idx < 0) ? intern_find_n(tok, lex_tok_len()) : NULL;
         }
         if (idx >= 0) {
             LocalVar *lv = &locals.data[idx];
@@ -2337,7 +2337,7 @@ static int handle_var_op(const char *tok, IrVec *ir) {
             ins->u.loc.stack_bytes = tstack_bytes();
             return 1;
         }
-        sym = intern_find_n(tok, (size_t)lex_tok_len());
+        sym = intern_find_n(tok, lex_tok_len());
         {
             u16 bunit = 0;
             const BufferSym *bs = find_buffer_sym(sym, &bunit);
@@ -2770,7 +2770,7 @@ static void compile_body(IrVec *ir) {
             }
         }
         {
-            const char *sym = intern_find_n(tok, (size_t)lex_tok_len());
+            const char *sym = intern_find_n(tok, lex_tok_len());
             if (sym) {
                 /* Buffer address or typed global read */
                 {
@@ -2991,7 +2991,7 @@ static void compile_data(void) {
             tok = next_tok();
             if (!tok)
                 ir4_die("expected identifier after '&' in 'data'");
-            sym = intern_find_n(tok, (size_t)lex_tok_len());
+            sym = intern_find_n(tok, lex_tok_len());
             patch_off = cb_unit_init_data_size();
             {
                 u16 bunit = 0;
@@ -3012,7 +3012,7 @@ static void compile_data(void) {
                         pr = VEC_ADD(pending_data_relocs);
                         pr->unit_id = active_unit_id;
                         pr->patch_off = patch_off;
-                        pr->sym = intern_str_n(tok, (size_t)lex_tok_len());
+                        pr->sym = intern_str_n(tok, lex_tok_len());
                         pr->path = cur_src.path ? intern_str(cur_src.path) : NULL;
                         pr->line = cur_src.line_num;
                     } else {
