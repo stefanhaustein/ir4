@@ -178,7 +178,7 @@ fn fsread ( fd :i buf :a len :i -> :i :i )
   len 0 = if 0 0 return then
   s 166 a+ i32@ -> var pos :i32
   s 170 a+ i32@ -> var sz :i32
-  pos sz i32< 0 = if 0 1 return then
+  pos sz i32>= if 0 1 return then
   sz pos i32- -> var rem :i32
   len i>i32 -> var want32 :i32
   rem want32 i32< if rem i32>i else len then -> var want :i
@@ -210,7 +210,7 @@ fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
   s 36 a+ -> var sbuf :a
   0 -> var out :i
   begin out max < while
-    pos sz i32< 0 = if out 1 return then
+    pos sz i32>= if out 1 return then
     pos 7 u32>> i32>i -> var rec :i
     pos 127 i>i32 i32and i32>i -> var off :i
     s rec __cpm_load_buf 0 <> if 0 -1 return then

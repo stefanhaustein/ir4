@@ -13,15 +13,15 @@ fn fint ( x :f -> :f )
   ax 1.0 f+ ax f= if x return then
   16384.0 -> var p :f
   begin
-    p 2.0 f* ax f> 0 =
+    p 2.0 f* ax f<=
   while
     p 2.0 f* -> p
   repeat
   0.0 -> var res :f
   begin
-    p 16384.0 f< 0 =
+    p 16384.0 f>=
   while
-    ax p f< 0 = if
+    ax p f>= if
       ax p f- -> ax
       res p f+ -> res
     then
@@ -44,10 +44,10 @@ end
 
 \ Square root of *x* (returns 0.0 for *x* <= 0.0)
 fn sqrt ( x :f -> :f )
-  x 0.0 f> 0 = if 0.0 return then
+  x 0.0 f<= if 0.0 return then
   1.0 -> var scale :f
   begin
-    x 2.0 f< 0 =
+    x 2.0 f>=
   while
     x 0.25 f* -> x
     scale 2.0 f* -> scale
@@ -172,7 +172,7 @@ end
 
 \ Natural logarithm ln(*x*) (returns 0.0 for *x* <= 0.0)
 fn ln ( x :f -> :f )
-  x 0.0 f> 0 = if 0.0 return then
+  x 0.0 f<= if 0.0 return then
   0 -> var k :i
   begin
     x 1.4142135623730951 f>

@@ -16,7 +16,7 @@ end
 default fn heaptail ( -> :i32 )
   __heap_ptr 0 i>a a= if __heap_start else __heap_ptr then -> var cur :a
   __heap_end -> var ceil :a
-  ceil cur a> 0 = if 0 i>i32 return then
+  ceil cur a<= if 0 i>i32 return then
   ceil cur adiff32
 end
 
