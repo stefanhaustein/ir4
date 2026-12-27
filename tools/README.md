@@ -18,7 +18,7 @@ python3 tools/sync_asm.py --force          # re-assemble all \\ blocks even when
 
 - Top-level `\\ ...` lines in a `.ir4` file define file-scoped assembly equates prepended to every `code` block in that file.
 - Inside `code <target> <name> ( ... ) ... end`, lines with `\\ <asm>` act as the assembly source of truth:
-  - `6502` / `c64` / `sim65`, `x16` (`65C02`), and `65816` / `x16gs` / `sim65816` assemble via `ca65` + `ld65` (with `.p816`, `.smart`, `.a16`, `.i16` enabled on 65816).
+  - `6502` / `c64` / `sim65`, `x16` (`65C02`), and `65816` / `x16gs` assemble via `ca65` + `ld65` (with `.p816`, `.smart`, `.a16`, `.i16` enabled on 65816).
   - `z80` / `cpm` / `zx81` assemble via `z80asm`.
   - `ez80` / `agon` assemble via `ez80-clang` + `ez80-ld` + `ez80-objcopy`.
 - **Two-pass relocation detection:** Each `code` block is assembled at two distinct origins, stack addresses (`STACK`), and symbol bases (`var`, `data`, and function names in the file), emitting `0xNN:i8` for fixed bytes, `<off>:ar` for block-relative 16-bit addresses, `<off>:as` for 6502 software-stack addresses (`STACK+n,X`), and `& <sym>` for `var`, `data`, or function symbol addresses.

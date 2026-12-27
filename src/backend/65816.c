@@ -1640,7 +1640,7 @@ static void reg816_emit_epilogue(const u8 used_loc_regs[RB_COUNT], u32 frame_byt
 
 static void reg816_fn_end(const u8 used_loc_regs[RB_COUNT], u32 frame_bytes) {
     if (reg816_in_main) {
-        /* sim65816 / x16gs read main's 16-bit :i return value from $0200,X */
+        /* x16gs reads main's 16-bit :i return value from $0200,X */
         cb_emit8(M816_DEX);
         cb_emit8(M816_DEX);
         cb_emit8_8(M816_LDA_DP, reg816_gp_stk[0]);

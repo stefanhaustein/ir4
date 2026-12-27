@@ -143,7 +143,7 @@ static void agon_end(int main_idx) {
 }
 
 const Platform plat_ez80_agon = {"--agon", &be_ez80, 0x040000UL, "agon", true,
-                                 agon_begin, agon_end, NULL, NULL, "bin"};
+                                 agon_begin, agon_end, NULL, "bin"};
 
 #if defined(__EZ80__)
 /* Override libagon.a(sbrk.o), which sets ___heaptop == __stack == 0x0B0000

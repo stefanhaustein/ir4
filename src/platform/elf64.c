@@ -556,4 +556,4 @@ static int linux_write(FILE *fp, size_t base) {
 }
 
 const Platform plat_arm64_linux = {"--linux", &be_arm64, 0x0000,    "linux", 1,
-                                   NULL,      NULL,      linux_write, NULL,    ""};
+                                   NULL,      NULL,      linux_write, ""};

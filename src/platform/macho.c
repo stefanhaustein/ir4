@@ -532,4 +532,4 @@ static int macos_write(FILE *fp, size_t base) {
 }
 
 const Platform plat_arm64_macos = {"--macos", &be_arm64, 0x0000,    "macos", 1,
-                                   NULL,      NULL,      macos_write, NULL,    ""};
+                                   NULL,      NULL,      macos_write, ""};

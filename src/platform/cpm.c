@@ -574,6 +574,6 @@ static int cpm_ovl_write(FILE *fp, size_t base) {
     return 1;
 }
 
-const Platform plat_z80_cpm = {"--cpm", &be_z80, 0x0100, "cpm", 1, cpm_begin, cpm_end, NULL, NULL, "com"};
+const Platform plat_z80_cpm = {"--cpm", &be_z80, 0x0100, "cpm", 1, cpm_begin, cpm_end, NULL, "com"};
 const Platform plat_z80_cpm_ovl = {"--cpm-ovl", &be_z80,       0x0100,        "cpm", 1,
-                                   cpm_ovl_begin, cpm_ovl_end, cpm_ovl_write, NULL,  "com"};
+                                   cpm_ovl_begin, cpm_ovl_end, cpm_ovl_write, "com"};

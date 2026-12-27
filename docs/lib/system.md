@@ -91,10 +91,6 @@ CP/M BDOS CLI arguments and current drive letter
 
 sim65 simulator system hooks
 
-### sim65816
-
-sim65816 simulator system hooks
-
 ### spectrum
 
 ZX Spectrum 48K system hooks, IM2 50 Hz clock, and sleep

@@ -5,7 +5,7 @@ BUILD   = build
 TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/z80_24.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
-          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/sim65816.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
+          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
           src/platform/macho.c src/platform/elf64.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
@@ -240,11 +240,9 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 		test "$$out" = "0" || exit 1; \
 	fi && \
 	printf 'fwd c816_inc ( x :i -> :i )\ncode 65816 c816_go ( x :i -> :i ) $$"22" & c816_inc end\ncode 65816 c816_inc ( x :i -> :i ) $$"E6 84" end\nfn main ( -> :i ) 41 c816_go 42 - end\n' > $(BUILD)/i4o_e2e/crel_816.ir4 && \
-	out=$$(./$(TARGET) -t sim65816 --rebuild -o $(BUILD)/i4o_e2e/crel816_c.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
-	test "$$out" = "0" && \
-	out=$$(./$(TARGET) -t sim65816 -o $(BUILD)/i4o_e2e/crel816_w.bin $(BUILD)/i4o_e2e/crel_816.ir4 | tr -d '\r' | tail -n 1) && \
-	test "$$out" = "0" && \
-	cmp -s $(BUILD)/i4o_e2e/crel816_c.bin $(BUILD)/i4o_e2e/crel816_w.bin && \
+	./$(TARGET) -t x16gs --rebuild -o $(BUILD)/i4o_e2e/crel816_c.prg $(BUILD)/i4o_e2e/crel_816.ir4 >/dev/null && \
+	./$(TARGET) -t x16gs -o $(BUILD)/i4o_e2e/crel816_w.prg $(BUILD)/i4o_e2e/crel_816.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/crel816_c.prg $(BUILD)/i4o_e2e/crel816_w.prg && \
 	printf 'fn inc_val ( -> :i ) 10 end\n' > $(BUILD)/i4o_e2e/inc_part.ir4 && \
 	printf 'include "inc_part.ir4"\nfn mod_val ( -> :i ) inc_val end\n' > $(BUILD)/i4o_e2e/inc_mod.ir4 && \
 	printf 'require "inc_mod.ir4"\nrequire "inc_part.ir4"\nfn main ( -> :i ) mod_val 10 - end\n' > $(BUILD)/i4o_e2e/inc_top.ir4 && \
@@ -463,26 +461,11 @@ test-6502: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	fi
 
 test-65816: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
-	@for name in fib core muldiv mem float req data math i32 fnptr peephole file system joystick sound; do \
-		out=$$(./$(TARGET) -t sim65816 -o $(BUILD)/$${name}_65816.bin tests/test_$${name}.ir4 | tr -d '\r' | tail -n 1); \
-		echo "sim65816 test_$${name}.ir4 -> $$out"; \
-		test "$$out" = "0" || exit 1; \
+	@for name in fib core muldiv mem float req include data math i32 fnptr peephole file system rtl stdio terminal graphics joystick sound sprite mouse; do \
+		./$(TARGET) -t x16gs -o $(BUILD)/$${name}_x16gs.prg tests/test_$${name}.ir4 >/dev/null || exit 1; \
 	done
-	@for name in rtl stdio terminal graphics sprite; do \
-		out=$$(./$(TARGET) -t sim65816 -o $(BUILD)/$${name}_65816.bin tests/test_$${name}.ir4 | tr -d '\r' | grep . | tail -n 1); \
-		echo "sim65816 test_$${name}.ir4 -> $$out"; \
-		test "$$out" = "0" || exit 1; \
-	done
-	./$(TARGET) -t x16gs -o $(BUILD)/hello_x16gs.prg    examples/hello.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/stdio_x16gs.prg    tests/test_stdio.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/rtl_x16gs.prg      tests/test_rtl.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/system_x16gs.prg   tests/test_system.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/file_x16gs.prg     tests/test_file.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/terminal_x16gs.prg tests/test_terminal.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/graphics_x16gs.prg tests/test_graphics.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/sprite_x16gs.prg   tests/test_sprite.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/sound_x16gs.prg    tests/test_sound.ir4
-	./$(TARGET) -t x16gs -o $(BUILD)/joystick_x16gs.prg tests/test_joystick.ir4
+	./$(TARGET) -t x16gs -o $(BUILD)/hello_x16gs.prg examples/hello.ir4
+	python3 tools/run_x16.py --target x16gs --skip-selfhost --emu "$(X16_EMU)" --rom "$(X16_ROM)"
 
 test-rv32: $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t virt -o $(BUILD)/fib_rv32.elf      tests/test_fib.ir4
@@ -929,7 +912,7 @@ $(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta8
 test-x16: $(BUILD)/.asm_sync $(TARGET)
 	python3 tools/run_x16.py --target x16 --target x16-cart --emu "$(X16_EMU)" --rom "$(X16_ROM)"
 
-test-x16gs: x16gs test-65816
+test-x16gs: x16gs
 	python3 tools/run_x16.py --target x16gs --emu "$(X16_EMU)" --rom "$(X16_ROM)"
 
 clean:

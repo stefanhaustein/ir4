@@ -49,7 +49,6 @@ typedef signed long i32;
 #define IR4_TARGET_ZXNEXT   1
 #define IR4_TARGET_AGON     1
 #define IR4_TARGET_SIM65    1
-#define IR4_TARGET_SIM65816 1
 #define IR4_TARGET_X16GS    1
 #define IR4_TARGET_C64      1
 #define IR4_TARGET_X16      1
@@ -73,7 +72,7 @@ typedef signed long i32;
 #if (IR4_TARGET_SIM65 || IR4_TARGET_C64 || IR4_TARGET_X16) && !IR4_TARGET_6502
 #define IR4_TARGET_6502 1
 #endif
-#if (IR4_TARGET_SIM65816 || IR4_TARGET_X16GS) && !IR4_TARGET_65816
+#if IR4_TARGET_X16GS && !IR4_TARGET_65816
 #define IR4_TARGET_65816 1
 #endif
 #if (IR4_TARGET_MACOS || IR4_TARGET_LINUX) && !IR4_TARGET_ARM64
@@ -382,7 +381,6 @@ typedef struct {
     void (*begin)(size_t base);
     void (*end)(int main_idx);
     int (*write)(FILE *fp, size_t base);
-    void (*run)(int main_idx);
     const char *default_ext;
 } Platform;
 
@@ -405,7 +403,6 @@ extern const Platform plat_z80_spectrum;
 extern const Platform plat_z80_24_zxnext;
 extern const Platform plat_ez80_agon;
 extern const Platform plat_6502_sim;
-extern const Platform plat_65816_sim;
 extern const Platform plat_65816_x16gs;
 #if IR4_TARGET_X16GS
 void x16gs_set_out_path(const char *path);

@@ -599,4 +599,4 @@ static int zxnext_write(FILE *fp, size_t base) {
 }
 
 const Platform plat_z80_24_zxnext = {"--zxnext",   &be_z80_24,   ZXN_BASE,     "zxnext", 1,
-                                       zxnext_begin, zxnext_end, zxnext_write, NULL,       "nex"};
+                                       zxnext_begin, zxnext_end, zxnext_write, "nex"};

@@ -14,7 +14,7 @@ The IR4(th) target implementation lives in [src/ir4.c](https://github.com/stefan
 3. **Target emulators/runtimes** (optional, depending on target):
    - ARM64 native: built into `ir4c` via `-t macos` / `-t linux` (links via host `cc`)
    - 6502/65C02: `sim65` (from cc65), `x64sc` (VICE), or `x16emu`
-   - W65C816 / Commander X16GS: built-in `-t sim65816` simulator or `x16emu -gs`
+   - W65C816 / Commander X16GS: `x16emu -gs`
    - eZ80 / Agon Light: `fab-agon-emulator`
 
 ## 2. Clone and Build
@@ -64,7 +64,7 @@ Select the `rcc` target to match the word/pointer width of your IR4(th) target:
 | LCC Target | `int` / Pointer | `long` / `size_t` / `float` | Example `ir4c` Targets |
 | :--- | :--- | :--- | :--- |
 | `ir4` / `ir4/16` | 16-bit / 16-bit | 32-bit / 16-bit / 32-bit | `sim65`, `c64`, `x16`, `cpm`, `zx81` |
-| `ir4/16x24` | 16-bit / 24-bit | 32-bit / 32-bit / 32-bit | `sim65816`, `x16gs` |
+| `ir4/16x24` | 16-bit / 24-bit | 32-bit / 32-bit / 32-bit | `x16gs`, `zxnext` |
 | `ir4/32` | 32-bit / 32-bit | 32-bit / 32-bit / 32-bit | `agon`, `virt`, `web` |
 | `ir4/64` | 64-bit / 64-bit | 64-bit / 64-bit / 64-bit (`double`) | `arm64`, `bc` |
 

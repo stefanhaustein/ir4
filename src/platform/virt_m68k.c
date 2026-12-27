@@ -146,4 +146,4 @@ static void virt_m68k_end(int main_idx) {
 }
 
 const Platform plat_m68k_virt = {"--virt-m68k", &be_m68k, 0x0000, "virt-m68k", true,
-                                 virt_m68k_begin, virt_m68k_end, virt_m68k_write, NULL, ".elf"};
+                                 virt_m68k_begin, virt_m68k_end, virt_m68k_write, ".elf"};

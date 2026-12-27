@@ -176,4 +176,4 @@ static int amiga_write(FILE *fp, size_t base) {
 }
 
 const Platform plat_m68k_amiga = {"--amiga", &be_m68k, 0x0000, "amiga", true,
-                                  amiga_begin, amiga_end, amiga_write, NULL, ""};
+                                  amiga_begin, amiga_end, amiga_write, ""};

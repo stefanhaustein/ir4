@@ -249,4 +249,4 @@ static int atari_write(FILE *fp, size_t base) {
 }
 
 const Platform plat_m68k_atari = {"--atari", &be_m68k, 0x0000, "atari", true,
-                                  atari_begin, atari_end, atari_write, NULL, "tos"};
+                                  atari_begin, atari_end, atari_write, "tos"};

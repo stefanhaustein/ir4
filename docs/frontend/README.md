@@ -49,9 +49,6 @@ end
 You can compile and run it immediately without installing any retro emulators:
 
 ```sh
-# Built-in 24-bit W65C816 simulator (works on any host OS: 16-bit :i, 24-bit :a)
-./ir4/build/ir4c -t sim65816 -o hello.bin hello.i4g
-
 # Native ARM64 host executable (macOS or Linux: 64-bit :i and :a)
 ./ir4/build/ir4c -t macos -o hello hello.i4g && ./hello
 
@@ -83,13 +80,13 @@ IR4(th) uses target-native widths for :i (signed integer), :a (address), and :f 
 
 | Target flag | :i width | :a width | How to run |
 | :--- | :---: | :---: | :--- |
-| `-t sim65816` | 16-bit | 24-bit | Built into `ir4c` (runs automatically) |
+| `-t x16gs` / `-t zxnext` | 16-bit | 24-bit | `x16emu -gs` (65816) or `zesarux` (Z80-24) |
 | `-t bc32 --platform web` | 32-bit | 32-bit | `node ir4/tools/web/ir4vm.js` (or `-t web` in browser) |
 | `-t macos` / `-t linux` | 64-bit | 64-bit | Native ARM64 executable |
 | `-t cpm` / `-t sim65` | 16-bit | 16-bit | `tnylpo` (Z80) or `sim65` (6502) |
 | `-t amiga` / `-t atari` | 32-bit | 32-bit | `fs-uae` / `hatari` (big-endian m68k) |
 
-Testing `-t sim65816` early is especially valuable: because :i is 16-bit while :a is 24-bit, it immediately exposes any place where your frontend accidentally mixes integers and addresses instead of using `a+`, `a-`, `adiff`, or explicit `:i32` / `size_a`.
+Testing a `16x24` target like `-t x16gs` or `-t zxnext` early is especially valuable: because :i is 16-bit while :a is 24-bit, it immediately exposes any place where your frontend accidentally mixes integers and addresses instead of using `a+`, `a-`, `adiff`, or explicit `:i32` / `size_a`.
 
 ## 5. Next Steps and Reference Frontends
 

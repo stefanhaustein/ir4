@@ -1,12 +1,11 @@
 # W65C816 (-t 65816)
 
-Native-mode 16-bit word / 24-bit flat-address W65C816 backend (`src/backend/65816.c`) used by `-t x16gs` and `-t sim65816`.
+Native-mode 16-bit word / 24-bit flat-address W65C816 backend (`src/backend/65816.c`) used by `-t x16gs`.
 
 ## Compiler Flags
 
 ```sh
 ./build/ir4c -t 65816 [-b hex_addr] -o out.bin input.ir4
-./build/ir4c -t sim65816 -o out.bin input.ir4   # compile and run in built-in simulator
 ```
 
 ## Execution Model
@@ -42,5 +41,4 @@ Native-mode 16-bit word / 24-bit flat-address W65C816 backend (`src/backend/6581
 
 ## Platforms
 
-- **sim65816 (-t sim65816)** — Built-in 2 MB flat-RAM W65C816 simulator (`src/platform/sim65816.c`) with console and host file I/O traps for headless testing.
 - [Commander X16GS (-t x16gs)](../x16gs/README.md)

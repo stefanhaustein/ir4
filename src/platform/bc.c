@@ -120,8 +120,8 @@ static int web_js_write(FILE *fp, size_t base) {
 }
 #endif
 
-const Platform plat_bc32 = {"--bc32", &be_bc32, 0x0100, "bc", true, NULL, NULL, bc32_write, NULL, "bin"};
+const Platform plat_bc32 = {"--bc32", &be_bc32, 0x0100, "bc", true, NULL, NULL, bc32_write, "bin"};
 #ifndef IR4_HOST_WEB
-const Platform plat_web = {"--web", &be_bc32, 0x0100, "web", true, NULL, NULL, web_write, NULL, "html"};
-const Platform plat_web_js = {"--web-js", &be_bc32, 0x0100, "web", true, NULL, NULL, web_js_write, NULL, "js"};
+const Platform plat_web = {"--web", &be_bc32, 0x0100, "web", true, NULL, NULL, web_write, "html"};
+const Platform plat_web_js = {"--web-js", &be_bc32, 0x0100, "web", true, NULL, NULL, web_js_write, "js"};
 #endif

@@ -265,4 +265,4 @@ static int spectrum_write(FILE *fp, size_t base) {
 }
 
 const Platform plat_z80_spectrum = {"--spectrum",     &be_z80,       SPECTRUM_BASE, "spectrum", 1,
-                                    spectrum_begin, spectrum_end, spectrum_write, NULL,      "tap"};
+                                    spectrum_begin, spectrum_end, spectrum_write, "tap"};

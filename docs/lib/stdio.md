@@ -134,10 +134,6 @@ Commodore 64 KERNAL console I/O (`$FFD2` / `$FFE4`)
 
 CP/M BDOS console I/O (BDOS 2 / 6 / 11)
 
-### sim65816
-
-sim65816 paravirtual console output ($00FFF0)
-
 ### spectrum
 
 ZX Spectrum 48K direct 32x24 ROM-font text, software cursor & matrix keyboard I/O

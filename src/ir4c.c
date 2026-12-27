@@ -31,9 +31,6 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_SIM65
     &plat_6502_sim,
 #endif
-#if IR4_TARGET_SIM65816
-    &plat_65816_sim,
-#endif
 #if IR4_TARGET_X16GS
     &plat_65816_x16gs,
 #endif
@@ -510,17 +507,6 @@ int main(int argc, char **argv) {
     if (!quiet) {
         printf("Compiled %s -> %s (target: %s, base: 0x%04lX, size: %lu bytes)\n", in_path, out_path,
                be->name, (unsigned long)base, (unsigned long)cb_pc());
-    }
-
-    if (plat && plat->run) {
-        int main_idx = ir4_find_fn("main");
-        if (main_idx < 0) {
-            fprintf(stderr, "%s requires a 'main' function\n", plat->flag);
-            fclose(out_fp);
-            cb_cleanup();
-            return 1;
-        }
-        plat->run(main_idx);
     }
 
     fclose(out_fp);
