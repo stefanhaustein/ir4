@@ -7,6 +7,8 @@
 - Raw `code` blocks use `end \\ xxxx` checksums managed by `tools/sync_asm.py`. Edit the `\\` assembly lines and re-sync instead of hand-patching hex bytes, branch offsets, or tags, and run `python3 tools/sync_asm.py --check` before reporting done.
 - Generated files (do not edit directly): `src/backend/{ez80_rt,6502_wozfp,rv32_fp,m68k_fp}.h` and `src/plat_web_vm.h` (`make rt-*`), plus `docs/lib/*.md` (`python3 tools/gen_lib_docs.py`).
 - Per-target emulator command lines live in `docs/target/<target>/README.md`.
+- IR4th comparisons produce `1` (true) and `0` (false) per `docs/spec.md` (not Forth `-1`).
+- `.i4o` caches store compiled code and interfaces (not IR opcodes) and auto-invalidate via `compute_build_tag()` in `src/frontend/i4o.c` (no manual format version bump).
 
 ## Workflow & Collaboration
 - An imperative task (`fix`, `implement`, `add`) is approval to edit the files it needs, and build outputs under `build/` (plus `.i4o` caches and `make`'s `sync_asm.py` pass) are always fine. Prompts ending in `?` (including "let's ...?", "could we ...?", "wdyt?") are questions to answer first without editing files or detouring into unrequested work.
@@ -19,6 +21,7 @@
 
 ## Verification & Engineering Rigor
 - Open actual image files with `read_file` for visual questions or screen captures (never infer visuals from source).
+- Never state repo facts, IR4th semantics, file-format internals, or API/method names in an answer, plan, or script from memory or generic priors (e.g. Forth conventions) — read `docs/spec.md` or the source file first instead of guessing and retrying.
 - Check docs, `git log`, and all peer implementations instead of defending current code as spec; never extrapolate an exclusive rule like "only for X" from a terse comment or one target, and watch for truncated grep output.
 - Check `--help` instead of guessing CLI flags, and state clearly if something was not verified.
 - Implement the exact agreed design — if a blocker or missing detail arises, stop and propose concrete options with a recommendation instead of silently substituting another approach, adding workarounds, or leaking target-specific hacks into shared libraries (`lib/`, RTL, IDE).
@@ -26,7 +29,7 @@
 - Never leave throwaway debug or profiling code in `src/` (no `getenv` debug backdoors, hardcoded test paths/args, or temporary trace tables), and never break module layering (e.g. `src/platform/` including `frontend/internal.h`). Keep temporary instrumentation in scratch files or remove it before finishing.
 - Flag obvious leftover debug hacks, hardcoded scratch paths, or out-of-place subsystems when you encounter them instead of silently maintaining and normalizing them.
 - Never propose app or library workarounds to mask an emulator, OS, or tooling bug; isolate and fix the actual root cause.
-- Respect abstraction boundaries and fix from the bottom up: never push higher-level behavior into a lower-level primitive (e.g. cooked translation or control handling in a raw hook), and do not patch only a caller symptom while leaving a contract violation underneath.
+- Respect abstraction boundaries and fix from the bottom up: never push higher-level behavior into a lower-level primitive (e.g. cooked translation or control handling in a raw hook), and do not patch only a caller symptom while leaving a contract violation or missing primitive underneath. When the real fix requires changing `docs/spec.md`, opcodes, ABIs, or `.i4o`, recommend the bottom-up fix first and ask for approval rather than pitching an upper-layer workaround to avoid asking.
 - Before copying a target module as a template or fixing a contract mismatch on one target, audit all sibling targets for the same flaw, fix lower layers before callers, and tighten contract comments/docs whenever ambiguity contributed to the mistake.
 - Measure before optimizing: verify what actually dominates runtime in the target environment before proposing an optimization, and use measurement precision tighter than the claimed delta (not a single coarse-polling sample).
 - Report optimization and simplification results honestly without spin: check and report before/after timing, binary size/bank count, generated hot-path IR/code, and net diff size (`git diff --stat`). Never label a regression "flat", omit size/complexity growth, or rationalize bad numbers with post-hoc excuses that contradict an earlier diagnosis — investigate the cause or propose reverting before reporting done.
