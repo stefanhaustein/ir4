@@ -1,0 +1,90 @@
+\ lib/msx2/sound.ir4 - MSX2 PSG (AY-3-8910 / YM2149 on ports $A0/$A1, 3 channels)
+
+require "system.ir4"
+require "i32.ir4"
+
+var __msx_sfx_tmr    :bytes 12
+var __msx_sfx_mix    :i
+var __msx_sfx_active :i
+
+init
+  $3F -> __msx_sfx_mix
+  0 -> __msx_sfx_active
+end
+
+\ Write MSX PSG register *reg* (0..13) with *val* (DI/EI protected).
+code msx2 __msx_psg_wr ( reg :i val :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"F3"             \\   DI
+  $"7D"             \\   LD A, L
+  $"D3 A0"          \\   OUT (0xA0), A
+  $"7B"             \\   LD A, E
+  $"D3 A1"          \\   OUT (0xA1), A
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ e15e
+
+fn sfxcount ( -> :i ) 3 end
+
+fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
+  ch 0 < ch 2 > or if return then
+  vol 0 < if 0 -> vol then
+  vol 15 > if 15 -> vol then
+  freq 28 < if 28 -> freq then
+  111861 i>i32 freq i>i32 i32/ i32>i -> var per :i
+  per 4095 > if 4095 -> per then
+  per 1 < if 1 -> per then
+  ch 1 << per 255 and __msx_psg_wr
+  ch 1 << 1 + per 8 u>> 15 and __msx_psg_wr
+  __msx_sfx_mix -> var mx :i
+  wave 3 = if
+    6 15 __msx_psg_wr
+    mx 1 ch << or  1 ch 3 + << invert and -> mx
+  else
+    mx 1 ch << invert and  1 ch 3 + << or -> mx
+  then
+  mx $3F and -> __msx_sfx_mix
+  \ Preserve PSG R#7 bits 7..6 ($80 = Port B output, Port A input for joysticks)
+  7 __msx_sfx_mix $80 or __msx_psg_wr
+  8 ch + vol __msx_psg_wr
+  dur_ms 0 > if
+    sysmillis dur_ms i>i32 i32+ __msx_sfx_tmr ch 2 << a+ i32!
+    __msx_sfx_active 1 ch << or -> __msx_sfx_active
+  else
+    __msx_sfx_active 1 ch << invert and -> __msx_sfx_active
+  then
+end
+
+fn sfxstop ( ch :i )
+  ch 0 < ch 2 > or if return then
+  8 ch + 0 __msx_psg_wr
+  __msx_sfx_active 1 ch << invert and -> __msx_sfx_active
+end
+
+fn __msx_sfx_poll ( )
+  __msx_sfx_active 0 = if return then
+  sysmillis -> var now :i32
+  0 -> var ch :i
+  1 -> var bit :i
+  begin ch 3 < while
+    __msx_sfx_active bit and 0 <> if
+      now __msx_sfx_tmr ch 2 << a+ i32@ i32- 0 i>i32 i32>= if
+        ch sfxstop
+      then
+    then
+    bit 1 << -> bit
+    1 +-> ch
+  repeat
+end
+
+init
+  & __msx_sfx_poll sysaddpoll
+end
+
+cleanup
+  0 sfxstop
+  1 sfxstop
+  2 sfxstop
+end

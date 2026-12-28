@@ -5,16 +5,19 @@ BUILD   = build
 TARGET  = $(BUILD)/ir4c
 SRCS    = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
           src/backend/z80.c src/backend/ez80.c src/backend/6502.c src/backend/65816.c src/backend/arm64.c src/backend/rv32.c src/backend/m68k.c src/backend/reg_lower.c src/backend/bc.c \
-          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/agon.c src/platform/sim65.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
+          src/platform/cpm.c src/platform/zx81.c src/platform/spectrum.c src/platform/zxnext.c src/platform/msx2.c src/platform/agon.c src/platform/sim65.c src/platform/x16gs.c src/platform/c64.c src/platform/x16.c \
           src/platform/macho.c src/platform/elf64.c src/platform/elf.c src/platform/virt_m68k.c src/platform/amiga.c src/platform/atari.c src/platform/bc.c
 OBJS    = $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
 AGON_EMU ?= $(HOME)/opt/fab-agon-emulator/fab-agon-emulator
 X16_EMU  ?= ./x16-emulator/build/x16emu
 X16_ROM  ?= $(HOME)/opt/x16emu_macos_m1-r49/rom.bin
+OPENMSX  ?= openmsx
+MSXDOS2_DIR ?= $(HOME)/.openMSX/share/msxdos2
+MSXDOS2_TURBOR_DIR ?= $(HOME)/.openMSX/share/msxdos244
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg amiga amiga-pkg atari atari-pkg web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 amiga amiga-pkg atari atari-pkg web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -54,6 +57,7 @@ $(BUILD)/platform/cpm.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/zx81.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/spectrum.o: src/codebuf.h src/frontend.h src/backend/z80.h
 $(BUILD)/platform/zxnext.o: src/codebuf.h src/frontend.h src/backend/z80.h src/backend/z80_24.h
+$(BUILD)/platform/msx2.o: src/codebuf.h src/frontend.h src/backend/z80.h src/backend/z80_24.h
 $(BUILD)/platform/agon.o: src/codebuf.h src/frontend.h src/backend/ez80.h
 $(BUILD)/platform/sim65.o: src/codebuf.h src/frontend.h src/backend/6502.h
 $(BUILD)/platform/c64.o: src/codebuf.h src/frontend.h src/backend/6502.h
@@ -193,6 +197,12 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t zxnext --rebuild -o $(BUILD)/i4o_e2e/zxn_m_c.nex tests/test_math.ir4 >/dev/null && \
 	./$(TARGET) -t zxnext -o $(BUILD)/i4o_e2e/zxn_m_w.nex tests/test_math.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/zxn_m_c.nex $(BUILD)/i4o_e2e/zxn_m_w.nex && \
+	./$(TARGET) -t msx2 --rebuild -o $(BUILD)/i4o_e2e/msx_c.com examples/spheres.ir4 >/dev/null && \
+	./$(TARGET) -t msx2 -o $(BUILD)/i4o_e2e/msx_w.com examples/spheres.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/msx_c.com $(BUILD)/i4o_e2e/msx_w.com && \
+	./$(TARGET) -t msx2 --rebuild -o $(BUILD)/i4o_e2e/msx_m_c.com tests/test_math.ir4 >/dev/null && \
+	./$(TARGET) -t msx2 -o $(BUILD)/i4o_e2e/msx_m_w.com tests/test_math.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/msx_m_c.com $(BUILD)/i4o_e2e/msx_m_w.com && \
 	./$(TARGET) -t x16-cart --rebuild -o $(BUILD)/i4o_e2e/crt_c.bin examples/hello.ir4 >/dev/null && \
 	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_w.bin examples/hello.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_w.bin && \
@@ -281,6 +291,7 @@ test-examples: $(TARGET)
 		./$(TARGET) -t cpm   -o $(BUILD)/ex_cpm.com   $$f >/dev/null; \
 		./$(TARGET) -t spectrum -o $(BUILD)/ex_spec.tap $$f >/dev/null; \
 		./$(TARGET) -t zxnext -o $(BUILD)/ex_zxnext.nex $$f >/dev/null; \
+		./$(TARGET) -t msx2 -o $(BUILD)/ex_msx2.com $$f >/dev/null; \
 		echo "OK (examples): $$f"; \
 	done
 
@@ -381,6 +392,16 @@ test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 		echo "tnylpo not found; skipping Z80 execution"; \
 	fi
 
+test-msx2: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
+	@for f in tests/test_*.ir4; do \
+		b=$$(basename "$$f" .ir4); \
+		./$(TARGET) -t msx2 -o "$(BUILD)/msx_$${b}.com" "$$f" >/dev/null || exit 1; \
+	done
+	python3 tools/run_msx2.py --emu "$(OPENMSX)" --dos-dir "$(MSXDOS2_DIR)" --turbor-dos-dir "$(MSXDOS2_TURBOR_DIR)" --quiet-vram --machine "$(or $(MSX2_MACHINE),both)" $(MSX2_TESTS)
+
+test-msx2-selfhost: msx2
+	python3 tools/run_msx2.py --emu "$(OPENMSX)" --dos-dir "$(MSXDOS2_DIR)" --turbor-dos-dir "$(MSXDOS2_TURBOR_DIR)" --selfhost --timeout 1200 --machine "$(or $(MSX2_MACHINE),both)"
+
 test-ez80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t agon -o $(BUILD)/fib_agon.bin      tests/test_fib.ir4
 	./$(TARGET) -t agon -o $(BUILD)/core_agon.bin     tests/test_core.ir4
@@ -411,7 +432,7 @@ test-ez80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 			f=$${pair%%:*}; exp=$${pair#*:}; \
 			cp $(BUILD)/$$f "$$sd/test.bin"; \
 			printf "load test.bin\nrun\n" > "$$sd/autoexec.txt"; \
-			bc=$$(cd "$$(dirname "$$emu")" && printf "state\nexit\n" | SDL_AUDIODRIVER=dummy SDL_VIDEO_DRIVER=dummy "./$$(basename "$$emu")" -u --sdcard "$$sd" --debugger -b 0x000d5f | sed -n 's/.*\* 000d5f:.* BC:\([0-9a-fA-F]*\).*/\1/p' | head -n1); \
+			bc=$$(cd "$$(dirname "$$emu")" && printf "state\nexit\n" | SDL_AUDIODRIVER=dummy SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy "./$$(basename "$$emu")" -u --sdcard "$$sd" --debugger -b 0x000d5f | sed -n 's/.*\* 000d5f:.* BC:\([0-9a-fA-F]*\).*/\1/p' | head -n1); \
 			echo "fab-agon-emulator $$f -> BC=$$bc"; \
 			test "$$bc" = "$$exp" || exit 1; \
 		done; \
@@ -586,7 +607,7 @@ test-amiga-selfhost: amiga test-amiga
 			echo "pasta84/pasta80 not found; skipping PASTA/80 self-host check"; \
 		fi; \
 		printf "Echo \"done\" >DH0:done.txt\n" >> "$$HD/S/Startup-Sequence"; \
-		printf "import subprocess, time, os, sys\nhd = os.path.abspath(sys.argv[1])\ndone = os.path.join(hd, 'done.txt')\np = subprocess.Popen(['fs-uae', '--amiga_model=A1200', '--floppy_drive_volume=0', '--floppy_drive_volume_empty=0', '--hard_drive_0=' + hd, '--console_debugger=0', '--video_format=none'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nt0 = time.time()\nok = False\nwhile time.time() - t0 < 45:\n    if os.path.isfile(done):\n        ok = True\n        break\n    if p.poll() is not None:\n        break\n    time.sleep(0.2)\np.terminate()\ntry:\n    p.wait(timeout=3)\nexcept Exception:\n    p.kill()\nsys.exit(0 if ok else 1)\n" | python3 - "$$HD"; \
+		printf "import sys\nsys.path.insert(0, 'tools/m68k')\nfrom run_amiga import run_fsuae\nsys.exit(0 if run_fsuae('fs-uae', sys.argv[1], 45, 'A1200') else 1)\n" | python3 - "$$HD"; \
 		grep -q "ir4c_hello=0" "$$HD/results.txt"; \
 		grep -q "run_hello=0" "$$HD/results.txt"; \
 		cmp -s $(BUILD)/hello_amiga "$$HD/hello_self"; \
@@ -768,6 +789,47 @@ $(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 li
 zxnext-pkg: zxnext
 	@python3 tools/stage_pkg.py zxnext --skip-make
 
+MSX2_SRCS = src/collections.c src/path.c src/codebuf.c \
+            src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
+            src/backend/z80.c \
+            src/frontend/ir_emit.c src/platform/msx2.c src/ir4c.c
+
+MSX2_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
+                 -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_MSX2 -DIR4_TARGETED \
+                 -DIR4_TARGET_MSX2=1
+
+msx2: $(BUILD)/msx2/ir4c.com
+	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/msx2/dolce.com; fi
+
+$(BUILD)/msx2/ir4c.com: $(BUILD)/.asm_sync $(TARGET) $(MSX2_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/msx2/*.ir4
+	@if [ ! -x "$(LCC_RCC)" ]; then \
+		if [ -d lcc ]; then \
+			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
+		else \
+			echo "$(LCC_RCC) not found (build lcc or set LCC_RCC=...)"; exit 1; \
+		fi; \
+	fi
+	@mkdir -p $(BUILD)/msx2-build $(BUILD)/msx2
+	@if [ ! -f lcc/lib/libc16x24.ir4 ] || [ lcc/lib/libc.c -nt lcc/lib/libc16x24.ir4 ] || [ "$(LCC_RCC)" -nt lcc/lib/libc16x24.ir4 ]; then \
+		$(CC) -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -D__IR4_16__ -D__IR4_16X24__ lcc/lib/libc.c -o $(BUILD)/msx2-build/libc16x24.i && \
+		"$(LCC_RCC)" -target=ir4/16x24 $(BUILD)/msx2-build/libc16x24.i lcc/lib/libc16x24.ir4; \
+	fi
+	@rm -f $(BUILD)/msx2-build/ir4c_all.i4g; \
+	i=0; \
+	for s in $(MSX2_SRCS); do \
+		$(CC) $(MSX2_CPP_FLAGS) "$$s" -o "$(BUILD)/msx2-build/m$$i.i" || exit 1; \
+		"$(LCC_RCC)" -target=ir4/16x24 -prefix="p$${i}_" "$(BUILD)/msx2-build/m$$i.i" "$(BUILD)/msx2-build/m$$i.i4g" || exit 1; \
+		echo "require \"m$$i.i4g\"" >> $(BUILD)/msx2-build/ir4c_all.i4g; \
+		i=$$((i + 1)); \
+	done
+	./$(TARGET) -t msx2 -I lcc/lib -I $(BUILD)/msx2-build -o $(BUILD)/msx2/ir4c.com $(BUILD)/msx2-build/ir4c_all.i4g
+	@echo "Built $(BUILD)/msx2/ir4c.com"
+
+$(BUILD)/msx2/dolce.com: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/msx2/*.ir4
+	@mkdir -p $(BUILD)/msx2
+	./$(TARGET) -t msx2 -I lib -o $(BUILD)/msx2/dolce.com pasta84/ide/dolce.ir4
+	@echo "Built $(BUILD)/msx2/dolce.com"
+
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \
              src/backend/reg_lower.c src/backend/m68k.c \
@@ -871,7 +933,7 @@ WEB_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fronte
 
 web: $(BUILD)/web/ir4c.bc $(BUILD)/web/pasta80.bc
 
-selfhost: x16gs zxnext amiga atari web
+selfhost: x16gs zxnext msx2 amiga atari web
 
 $(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/bc32/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \

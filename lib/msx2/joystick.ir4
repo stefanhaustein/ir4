@@ -1,0 +1,70 @@
+\ lib/msx2/joystick.ir4 - MSX2 PSG joystick ports (0, 1) and PPI keyboard-as-joystick (-1)
+
+\ Read MSX PSG joystick port *port* (0 = port 1, 1 = port 2); returns active-high bitmask
+\ (1=Up, 2=Down, 4=Left, 8=Right, 16=Btn1, 32=Btn2).
+code msx2 __msx_joy_rd ( port :i -> :i )
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"F3"             \\   DI
+  $"3E 0F"          \\   LD A, 15
+  $"D3 A0"          \\   OUT (0xA0), A
+  $"DB A2"          \\   IN A, (0xA2)
+  $"E6 8F"          \\   AND 0x8F
+  $"CB 45"          \\   BIT 0, L
+  $"20 04"          \\   JR NZ, joy_p2
+  $"F6 03"          \\   OR 0x03
+  $"18 02"          \\   JR joy_sel
+                    \\ joy_p2:
+  $"F6 4C"          \\   OR 0x4C
+                    \\ joy_sel:
+  $"D3 A1"          \\   OUT (0xA1), A
+  $"3E 0E"          \\   LD A, 14
+  $"D3 A0"          \\   OUT (0xA0), A
+  $"DB A2"          \\   IN A, (0xA2)
+  $"FB"             \\   EI
+  $"2F"             \\   CPL
+  $"E6 3F"          \\   AND 0x3F
+  $"6F"             \\   LD L, A
+  $"26 00"          \\   LD H, 0
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ a8a6
+
+\ Read MSX keyboard matrix row *row* (0..10) via PPI ports $AA / $A9; returns active-high 8-bit mask.
+code msx2 __msx_ppi_row ( row :i -> :i )
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"F3"             \\   DI
+  $"DB AA"          \\   IN A, (0xAA)
+  $"E6 F0"          \\   AND 0xF0
+  $"B5"             \\   OR L
+  $"D3 AA"          \\   OUT (0xAA), A
+  $"DB A9"          \\   IN A, (0xA9)
+  $"FB"             \\   EI
+  $"2F"             \\   CPL
+  $"6F"             \\   LD L, A
+  $"26 00"          \\   LD H, 0
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ b62f
+
+fn joycount ( -> :i ) 2 end
+
+fn joystate ( port :i -> :i )
+  port 0 = port 1 = or if
+    port __msx_joy_rd return
+  then
+  port -1 = if
+    0 -> var m :i
+    8 __msx_ppi_row -> var r8 :i
+    r8 32 and 0 <> if m 1 or -> m then   \ Up
+    r8 64 and 0 <> if m 2 or -> m then   \ Down
+    r8 16 and 0 <> if m 4 or -> m then   \ Left
+    r8 128 and 0 <> if m 8 or -> m then  \ Right
+    r8 1 and 0 <> if m 16 or -> m then   \ Space = Btn1
+    5 __msx_ppi_row 128 and 0 <> if m 32 or -> m then \ Z = Btn2
+    4 __msx_ppi_row 4 and 0 <> if m 32 or -> m then   \ M = Btn2
+    m return
+  then
+  0
+end

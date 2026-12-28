@@ -1,0 +1,184 @@
+\ lib/msx2/string.ir4 - MSX2 24-bit unpinned 1-page src/dst string primitives
+\ strlen0 uses Pages 1+2 via __rt_materialize; strcmp0 maps a0 (1 page) into Page 1 ($4000..$7FFF)
+\ and b0 (1 page) into Page 2 ($8000..$BFFF), never touching Page 0 code banks.
+
+fwd __rt_materialize ( )
+fwd __rt_mat_vp ( )
+
+code msx2 strlen0 ( s0 :a -> :i )
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"C5"                     \\   PUSH BC
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"11 00 00"               \\   LD DE, 0
+                            \\ strlen_chunk:
+  $"AF"                     \\   XOR A
+  $"01 00 40"               \\   LD BC, 0x4000
+  $"ED B1"                  \\   CPIR
+  $"28 13"                  \\   JR Z, strlen_found
+  $"7A"                     \\   LD A, D
+  $"C6 40"                  \\   ADD A, 0x40
+  $"57"                     \\   LD D, A
+  $"7C"                     \\   LD A, H
+  $"D6 40"                  \\   SUB 0x40
+  $"67"                     \\   LD H, A
+  $"E5"                     \\   PUSH HL
+  $"3A 09 C0"               \\   LD A, (0xC009)
+  $"3C"                     \\   INC A
+  $"CD" & __rt_mat_vp       \\   CALL __rt_mat_vp
+  $"E1"                     \\   POP HL
+  $"18 E5"                  \\   JR strlen_chunk
+                            \\ strlen_found:
+  $"21 FF 3F"               \\   LD HL, 0x3FFF
+  $"B7"                     \\   OR A
+  $"ED 42"                  \\   SBC HL, BC
+  $"19"                     \\   ADD HL, DE
+  $"D1"                     \\   POP DE
+  $"E5"                     \\   PUSH HL
+  $"EB"                     \\   EX DE, HL
+  $"E9"                     \\   JP (HL)
+end \\ 1909
+
+code msx2 strcmp0 ( a0 :a b0 :a -> :i )
+  $"21 06 00"       \\   LD HL, 6
+  $"39"             \\   ADD HL, SP
+  $"4E"             \\   LD C, (HL)
+  $"23"             \\   INC HL
+  $"46"             \\   LD B, (HL)
+  $"23"             \\   INC HL
+  $"5E"             \\   LD E, (HL)
+  $"78"             \\   LD A, B
+  $"E6 C0"          \\   AND 0xC0
+  $"B3"             \\   OR E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"57"             \\   LD D, A
+  $"78"             \\   LD A, B
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"67"             \\   LD H, A
+  $"69"             \\   LD L, C
+  $"E5"             \\   PUSH HL
+  $"6A"             \\   LD L, D
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2A C0"       \\   CALL 0xC02A
+  $"21 04 00"       \\   LD HL, 4
+  $"39"             \\   ADD HL, SP
+  $"4E"             \\   LD C, (HL)
+  $"23"             \\   INC HL
+  $"46"             \\   LD B, (HL)
+  $"23"             \\   INC HL
+  $"5E"             \\   LD E, (HL)
+  $"78"             \\   LD A, B
+  $"E6 C0"          \\   AND 0xC0
+  $"B3"             \\   OR E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"5F"             \\   LD E, A
+  $"78"             \\   LD A, B
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 80"          \\   OR 0x80
+  $"47"             \\   LD B, A
+  $"6B"             \\   LD L, E
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2D C0"       \\   CALL 0xC02D
+  $"E1"             \\   POP HL
+  $"D5"             \\   PUSH DE
+  $"50"             \\   LD D, B
+  $"59"             \\   LD E, C
+                    \\ cmp_chunk:
+  $"E5"             \\   PUSH HL
+  $"3E 80"          \\   LD A, 0x80
+  $"94"             \\   SUB H
+  $"47"             \\   LD B, A
+  $"AF"             \\   XOR A
+  $"95"             \\   SUB L
+  $"4F"             \\   LD C, A
+  $"30 01"          \\   JR NC, cmp_nc1
+  $"05"             \\   DEC B
+                    \\ cmp_nc1:
+  $"3E C0"          \\   LD A, 0xC0
+  $"92"             \\   SUB D
+  $"67"             \\   LD H, A
+  $"AF"             \\   XOR A
+  $"93"             \\   SUB E
+  $"6F"             \\   LD L, A
+  $"30 01"          \\   JR NC, cmp_nc2
+  $"25"             \\   DEC H
+                    \\ cmp_nc2:
+  $"E5"             \\   PUSH HL
+  $"B7"             \\   OR A
+  $"ED 42"          \\   SBC HL, BC
+  $"E1"             \\   POP HL
+  $"30 02"          \\   JR NC, cmp_min_ok
+  $"44"             \\   LD B, H
+  $"4D"             \\   LD C, L
+                    \\ cmp_min_ok:
+  $"E1"             \\   POP HL
+                    \\ cmp_loop:
+  $"1A"             \\   LD A, (DE)
+  $"BE"             \\   CP (HL)
+  $"20 39"          \\   JR NZ, cmp_diff
+  $"B7"             \\   OR A
+  $"28 31"          \\   JR Z, cmp_eq
+  $"23"             \\   INC HL
+  $"13"             \\   INC DE
+  $"0B"             \\   DEC BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"20 F2"          \\   JR NZ, cmp_loop
+  $"7C"             \\   LD A, H
+  $"FE 80"          \\   CP 0x80
+  $"20 0F"          \\   JR NZ, cmp_chk_b
+  $"26 40"          \\   LD H, 0x40
+  $"E3"             \\   EX (SP), HL
+  $"24"             \\   INC H
+  $"7C"             \\   LD A, H
+  $"E3"             \\   EX (SP), HL
+  $"E5"             \\   PUSH HL
+  $"6F"             \\   LD L, A
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2A C0"       \\   CALL 0xC02A
+  $"E1"             \\   POP HL
+                    \\ cmp_chk_b:
+  $"7A"             \\   LD A, D
+  $"FE C0"          \\   CP 0xC0
+  $"20 BA"          \\   JR NZ, cmp_chunk
+  $"16 80"          \\   LD D, 0x80
+  $"E3"             \\   EX (SP), HL
+  $"2C"             \\   INC L
+  $"7D"             \\   LD A, L
+  $"E3"             \\   EX (SP), HL
+  $"E5"             \\   PUSH HL
+  $"6F"             \\   LD L, A
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2D C0"       \\   CALL 0xC02D
+  $"E1"             \\   POP HL
+  $"18 A9"          \\   JR cmp_chunk
+                    \\ cmp_eq:
+  $"01 00 00"       \\   LD BC, 0
+  $"18 06"          \\   JR cmp_done
+                    \\ cmp_diff:
+  $"7E"             \\   LD A, (HL)
+  $"EB"             \\   EX DE, HL
+  $"96"             \\   SUB (HL)
+  $"4F"             \\   LD C, A
+  $"9F"             \\   SBC A, A
+  $"47"             \\   LD B, A
+                    \\ cmp_done:
+  $"E1"             \\   POP HL
+  $"3E FF"          \\   LD A, 0xFF
+  $"32 09 C0"       \\   LD (0xC009), A
+  $"D1"             \\   POP DE
+  $"21 08 00"       \\   LD HL, 8
+  $"39"             \\   ADD HL, SP
+  $"F9"             \\   LD SP, HL
+  $"C5"             \\   PUSH BC
+  $"EB"             \\   EX DE, HL
+  $"E9"             \\   JP (HL)
+end \\ e70a

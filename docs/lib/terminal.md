@@ -89,6 +89,10 @@ Color mapping: termfg/termbg map ANSI 0..15 to the closest visual VIC-II color
 
 CP/M VT52 terminal screen & cursor control
 
+### msx2
+
+MSX2 V9938 SCREEN 0 WIDTH 80 (80x24) terminal & R#7/R#12 color control
+
 ### spectrum
 
 ZX Spectrum 48K 32x24 text screen & attribute control

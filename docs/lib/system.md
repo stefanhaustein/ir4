@@ -25,6 +25,7 @@ System, CLI arguments, environment, CWD, and clock API
 - **sysenv** ( name :a nlen :i buf :a max :i -> :i )
 
   Look up environment variable name (nlen bytes); copy up to max bytes into buf; return length or < 0
+  - *msx2:* Look up MSX-DOS 2 environment variable *name* (*nlen* bytes); copy up to *max* bytes into *buf*.
 
 - **sysenv0** ( name0 :a buf :a max :i -> :i )
 
@@ -39,6 +40,7 @@ System, CLI arguments, environment, CWD, and clock API
 - **sysmillis** ( -> :i32 )
 
   Return monotonic millisecond counter as 32-bit signed integer (:i32)
+  - *msx2:* Return monotonic milliseconds since startup (50 Hz PAL -> * 20; 60 Hz NTSC -> * 50 / 3)
   - *spectrum:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $FF04 * 20)
   - *zx81:* Return monotonic milliseconds since startup (50 Hz FRAMES counter * 20)
   - *zxnext:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $7E04 * 20)
@@ -86,6 +88,10 @@ Commodore 64 KERNAL system clock and sleep
 ### cpm
 
 CP/M BDOS CLI arguments and current drive letter
+
+### msx2
+
+MSX2 / MSX-DOS 2 system hooks, JIFFY clock, CLI args, env vars, and sysexit
 
 ### sim65
 

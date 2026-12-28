@@ -120,7 +120,7 @@ fn main ( -> :i )
   target_c64 if __test_c64 return then
 
   \ Fallback targets without a filesystem return < 0 status on fsopen
-  target_arm64 target_cpm or target_agon or target_x16 or target_x16gs or target_amiga or target_atari or target_web or target_zxnext or 0 = if 0 return then
+  target_arm64 target_cpm or target_agon or target_x16 or target_x16gs or target_amiga or target_atari or target_web or target_zxnext or target_msx2 or 0 = if 0 return then
 
   var st :i
   var n :i
@@ -387,7 +387,7 @@ fn main ( -> :i )
   then
 
   \ Directory lifecycle + fsdirread (namelen, flags, size, status)
-  target_arm64 target_agon or target_x16 or target_x16gs or target_amiga or target_atari or target_web or target_zxnext or if
+  target_arm64 target_agon or target_x16 or target_x16gs or target_amiga or target_atari or target_web or target_zxnext or target_msx2 or if
     test_dfile fsdelete0 drop
     test_dsub fsrmdir0 drop
     test_dname fsrmdir0 drop

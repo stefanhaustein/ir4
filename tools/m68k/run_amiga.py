@@ -70,16 +70,25 @@ def stage_hd(hd_dir, tests):
 
 def run_fsuae(fsuae_bin, hd_dir, timeout_s, amiga_model="A1200"):
     abs_hd = os.path.abspath(hd_dir)
+    base_dir = os.path.join(os.path.dirname(abs_hd), ".fsuae_base")
+    os.makedirs(base_dir, exist_ok=True)
     done_path = os.path.join(abs_hd, "done.txt")
+    env = dict(os.environ, SDL_AUDIODRIVER="dummy")
     proc = subprocess.Popen(
         [
             fsuae_bin,
+            f"--base_dir={base_dir}",
             f"--amiga_model={amiga_model}",
             "--warp_mode=1",
+            "--headless=1",
+            "--grab_input=0",
+            "--sound_volume=0",
+            "--floppy_drive_volume=0",
+            "--floppy_drive_volume_empty=0",
+            "--console_debugger=0",
             f"--hard_drive_0={abs_hd}",
-            "--window_width=640",
-            "--window_height=480",
         ],
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )

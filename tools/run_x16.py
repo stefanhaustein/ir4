@@ -53,7 +53,7 @@ def run_x16emu(emu, rom, bas_path, fsroot=None, cart=None, gs=False, timeout=180
     if cart:
         cmd.extend(["-cart", cart])
     cmd.extend(["-bas", bas_path, "-warp", "-echo", "raw", "-sound", "none"])
-    env = dict(os.environ, SDL_VIDEODRIVER="dummy")
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     r = subprocess.run(cmd, cwd=ROOT_DIR, env=env, capture_output=True, timeout=timeout)
     if r.returncode != 0:
         err = r.stderr.decode("latin1", errors="replace")

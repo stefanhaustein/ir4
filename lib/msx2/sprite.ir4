@@ -1,0 +1,197 @@
+\ lib/msx2/sprite.ir4 - MSX2 V9938 Sprite Mode 2 (32 x 16x16 hardware sprites in SCREEN 8)
+\ VRAM layout (page 3, R#14 = 3):
+\   $F000..$F7FF ($3000..$37FF): 64 x 32-byte 16x16 sprite patterns (R#6 = $1E)
+\   $F800..$F9FF ($3800..$39FF): 32 x 16-byte Sprite Color Table
+\   $FA00..$FA7F ($3A00..$3A7F): 32 x 4-byte Sprite Attribute Table (R#5 = $F7, R#11 = $01)
+
+require "graphics.ir4"
+require "memory.ir4"
+
+fwd __rt_materialize ( )
+
+const sprcount    32:i
+const sprimgcount 64:i
+const sprdepth    1:i
+const sprmaxw     16:i
+const sprmaxh     16:i
+
+var __msx_spr_img  :bytes 32
+var __msx_spr_vis  :bytes 32
+var __msx_spr_x    :bytes 64
+var __msx_spr_y    :bytes 64
+var __msx_spr_cols :bytes 1024
+var __msx_spr_pat  :bytes 32
+var __msx_spr_tmp  :bytes 16
+
+\ Write *count* bytes from 24-bit *src* to VRAM bank 3 ($C000..$FFFF, *off16* = 0..$3FFF).
+code msx2 __msx_vram3_wr ( off16 :i src :a count :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"D1"                     \\   POP DE
+  $"78"                     \\   LD A, B
+  $"B1"                     \\   OR C
+  $"28 1D"                  \\   JR Z, v3_done
+  $"F3"                     \\   DI
+  $"3E 03"                  \\   LD A, 3
+  $"D3 99"                  \\   OUT (0x99), A
+  $"3E 8E"                  \\   LD A, 0x8E
+  $"D3 99"                  \\   OUT (0x99), A
+  $"7B"                     \\   LD A, E
+  $"D3 99"                  \\   OUT (0x99), A
+  $"7A"                     \\   LD A, D
+  $"E6 3F"                  \\   AND 0x3F
+  $"F6 40"                  \\   OR 0x40
+  $"D3 99"                  \\   OUT (0x99), A
+                            \\ v3_lp:
+  $"7E"                     \\   LD A, (HL)
+  $"D3 98"                  \\   OUT (0x98), A
+  $"23"                     \\   INC HL
+  $"0B"                     \\   DEC BC
+  $"78"                     \\   LD A, B
+  $"B1"                     \\   OR C
+  $"20 F7"                  \\   JR NZ, v3_lp
+  $"FB"                     \\   EI
+                            \\ v3_done:
+  $"FD E9"                  \\   JP (IY)
+end \\ 617c
+
+\ Write single byte *val* to VRAM bank 3 at *off16* ($0000..$3FFF).
+code msx2 __msx_vram3_b ( off16 :i val :i )
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"F3"             \\   DI
+  $"3E 03"          \\   LD A, 3
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7B"             \\   LD A, E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7A"             \\   LD A, D
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"D3 99"          \\   OUT (0x99), A
+  $"79"             \\   LD A, C
+  $"D3 98"          \\   OUT (0x98), A
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ cf95
+
+\ Map SCREEN 8 GRB332 color byte to closest MSX2 SCREEN 8 4-bit sprite color (1..15).
+fn __msx_grb_to_spr4 ( grb :i -> :i )
+  grb 2 u>> 7 and -> var r :i
+  grb 5 u>> 7 and -> var g :i
+  grb 3 and -> var b :i
+  0 -> var c :i
+  b 2 >= if c 1 or -> c then
+  r 4 >= if c 2 or -> c then
+  g 4 >= if c 4 or -> c then
+  r 6 >= g 6 >= or b 3 >= or if c 8 or -> c then
+  c 0 = if 1 -> c then
+  c
+end
+
+fn __msx_spr_sync ( id :i )
+  __msx_spr_vis id a+ u8@ -> var vis :i
+  __msx_spr_img id a+ u8@ -> var img :i
+  __msx_spr_x id 1 << a+ i16@ -> var x :i
+  __msx_spr_y id 1 << a+ i16@ -> var y :i
+  0 -> var ec :i
+  vis 0 = x -32 < or x 255 > or y -16 < or y 211 > or if
+    217 -> var sy :i
+    0 -> var sx :i
+  else
+    x 0 < if
+      x 32 + -> sx
+      $80 -> ec
+    else
+      x -> sx
+    then
+    y 1 - 255 and -> sy
+    sy 216 = if 215 -> sy then
+  then
+  \ Upload per-row colors with EC bit into SCT ($F800 + id*16)
+  img 4 << -> var coff :i
+  0 -> var r :i
+  begin r 16 < while
+    __msx_spr_cols coff r + a+ u8@ ec or __msx_spr_tmp r a+ i8!
+    1 +-> r
+  repeat
+  $3800 id 4 << + __msx_spr_tmp 16 __msx_vram3_wr
+  \ Upload 4-byte SAT entry ($FA00 + id*4)
+  sy __msx_spr_tmp i8!
+  sx __msx_spr_tmp 1 a+ i8!
+  img 2 << __msx_spr_tmp 2 a+ i8!
+  0 __msx_spr_tmp 3 a+ i8!
+  $3A00 id 2 << + __msx_spr_tmp 4 __msx_vram3_wr
+end
+
+fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
+  img 0 < img 63 > or w 1 < or w 16 > or h 1 < or h 16 > or ncolors 1 < or if
+    0 return
+  then
+  __msx_spr_pat 32 0 memfill
+  img 4 << -> var coff :i
+  0 -> var r :i
+  begin r 16 < while
+    15 -> var rcol :i
+    0 -> var has_col :i
+    r h < if
+      0 -> var bl :i
+      0 -> var br :i
+      0 -> var c :i
+      begin c w < while
+        data r w * c + a+ u8@ -> var px :i
+        px 0 <> px ncolors <= and if
+          has_col 0 = if
+            pal px 1 - a+ u8@ __msx_grb_to_spr4 -> rcol
+            1 -> has_col
+          then
+          c 8 < if
+            bl $80 c u>> or -> bl
+          else
+            br $80 c 8 - u>> or -> br
+          then
+        then
+        1 +-> c
+      repeat
+      bl __msx_spr_pat r a+ i8!
+      br __msx_spr_pat 16 r + a+ i8!
+    then
+    rcol __msx_spr_cols coff r + a+ i8!
+    1 +-> r
+  repeat
+  $3000 img 5 << + __msx_spr_pat 32 __msx_vram3_wr
+  -1
+end
+
+fn sprset ( id :i img :i )
+  id 0 < id 31 > or img 0 < or img 63 > or if return then
+  img __msx_spr_img id a+ i8!
+  id __msx_spr_sync
+end
+
+fn sprpos ( id :i x :i y :i )
+  id 0 < id 31 > or if return then
+  x __msx_spr_x id 1 << a+ i16!
+  y __msx_spr_y id 1 << a+ i16!
+  id __msx_spr_sync
+end
+
+fn sprshow ( id :i on :i -> :i )
+  id 0 < id 31 > or if 0 return then
+  on 0 <> if 1 else 0 then __msx_spr_vis id a+ i8!
+  id __msx_spr_sync
+  -1
+end
+
+init
+  0 -> var i :i
+  begin i 32 < while
+    $3A00 i 2 << + 217 __msx_vram3_b
+    1 +-> i
+  repeat
+end

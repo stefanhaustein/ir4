@@ -25,6 +25,9 @@ static const Platform *const platforms[] = {
 #if IR4_TARGET_ZXNEXT
     &plat_z80_24_zxnext,
 #endif
+#if IR4_TARGET_MSX2
+    &plat_z80_24_msx2,
+#endif
 #if IR4_TARGET_AGON
     &plat_ez80_agon,
 #endif
@@ -68,7 +71,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] <input.ir4>\n");
 }
@@ -84,7 +87,7 @@ int main(void) {
     int argc = 1;
     char *argv_buf[2];
     char **argv = argv_buf;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_WEB)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2) || defined(IR4_HOST_WEB)
 extern int sysargc(void);
 extern int sysargv(int idx, char *buf, int max);
 
@@ -166,7 +169,7 @@ int main(int argc, char **argv) {
 #ifdef IR4_HOST_X16GS
     argv_buf[0] = "ir4c";
     argv_buf[1] = NULL;
-#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_WEB)
+#elif defined(IR4_HOST_AMIGA) || defined(IR4_HOST_ATARI) || defined(IR4_HOST_CPM) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2) || defined(IR4_HOST_WEB)
     argc = path_collect_sysargv(argc, sysargv, ami_argv, 32, ami_argbuf, (int)sizeof(ami_argbuf));
 #endif
     path_set_exe(argc > 0 ? argv[0] : NULL);
@@ -344,7 +347,7 @@ int main(int argc, char **argv) {
         }
     }
 
-#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT)
+#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2)
     if (!plat && !target_set && platforms[0] != NULL) {
         plat = platforms[0];
         be = plat->be;
@@ -374,7 +377,7 @@ int main(int argc, char **argv) {
     }
 
     if (!in_path) {
-#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT)
+#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2)
         static char in_buf[128];
         static char out_buf[128];
         size_t len;
@@ -483,6 +486,9 @@ int main(int argc, char **argv) {
 #endif
 #if IR4_TARGET_CPM
         cpm_ovl_set_out_path(out_path);
+#endif
+#if IR4_TARGET_MSX2
+        msx2_set_out_path(out_path);
 #endif
         if (!plat->write(out_fp, base)) {
             fclose(out_fp);

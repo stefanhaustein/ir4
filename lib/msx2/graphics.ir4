@@ -1,0 +1,363 @@
+\ lib/msx2/graphics.ir4 - MSX2 V9938 SCREEN 8 (256x212 8-bpp GRB332) graphics
+
+require "memory.ir4"
+require "stdio.ir4"
+
+fwd __rt_materialize ( )
+fwd __rt_map_code_bank ( )
+
+data __msx_modes
+  0:i16 256:i16 212:i16 8:i16
+end
+
+var __msx_gcol       :i
+var __msx_font_ready :i
+var __msx_font_buf   :bytes 768
+
+init
+  $FF -> __msx_gcol
+  0 -> __msx_font_ready
+end
+
+\ Wait for V9938 command engine CE bit (S#2 bit 0) to clear (DI/EI protected).
+code msx2 __msx_vdp_wait ( )
+  $"FD E1"          \\   POP IY
+                    \\ vw_lp:
+  $"F3"             \\   DI
+  $"3E 02"          \\   LD A, 2
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"DB 99"          \\   IN A, (0x99)
+  $"5F"             \\   LD E, A
+  $"AF"             \\   XOR A
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"FB"             \\   EI
+  $"CB 43"          \\   BIT 0, E
+  $"20 E8"          \\   JR NZ, vw_lp
+  $"FD E9"          \\   JP (IY)
+end \\ e961
+
+\ V9938 HMMV hardware rectangle fill in SCREEN 8: (x, y, w, h, col).
+code msx2 __msx_hmmv ( x :i y :i w :i h :i col :i )
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC
+  $"79"             \\   LD A, C
+  $"08"             \\   EX AF, AF'
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"E1"             \\   POP HL
+  $"E5"             \\   PUSH HL
+  $"C5"             \\   PUSH BC
+  $"D5"             \\   PUSH DE
+  $"F3"             \\   DI
+                    \\ hm_wait:
+  $"3E 02"          \\   LD A, 2
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"DB 99"          \\   IN A, (0x99)
+  $"5F"             \\   LD E, A
+  $"AF"             \\   XOR A
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"CB 43"          \\   BIT 0, E
+  $"20 EA"          \\   JR NZ, hm_wait
+  $"3E 24"          \\   LD A, 36
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 91"          \\   LD A, 0x91
+  $"D3 99"          \\   OUT (0x99), A
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"E1"             \\   POP HL
+  $"E3"             \\   EX (SP), HL
+  $"7D"             \\   LD A, L
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"7C"             \\   LD A, H
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"E1"             \\   POP HL
+  $"7D"             \\   LD A, L
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"7C"             \\   LD A, H
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"79"             \\   LD A, C
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"78"             \\   LD A, B
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"7B"             \\   LD A, E
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"7A"             \\   LD A, D
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"08"             \\   EX AF, AF'
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"AF"             \\   XOR A
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"3E C0"          \\   LD A, 0xC0
+  $"D3 9B"          \\   OUT (0x9B), A
+                    \\ hm_done:
+  $"3E 02"          \\   LD A, 2
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"DB 99"          \\   IN A, (0x99)
+  $"5F"             \\   LD E, A
+  $"AF"             \\   XOR A
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"CB 43"          \\   BIT 0, E
+  $"20 EA"          \\   JR NZ, hm_done
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ ca41
+
+\ Plot single pixel at (x, y) in SCREEN 8 VRAM ($00000 + y*256 + x).
+code msx2 __msx_s8_px ( x :i y :i col :i )
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"F3"             \\   DI
+  $"7B"             \\   LD A, E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"E6 03"          \\   AND 3
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7D"             \\   LD A, L
+  $"D3 99"          \\   OUT (0x99), A
+  $"7B"             \\   LD A, E
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"D3 99"          \\   OUT (0x99), A
+  $"79"             \\   LD A, C
+  $"D3 98"          \\   OUT (0x98), A
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ 2221
+
+\ Read single pixel at (x, y) in SCREEN 8 VRAM.
+code msx2 __msx_s8_getpx ( x :i y :i -> :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"F3"             \\   DI
+  $"7B"             \\   LD A, E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"E6 03"          \\   AND 3
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7D"             \\   LD A, L
+  $"D3 99"          \\   OUT (0x99), A
+  $"7B"             \\   LD A, E
+  $"E6 3F"          \\   AND 0x3F
+  $"D3 99"          \\   OUT (0x99), A
+  $"E3"             \\   EX (SP), HL
+  $"E3"             \\   EX (SP), HL
+  $"DB 98"          \\   IN A, (0x98)
+  $"FB"             \\   EI
+  $"6F"             \\   LD L, A
+  $"26 00"          \\   LD H, 0
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ d998
+
+\ Read 1 byte from Main ROM address *rom16* via pinned orig_p0 RDSLT ($000C).
+pinned code msx2 __msx_rom_u8 ( rom16 :i -> :i )
+  $"FD E1"                    \\   POP IY
+  $"E1"                       \\   POP HL
+  $"3A 0B C0"                 \\   LD A, (0xC00B)
+  $"CD 27 C0"                 \\   CALL 0xC027
+  $"3A C1 FC"                 \\   LD A, (0xFCC1)
+  $"CD 0C 00"                 \\   CALL 0x000C
+  $"FB"                       \\   EI
+  $"5F"                       \\   LD E, A
+  $"3A 0A C0"                 \\   LD A, (0xC00A)
+  $"B7"                       \\   OR A
+  $"28 05"                    \\   JR Z, rom_done
+  $"D5"                       \\   PUSH DE
+  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
+  $"D1"                       \\   POP DE
+                              \\ rom_done:
+  $"6B"                       \\   LD L, E
+  $"26 00"                    \\   LD H, 0
+  $"E5"                       \\   PUSH HL
+  $"FD E9"                    \\   JP (IY)
+end \\ 2019
+
+code msx2 __msx_gfx_halt ( )
+  $"FD E1"          \\   POP IY
+  $"76"             \\   HALT
+  $"FD E9"          \\   JP (IY)
+end \\ f058
+
+\ Write single byte *val* to 16-bit VRAM address *addr16* (banks 0..3 via bits 15..14).
+code msx2 __msx_s8_px_raw ( addr16 :i val :i )
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"F3"             \\   DI
+  $"7A"             \\   LD A, D
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"E6 03"          \\   AND 3
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7B"             \\   LD A, E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7A"             \\   LD A, D
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"D3 99"          \\   OUT (0x99), A
+  $"79"             \\   LD A, C
+  $"D3 98"          \\   OUT (0x98), A
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ 8422
+
+fn __msx_load_font ( )
+  __msx_font_ready 0 <> if return then
+  $0004 __msx_rom_u8 $0005 __msx_rom_u8 8 << or -> var cg :i
+  cg 256 + -> cg
+  0 -> var i :i
+  begin i 768 < while
+    cg i + __msx_rom_u8 __msx_font_buf i a+ i8!
+    1 +-> i
+  repeat
+  1 -> __msx_font_ready
+end
+
+fn gfxmodes ( -> :a :i )
+  __msx_modes 1
+end
+
+fn gfxwidth ( -> :i ) 256 end
+fn gfxheight ( -> :i ) 212 end
+fn gfxdepth ( -> :i ) 8 end
+fn gfxpaldepth ( -> :i ) 0 end
+
+fn gfxclear ( )
+  0 0 256 212 __msx_gcol __msx_hmmv
+end
+
+fn gfxmode ( mode :i )
+  mode drop
+  0 $0E __msx_vdp_reg
+  1 $62 __msx_vdp_reg
+  2 $1F __msx_vdp_reg
+  5 $F7 __msx_vdp_reg
+  6 $1E __msx_vdp_reg
+  7 $00 __msx_vdp_reg
+  8 $08 __msx_vdp_reg
+  9 $FFE8 i>a u8@ 2 and $80 or __msx_vdp_reg
+  11 $01 __msx_vdp_reg
+  \ Hide all 32 hardware sprites (Y = 217 at SAT $FA00..$FA7F)
+  0 -> var si :i
+  begin si 32 < while
+    $FA00 si 2 << + 217 __msx_s8_px_raw
+    1 +-> si
+  repeat
+  0 -> __msx_gcol
+  gfxclear
+  $FF -> __msx_gcol
+end
+
+fn gfxdone ( )
+  __msx_vdp_wait
+  9 $FFE8 i>a u8@ 2 and __msx_vdp_reg
+  80 $F3AE i>a i8!
+  __msx_bios_initxt
+  2 $03 __msx_vdp_reg
+  3 $27 __msx_vdp_reg
+  10 $00 __msx_vdp_reg
+  7 __msx_base_col __msx_vdp_reg
+  12 __msx_alt_col __msx_vdp_reg
+  13 $F0 __msx_vdp_reg
+  $0800 240 0 __msx_vram_fill
+  0 -> __msx_tx
+  0 -> __msx_ty
+  0 -> __msx_cur_drawn
+  __msx_cur_show
+end
+
+fn gfxborder ( c :i )
+  7 c 255 and __msx_vdp_reg
+end
+
+fn __gfxvsync ( )
+  __msx_gfx_halt
+end
+
+fn gfxticks ( -> :i )
+  $FC9E i>a u16@
+end
+
+fn gfxrgb ( r :i g :i b :i -> :i )
+  g $E0 and  r $E0 and 3 u>> or  b 6 u>> or
+end
+
+fn gfxgetpal ( idx :i -> :i :i :i )
+  idx 255 and -> idx
+  idx 2 u>> 7 and 36 *
+  idx 5 u>> 7 and 36 *
+  idx 3 and 85 *
+end
+
+fn gfxcolor ( c :i )
+  c 255 and -> __msx_gcol
+end
+
+fn gfxpx ( x :i y :i )
+  x 0 < x 255 > or y 0 < y 211 > or or if return then
+  x y __msx_gcol __msx_s8_px
+end
+
+fn gfxgetpx ( x :i y :i -> :i )
+  x 0 < x 255 > or y 0 < y 211 > or or if -1 return then
+  x y __msx_s8_getpx
+end
+
+fn __gfxfillrect ( x :i y :i w :i h :i )
+  x 0 < if x +-> w 0 -> x then
+  y 0 < if y +-> h 0 -> y then
+  x w + 256 > if 256 x - -> w then
+  y h + 212 > if 212 y - -> h then
+  w 0 <= h 0 <= or if return then
+  x y w h __msx_gcol __msx_hmmv
+end
+
+fn gfxcharw ( -> :i ) 8 end
+fn gfxcharh ( -> :i ) 8 end
+
+fn gfxtext ( x :i y :i s :a len :i )
+  __msx_load_font
+  begin len 0 > while
+    s u8@ -> var ch :i
+    ch 32 < ch 127 > or if 63 -> ch then
+    ch 32 - 3 << -> var goff :i
+    0 -> var r :i
+    begin r 8 < while
+      __msx_font_buf goff r + a+ u8@ -> var bits :i
+      bits 0 <> if
+        0 -> var c :i
+        begin c 8 < while
+          bits $80 c u>> and 0 <> if
+            x c + y r + gfxpx
+          then
+          1 +-> c
+        repeat
+      then
+      1 +-> r
+    repeat
+    8 +-> x
+    1 +-> s
+    -1 +-> len
+  repeat
+end

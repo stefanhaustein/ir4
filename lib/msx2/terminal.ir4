@@ -1,0 +1,95 @@
+\ lib/msx2/terminal.ir4 - MSX2 V9938 SCREEN 0 WIDTH 80 (80x24) terminal & R#7/R#12 color control
+
+require "stdio.ir4"
+
+fn termwidth ( -> :i ) 80 end
+fn termheight ( -> :i ) 24 end
+fn termx ( -> :i ) __msx_tx end
+fn termy ( -> :i ) __msx_ty end
+
+fn __msx_apply_col ( )
+  __msx_cur_fg 4 << __msx_cur_bg or -> var pair :i
+  pair __msx_base_col = if
+    0 -> __msx_use_alt
+  else
+    __msx_cur_fg __msx_cur_bg = if
+      __msx_base_col 4 u>> __msx_base_col 15 and 4 << or -> pair
+    then
+    pair -> __msx_alt_col
+    12 pair __msx_vdp_reg
+    1 -> __msx_use_alt
+  then
+end
+
+fn termclear ( )
+  __msx_cur_hide
+  __msx_cur_fg 4 << __msx_cur_bg or -> var pair :i
+  __msx_cur_fg __msx_cur_bg <> if
+    pair -> __msx_base_col
+    __msx_cur_bg 4 << __msx_cur_fg or -> __msx_alt_col
+    7 __msx_base_col __msx_vdp_reg
+    12 __msx_alt_col __msx_vdp_reg
+  then
+  0 -> __msx_use_alt
+  0 1920 32 __msx_vram_fill
+  $0800 240 0 __msx_vram_fill
+  0 -> __msx_tx
+  0 -> __msx_ty
+  __msx_cur_show
+end
+
+fn termgoto ( x :i y :i )
+  __msx_cur_hide
+  x 0 < if 0 -> x then
+  x 79 > if 79 -> x then
+  y 0 < if 0 -> y then
+  y 23 > if 23 -> y then
+  x -> __msx_tx
+  y -> __msx_ty
+  __msx_cur_show
+end
+
+fn termcleareol ( )
+  __msx_cur_hide
+  __msx_ty 80 * __msx_tx + 80 __msx_tx - 32 __msx_vram_fill
+  __msx_tx __msx_ty __msx_ct_clear_tail
+  __msx_cur_show
+end
+
+fn termcleareos ( )
+  __msx_cur_hide
+  __msx_ty 80 * __msx_tx + -> var pos :i
+  pos 1920 pos - 32 __msx_vram_fill
+  __msx_tx __msx_ty __msx_ct_clear_tail
+  __msx_ty 1 + -> var r :i
+  r 24 < if
+    $0800 r 10 * + 24 r - 10 * 0 __msx_vram_fill
+  then
+  __msx_cur_show
+end
+
+fn termcursor ( visible :i )
+  visible 0 <> if
+    1 -> __msx_cur_vis
+    __msx_cur_show
+  else
+    __msx_cur_hide
+    0 -> __msx_cur_vis
+  then
+end
+
+fn termfg ( c :i )
+  __msx_ansi_pal c 15 and a+ u8@ -> __msx_cur_fg
+  __msx_apply_col
+end
+
+fn termbg ( c :i )
+  __msx_ansi_pal c 15 and a+ u8@ -> __msx_cur_bg
+  __msx_apply_col
+end
+
+fn termreset ( )
+  __msx_base_col 4 u>> 15 and -> __msx_cur_fg
+  __msx_base_col 15 and -> __msx_cur_bg
+  0 -> __msx_use_alt
+end

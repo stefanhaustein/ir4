@@ -1,0 +1,690 @@
+\ lib/msx2/file.ir4 - MSX-DOS 2 native file handle & directory I/O (BDOS $40..$59)
+
+require "i32.ir4"
+require "memory.ir4"
+
+fwd __rt_materialize ( )
+fwd __msx_bdos ( )
+
+const __fsbuf_sz 512:i
+
+\ 16 open file slots: __msx_fds holds (dos_fh + 1), __msx_fmodes holds 1=R, 2=W, 3=RW
+var __msx_fds     :bytes 32
+var __msx_fmodes  :bytes 16
+\ 8 directory slots: 64-byte MSX-DOS 2 FIB per slot + state (0=free, 1=have_first, 2=next, 3=eof)
+var __msx_dfibs   :bytes 512
+var __msx_dstate  :bytes 8
+\ Contiguous 512-byte scratch: +0..127 path1, +128..255 path2, +256..319 stat FIB, +320..383 cwd
+var __msx_fs_bufs :bytes 512
+\ Shared 2 x 512-byte buffered I/O (lib/__fsbuf.ir4)
+var __fsbuf_rbuf  :bytes 512
+var __fsbuf_wbuf  :bytes 512
+
+\ Scan *len* bytes (<= 16384) at 24-bit *ptr* for *byte* (0..255); returns offset 0..len-1 or *len*.
+code msx2 __fsbuf_scan ( ptr :a len :i byte :i -> :i )
+  $"21 04 00"               \\   LD HL, 4
+  $"39"                     \\   ADD HL, SP
+  $"4E"                     \\   LD C, (HL)
+  $"23"                     \\   INC HL
+  $"46"                     \\   LD B, (HL)
+  $"23"                     \\   INC HL
+  $"5E"                     \\   LD E, (HL)
+  $"23"                     \\   INC HL
+  $"56"                     \\   LD D, (HL)
+  $"23"                     \\   INC HL
+  $"7E"                     \\   LD A, (HL)
+  $"CB 78"                  \\   BIT 7, B
+  $"20 24"                  \\   JR NZ, scan_zero
+  $"08"                     \\   EX AF, AF'
+  $"78"                     \\   LD A, B
+  $"B1"                     \\   OR C
+  $"28 1F"                  \\   JR Z, scan_zero
+  $"08"                     \\   EX AF, AF'
+  $"EB"                     \\   EX DE, HL
+  $"5F"                     \\   LD E, A
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"21 02 00"               \\   LD HL, 2
+  $"39"                     \\   ADD HL, SP
+  $"7E"                     \\   LD A, (HL)
+  $"EB"                     \\   EX DE, HL
+  $"54"                     \\   LD D, H
+  $"5D"                     \\   LD E, L
+  $"ED B1"                  \\   CPIR
+  $"20 01"                  \\   JR NZ, scan_sub
+  $"2B"                     \\   DEC HL
+                            \\ scan_sub:
+  $"B7"                     \\   OR A
+  $"ED 52"                  \\   SBC HL, DE
+                            \\ scan_ret:
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"C1"                     \\   POP BC
+  $"C1"                     \\   POP BC
+  $"C1"                     \\   POP BC
+  $"C1"                     \\   POP BC
+  $"D5"                     \\   PUSH DE
+  $"E9"                     \\   JP (HL)
+                            \\ scan_zero:
+  $"21 00 00"               \\   LD HL, 0
+  $"18 F3"                  \\   JR scan_ret
+end \\ 3364
+
+\ BDOS _OPEN ($43): DE = path (materialized), A = mode -> returns dos_fh (0..63) or -1.
+code msx2 __msx_dos_open ( path :a mode :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"79"                     \\   LD A, C
+  $"0E 43"                  \\   LD C, 0x43
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 05"                  \\   JR Z, op_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR op_ret
+                            \\ op_ok:
+  $"68"                     \\   LD L, B
+  $"26 00"                  \\   LD H, 0
+                            \\ op_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ a366
+
+\ BDOS _CREATE ($44): DE = path, A = mode, B = attr -> returns dos_fh (0..255) or -1.
+code msx2 __msx_dos_create ( path :a mode :i attr :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"D1"                     \\   POP DE
+  $"41"                     \\   LD B, C
+  $"4B"                     \\   LD C, E
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"79"                     \\   LD A, C
+  $"0E 44"                  \\   LD C, 0x44
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 05"                  \\   JR Z, cr_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR cr_ret
+                            \\ cr_ok:
+  $"68"                     \\   LD L, B
+  $"26 00"                  \\   LD H, 0
+                            \\ cr_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ a7cc
+
+\ BDOS _CLOSE ($45): B = fh -> 0 ok, -1 err.
+code msx2 __msx_dos_close ( fh :i -> :i )
+  $"FD E1"            \\   POP IY
+  $"C1"               \\   POP BC
+  $"FD E5"            \\   PUSH IY
+  $"41"               \\   LD B, C
+  $"0E 45"            \\   LD C, 0x45
+  $"CD" & __msx_bdos  \\   CALL __msx_bdos
+  $"B7"               \\   OR A
+  $"28 05"            \\   JR Z, cl_ok
+  $"21 FF FF"         \\   LD HL, 0xFFFF
+  $"18 03"            \\   JR cl_ret
+                      \\ cl_ok:
+  $"21 00 00"         \\   LD HL, 0
+                      \\ cl_ret:
+  $"FD E1"            \\   POP IY
+  $"E5"               \\   PUSH HL
+  $"FD E9"            \\   JP (IY)
+end \\ 7933
+
+\ BDOS _ENSURE ($46): B = fh -> 0 ok, -1 err.
+code msx2 __msx_dos_ensure ( fh :i -> :i )
+  $"FD E1"            \\   POP IY
+  $"C1"               \\   POP BC
+  $"FD E5"            \\   PUSH IY
+  $"41"               \\   LD B, C
+  $"0E 46"            \\   LD C, 0x46
+  $"CD" & __msx_bdos  \\   CALL __msx_bdos
+  $"B7"               \\   OR A
+  $"28 05"            \\   JR Z, en_ok
+  $"21 FF FF"         \\   LD HL, 0xFFFF
+  $"18 03"            \\   JR en_ret
+                      \\ en_ok:
+  $"21 00 00"         \\   LD HL, 0
+                      \\ en_ret:
+  $"FD E1"            \\   POP IY
+  $"E5"               \\   PUSH HL
+  $"FD E9"            \\   JP (IY)
+end \\ 06db
+
+\ BDOS _READ ($48): B = fh, DE = materialized buf, HL = len (<= 16384) -> bytes read, 0 on .EOF ($C7), -1 err.
+code msx2 __msx_dos_read ( fh :i buf :a len :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"FD E5"                  \\   PUSH IY
+  $"C5"                     \\   PUSH BC
+  $"45"                     \\   LD B, L
+  $"E1"                     \\   POP HL
+  $"0E 48"                  \\   LD C, 0x48
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 0C"                  \\   JR Z, rd_ret
+  $"FE C7"                  \\   CP 0xC7
+  $"28 05"                  \\   JR Z, rd_eof
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR rd_ret
+                            \\ rd_eof:
+  $"21 00 00"               \\   LD HL, 0
+                            \\ rd_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ d285
+
+\ BDOS _WRITE ($49): B = fh, DE = materialized buf, HL = len (<= 16384) -> bytes written or -1 err.
+code msx2 __msx_dos_write ( fh :i buf :a len :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"FD E5"                  \\   PUSH IY
+  $"C5"                     \\   PUSH BC
+  $"45"                     \\   LD B, L
+  $"E1"                     \\   POP HL
+  $"0E 49"                  \\   LD C, 0x49
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 03"                  \\   JR Z, wr_ret
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+                            \\ wr_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 8c81
+
+\ BDOS _SEEK ($4A): B = fh, A = method (0=set, 1=cur, 2=end), DE:HL = signed 32-bit offset.
+\ Returns new 32-bit position and status (0 ok, -1 err): ( pos :i32 st :i ).
+code msx2 __msx_dos_seek ( fh :i method :i off :i32 -> :i32 :i )
+  $"FD E1"            \\   POP IY
+  $"E1"               \\   POP HL
+  $"D1"               \\   POP DE
+  $"C1"               \\   POP BC
+  $"79"               \\   LD A, C
+  $"C1"               \\   POP BC
+  $"41"               \\   LD B, C
+  $"FD E5"            \\   PUSH IY
+  $"0E 4A"            \\   LD C, 0x4A
+  $"CD" & __msx_bdos  \\   CALL __msx_bdos
+  $"B7"               \\   OR A
+  $"28 0B"            \\   JR Z, sk_ok
+  $"11 00 00"         \\   LD DE, 0
+  $"21 00 00"         \\   LD HL, 0
+  $"01 FF FF"         \\   LD BC, 0xFFFF
+  $"18 03"            \\   JR sk_ret
+                      \\ sk_ok:
+  $"01 00 00"         \\   LD BC, 0
+                      \\ sk_ret:
+  $"FD E1"            \\   POP IY
+  $"D5"               \\   PUSH DE
+  $"E5"               \\   PUSH HL
+  $"C5"               \\   PUSH BC
+  $"FD E9"            \\   JP (IY)
+end \\ 28d1
+
+\ BDOS _DELETE ($4D): DE = path -> 0 ok, -1 err.
+code msx2 __msx_dos_delete ( path :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"0E 4D"                  \\   LD C, 0x4D
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 05"                  \\   JR Z, dl_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR dl_ret
+                            \\ dl_ok:
+  $"21 00 00"               \\   LD HL, 0
+                            \\ dl_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 1c1f
+
+\ BDOS _RENAME ($4E): base = __msx_fs_bufs (+0 old path, +128 new filename) -> 0 ok, -1 err.
+code msx2 __msx_dos_rename ( base :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"54"                     \\   LD D, H
+  $"5D"                     \\   LD E, L
+  $"01 80 00"               \\   LD BC, 128
+  $"09"                     \\   ADD HL, BC
+  $"0E 4E"                  \\   LD C, 0x4E
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 05"                  \\   JR Z, rn_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR rn_ret
+                            \\ rn_ok:
+  $"21 00 00"               \\   LD HL, 0
+                            \\ rn_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ fe40
+
+\ BDOS _FFIRST ($40): base = __msx_fs_bufs (+0 path, +256 64-byte FIB), attr in B -> raw DOS error A (0=ok, $D7=.NOFIL).
+code msx2 __msx_dos_ffirst ( base :a attr :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"54"                     \\   LD D, H
+  $"5D"                     \\   LD E, L
+  $"24"                     \\   INC H
+  $"E5"                     \\   PUSH HL
+  $"DD E1"                  \\   POP IX
+  $"41"                     \\   LD B, C
+  $"0E 40"                  \\   LD C, 0x40
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"6F"                     \\   LD L, A
+  $"26 00"                  \\   LD H, 0
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ b627
+
+\ BDOS _FNEXT ($41): fib = 24-bit ptr to 64-byte FIB -> raw DOS error A (0=ok, $D7=.NOFIL).
+code msx2 __msx_dos_fnext ( fib :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E5"                     \\   PUSH HL
+  $"DD E1"                  \\   POP IX
+  $"0E 41"                  \\   LD C, 0x41
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"6F"                     \\   LD L, A
+  $"26 00"                  \\   LD H, 0
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 4bd6
+
+\ BDOS _CURDRV ($19) -> current drive 0..7 ('A'..'H').
+code msx2 __msx_dos_curdrv ( -> :i )
+  $"0E 19"            \\   LD C, 0x19
+  $"CD" & __msx_bdos  \\   CALL __msx_bdos
+  $"6F"               \\   LD L, A
+  $"26 00"            \\   LD H, 0
+  $"D1"               \\   POP DE
+  $"E5"               \\   PUSH HL
+  $"EB"               \\   EX DE, HL
+  $"E9"               \\   JP (HL)
+end \\ 0564
+
+\ BDOS _GETCD ($59): B = 0 (current drive), DE = 64-byte buf -> 0 ok, -1 err.
+code msx2 __msx_dos_getcd ( buf :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"06 00"                  \\   LD B, 0
+  $"0E 59"                  \\   LD C, 0x59
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 05"                  \\   JR Z, cd_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR cd_ret
+                            \\ cd_ok:
+  $"21 00 00"               \\   LD HL, 0
+                            \\ cd_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 774d
+
+\ Copy path normalizing '/' -> '\' and NUL-terminating; max 126 chars.
+fn __msx_copy_path ( path :a len :i dst :a -> :i )
+  len 0 < len 126 > or if -1 return then
+  0 -> var i :i
+  begin i len < while
+    path i a+ u8@ -> var ch :i
+    ch 47 = if 92 -> ch then
+    ch dst i a+ i8!
+    1 +-> i
+  repeat
+  0 dst len a+ i8!
+  0
+end
+
+fn __msx_get_fh ( fd :i -> :i )
+  fd 0 < fd 15 > or if -1 return then
+  __msx_fds fd 1 << a+ u16@ 1 -
+end
+
+fn __fs_raw_check ( fd :i rw :i -> :i )
+  fd __msx_get_fh 0 < if 0 return then
+  __msx_fmodes fd a+ u8@ -> var m :i
+  rw 1 = if m 1 and 0 <> return then
+  rw 2 = if m 2 and 0 <> return then
+  1
+end
+
+fn __fs_raw_read ( fd :i buf :a len :i -> :i )
+  fd __msx_get_fh -> var fh :i
+  0 -> var total :i
+  begin len 0 > while
+    len 16384 > if 16384 else len then -> var chunk :i
+    fh buf chunk __msx_dos_read -> var got :i
+    got 0 < if
+      total 0 > if total else -1 then return
+    then
+    got 0 = if total return then
+    got +-> total
+    buf got a+ -> buf
+    len got - -> len
+    got chunk < if total return then
+  repeat
+  total
+end
+
+fn __fs_raw_write ( fd :i buf :a len :i -> :i )
+  fd __msx_get_fh -> var fh :i
+  0 -> var total :i
+  begin len 0 > while
+    len 16384 > if 16384 else len then -> var chunk :i
+    fh buf chunk __msx_dos_write -> var put :i
+    put 0 < if
+      total 0 > if total else -1 then return
+    then
+    put +-> total
+    buf put a+ -> buf
+    len put - -> len
+    put chunk < if total return then
+  repeat
+  total
+end
+
+fn __fs_raw_seek ( fd :i pos :i32 -> :i )
+  fd __msx_get_fh 0 pos __msx_dos_seek -> var st :i drop
+  st
+end
+
+fn __fs_raw_rewind ( fd :i n :i -> :i )
+  fd __msx_get_fh 1 0 n - i>i32 __msx_dos_seek -> var st :i drop
+  st
+end
+
+fn __fs_raw_pos ( fd :i -> :i32 :i )
+  fd __msx_get_fh 1 0 i>i32 __msx_dos_seek
+end
+
+fn __fs_raw_size ( fd :i -> :i32 :i )
+  fd __msx_get_fh -> var fh :i
+  fh 1 0 i>i32 __msx_dos_seek -> var st :i -> var cur :i32
+  st 0 <> if 0 i>i32 -1 return then
+  fh 2 0 i>i32 __msx_dos_seek -> st -> var sz :i32
+  st 0 <> if 0 i>i32 -1 return then
+  fh 0 cur __msx_dos_seek -> st drop
+  st 0 <> if 0 i>i32 -1 return then
+  sz 0
+end
+
+fn __fs_raw_sync ( fd :i -> :i )
+  fd __msx_get_fh __msx_dos_ensure
+end
+
+fn __fs_raw_close ( fd :i -> :i )
+  fd __msx_get_fh -> var fh :i
+  0 __msx_fds fd 1 << a+ i16!
+  0 __msx_fmodes fd a+ i8!
+  fh __msx_dos_close
+end
+
+include "__fsbuf.ir4"
+
+fn fsopen ( path :a len :i mode :i -> :i :i )
+  mode 0 < mode 3 > or if -1 -1 return then
+  path len __msx_fs_bufs __msx_copy_path 0 <> if -1 -1 return then
+  -1 -> var fh :i
+  3 -> var fm :i
+  mode 0 = if
+    __msx_fs_bufs 1 __msx_dos_open -> fh
+    1 -> fm
+  else mode 1 = if
+    __msx_fs_bufs 0 0 __msx_dos_create -> fh
+    3 -> fm
+  else mode 2 = if
+    __msx_fs_bufs 0 __msx_dos_open -> fh
+    fh 0 < if
+      __msx_fs_bufs 0 0 __msx_dos_create -> fh
+    else
+      fh 2 0 i>i32 __msx_dos_seek -> var sst :i drop
+      sst 0 <> if
+        fh __msx_dos_close drop
+        -1 -1 return
+      then
+    then
+    3 -> fm
+  else
+    __msx_fs_bufs 0 __msx_dos_open -> fh
+    3 -> fm
+  then then then
+  fh 0 < if -1 -1 return then
+  0 -> var i :i
+  begin i 16 < while
+    __msx_fds i 1 << a+ u16@ 0 = if
+      fh 1 + __msx_fds i 1 << a+ i16!
+      fm __msx_fmodes i a+ i8!
+      i 0 return
+    then
+    1 +-> i
+  repeat
+  fh __msx_dos_close drop
+  -1 -1
+end
+
+fn fsdelete ( path :a len :i -> :i )
+  path len __msx_fs_bufs __msx_copy_path 0 <> if -1 return then
+  __msx_fs_bufs $10 __msx_dos_ffirst 0 <> if -1 return then
+  __msx_fs_bufs 270 a+ u8@ $10 and 0 <> if -1 return then
+  __msx_fs_bufs __msx_dos_delete
+end
+
+fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
+  newp newlen __msx_fs_bufs __msx_copy_path 0 <> if -1 return then
+  __msx_fs_bufs $10 __msx_dos_ffirst 0 = if -1 return then
+  oldp oldlen __msx_fs_bufs __msx_copy_path 0 <> if -1 return then
+  \ Extract basename of newp (MSX-DOS 2 _RENAME takes filename only in HL)
+  0 -> var bstart :i
+  0 -> var i :i
+  begin i newlen < while
+    newp i a+ u8@ -> var c :i
+    c 47 = c 92 = or c 58 = or if i 1 + -> bstart then
+    1 +-> i
+  repeat
+  newp bstart a+ newlen bstart - __msx_fs_bufs 128 a+ __msx_copy_path 0 <> if -1 return then
+  __msx_fs_bufs __msx_dos_rename
+end
+
+fn fsdiropen ( path :a len :i -> :i :i )
+  0 -> var dd :i
+  begin dd 8 < while
+    __msx_dstate dd a+ u8@ 0 = if
+      \ Build wildcard pattern into __msx_fs_bufs (+0)
+      0 -> var plen :i
+      len 0 = if
+        0 -> plen
+      else len 1 = path u8@ 46 = and if
+        0 -> plen
+      else
+        path len __msx_fs_bufs __msx_copy_path 0 <> if -1 -1 return then
+        len -> plen
+        plen 0 > if
+          __msx_fs_bufs plen 1 - a+ u8@ -> var lc :i
+          lc 92 <> lc 58 <> and if
+            92 __msx_fs_bufs plen a+ i8!
+            1 +-> plen
+          then
+        then
+      then then
+      plen 122 > if -1 -1 return then
+      42 __msx_fs_bufs plen a+ i8!
+      46 __msx_fs_bufs plen 1 + a+ i8!
+      42 __msx_fs_bufs plen 2 + a+ i8!
+      0 __msx_fs_bufs plen 3 + a+ i8!
+      __msx_fs_bufs $10 __msx_dos_ffirst -> var err :i
+      err 0 = if
+        __msx_dfibs dd 6 << a+ __msx_fs_bufs 256 a+ 64 memcpy
+        1 __msx_dstate dd a+ i8!
+        dd 0 return
+      then
+      err $D7 = if
+        3 __msx_dstate dd a+ i8!
+        dd 0 return
+      then
+      -1 -1 return
+    then
+    1 +-> dd
+  repeat
+  -1 -1
+end
+
+fn fsdirread ( dd :i buf :a max :i -> :i :i :i32 :i )
+  dd 0 < dd 7 > or max 0 < or if 0 0 0 i>i32 -1 return then
+  __msx_dstate dd a+ u8@ -> var st :i
+  st 0 = if 0 0 0 i>i32 -1 return then
+  st 3 = if 0 0 0 i>i32 1 return then
+  __msx_dfibs dd 6 << a+ -> var fib :a
+  begin
+    st 2 = if
+      fib __msx_dos_fnext -> var err :i
+      err $D7 = if
+        3 __msx_dstate dd a+ i8!
+        0 0 0 i>i32 1 return
+      then
+      err 0 <> if 0 0 0 i>i32 -1 return then
+    then
+    2 -> st
+    2 __msx_dstate dd a+ i8!
+    fib 1 a+ -> var np :a
+    0 -> var nlen :i
+    begin nlen 13 < np nlen a+ u8@ 0 <> and while
+      1 +-> nlen
+    repeat
+    0 -> var skip :i
+    nlen 1 = if np u8@ 46 = if 1 -> skip then then
+    nlen 2 = if np u8@ 46 = np 1 a+ u8@ 46 = and if 1 -> skip then then
+    skip 0 = if
+      nlen max > if 0 0 0 i>i32 -1 return then
+      fib 14 a+ u8@ -> var attr :i
+      0 -> var flags :i
+      attr $10 and 0 <> if flags 1 or -> flags then
+      attr $01 and 0 <> if flags 2 or -> flags then
+      nlen 0 > if buf np nlen memcpy then
+      flags 1 and 0 <> if
+        0 i>i32 -> var sz :i32
+      else
+        fib 21 a+ i32@ -> sz
+      then
+      nlen flags sz 0 return
+    then
+    1
+  while repeat
+  0 0 0 i>i32 -1
+end
+
+fn fsdirclose ( dd :i -> :i )
+  dd 0 < dd 7 > or if -1 return then
+  __msx_dstate dd a+ u8@ 0 = if -1 return then
+  0 __msx_dstate dd a+ i8!
+  0
+end
+
+fn fsmkdir ( path :a len :i -> :i )
+  path len __msx_fs_bufs __msx_copy_path 0 <> if -1 return then
+  __msx_fs_bufs 0 $90 __msx_dos_create 0 < if -1 else 0 then
+end
+
+fn fsrmdir ( path :a len :i -> :i )
+  path len __msx_fs_bufs __msx_copy_path 0 <> if -1 return then
+  __msx_fs_bufs $10 __msx_dos_ffirst 0 <> if -1 return then
+  __msx_fs_bufs 270 a+ u8@ $10 and 0 = if -1 return then
+  __msx_fs_bufs __msx_dos_delete
+end
+
+fn fscwd ( buf :a max :i -> :i :i )
+  max 0 < if 0 -1 return then
+  __msx_fs_bufs 320 a+ -> var cbuf :a
+  cbuf __msx_dos_getcd 0 <> if 0 -1 return then
+  __msx_dos_curdrv 65 + -> var dch :i
+  0 -> var out :i
+  out max < if dch buf out a+ i8! 1 +-> out then
+  out max < if 58 buf out a+ i8! 1 +-> out then
+  out max < if 92 buf out a+ i8! 1 +-> out then
+  0 -> var i :i
+  begin cbuf i a+ u8@ -> var ch :i  ch 0 <> while
+    out max < if ch buf out a+ i8! 1 +-> out then
+    1 +-> i
+  repeat
+  out max < if 0 buf out a+ i8! then
+  out 0
+end
+
+fn fsstat ( path :a len :i -> :i32 :i32 :i )
+  path len __msx_fs_bufs __msx_copy_path 0 <> if 0 i>i32 0 i>i32 -1 return then
+  __msx_fs_bufs $10 __msx_dos_ffirst 0 <> if 0 i>i32 0 i>i32 -1 return then
+  __msx_fs_bufs 256 a+ -> var fib :a
+  fib 14 a+ u8@ $10 and 0 <> if
+    0 i>i32 -> var sz :i32
+  else
+    fib 21 a+ i32@ -> sz
+  then
+  fib 17 a+ u16@ i>i32 16 i32<< fib 15 a+ u16@ i>i32 i32or -> var mtime :i32
+  sz mtime 0
+end
+
+cleanup
+  __fsbuf_flush_w drop
+  -1 -> __fsbuf_r_fd
+  0 -> var i :i
+  begin i 16 < while
+    __msx_fds i 1 << a+ u16@ -> var h :i
+    h 0 <> if
+      0 __msx_fds i 1 << a+ i16!
+      0 __msx_fmodes i a+ i8!
+      h 1 - __msx_dos_close drop
+    then
+    1 +-> i
+  repeat
+  0 -> i
+  begin i 8 < while
+    0 __msx_dstate i a+ i8!
+    1 +-> i
+  repeat
+end

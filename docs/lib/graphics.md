@@ -152,6 +152,10 @@ gfxcolor <> bg sets bitmap bits and updates the 8x8 cell's foreground (high) nib
 
 CP/M VT52 ASCII brightness graphics (80x24, 8 shades)
 
+### msx2
+
+MSX2 V9938 SCREEN 8 (256x212 8-bpp GRB332) graphics
+
 ### spectrum
 
 ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics

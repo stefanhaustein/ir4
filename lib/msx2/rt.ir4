@@ -1,0 +1,330 @@
+\ lib/msx2/rt.ir4 - MSX2 / MSX-DOS 2 24-bit banked runtime helpers (pinned Bank 0)
+\
+\ Resident pinned-RAM state emitted at $C000..$C31F by src/platform/msx2.c:
+\   $C003  ret_tmp (2B)      $C005  target_tmp (2B)   $C007  rsp (2B)
+\   $C009  cur_vpage (1B)    $C00A  cur_bank (1B)     $C00B  orig_p0 (1B)
+\   $C011  heap_end (4B)     $C015  ret_scratch (10B) $C021  exit_vec (3B)
+\   $C024  isr_vec (3B)      $C027  PUT_P0 (3B)       $C02A  PUT_P1 (3B)
+\   $C02D  PUT_P2 (3B)       $C037  vdp_is_pal (1B)
+\   $C080  code_tbl[128]     $C100  vpage_to_seg[256] $C200  rstack[96*3]
+
+\ Map 16 KB IR4 code bank A (1..127) into Page 0 ($0000..$3FFF). Preserves BC, DE, IX, IY.
+pinned code msx2 __rt_map_code_bank ( )
+  $"32 0A C0"       \\   LD (0xC00A), A
+  $"F6 80"          \\   OR 0x80
+  $"6F"             \\   LD L, A
+  $"26 C0"          \\   LD H, 0xC0
+  $"7E"             \\   LD A, (HL)
+  $"C3 27 C0"       \\   JP 0xC027
+end \\ 52a2
+
+\ Pop (prev_bank, caller_ret_addr) from rstack, restore Page 0 code bank if needed, and return.
+pinned code msx2 __rt_bank_ret ( )
+  $"2A 07 C0"                 \\   LD HL, (0xC007)
+  $"2B"                       \\   DEC HL
+  $"56"                       \\   LD D, (HL)
+  $"2B"                       \\   DEC HL
+  $"5E"                       \\   LD E, (HL)
+  $"2B"                       \\   DEC HL
+  $"7E"                       \\   LD A, (HL)
+  $"22 07 C0"                 \\   LD (0xC007), HL
+  $"ED 53 03 C0"              \\   LD (0xC003), DE
+  $"B7"                       \\   OR A
+  $"28 09"                    \\   JR Z, ret_same
+  $"21 0A C0"                 \\   LD HL, 0xC00A
+  $"BE"                       \\   CP (HL)
+  $"28 03"                    \\   JR Z, ret_same
+  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
+                              \\ ret_same:
+  $"2A 03 C0"                 \\   LD HL, (0xC003)
+  $"E9"                       \\   JP (HL)
+end \\ bcba
+
+\ Enter banked callee: C = target_bank (>=1), DE = target_addr, [SP] = caller_ret_addr.
+pinned code msx2 __rt_far_enter ( )
+  $"E1"                       \\   POP HL
+  $"ED 53 05 C0"              \\   LD (0xC005), DE
+  $"ED 5B 07 C0"              \\   LD DE, (0xC007)
+  $"3A 0A C0"                 \\   LD A, (0xC00A)
+  $"12"                       \\   LD (DE), A
+  $"13"                       \\   INC DE
+  $"7D"                       \\   LD A, L
+  $"12"                       \\   LD (DE), A
+  $"13"                       \\   INC DE
+  $"7C"                       \\   LD A, H
+  $"12"                       \\   LD (DE), A
+  $"13"                       \\   INC DE
+  $"ED 53 07 C0"              \\   LD (0xC007), DE
+  $"79"                       \\   LD A, C
+  $"21 0A C0"                 \\   LD HL, 0xC00A
+  $"BE"                       \\   CP (HL)
+  $"28 03"                    \\   JR Z, enter_same
+  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
+                              \\ enter_same:
+  $"21" & __rt_bank_ret       \\   LD HL, __rt_bank_ret
+  $"E5"                       \\   PUSH HL
+  $"2A 05 C0"                 \\   LD HL, (0xC005)
+  $"E9"                       \\   JP (HL)
+end \\ 3904
+
+\ Cross-bank 6-byte veneer trampoline (CALL __rt_bank_call; .db bank; .dw addr).
+pinned code msx2 __rt_bank_call ( )
+  $"E1"                   \\   POP HL
+  $"4E"                   \\   LD C, (HL)
+  $"23"                   \\   INC HL
+  $"5E"                   \\   LD E, (HL)
+  $"23"                   \\   INC HL
+  $"56"                   \\   LD D, (HL)
+  $"C3" & __rt_far_enter  \\   JP __rt_far_enter
+end \\ 7fec
+
+\ 24-bit indirect call trampoline: E = target_bank, HL = target_addr16, [SP] = caller_ret_addr.
+pinned code msx2 __rt_icall ( )
+  $"7B"                   \\   LD A, E
+  $"B7"                   \\   OR A
+  $"28 0B"                \\   JR Z, ic_direct
+  $"4F"                   \\   LD C, A
+  $"3A 0A C0"             \\   LD A, (0xC00A)
+  $"B9"                   \\   CP C
+  $"28 04"                \\   JR Z, ic_direct
+  $"EB"                   \\   EX DE, HL
+  $"C3" & __rt_far_enter  \\   JP __rt_far_enter
+                          \\ ic_direct:
+  $"E9"                   \\   JP (HL)
+end \\ 1d79
+
+\ Materialize 24-bit virtual address E:HL into Pages 1+2 ($4000..$BFFF).
+\ Assumes E < $40 (< 4 MB). Output: HL = $4000 | (addr & $3FFF). Preserves BC, AF'.
+pinned code msx2 __rt_materialize ( )
+  $"7C"             \\   LD A, H
+  $"E6 C0"          \\   AND 0xC0
+  $"B3"             \\   OR E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"57"             \\   LD D, A
+  $"7C"             \\   LD A, H
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"67"             \\   LD H, A
+  $"3A 09 C0"       \\   LD A, (0xC009)
+  $"BA"             \\   CP D
+  $"C8"             \\   RET Z
+  $"7A"             \\   LD A, D
+  $"32 09 C0"       \\   LD (0xC009), A
+  $"EB"             \\   EX DE, HL
+  $"6F"             \\   LD L, A
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2A C0"       \\   CALL 0xC02A
+  $"2C"             \\   INC L
+  $"7E"             \\   LD A, (HL)
+  $"CD 2D C0"       \\   CALL 0xC02D
+  $"EB"             \\   EX DE, HL
+  $"C9"             \\   RET
+end \\ 2329
+
+\ Materialize 16 KB virtual page A into Pages 1+2 ($4000..$BFFF).
+\ Preserves BC, DE, IX, IY. Clobbers A, F, HL.
+pinned code msx2 __rt_mat_vp ( )
+  $"21 09 C0"       \\   LD HL, 0xC009
+  $"BE"             \\   CP (HL)
+  $"C8"             \\   RET Z
+  $"77"             \\   LD (HL), A
+  $"6F"             \\   LD L, A
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2A C0"       \\   CALL 0xC02A
+  $"2C"             \\   INC L
+  $"7E"             \\   LD A, (HL)
+  $"CD 2D C0"       \\   CALL 0xC02D
+  $"C9"             \\   RET
+end \\ 1821
+
+\ 1-page src (Page 1 $4000..$7FFF) / 1-page dst (Page 2 $8000..$BFFF) OP_BCOPY helper.
+\ Stack: [ret:2][rem:2][src_lo:2, src_hi:2][dst_lo:2, dst_hi:2]
+pinned code msx2 __rt_bcopy ( )
+  $"21 02 00"       \\   LD HL, 2
+  $"39"             \\   ADD HL, SP
+  $"4E"             \\   LD C, (HL)
+  $"23"             \\   INC HL
+  $"46"             \\   LD B, (HL)
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"CA" 169:ar      \\   JP Z, bcopy_done
+                    \\ bcopy_loop:
+  $"21 04 00"       \\   LD HL, 4
+  $"39"             \\   ADD HL, SP
+  $"5E"             \\   LD E, (HL)
+  $"23"             \\   INC HL
+  $"56"             \\   LD D, (HL)
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"EB"             \\   EX DE, HL
+  $"5F"             \\   LD E, A
+  $"7C"             \\   LD A, H
+  $"E6 C0"          \\   AND 0xC0
+  $"B3"             \\   OR E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"5F"             \\   LD E, A
+  $"7C"             \\   LD A, H
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"67"             \\   LD H, A
+  $"E5"             \\   PUSH HL
+  $"6B"             \\   LD L, E
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2A C0"       \\   CALL 0xC02A
+  $"D1"             \\   POP DE
+  $"D5"             \\   PUSH DE
+  $"21 00 80"       \\   LD HL, 0x8000
+  $"B7"             \\   OR A
+  $"ED 52"          \\   SBC HL, DE
+  $"E5"             \\   PUSH HL
+  $"B7"             \\   OR A
+  $"ED 42"          \\   SBC HL, BC
+  $"E1"             \\   POP HL
+  $"30 02"          \\   JR NC, bcopy_ok1
+  $"44"             \\   LD B, H
+  $"4D"             \\   LD C, L
+                    \\ bcopy_ok1:
+  $"21 0A 00"       \\   LD HL, 10
+  $"39"             \\   ADD HL, SP
+  $"5E"             \\   LD E, (HL)
+  $"23"             \\   INC HL
+  $"56"             \\   LD D, (HL)
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"EB"             \\   EX DE, HL
+  $"5F"             \\   LD E, A
+  $"7C"             \\   LD A, H
+  $"E6 C0"          \\   AND 0xC0
+  $"B3"             \\   OR E
+  $"07"             \\   RLCA
+  $"07"             \\   RLCA
+  $"5F"             \\   LD E, A
+  $"7C"             \\   LD A, H
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 80"          \\   OR 0x80
+  $"67"             \\   LD H, A
+  $"E5"             \\   PUSH HL
+  $"6B"             \\   LD L, E
+  $"26 C1"          \\   LD H, 0xC1
+  $"7E"             \\   LD A, (HL)
+  $"CD 2D C0"       \\   CALL 0xC02D
+  $"D1"             \\   POP DE
+  $"21 00 C0"       \\   LD HL, 0xC000
+  $"B7"             \\   OR A
+  $"ED 52"          \\   SBC HL, DE
+  $"E5"             \\   PUSH HL
+  $"B7"             \\   OR A
+  $"ED 42"          \\   SBC HL, BC
+  $"E1"             \\   POP HL
+  $"30 02"          \\   JR NC, bcopy_ok2
+  $"44"             \\   LD B, H
+  $"4D"             \\   LD C, L
+                    \\ bcopy_ok2:
+  $"E1"             \\   POP HL
+  $"C5"             \\   PUSH BC
+  $"ED B0"          \\   LDIR
+  $"C1"             \\   POP BC
+  $"21 02 00"       \\   LD HL, 2
+  $"39"             \\   ADD HL, SP
+  $"5E"             \\   LD E, (HL)
+  $"23"             \\   INC HL
+  $"56"             \\   LD D, (HL)
+  $"EB"             \\   EX DE, HL
+  $"B7"             \\   OR A
+  $"ED 42"          \\   SBC HL, BC
+  $"EB"             \\   EX DE, HL
+  $"72"             \\   LD (HL), D
+  $"2B"             \\   DEC HL
+  $"73"             \\   LD (HL), E
+  $"D5"             \\   PUSH DE
+  $"23"             \\   INC HL
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"81"             \\   ADD A, C
+  $"77"             \\   LD (HL), A
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"88"             \\   ADC A, B
+  $"77"             \\   LD (HL), A
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"CE 00"          \\   ADC A, 0
+  $"77"             \\   LD (HL), A
+  $"23"             \\   INC HL
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"81"             \\   ADD A, C
+  $"77"             \\   LD (HL), A
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"88"             \\   ADC A, B
+  $"77"             \\   LD (HL), A
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"CE 00"          \\   ADC A, 0
+  $"77"             \\   LD (HL), A
+  $"C1"             \\   POP BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"C2" 12:ar       \\   JP NZ, bcopy_loop
+  $"3E FF"          \\   LD A, 0xFF
+  $"32 09 C0"       \\   LD (0xC009), A
+                    \\ bcopy_done:
+  $"D1"             \\   POP DE
+  $"21 0A 00"       \\   LD HL, 10
+  $"39"             \\   ADD HL, SP
+  $"F9"             \\   LD SP, HL
+  $"EB"             \\   EX DE, HL
+  $"E9"             \\   JP (HL)
+end \\ af3c
+
+\ Pinned MSX-DOS 2 BDOS trampoline: maps orig_p0 into Page 0, calls $0005, restores cur_bank.
+\ Preserves all BDOS return registers (AF, BC, DE, HL, IX, IY).
+pinned code msx2 __msx_bdos ( )
+  $"F5"                       \\   PUSH AF
+  $"3A 0B C0"                 \\   LD A, (0xC00B)
+  $"CD 27 C0"                 \\   CALL 0xC027
+  $"F1"                       \\   POP AF
+  $"CD 05 00"                 \\   CALL 0x0005
+  $"F5"                       \\   PUSH AF
+  $"E5"                       \\   PUSH HL
+  $"3E FF"                    \\   LD A, 0xFF
+  $"32 09 C0"                 \\   LD (0xC009), A
+  $"3A 0A C0"                 \\   LD A, (0xC00A)
+  $"B7"                       \\   OR A
+  $"28 03"                    \\   JR Z, bdos_ret
+  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
+                              \\ bdos_ret:
+  $"E1"                       \\   POP HL
+  $"F1"                       \\   POP AF
+  $"C9"                       \\   RET
+end \\ a520
+
+\ Pinned Main ROM BIOS trampoline: maps orig_p0 into Page 0, calls CALSLT ($001C) for IX, restores cur_bank.
+\ Preserves all BIOS return registers (AF, BC, DE, HL). Clobbers IY.
+pinned code msx2 __msx_bios ( )
+  $"F5"                       \\   PUSH AF
+  $"3A 0B C0"                 \\   LD A, (0xC00B)
+  $"CD 27 C0"                 \\   CALL 0xC027
+  $"FD 2A C0 FC"              \\   LD IY, (0xFCC0)
+  $"F1"                       \\   POP AF
+  $"CD 1C 00"                 \\   CALL 0x001C
+  $"FB"                       \\   EI
+  $"F5"                       \\   PUSH AF
+  $"E5"                       \\   PUSH HL
+  $"3E FF"                    \\   LD A, 0xFF
+  $"32 09 C0"                 \\   LD (0xC009), A
+  $"3A 0A C0"                 \\   LD A, (0xC00A)
+  $"B7"                       \\   OR A
+  $"28 03"                    \\   JR Z, bios_ret
+  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
+                              \\ bios_ret:
+  $"E1"                       \\   POP HL
+  $"F1"                       \\   POP AF
+  $"C9"                       \\   RET
+end \\ 100a

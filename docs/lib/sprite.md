@@ -48,6 +48,14 @@ Web runtime hardware-style sprites
 
 Commodore 64 VIC-II hardware sprites (hires 24x21 or multicolor 12x21, 1x scale)
 
+### msx2
+
+MSX2 V9938 Sprite Mode 2 (32 x 16x16 hardware sprites in SCREEN 8)
+VRAM layout (page 3, R#14 = 3):
+  $F000..$F7FF ($3000..$37FF): 64 x 32-byte 16x16 sprite patterns (R#6 = $1E)
+  $F800..$F9FF ($3800..$39FF): 32 x 16-byte Sprite Color Table
+  $FA00..$FA7F ($3A00..$3A7F): 32 x 4-byte Sprite Attribute Table (R#5 = $F7, R#11 = $01)
+
 ### x16
 
 Commander X16 VERA 8-bpp hardware sprites

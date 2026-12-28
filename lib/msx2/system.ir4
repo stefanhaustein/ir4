@@ -1,0 +1,186 @@
+\ lib/msx2/system.ir4 - MSX2 / MSX-DOS 2 system hooks, JIFFY clock, CLI args, env vars, and sysexit
+
+require "i32.ir4"
+require "memory.ir4"
+require "string.ir4"
+
+fwd __rt_materialize ( )
+fwd __msx_bdos ( )
+
+var __msx_jiffy_last :i
+var __msx_jiffy_hi   :i
+\ Contiguous 320-byte scratch (+0..63: env name, +64..319: env value)
+var __msx_env_buf    :bytes 320
+
+init
+  $FC9E i>a u16@ -> __msx_jiffy_last
+  0 -> __msx_jiffy_hi
+end
+
+\ Halt CPU until next VBlank interrupt (50 Hz PAL / 60 Hz NTSC)
+code msx2 __msx_halt ( )
+  $"FD E1"          \\   POP IY
+  $"76"             \\   HALT
+  $"FD E9"          \\   JP (IY)
+end \\ f058
+
+\ Terminate immediately with exit status code in BC via pinned $C021 exit vector
+code msx2 __msx_sysexit ( code :i )
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"C3 21 C0"       \\   JP 0xC021
+end \\ aa29
+
+fn sysexit ( code :i )
+  __cleanup
+  code __msx_sysexit
+end
+
+\ Return monotonic 32-bit VBlank tick count (wrapping JIFFY at $FC9E extended to 32-bit)
+fn __msx_ticks32 ( -> :i32 )
+  $FC9E i>a u16@ -> var cur :i
+  cur __msx_jiffy_last u< if
+    1 +-> __msx_jiffy_hi
+  then
+  cur -> __msx_jiffy_last
+  __msx_jiffy_hi i>i32 16 i32<< cur 65535 and i>i32 i32or
+end
+
+\ Return monotonic milliseconds since startup (50 Hz PAL -> * 20; 60 Hz NTSC -> * 50 / 3)
+fn sysmillis ( -> :i32 )
+  __msx_ticks32 -> var t :i32
+  $C037 i>a u8@ 0 <> if
+    t 20 i>i32 i32*
+  else
+    t 50 i>i32 i32* 3 i>i32 i32/
+  then
+end
+
+\ Sleep for approximately *ms* milliseconds using HALT
+fn __syssleep ( ms :i )
+  ms 0 <= if return then
+  sysmillis -> var t0 :i32
+  ms i>i32 -> var dur :i32
+  begin
+    __msx_halt
+    sysmillis t0 i32- dur i32<
+  while repeat
+end
+
+\ Dynamic 24-bit heap limit probed from MSX-DOS 2 memory mapper at boot ($C011..$C014)
+fn __heap_end ( -> :a )
+  $C011 i>a a@
+end
+
+\ Call MSX-DOS 2 _GENV ($6B): HL = NUL-terminated name, DE = dst buf (256B), B = 255.
+\ Both buffers live inside __msx_env_name (320B contiguous), materialized together in Pages 1+2.
+code msx2 __msx_dos_genv ( base :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"11 40 00"               \\   LD DE, 64
+  $"E5"                     \\   PUSH HL
+  $"19"                     \\   ADD HL, DE
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"06 FF"                  \\   LD B, 255
+  $"0E 6B"                  \\   LD C, 0x6B
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"6F"                     \\   LD L, A
+  $"26 00"                  \\   LD H, 0
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 35ad
+
+\ Look up MSX-DOS 2 environment variable *name* (*nlen* bytes); copy up to *max* bytes into *buf*.
+fn sysenv ( name :a nlen :i buf :a max :i -> :i )
+  nlen 0 <= nlen 63 > or max 0 < or if -1 return then
+  __msx_env_buf name nlen memcpy
+  0 __msx_env_buf nlen a+ i8!
+  0 __msx_env_buf 64 a+ i8!
+  __msx_env_buf __msx_dos_genv 0 <> if -1 return then
+  __msx_env_buf 64 a+ -> var valp :a
+  valp u8@ 0 = if -1 return then
+  valp strlen0 -> var vlen :i
+  vlen max > if max else vlen then -> var n :i
+  n 0 > if buf valp n memcpy then
+  n max < if 0 buf n a+ i8! then
+  n
+end
+
+data __msx_env_program "PROGRAM" end
+
+\ Parse MSX-DOS 2 command-line tail at $0080 (vpage 0 = orig_p0); idx 0 = PROGRAM env var.
+fn __msx_scan_args ( want :i buf :a max :i -> :i )
+  want 0 = if
+    max 0 < if -1 return then
+    __msx_env_program 7 buf max sysenv -> var plen :i
+    plen 0 >= if plen return then
+    max 0 > if 0 buf i8! then
+    0 return
+  then
+  $0080 i>a u8@ -> var tlen :i
+  tlen 127 > if 127 -> tlen then
+  $0081 i>a -> var p :a
+  1 -> var cnt :i
+  0 -> var i :i
+  begin
+    begin i tlen < p i a+ u8@ 32 <= and while 1 +-> i repeat
+    i tlen < if
+      want cnt = if
+        max 0 < if -1 return then
+        0 -> var n :i
+        p i a+ u8@ 34 = if
+          1 +-> i
+          begin
+            i tlen < if p i a+ u8@ 34 <> else 0 then
+          while
+            n max < if p i a+ u8@ buf n a+ i8! 1 +-> n then
+            1 +-> i
+          repeat
+        else
+          begin
+            i tlen < if p i a+ u8@ 32 > else 0 then
+          while
+            n max < if p i a+ u8@ buf n a+ i8! 1 +-> n then
+            1 +-> i
+          repeat
+        then
+        n max < if 0 buf n a+ i8! then
+        n return
+      then
+      1 +-> cnt
+      p i a+ u8@ 34 = if
+        1 +-> i
+        begin i tlen < p i a+ u8@ 34 <> and while 1 +-> i repeat
+        i tlen < if 1 +-> i then
+      else
+        begin i tlen < p i a+ u8@ 32 > and while 1 +-> i repeat
+      then
+      1
+    else
+      0
+    then
+  while repeat
+  want 0 < if cnt else -1 then
+end
+
+fn sysargc ( -> :i )
+  -1 0 i>a 0 __msx_scan_args
+end
+
+fn sysargv ( idx :i buf :a max :i -> :i )
+  idx 0 < if -1 return then
+  idx buf max __msx_scan_args
+end
+
+data __msx_bin_ext ".com" end
+fn sysbinext ( buf :a max :i -> :i )
+  max 0 <= if 0 return then
+  4 max > if max else 4 then -> var n :i
+  buf __msx_bin_ext n memcpy
+  n
+end

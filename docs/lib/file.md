@@ -174,6 +174,10 @@ Commodore 64 KERNAL / 1541 sequential file & directory I/O
 
 CP/M BDOS random/sequential file I/O (4 static FCB + 128-byte slots)
 
+### msx2
+
+MSX-DOS 2 native file handle & directory I/O (BDOS $40..$59)
+
 ### x16
 
 Commander X16 KERNAL / CMDR-DOS file & directory I/O

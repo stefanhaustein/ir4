@@ -36,6 +36,10 @@ Web keyboard/gamepad joystick driver
 
 Commodore 64 joystick ports (port 0 = CIA1 Port 2 `$DC00`, port 1 = Port 1 `$DC01`, port -1 = keyboard)
 
+### msx2
+
+MSX2 PSG joystick ports (0, 1) and PPI keyboard-as-joystick (-1)
+
 ### spectrum
 
 ZX Spectrum Kempston joystick ($1F) and keyboard-as-joystick

@@ -19,6 +19,12 @@ String operations
 
 Native W65C816 NUL-terminated string primitives
 
+### msx2
+
+MSX2 24-bit unpinned 1-page src/dst string primitives
+strlen0 uses Pages 1+2 via __rt_materialize; strcmp0 maps a0 (1 page) into Page 1 ($4000..$7FFF)
+and b0 (1 page) into Page 2 ($8000..$BFFF), never touching Page 0 code banks.
+
 ### zxnext
 
 ZX Spectrum Next 24-bit banked NUL-terminated string primitives

@@ -134,6 +134,10 @@ Commodore 64 KERNAL console I/O (`$FFD2` / `$FFE4`)
 
 CP/M BDOS console I/O (BDOS 2 / 6 / 11)
 
+### msx2
+
+MSX2 direct V9938 SCREEN 0 WIDTH 80 (R#7 + solid R#12 via R#13=$F0) console & BIOS keyboard I/O
+
 ### spectrum
 
 ZX Spectrum 48K direct 32x24 ROM-font text, software cursor & matrix keyboard I/O

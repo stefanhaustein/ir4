@@ -36,6 +36,10 @@ WebAudio sound driver
 
 Commodore 64 SID sound effects (3 voices at $D400)
 
+### msx2
+
+MSX2 PSG (AY-3-8910 / YM2149 on ports $A0/$A1, 3 channels)
+
 ### spectrum
 
 ZX Spectrum 48K 1-bit beeper sound (port $FE bit 4)
