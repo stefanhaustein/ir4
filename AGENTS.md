@@ -9,6 +9,7 @@
 - Per-target emulator command lines live in `docs/target/<target>/README.md`.
 - IR4th comparisons produce `1` (true) and `0` (false) per `docs/spec.md` (not Forth `-1`).
 - `.i4o` caches store compiled code and interfaces (not IR opcodes) and auto-invalidate via `compute_build_tag()` in `src/frontend/i4o.c` (no manual format version bump).
+- `pasta84/rtl/` extensions must stay faithful to Turbo Pascal / Free Pascal / Delphi APIs (names, signatures, and semantics) and be documented with origin tags in `docs/frontend/pasta80/extensions.md`; only invent IR4th-specific APIs when no standard equivalent exists.
 
 ## Workflow & Collaboration
 - An imperative task (`fix`, `implement`, `add`) is approval to edit the files it needs, and build outputs under `build/` (plus `.i4o` caches and `make`'s `sync_asm.py` pass) are always fine. Prompts ending in `?` (including "let's ...?", "could we ...?", "wdyt?") are questions to answer first without editing files or detouring into unrequested work.

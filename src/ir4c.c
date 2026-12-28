@@ -82,6 +82,66 @@ static void die_path_err(const char *prefix, const char *path) {
     ir4_die(buf);
 }
 
+static void make_default_out(char *dst, size_t dst_sz, const char *in_path,
+                             const Platform *plat, const Backend *be) {
+    const char *ext;
+    const char *p;
+    const char *base_start = in_path;
+    const char *dot = NULL;
+    size_t stem_len;
+    size_t ext_len;
+    size_t need;
+
+    if (plat && plat->default_ext) {
+        ext = plat->default_ext;
+        if (ext[0] == '.')
+            ext++;
+    } else {
+#if IR4_TARGET_BC
+        if (be == &be_bc)
+            ext = "ir4b";
+        else
+#endif
+            ext = "bin";
+    }
+    (void)be;
+
+    for (p = in_path; *p; p++) {
+        if (*p == '/' || *p == '\\' || *p == ':') {
+            base_start = p + 1;
+            dot = NULL;
+        } else if (*p == '.' && p > base_start) {
+            dot = p;
+        }
+    }
+
+    stem_len = dot ? (size_t)(dot - in_path) : strlen(in_path);
+    ext_len = strlen(ext);
+    need = stem_len + (ext_len ? (1 + ext_len) : 0) + 1;
+    if (stem_len == 0 || need > dst_sz) {
+        if (ext_len)
+            sprintf(dst, "out.%s", ext);
+        else
+            strcpy(dst, "out");
+        return;
+    }
+
+    memcpy(dst, in_path, stem_len);
+    if (ext_len) {
+        dst[stem_len] = '.';
+        memcpy(dst + stem_len + 1, ext, ext_len + 1);
+    } else {
+        dst[stem_len] = '\0';
+    }
+
+    if (strcmp(dst, in_path) == 0) {
+        if (ext_len)
+            sprintf(dst, "out.%s", ext);
+        else
+            strcpy(dst, "out");
+    }
+}
+
 #ifdef IR4_HOST_X16GS
 int main(void) {
     int argc = 1;
@@ -132,7 +192,7 @@ int main(int argc, char **argv) {
     const Platform *plat = NULL;
     const char *in_path = NULL;
     const char *out_path = NULL;
-    char default_out[32];
+    static char default_out[256];
     const char *platform = NULL;
     int target_set = 0;
     int base_set = 0;
@@ -363,12 +423,6 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (!out_path) {
-        const char *ext = (plat && plat->default_ext) ? plat->default_ext : "bin";
-        sprintf(default_out, "out.%s", ext);
-        out_path = default_out;
-    }
-
     if (!in_path) {
 #if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2)
         static char in_buf[128];
@@ -384,6 +438,10 @@ int main(int argc, char **argv) {
         if (len == 0)
             return 1;
         in_path = in_buf;
+        if (!out_path) {
+            make_default_out(default_out, sizeof(default_out), in_path, plat, be);
+            out_path = default_out;
+        }
         printf("Output [%s]: ", out_path);
         fflush(stdout);
         if (fgets(out_buf, sizeof(out_buf), stdin)) {
@@ -397,6 +455,11 @@ int main(int argc, char **argv) {
         print_usage();
         return 1;
 #endif
+    }
+
+    if (!out_path) {
+        make_default_out(default_out, sizeof(default_out), in_path, plat, be);
+        out_path = default_out;
     }
 
     in_fp = fopen(in_path, "r");

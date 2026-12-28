@@ -7,7 +7,7 @@ This page documents only the Pascal RTL includes and cross-target extensions add
 ## Built-in Differences
 
 - **Target-neutral compilation**: pasta80 emits target-independent .i4g IR4(th) output rather than target-specific Z80/eZ80 assembly; SYS_* compile-time conditionals are not used for portable code (use HasSystemTarget in sysutils.pas when runtime target checks are needed).
-- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, PutPixel, GetPixel, Border, DefineSprite) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode.
+- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, SetFillStyle, PutPixel, GetPixel, Border, DefineSprite) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode.
 - **SetGraphMode(Mode: Integer)**: On all targets, 0 exits graphics back to text mode (gfxdone), 2 requests `(320, 240, 6 bpp)`, and any other non-zero value (or lazy auto-init on Plot/Draw/Circle/SetColor) requests `(256, 176, 4 bpp)` via gfxinit.
 - **Border(Color: Integer)**: Sets overscan/border color where supported (e.g. ZX Spectrum, C64); no-op on targets without a border.
 
@@ -32,6 +32,8 @@ Source: pasta84/rtl/graph.pas · Backed by graph_p.ir4 and [lib/graphics.ir4](..
 
 Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Plot/Draw primitives.
 
+- **Constants**: EmptyFill (0), SolidFill (1).
+- **Bar**(X1, Y1, X2, Y2: Integer) [TP4] — Draw a filled rectangle with inclusive corners (*X1*, *Y1*)..(*X2*, *Y2*) using the fill style and color set by SetFillStyle (default: SolidFill, GetMaxColor), backed by gfxfillrect, without modifying SetColor or the graphics cursor.
 - **CloseGraph** [TP4] — Exit graphics mode and restore text mode (equivalent to `SetGraphMode(0)`).
 - **GetColor**: Integer [TP4] — Return the active foreground color index set by SetColor.
 - **GetMaxColor**: Integer [TP4] — Return the highest color index in the active mode (`(1 shl gfxdepth) - 1`).
@@ -47,11 +49,23 @@ Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Pl
 - **OpenGraph**(Width, Height, Colors: Integer) — Switch into (or re-open) the closest target mode matching (*Width*, *Height*, *Colors*). Passing `(0, 0, 0)` selects the target's default graphics mode.
 - **OutTextXY**(X, Y: Integer; TextString: String) [TP4] — Draw *TextString* with top-left at pixel coordinates (*X*, *Y*) in the active foreground color via gfxtext.
 - **PutPixel**(X, Y, Color: Integer) [TP4] — Plot a pixel at (*X*, *Y*) in native color index *Color* without changing the active SetColor foreground color.
+- **Rectangle**(X1, Y1, X2, Y2: Integer) [TP4] — Draw an unfilled rectangle outline with inclusive corners (*X1*, *Y1*)..(*X2*, *Y2*) in the active SetColor foreground color without modifying the graphics cursor.
 - **RGBToColor**(R, G, B: Integer): Integer [LCL] — Map 8-bit (0..255) RGB components to the closest native color index for the active mode via gfxrgb (from Lazarus Graphics).
+- **SetFillStyle**(Pattern, Color: Integer) [TP4] — Set the fill pattern (EmptyFill or SolidFill) and native fill color index used by Bar.
 - **SetRGBPalette**(ColorNum, RedValue, GreenValue, BlueValue: Integer) [TP5] — Program palette entry *ColorNum* to 8-bit (0..255) RGB values via gfxsetpal (no-op on fixed-palette targets).
 - **TextHeight**(TextString: String): Integer [TP4] — Return the character cell height in pixels via gfxcharh.
 - **TextWidth**(TextString: String): Integer [TP4] — Return the pixel width of *TextString* (`Length(TextString) * gfxcharw`).
 - **WaitVSync** — Wait for the next vertical blanking interval (no-op if unsupported).
+
+## joystick.pas
+
+Source: pasta84/rtl/joystick.pas · Backed by [lib/joystick.ir4](../../lib/joystick.md)
+
+Cross-target joystick and gamepad input (also supports reading keyboard-as-joystick via port JoyKeyboard).
+
+- **Constants**: JoyUp (1), JoyDown (2), JoyLeft (4), JoyRight (8), JoyFire (16), JoyBtn1 (16), JoyBtn2 (32), JoySelect (64), JoyStart (128); JoyKeyboard (-1).
+- **JoyCount**: Integer — Return the number of hardware joystick/gamepad ports (`0` if hardware joysticks are unsupported).
+- **JoyState**(Port: Integer): Integer — Return the active button bitmask for *Port* (`0..JoyCount - 1` for hardware ports, `JoyKeyboard` for keyboard-as-joystick; `0` if unsupported).
 
 ## mouse.pas
 

@@ -112,7 +112,7 @@ For `ir4c`, `-O1` (constant folding, immediate lowering, static locals on 8-bit/
 
 ## RTL Extensions
 
-For PASTA/84's additional includes (`graph.pas`, `sprites.pas`, `sound.pas`, `sysutils.pas`, `dos.pas`, `mouse.pas`) and cross-target differences beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
+For PASTA/84's additional includes (`dos.pas`, `graph.pas`, `joystick.pas`, `mouse.pas`, `sound.pas`, `sprites.pas`, `sysutils.pas`) and cross-target differences beyond upstream PASTA/80, see [PASTA/84 RTL Extensions](extensions.md).
 
 ## Self-Hosted Targets
 
