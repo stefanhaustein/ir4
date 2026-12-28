@@ -13,14 +13,14 @@ Date: 2026-12-28
 | 🟩 | [Amiga](#amiga) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 75.01s |
 | 🟩 | [ARM64](#arm64) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 7.56s |
 | 🟩 | [Atari](#atari) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 79.59s |
-| 🟥 | [C64](#c64) | 429 | 621 | 357 | 222 | 26 | ³⁾??? | ²⁾n/a | 4 | 32 | 1691 | 1379.37s |
-| 🟥 | [CP/M](#cpm) | 432 | 621 | 357 | 223 | 26 | ³⁾180 | 6 | 4 | 32 | 1881 | 7.09s |
-| 🟩 | [RV32](#rv32) | 432 | 621 | 357 | 223 | 26 | ²⁾n/a | ²⁾n/a | 4 | 32 | 1695 | 0.38s |
-| 🟩 | [Web](#web) | 432 | 621 | 357 | 223 | 26 | ²⁾n/a | ²⁾n/a | 4 | 32 | 1695 | 0.80s |
+| 🟩 | [C64](#c64) | 432 | 621 | 357 | 223 | 26 | ²⁾n/a | ¹⁾n/a | 4 | 32 | 1695 | 754.89s |
+| 🟩 | [CP/M](#cpm) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 9.80s |
+| 🟩 | [RV32](#rv32) | 432 | 621 | 357 | 223 | 26 | ¹⁾n/a | ¹⁾n/a | 4 | 32 | 1695 | 0.38s |
+| 🟩 | [Web](#web) | 432 | 621 | 357 | 223 | 26 | ¹⁾n/a | ¹⁾n/a | 4 | 32 | 1695 | 0.80s |
 | 🟥 | [X16](#x16) | 429 | 621 | 357 | 222 | 26 | ³⁾150 | 6 | 4 | 32 | 1847 | 158.28s |
 | 🟩 | [X16GS](#x16gs) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 37.92s |
 | 🟩 | [ZX Next](#zx-next) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 27.64s |
-| 🟩 | [ZX Spectrum](#zx-spectrum) | 432 | 621 | 357 | 223 | 26 | ²⁾n/a | ²⁾n/a | 4 | 32 | 1695 | 172.34s |
+| 🟩 | [ZX Spectrum](#zx-spectrum) | 432 | 621 | 357 | 223 | 26 | ¹⁾n/a | ¹⁾n/a | 4 | 32 | 1695 | 172.34s |
 
 ## Timing Progression
 
@@ -34,15 +34,15 @@ Date: 2026-12-28
 | 2026-12-17 | 75a1c72 | 1883 | 34.81s 🟦 | 13.96s 🟦 | 7.02s 🟦 | — | 684.15s* 🟥 | 12.74s 🟥 | 0.29s 🟦 | 0.77s 🟦 | 29.05s 🟩 | 63.93s 🟩 | — | — | 661.42s* 🟥 |
 | 2026-12-27 | 72aa175 | 1895 | 21.85s 🟦 | 11.18s 🟦 | 6.91s 🟦 | — | 84.00s* 🟥 | 13.21s 🟥 | 0.27s 🟦 | 0.74s 🟦 | 29.11s 🟩 | 38.82s 🟩 | — | — | 214.49s* 🟥 |
 | 2026-12-28 | b89f9e6 | 1895 | 21.87s 🟦 | 12.22s 🟦 | 6.95s 🟦 | 69.30s 🟥 | 84.01s* 🟥 | 13.30s 🟥 | 0.33s 🟦 | 0.73s 🟦 | 29.04s 🟩 | 38.86s 🟩 | 27.47s 🟥 | 53.34s 🟩 | 214.61s* 🟥 |
-| 2026-12-28 | 0489945 | 1895 | 24.12s 🟩 | 75.01s 🟩 | 7.56s 🟩 | 79.59s 🟩 | 1379.37s* 🟥 | 7.09s 🟥 | 0.38s 🟩 | 0.80s 🟩 | 158.28s 🟥 | 37.92s 🟩 | 27.64s 🟩 | 172.34s 🟩 | 188.29s* 🟥 |
+| 2026-12-28 | 0489945 | 1895 | 24.12s 🟩 | 75.01s 🟩 | 7.56s 🟩 | 79.59s 🟩 | 754.89s 🟩 | 9.80s 🟩 | 0.38s 🟩 | 0.80s 🟩 | 158.28s 🟥 | 37.92s 🟩 | 27.64s 🟩 | 172.34s 🟩 | 188.29s* 🟥 |
 
 * Target had one or more timed-out (???) suites; elapsed time includes timeout waits.
 
 ## Notes
 
-1. ZX81 executable RAM and D_FILE must fit below $8000 (15.4 KB in $4091..$7FFF); ops/types/ctrl/text exceed $7FFF (26-34 KB).
-2. No host filesystem or CLI argument vector exposed for these targets/suites.
-3. Incomplete or mismatched suite assertion counts (including CP/M files 180/195 and timed-out ??? suites).
+1. No host filesystem or CLI argument vector exposed for these targets/suites.
+2. C64 1541 DOS is sequential-only (no fsseek or fsmode_readwrite); files.pas requires random-access Seek.
+3. Incomplete or mismatched suite assertion counts (including timed-out ??? suites).
 
 ## Reproducing
 
@@ -187,27 +187,21 @@ Results of PASTA/80 version 1.00 tests
 
    Tests     Cases    Passed    Failed
 --------  --------  --------  --------
-     ops       432       429         3
+     ops       432       432         0
    types       621       621         0
     ctrl       357       357         0
-    text       223       222         1
+    text       223       223         0
     heap        26        26         0
-   files       ???       ???       ???
+   files       n/a       n/a       n/a
   params       n/a       n/a       n/a
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total      1695      1691         4
+   Total      1695      1695         0
 
-              [  FAIL  ]
+              [  PASS  ]
 
-Tests finished (1379.370s).
-
-Failed assertions:
-  ops.pas:89 (TestConst)
-  ops.pas:91 (TestConst)
-  ops.pas:716 (TestReal)
-  text.pas:653 (TestVal)
+Tests finished (754.891s).
 ```
 
 ### CP/M
@@ -228,35 +222,16 @@ Results of PASTA/80 version 1.00 tests
     ctrl       357       357         0
     text       223       223         0
     heap        26        26         0
-   files       195       180        15
+   files       194       194         0
   params         6         6         0
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total      1896      1881        15
+   Total      1895      1895         0
 
-Wrong number of tests (1895 expected)!
+              [  PASS  ]
 
-              [  FAIL  ]
-
-Tests finished (7.091s).
-
-Failed assertions:
-  files.pas:386 (TestTextWithStrings)
-  files.pas:402 (TestTextWithStrings)
-  files.pas:919 (TestTypedFileIO)
-  files.pas:944 (TestTypedFileIO)
-  files.pas:944 (TestTypedFileIO)
-  files.pas:944 (TestTypedFileIO)
-  files.pas:944 (TestTypedFileIO)
-  files.pas:957 (TestTypedFileIO)
-  files.pas:966 (TestTypedFileIO)
-  files.pas:971 (TestTypedFileIO)
-  files.pas:1064 (TestLargeFiles)
-  files.pas:1085 (TestLargeFiles)
-  files.pas:1096 (TestLargeFiles)
-  files.pas:1124 (TestLargeFiles)
-  files.pas:1125 (TestLargeFiles)
+Tests finished (9.798s).
 ```
 
 ### RV32
