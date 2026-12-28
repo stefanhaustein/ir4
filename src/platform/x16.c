@@ -10,8 +10,8 @@
 #define X16_RAM_TOP 0x9F00U
 #define X16_BANK_BASE 0xA000U
 #define X16_BANK_SIZE 8192U
-#define X16_GOLDEN_LOADER 0x0400U
-#define X16_GOLDEN_LENBUF 0x0600U
+#define X16_GOLDEN_LOADER 0x0600U
+#define X16_GOLDEN_LENBUF 0x07FEU
 
 #define X16_MACPTR 0xFF44U
 #define X16_SETLFS 0xFFBAU
@@ -480,7 +480,7 @@ static void x16_build_inline_unpacker(X16Buf *b, u16 pack_addr, u16 jmp_target_a
     b->data[p_src_hi] = (u8)((data_addr >> 8) & 0xFFU);
 }
 
-/* Build Golden RAM ($0400) streaming loader for <STEM>.BIN sidecar */
+/* Build Golden RAM ($0600..$07FD) streaming loader for <STEM>.BIN sidecar */
 static void x16_build_golden_loader(X16Buf *b, u16 base, u16 entry_jmp_addr,
                                     const char *bin_name, u8 fname_len) {
     size_t p_name_lo, p_name_hi;
@@ -665,6 +665,8 @@ static void x16_build_golden_loader(X16Buf *b, u16 base, u16 entry_jmp_addr,
     name_addr = xb_addr(b);
     for (i = 0; i < (size_t)fname_len; i++)
         xb_u8(b, (u8)bin_name[i]);
+    if (b->len > (size_t)(X16_GOLDEN_LENBUF - X16_GOLDEN_LOADER))
+        ir4_die("X16 streaming loader exceeds Golden RAM ($0600..$07FD)");
 
     b->data[p_name_lo] = (u8)(name_addr & 0xFFU);
     b->data[p_name_hi] = (u8)((name_addr >> 8) & 0xFFU);

@@ -2,11 +2,9 @@
 
 Short working list of concrete follow-ups and open issues. Prune entries once implemented.
 
-## Commander X16 (-t x16)
+## Standard Library & Cross-Target
 
-- Add `"IR4A"` CLI argument mailbox support at `$0500..$05FF`: keep the streaming loader in src/platform/x16.c out of `$0500..$05FF` (e.g. run it at `$0600..$07FF` or cap the copy to `$0400..$04FF`), implement `sysargc`/`sysargv` in lib/x16/system.ir4 matching lib/x16gs/system.ir4, and enable the PASTA/80 `params` suite on x16.
-- Document the `"IR4A"` argument mailbox binary layout (`"IR4A"` magic, `u8` argc, NUL-terminated argument strings, and per-target address/size limits) in one canonical place referenced by x16, x16gs, and zxnext docs.
-- Consider an optional lib/x16/hram.ir4 module exposing remaining High RAM banks (`(last_code_bank + 1)..MEMTOP` via KERNAL `MEMTOP` `$FF99`) for programs that want explicit bulk data buffers beyond Low RAM.
+- Consider a portable extended-memory module (e.g. lib/xmem.ir4) with a copy-in/copy-out API (handle/offset to caller buffer) backed by `heapalloc`/`memcpy` by default on flat and virtual-24-bit targets (`zxnext`, `msx2`), and overridden by 16-bit targets with bank-switched or DMA expansion RAM — starting with lib/x16/xmem.ir4 exposing remaining High RAM banks (`(last_code_bank + 1)..MEMTOP` via KERNAL `MEMTOP` `$FF99`) from `pinned` Bank 0 helpers, and extensible to future targets such as C64 REU or Spectrum 128K.
 
 ## PASTA/80 Cross-Target Test Gaps
 

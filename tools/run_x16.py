@@ -127,17 +127,25 @@ def run_x16_banked_smoke(emu, rom):
         shutil.rmtree(fsroot)
     os.makedirs(fsroot, exist_ok=True)
 
-    # 1) Multi-bank streaming sidecar (>40 KB across >=6 High RAM banks + cross-bank fnptr)
+    # 1) Multi-bank streaming sidecar (>40 KB across >=6 High RAM banks + cross-bank fnptr + IR4A mailbox)
     body = " ".join(["1 + 2 - 3 + 2 -"] * 120)
     fns = "\n".join(f"fn f_{i} ( x :i -> :i ) x {body} end" for i in range(16))
     chain = " ".join(f"f_{i}" for i in range(16))
     stream_src = os.path.join(fsroot, "t_stream.ir4")
     with open(stream_src, "w", encoding="ascii") as f:
         f.write(
+            'require "system.ir4"\n'
+            "var abuf :bytes 16\n"
             f"{fns}\n"
             f"fn run_all ( x :i -> :i ) x {chain} end\n"
             f"fn apply1 ( x :i fp :a -> :i ) x fp ( :i -> :i ) end\n"
-            f"fn main ( -> :i ) 19 & run_all apply1 19 - end\n"
+            "fn main ( -> :i )\n"
+            "  sysargc 2 <> if 1 return then\n"
+            "  1 abuf 16 sysargv 2 <> if 2 return then\n"
+            "  abuf u8@ 79 <> if 3 return then\n"
+            "  abuf 1 a+ u8@ 75 <> if 4 return then\n"
+            "  19 & run_all apply1 19 -\n"
+            "end\n"
         )
     stream_prg = os.path.join(fsroot, "t_stream.prg")
     run_cmd([ir4c, "-t", "x16", "--rebuild", "-o", stream_prg, stream_src])
@@ -157,11 +165,18 @@ def run_x16_banked_smoke(emu, rom):
     run_cmd([ir4c, "-t", "x16", "--rebuild", "-o", ac_prg, ac_src])
 
     bas_path = os.path.join(fsroot, "run_smoke.bas")
+    ir4a = b"IR4A\x02\x00OK\x00"
+    ir4a_data = ",".join(str(b) for b in ir4a)
     with open(bas_path, "w", encoding="ascii") as f:
         f.write(
+            "NEW\n"
+            f"10 FOR I=0 TO {len(ir4a) - 1}:READ B:POKE $0500+I,B:NEXT\n"
+            f"20 DATA {ir4a_data}\n"
+            "RUN\n"
             'LOAD"T_STREAM.PRG"\nRUN\n\n\n\nPRINT"@@STREAM"\n'
+            "POKE $0500,0\n"
             'LOAD"T_AUTOCOMP.PRG"\nRUN\n\n\n\nPRINT"@@AUTOCOMP"\n'
-            'POWEROFF\n'
+            "POWEROFF\n"
         )
     log_text = run_x16emu(emu, rom, bas_path, fsroot=fsroot, gs=False, timeout=90)
     with open(os.path.join(fsroot, "smoke.log"), "w", encoding="latin1") as f:

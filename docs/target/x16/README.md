@@ -19,7 +19,10 @@
   - `default_zp`: `0x7C`
   - `default_stack_zp`: `0x22..0x5A` (override with `--stack-zp` or `--no-stack-zp`)
   - `tmp`: `0x02..0x03`
-- Golden RAM (`$0400..$07FF`): used transiently at boot by the streaming `.prg` loader (`$0400..$05FF` + 2-byte length scratch at `$0600..$0601`), then completely free at runtime
+- Golden RAM (`$0400..$07FF`):
+  - `$0400..$04FF`: free
+  - `$0500..$05FF`: [IR4A argument mailbox](../README.md#ir4a-argument-mailbox) (`sysargc` / `sysargv`), preserved across both inline and streaming `.prg` boot
+  - `$0600..$07FF`: used transiently at boot by the streaming `.prg` loader (`$0600..$07FD` + 2-byte length scratch at `$07FE..$07FF`), then free at runtime
 - Low RAM (`$0801..$9EFF`, ~37.7 KB, `ram_top` / `bfp` = `0x9F00`):
   - Bank 0 resident stub (~225 B), `__bank_call` trampoline, `pinned` words, runtime helpers, and Bank 0 function-pointer veneers
   - Initialized `data`, static `var` BSS, downward-growing recursive frame stack (`bfp`), and heap (`__heap_start` upward to `$9EFF`)
@@ -35,7 +38,7 @@
 - Oversized functions (>7.5 KB): non-`pinned`, non-`hot` IR4th functions whose native 6502 code exceeds the usable 8 KB bank budget are automatically re-emitted in compact bytecode VM form so they fit inside a High RAM bank without consuming Low RAM. Any `hot` or raw `code` component still exceeding 8 KB at link time is automatically pinned to Bank 0.
 - Boot loaders:
   - Inline `.prg` mode: an ~117-byte unpacker appended after initialized data copies packed bank slices into High RAM banks `1..N`, restores the `$080D` entry jump, and jumps to the resident entry stub (which then zeroes BSS, reclaiming the temporary copy).
-  - Streaming `.prg` + `<STEM>.BIN` mode: the `.prg` copies a ~215-byte loader into Golden RAM (`$0400`) which streams Bank 0 + initialized data to `$0801` and High RAM banks `1..N` directly into `$A000..$BFFF` via KERNAL `MACPTR` (`$FF44`).
+  - Streaming `.prg` + `<STEM>.BIN` mode: the `.prg` copies a ~215-byte loader into Golden RAM (`$0600..$07FD`) which streams Bank 0 + initialized data to `$0801` and High RAM banks `1..N` directly into `$A000..$BFFF` via KERNAL `MACPTR` (`$FF44`), leaving `$0500..$05FF` untouched.
 
 ## Companion Libraries
 
@@ -46,6 +49,7 @@
   - Mode `1`: `160×120×8bpp` (VERA Mode `$80` with `DC_HSCALE`/`DC_VSCALE = 32`)
   - `gfxmode` programs VERA palette indices `16..231` (`$1FA20`) to a `6×6×6` RGB cube (`v * 3` per 4-bit channel) for `gfxrgb`.
   - `gfxfillrect` uses VERA `+1` (`$10`) auto-increment for rows and `+320` (`$E0`) auto-increment for `w = 1` vertical spans.
+- System (lib/x16/system.ir4): KERNAL `RDTIM` millisecond clock (`sysmillis` / `syssleep`), `$0500..$05FF` `"IR4A"` command-line arguments (`sysargc` / `sysargv`), `__heap_end` (`$9F00`), and `.prg` `sysbinext`.
 - Native APIs: [x16/kernal](../../lib/x16/kernal.md) — Direct Commander X16 KERNAL bindings (`require "x16/kernal.ir4"`).
 
 ## Running in x16emu

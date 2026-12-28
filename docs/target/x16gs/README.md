@@ -17,7 +17,7 @@
 - **Bank `$00` (System / KERNAL Bank):**
   - `$00:0400..$00:043F`: Direct Page (`D = $0400` in Golden RAM)
   - `$00:0440..$00:04FF`: Saved caller stack pointer and `E=1` KERNAL call trampolines (switching cleanly between `E=0` native mode in SuperRAM and `E=1` 65C02 KERNAL routines in Bank `$00`)
-  - `$00:0500..$00:05FF`: `"IR4A"` command-line argument mailbox (`sysargc` / `sysargv`)
+  - `$00:0500..$00:05FF`: [IR4A argument mailbox](../README.md#ir4a-argument-mailbox) (`sysargc` / `sysargv`)
   - `$00:0600..$00:06FF`: Saved Bank `$00` stack and hardware return stack (`S = $06FF` downward) for resident high-bank launchers (`-b 0xF01000`)
   - `$00:0700..$00:07FF`: 256-byte Golden RAM block I/O bounce buffer for `MACPTR` (`$FF44`) / `MCIOUT` (`$FEB1`)
   - `$00:0801+`: `.prg` bootstrap loader

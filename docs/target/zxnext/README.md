@@ -26,7 +26,7 @@ The Z80N runs at 28 MHz with 8 KB MMU slots (`NEXTREG $50..$57`) arranged into c
   - `$7B00..$7BFF`: 256-byte pinned ESXDOS bounce buffer
   - `$7C00..$7CFF`: Page-aligned `vpage_to_phys[256]` virtual-to-physical 8 KB page table
   - `$7D00..$7E00`: 257-byte IM 2 vector table (all `$7F` → `$7F7F`)
-  - `$7E02..$7F7F`: Active MMU shadow state (`cur_vpage`, `cur_bank`, `cur_p0`, `cur_p1`), 50 Hz frame counter (`$7E04`), dynamic `__heap_end` (`$7E08`), shared 80x32 console cursor (`$7E0E..$7E0F`), 10-byte multi-value return scratch (`$7E10..$7E19`), 230-byte `"IR4A"` command-line argument mailbox (`$7E1A`), `sysexec` handoff magic (`"NX"` at `$7F70`), child RAM ceiling (`$7F72`), and `sysexit` hook vector (`$7F76`)
+  - `$7E02..$7F7F`: Active MMU shadow state (`cur_vpage`, `cur_bank`, `cur_p0`, `cur_p1`), 50 Hz frame counter (`$7E04`), dynamic `__heap_end` (`$7E08`), shared 80x32 console cursor (`$7E0E..$7E0F`), 10-byte multi-value return scratch (`$7E10..$7E19`), 230-byte [IR4A argument mailbox](../README.md#ir4a-argument-mailbox) (`$7E1A..$7EFF`), `sysexec` handoff magic (`"NX"` at `$7F70`), child RAM ceiling (`$7F72`), and `sysexit` hook vector (`$7F76`)
   - `$7F84`: 25-byte 50 Hz IM 2 interrupt service routine
 - MMU4..5 (`$8000..$BFFF`): 16 KB contiguous sliding 24-bit data window mapped on demand by `__rt_materialize` (`$008000+` = virtual page 4 onward, spanning up to ~768 KB on 1 MB Next or ~1,792 KB on 2 MB Next)
 - MMU6..7 (`$C000..$FFFF`): 16 KB contiguous code bank window (up to 107 code banks; cross-bank calls go through 6-byte veneers into pinned Bank 0 trampolines; temporarily borrowed as a second 16 KB data window by `memcpy`, `memcmp`, and `__rt_bcopy`, then restored)
