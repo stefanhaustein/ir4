@@ -333,18 +333,6 @@ code msx2 __msx_dos_fnext ( fib :a -> :i )
   $"FD E9"                  \\   JP (IY)
 end \\ 4bd6
 
-\ BDOS _CURDRV ($19) -> current drive 0..7 ('A'..'H').
-code msx2 __msx_dos_curdrv ( -> :i )
-  $"0E 19"            \\   LD C, 0x19
-  $"CD" & __msx_bdos  \\   CALL __msx_bdos
-  $"6F"               \\   LD L, A
-  $"26 00"            \\   LD H, 0
-  $"D1"               \\   POP DE
-  $"E5"               \\   PUSH HL
-  $"EB"               \\   EX DE, HL
-  $"E9"               \\   JP (HL)
-end \\ 0564
-
 \ BDOS _GETCD ($59): B = 0 (current drive), DE = 64-byte buf -> 0 ok, -1 err.
 code msx2 __msx_dos_getcd ( buf :a -> :i )
   $"FD E1"                  \\   POP IY
@@ -368,17 +356,26 @@ code msx2 __msx_dos_getcd ( buf :a -> :i )
   $"FD E9"                  \\   JP (IY)
 end \\ 774d
 
-\ Copy path normalizing '/' -> '\' and NUL-terminating; max 126 chars.
+\ Copy path normalizing '/' -> '\', collapsing consecutive '\', and NUL-terminating; max 126 chars.
 fn __msx_copy_path ( path :a len :i dst :a -> :i )
   len 0 < len 126 > or if -1 return then
   0 -> var i :i
+  0 -> var o :i
   begin i len < while
     path i a+ u8@ -> var ch :i
     ch 47 = if 92 -> ch then
-    ch dst i a+ i8!
+    ch 92 = if
+      o 0 = if 1 else dst o 1 - a+ u8@ 92 <> then if
+        92 dst o a+ i8!
+        1 +-> o
+      then
+    else
+      ch dst o a+ i8!
+      1 +-> o
+    then
     1 +-> i
   repeat
-  0 dst len a+ i8!
+  0 dst o a+ i8!
   0
 end
 
@@ -544,7 +541,8 @@ fn fsdiropen ( path :a len :i -> :i :i )
         0 -> plen
       else
         path len __msx_fs_bufs __msx_copy_path 0 <> if -1 -1 return then
-        len -> plen
+        0 -> plen
+        begin __msx_fs_bufs plen a+ u8@ 0 <> while 1 +-> plen repeat
         plen 0 > if
           __msx_fs_bufs plen 1 - a+ u8@ -> var lc :i
           lc 92 <> lc 58 <> and if
@@ -642,13 +640,11 @@ fn fscwd ( buf :a max :i -> :i :i )
   max 0 < if 0 -1 return then
   __msx_fs_bufs 320 a+ -> var cbuf :a
   cbuf __msx_dos_getcd 0 <> if 0 -1 return then
-  __msx_dos_curdrv 65 + -> var dch :i
   0 -> var out :i
-  out max < if dch buf out a+ i8! 1 +-> out then
-  out max < if 58 buf out a+ i8! 1 +-> out then
-  out max < if 92 buf out a+ i8! 1 +-> out then
+  out max < if 47 buf out a+ i8! 1 +-> out then
   0 -> var i :i
   begin cbuf i a+ u8@ -> var ch :i  ch 0 <> while
+    ch 92 = if 47 -> ch then
     out max < if ch buf out a+ i8! 1 +-> out then
     1 +-> i
   repeat

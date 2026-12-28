@@ -577,6 +577,143 @@ def run_sysexec_test(emu, machine, dos_dir, build_dir, work_dir, timeout_s):
     )
 
 
+def build_hd_image(emu, dos_dir, src_dir, hd_path, work_dir, autoexec_lines=None, size="16M"):
+    """Create a bootable Sunrise IDE MSX-DOS 2 hard disk image using openMSX diskmanipulator."""
+    hd_abs = os.path.abspath(hd_path)
+    os.makedirs(os.path.dirname(hd_abs), exist_ok=True)
+    if os.path.exists(hd_abs):
+        os.remove(hd_abs)
+
+    stage_dir = os.path.abspath(os.path.join(work_dir, "hd_stage"))
+    if os.path.exists(stage_dir):
+        shutil.rmtree(stage_dir)
+    shutil.copytree(src_dir, stage_dir)
+
+    for sysfile in ("MSXDOS2.SYS", "COMMAND2.COM"):
+        shutil.copyfile(os.path.join(dos_dir, sysfile), os.path.join(stage_dir, sysfile))
+
+    if autoexec_lines is not None:
+        with open(os.path.join(stage_dir, "AUTOEXEC.BAT"), "wb") as f:
+            f.write(("\r\n".join(autoexec_lines) + "\r\n").encode("ascii"))
+
+    tcl_path = os.path.abspath(os.path.join(work_dir, "make_hd.tcl"))
+    tcl = (
+        "set renderer none\n"
+        "set sound_driver null\n"
+        "set power off\n"
+        "if {[catch {\n"
+        f'  diskmanipulator create "{hd_abs}" -dos2 {size}\n'
+        f'  hda "{hd_abs}"\n'
+        f'  diskmanipulator partition hda -dos2 {size}\n'
+        f'  diskmanipulator import hda1 "{stage_dir}"\n'
+        "} err]} {\n"
+        '  puts stderr "HD_BUILD_ERROR: $err"\n'
+        "  exit 1\n"
+        "}\n"
+        "quit\n"
+    )
+    with open(tcl_path, "w") as f:
+        f.write(tcl)
+
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    r = subprocess.run(
+        [emu, "-machine", "Boosted_MSXturboR_with_IDE", "-script", tcl_path],
+        env=env, capture_output=True, text=True, timeout=60,
+    )
+    if r.returncode != 0 or "HD_BUILD_ERROR:" in (r.stderr or "") or not os.path.isfile(hd_abs):
+        print(f"diskmanipulator failed (rc={r.returncode}):\n{r.stdout}\n{r.stderr}", file=sys.stderr)
+        return False
+    return True
+
+
+def run_hd_batch(emu, machine, hd_path, work_dir, timeout_s, done_marker="===ALL_DONE===",
+                 screenshots=None, key_events=None, quiet_vram=False):
+    """Boot a Sunrise IDE HD image via -hda and monitor VRAM / optional screenshots & keystrokes."""
+    hd_abs = os.path.abspath(hd_path)
+    tcl_path = os.path.abspath(os.path.join(work_dir, "run_hd.tcl"))
+    need_video = bool(screenshots)
+    if need_video:
+        headless_tcl = "set throttle off\nset sound_driver null"
+        env = dict(os.environ, SDL_AUDIODRIVER="dummy")
+    else:
+        headless_tcl = "set renderer none\nset sound_driver null\nset throttle off"
+        env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+
+    sched_lines = []
+    for t_s, action in sorted(key_events or [], key=lambda x: x[0]):
+        sched_lines.append(f"after time {t_s:.2f} {{ {action} }}")
+    for t_s, ss_path in sorted(screenshots or [], key=lambda x: x[0]):
+        ss_abs = os.path.abspath(ss_path)
+        os.makedirs(os.path.dirname(ss_abs), exist_ok=True)
+        sched_lines.append(
+            f'after time {t_s:.2f} {{ puts stderr "SCREENSHOT {ss_abs} t=[machine_info time]"; '
+            f'catch {{ screenshot -raw "{ss_abs}" }} ss_err; dump_vram }}'
+        )
+    sched_tcl = "\n".join(sched_lines)
+
+    polls = max(20, int(timeout_s * 2))
+    tcl = f"""
+{headless_tcl}
+
+proc dump_vram {{}} {{
+    set scrmod [peek 0xFCAF]
+    set linlen [peek 0xF3AE]
+    set cols [expr {{$linlen > 40 ? 80 : 40}}]
+    puts stderr [format "VRAM SCRMOD=%d LINLEN=%d CSRY=%d CSRX=%d t=%.2f" $scrmod $linlen [peek 0xF3DC] [peek 0xF3DD] [machine_info time]]
+    if {{$scrmod != 0}} {{ return }}
+    set raw [debug read_block VRAM 0 [expr {{$cols * 24}}]]
+    for {{set r 0}} {{$r < 24}} {{incr r}} {{
+        set line ""
+        for {{set c 0}} {{$c < $cols}} {{incr c}} {{
+            scan [string index $raw [expr {{$r * $cols + $c}}]] %c ch
+            if {{$ch < 32 || $ch > 126}} {{ set ch 32 }}
+            append line [format %c $ch]
+        }}
+        set trimmed [string trimright $line]
+        if {{$trimmed ne ""}} {{
+            puts stderr [format "  %02d: %s" $r $trimmed]
+        }}
+    }}
+}}
+
+{sched_tcl}
+
+proc poll_done {{n}} {{
+    set raw [debug read_block VRAM 0 1920]
+    if {{[string first "{done_marker}" $raw] >= 0 || $n >= {polls}}} {{
+        set done_ok [expr {{[string first "{done_marker}" $raw] >= 0}}]
+        puts stderr [format "SUMMARY done_marker=%d t=%.2f" $done_ok [machine_info time]]
+        if {{!$done_ok || !{1 if quiet_vram else 0}}} {{
+            dump_vram
+        }}
+        quit
+    }}
+    after time 0.5 [list poll_done [expr {{$n + 1}}]]
+}}
+
+after time 6.0 [list poll_done 0]
+"""
+    with open(tcl_path, "w") as f:
+        f.write(tcl)
+
+    cmd = [emu, "-machine", machine]
+    if not is_turbor_machine(machine):
+        cmd.extend(["-ext", "ide"])
+    cmd.extend(["-hda", hd_abs, "-script", tcl_path])
+
+    wall_timeout = max(120, int(timeout_s * 1.5) + 60)
+    r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=wall_timeout)
+    out = r.stderr or ""
+    print(f"=== openMSX HD [{machine}] ({hd_path}) ===")
+    for line in out.splitlines():
+        if line.startswith(("SUMMARY ", "VRAM ", "SCREENSHOT ", "  ")):
+            print(line)
+    ok = "done_marker=1" in out
+    if not ok:
+        print(out)
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser(description="Run MSX2 IR4th tests under openMSX.")
     ap.add_argument("--emu", default=os.environ.get("OPENMSX", "openmsx"))
@@ -600,12 +737,50 @@ def main():
                     help="Run streaming build/msx2/ir4c.com + IR4C.BIN self-host check on hello.ir4")
     ap.add_argument("--sysexec", action="store_true",
                     help="Run MSX2 sysexec test (inline, streaming .COM+.BIN, nested, heap/env preservation)")
+    ap.add_argument("--make-hd", default=None,
+                    help="Create a bootable Sunrise IDE HD image (.dsk) from --pkg-dir (default: build/msx2-fs)")
+    ap.add_argument("--pkg-dir", default="build/msx2-fs",
+                    help="Staged MSX2 package directory for --make-hd / --pkg-selftest")
+    ap.add_argument("--pkg-selftest", default=None,
+                    help="Boot staged HD image and run DOLCE --selftest <suite> (e.g. params)")
     ap.add_argument("tests", nargs="*", help="Test names (e.g. fib core system:ALPHA BETA)")
     args = ap.parse_args()
 
     if not shutil.which(args.emu):
         print(f"{args.emu} not found; skipping MSX2 execution")
         return 0
+
+    if args.make_hd:
+        is_tr = is_turbor_machine(args.machine) or args.machine == "both"
+        dos_dir = find_dos_dir(args.dos_dir, turbor_explicit=args.turbor_dos_dir, is_turbor=is_tr)
+        if not dos_dir:
+            print("MSX-DOS 2 files (MSXDOS2.SYS, COMMAND2.COM) not found", file=sys.stderr)
+            return 1
+        os.makedirs(args.work_dir, exist_ok=True)
+        autoexec = ["MODE 80"]
+        if not build_hd_image(args.emu, dos_dir, args.pkg_dir, args.make_hd, args.work_dir, autoexec_lines=autoexec):
+            return 1
+        print(f"Built bootable Sunrise IDE HD image: {args.make_hd} ({os.path.getsize(args.make_hd)} bytes)")
+        return 0
+
+    if args.pkg_selftest:
+        machine = "Boosted_MSXturboR_with_IDE" if args.machine == "both" else args.machine
+        is_tr = is_turbor_machine(machine)
+        dos_dir = find_dos_dir(args.dos_dir, turbor_explicit=args.turbor_dos_dir, is_turbor=is_tr)
+        if not dos_dir:
+            print(f"MSX-DOS 2 files not found for {machine}; skipping")
+            return 0
+        os.makedirs(args.work_dir, exist_ok=True)
+        hd_path = os.path.join(args.work_dir, "pkg_selftest.dsk")
+        autoexec = [
+            "MODE 80",
+            f"DOLCE --selftest {args.pkg_selftest}",
+            "ECHO ===ALL_DONE===",
+        ]
+        if not build_hd_image(args.emu, dos_dir, args.pkg_dir, hd_path, args.work_dir, autoexec_lines=autoexec):
+            return 1
+        ok = run_hd_batch(args.emu, machine, hd_path, args.work_dir, max(args.timeout, 1200.0))
+        return 0 if ok else 1
 
     if args.sysexec:
         machines = (

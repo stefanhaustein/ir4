@@ -249,6 +249,7 @@ end
 
 fn gfxmode ( mode :i )
   mode drop
+  8 $FCAF i>a i8!
   0 $0E __msx_vdp_reg
   1 $62 __msx_vdp_reg
   2 $1F __msx_vdp_reg

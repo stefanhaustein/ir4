@@ -17,7 +17,7 @@ MSXDOS2_DIR ?= $(HOME)/.openMSX/share/msxdos2
 MSXDOS2_TURBOR_DIR ?= $(HOME)/.openMSX/share/msxdos244
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-sysexec test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 amiga amiga-pkg atari atari-pkg web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-sysexec test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 msx2-pkg amiga amiga-pkg atari atari-pkg web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -839,6 +839,9 @@ $(BUILD)/msx2/dolce.com: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/
 	@mkdir -p $(BUILD)/msx2
 	./$(TARGET) -t msx2 -I lib -o $(BUILD)/msx2/dolce.com pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/msx2/dolce.com"
+
+msx2-pkg: msx2
+	@python3 tools/stage_pkg.py msx2 --skip-make
 
 AMIGA_SRCS = src/collections.c src/path.c src/codebuf.c \
              src/frontend/frontend.c src/frontend/lexer.c src/frontend/i4o.c \

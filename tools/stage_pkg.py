@@ -59,6 +59,18 @@ TARGETS = {
         "sidecar_bin": False,
         "excluded_examples": set(),
     },
+    "msx2": {
+        "make_target": "msx2",
+        "ir4c_target": "msx2",
+        "ext": ".com",
+        "dolce_subdir": "",
+        "tool_subdir": "",
+        "lib_subdirs": ["z80", "z80_24", "msx2"],
+        "tools": ["pasta80", "pano", "selftest", "tela"],
+        "uppercase": True,
+        "sidecar_bin": True,
+        "excluded_examples": set(),
+    },
     "x16gs": {
         "make_target": "x16gs",
         "ir4c_target": "x16gs",

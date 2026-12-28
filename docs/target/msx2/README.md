@@ -37,7 +37,7 @@ All standard companion modules are implemented in lib/msx2/ (with `i32` and IEEE
 
 - Runtime (rt.ir4): Auto-loaded pinned Bank 0 implementations of `__rt_map_code_bank`, `__rt_bank_ret`, `__rt_far_enter`, `__rt_bank_call`, `__rt_icall`, `__rt_materialize`, `__rt_mat_vp`, `__rt_bcopy`, `__msx_bdos`, and `__msx_bios`
 - Memory and Strings (memory.ir4, string.ir4): Unpinned 1-page src (Page 1 `$4000..$7FFF`) / 1-page dst (Page 2 `$8000..$BFFF`) `memcpy`, `memcmp`, and `strcmp0`, plus unpinned `memfill` and `strlen0`, requiring zero pinned Bank 0 RAM
-- Console and Terminal (stdio.ir4, terminal.ir4): Direct V9938 SCREEN 0 WIDTH 80 (80x24) console using `R#7` for normal text and solid `R#12` via `R#13 = $F0` for highlight/reverse colors and block cursor, preserving pre-existing MSX-DOS 2 screen contents on entry and syncing `CSRX`/`CSRY` on exit, with BIOS `CHSNS`/`CHGET` keyboard input
+- Console and Terminal (stdio.ir4, terminal.ir4): Direct V9938 SCREEN 0 WIDTH 80 (80x24) console using `R#7` for normal text (matching screen background) and solid `R#12` via `R#13 = $F0` for contrasting highlight/chrome colors and block cursor, preserving pre-existing MSX-DOS 2 screen contents on entry and syncing `CSRX`/`CSRY` on exit, with direct MSX BIOS `KEYBUF` (`$FBF0..$FC17`) keyboard input
 - File I/O (file.ir4): Native MSX-DOS 2 file handle (`_OPEN`, `_CREATE`, `_CLOSE`, `_ENSURE`, `_READ`, `_WRITE`, `_SEEK`, `_DELETE`, `_RENAME`) and directory (`_FFIRST`, `_FNEXT`, `_GETCD`) I/O with shared 2 x 512-byte buffering (`__fsbuf.ir4`)
 - System (system.ir4, sysexec.ir4): Monotonic `JIFFY` (`$FC9E`) millisecond clock (auto-detecting 50 Hz PAL vs. 60 Hz NTSC from Main ROM `$002B`), MSX-DOS 2 CLI arguments (`PROGRAM` + `$0080`), `_GENV` environment variables (`sysenv`), dynamic `__heap_end`, cleanup-safe `sysexit`, and synchronous `.com`/`.com`+`.bin` child execution (`sysexec`) via `_FORK`/`_DEFAB`/`_JOIN` with Page 3 snapshot and heap segment release/re-acquire
 - Graphics, Sprites, Sound, and Joystick (graphics.ir4, sprite.ir4, sound.ir4, joystick.ir4): V9938 SCREEN 8 (256x212 8-bpp GRB332) with hardware `HMMV` fills, 32 hardware 16x16 Sprite Mode 2 sprites, 3-channel AY-3-8910 PSG audio, and 2 PSG joystick ports plus PPI keyboard-as-joystick
@@ -64,10 +64,19 @@ make test-msx2 MSX2_MACHINE=Boosted_MSX2_EN
 make test-msx2 MSX2_MACHINE=Panasonic_FS-A1GT MSX2_TESTS="fib core i32"
 ```
 
-## Self-Hosting ir4c on MSX2
+## Self-Hosting ir4c and PASTA/80 on MSX2
 
-`make msx2` cross-compiles `ir4c` through LCC (`-target=ir4/16x24`) into `build/msx2/ir4c.com` + `build/msx2/IR4C.BIN` (and `build/msx2/dolce.com` when pasta84 is present):
+`make msx2` cross-compiles `ir4c` through LCC (`-target=ir4/16x24`) into `build/msx2/ir4c.com` + `build/msx2/IR4C.BIN` (and `build/msx2/dolce.com` when pasta84 is present). `make msx2-pkg` stages the full self-hosted toolchain (`DOLCE`, `PANO`, `PASTA80`, `IR4C`, `SELFTEST`, `TELA`, libraries, RTL, tests, and examples) into `build/msx2-fs/` and `build/pasta80-msx2.zip`:
 
 ```sh
 make msx2
+make msx2-pkg
+python3 tools/run_msx2.py --make-hd build/msx2/pasta80-msx2.dsk
+openmsx -machine Boosted_MSXturboR_with_IDE -hda build/msx2/pasta80-msx2.dsk
+```
+
+Because `IR4C.BIN` is ~458 KB before heap, on-target compilation requires >= 1 MB RAM mapper (e.g. `Boosted_MSXturboR_with_IDE` or `Boosted_MSX2_EN -ext ide`). Automated end-to-end verification of the staged HD package:
+
+```sh
+python3 tools/run_msx2.py --pkg-selftest params
 ```
