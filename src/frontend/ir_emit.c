@@ -865,15 +865,37 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
                 continue;
             if ((w->is_code ? 0 : 1) != pass)
                 continue;
-#if IR4_TARGET_6502
-            if (saved_compact)
-                be_6502_set_compact((cb_is_banked() || FN_FLAG(sig, FN_FL_HOT)) ? 0 : 1);
-#endif
             if (w->is_code)
                 FN_SET_FLAG(sig, FN_FL_IS_CODE);
             fwd_calls.len = 0;
             sec_has_raw_fn = 0;
-            sig->sec_id = emit_fn(f);
+#if IR4_TARGET_6502
+            if (be == &be_6502) {
+                int try_auto_compact = cb_is_banked() && !w->is_code &&
+                                       !FN_FLAG(sig, FN_FL_PINNED) && !FN_FLAG(sig, FN_FL_HOT);
+                if (saved_compact)
+                    be_6502_set_compact((cb_is_banked() || FN_FLAG(sig, FN_FL_HOT)) ? 0 : 1);
+                if (try_auto_compact) {
+                    CbCheckpoint cp = cb_checkpoint();
+                    size_t bank_sz = cb_bank_size();
+                    size_t max_fn = (bank_sz > 512) ? (bank_sz - 512) : bank_sz;
+                    sig->sec_id = emit_fn(f);
+                    if (cb_pc() - cp.code_len > max_fn) {
+                        cb_restore(cp);
+                        fwd_calls.len = 0;
+                        sec_has_raw_fn = 0;
+                        if (be->peep_fence)
+                            be->peep_fence();
+                        be_6502_set_compact(1);
+                        sig->sec_id = emit_fn(f);
+                        be_6502_set_compact(0);
+                    }
+                } else {
+                    sig->sec_id = emit_fn(f);
+                }
+            } else
+#endif
+                sig->sec_id = emit_fn(f);
             cb_flush_unit_sec(sig->sec_id, fwd_calls.data, sizeof(UnitFwdCall),
                               (u32)fwd_calls.len, sec_has_raw_fn);
             total_fwd_len += fwd_calls.len;
@@ -1362,6 +1384,7 @@ static u16 assign_live_code_banks(IrUnit *all_units, int num_units, int main_idx
     size_t cur_bytes = 0, bank_size;
     u32 cur_tag = 0;
     u16 cur_bank = 1;
+    int any_banked = 0;
 
     *out_fn_base = NULL;
     if (!cb_is_banked() || !be->emit_bank_veneer)
@@ -1421,8 +1444,8 @@ static u16 assign_live_code_banks(IrUnit *all_units, int num_units, int main_idx
         int ubase = base[u];
         for (f = 0; f < uu->fn_sigs.len; f++, s++) {
             int root, m, new_v = 0;
-            size_t slen = 0, reclaim = 0;
-            int attempt;
+            size_t slen = 0, reclaim = 0, prev_bytes = 0;
+            int attempt, pinned = 0;
             if (s->bank != 0xFFFFU)
                 continue;
             root = uf_find_fn(comp_parent, ubase + f);
@@ -1432,11 +1455,9 @@ static u16 assign_live_code_banks(IrUnit *all_units, int num_units, int main_idx
                 slen += muu->cb.secs[muu->fn_sigs.data[mf].sec_id].len;
             }
             if (slen > bank_size) {
-                char msg[160];
-                const char *fnm = (const char *)(uu->str_pool.data + s->name_off);
-                sprintf(msg, "function '%.64s' (%lu bytes) exceeds code bank size (%lu bytes)",
-                        fnm, (unsigned long)slen, (unsigned long)bank_size);
-                ir4_die(msg);
+                for (m = comp_head[root]; m != -1; m = comp_next[m])
+                    all_units[gid_u[m]].fn_sigs.data[gid_f[m]].bank = 0;
+                continue;
             }
 
             for (attempt = 0; attempt < 2; attempt++) {
@@ -1473,14 +1494,30 @@ static u16 assign_live_code_banks(IrUnit *all_units, int num_units, int main_idx
                         }
                     }
                 }
-                if (attempt == 1 || cur_bytes == 0 ||
-                    cur_bytes + slen + (size_t)new_v * IR4_BANK_VENEER_BYTES <= bank_size + reclaim)
+                if (cur_bytes + slen + (size_t)new_v * IR4_BANK_VENEER_BYTES <=
+                    bank_size + reclaim)
                     break;
+                if (cur_bytes == 0) {
+                    /* Even an empty bank cannot hold component + its veneers: auto-pin to Bank 0 */
+                    if (attempt == 1) {
+                        cur_bank--;
+                        cur_bytes = prev_bytes;
+                    }
+                    pinned = 1;
+                    break;
+                }
                 if (cur_bank >= 0xFFFEU)
                     ir4_die("code bank limit exceeded");
+                prev_bytes = cur_bytes;
                 cur_bank++;
                 cur_bytes = 0;
             }
+            if (pinned) {
+                for (m = comp_head[root]; m != -1; m = comp_next[m])
+                    all_units[gid_u[m]].fn_sigs.data[gid_f[m]].bank = 0;
+                continue;
+            }
+            any_banked = 1;
             for (m = comp_head[root]; m != -1; m = comp_next[m])
                 all_units[gid_u[m]].fn_sigs.data[gid_f[m]].bank = cur_bank;
             cur_bytes = cur_bytes + slen + (size_t)new_v * IR4_BANK_VENEER_BYTES - reclaim;
@@ -1515,7 +1552,7 @@ static u16 assign_live_code_banks(IrUnit *all_units, int num_units, int main_idx
     free(gid_u);
     free(fn_stamp);
     free(bank_stamp);
-    if (cur_bytes == 0) {
+    if (!any_banked) {
         free(base);
         return 0;
     }
