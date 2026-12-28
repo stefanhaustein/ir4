@@ -23,7 +23,9 @@ default const sprmaxh 0:i
 \ Returns 1 on success, 0 if unsupported or out of sprite resources.
 default fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i ) 0 end
 
-\ Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front; default: no-op).
+\ Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front;
+\ if *id* is already visible and *img* needs more hardware slots than available, extra planes
+\ may be dropped; default: no-op).
 default fn sprset ( id :i img :i ) end
 
 \ Move sprite *id* to screen position (*x*, *y*) (default: no-op)

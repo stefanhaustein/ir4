@@ -71,6 +71,34 @@ fn main ( -> :i )
     sprcount 1 - 0 sprshow drop
   then
 
+  \ MSX2 dynamic 1-plane (32 slots) vs 2-plane (16 slots) capacity check
+  target_msx2 if
+    0 -> var m :i
+    begin m 32 < while
+      m 0 sprset
+      m 1 sprshow 1 <> if 26 return then
+      1 +-> m
+    repeat
+    0 -> m
+    begin m 32 < while
+      m 0 sprshow drop
+      1 +-> m
+    repeat
+    0 -> m
+    begin m 16 < while
+      m 1 sprset
+      m 1 sprshow 1 <> if 27 return then
+      1 +-> m
+    repeat
+    16 1 sprset
+    16 1 sprshow 0 <> if 28 return then
+    0 -> m
+    begin m 16 < while
+      m 0 sprshow drop
+      1 +-> m
+    repeat
+  then
+
   \ Repeated pos/show loop (50x catches stack leaks)
   0 -> var i :i
   begin i 50 < while

@@ -16,6 +16,7 @@ Hardware sprites
 
   Define sprite image/frame *img* of screen size *w* x *h*. *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index). *pal* holds *ncolors* unsigned bytes (color values returned by gfxrgb). Returns 1 on success, 0 if unsupported or out of sprite resources.
   - *c64:* Define sprite image img (0..47) in VIC Bank 3 (`$C000 + img*64`). ncolors = 1 uses hires (24x21); ncolors >= 2 uses multicolor (12x21, 1->`$D025`, 2->`$D027`+hw, 3->`$D026`). Pads any w < 24 or h < 21 with transparent pixels (0).
+  - *msx2:* Define sprite image *img* (0..79) of size *w* x *h* (1..16). Automatically uses 1 plane when every scanline has <= 1 non-zero color, or 2 planes when any scanline has 2 colors (CC=0 disjoint) or 3 colors (CC=1 bitwise color-OR).
 
 - **sprimgcount** ( -> :i )
 
@@ -29,7 +30,7 @@ Hardware sprites
 
 - **sprset** ( id :i img :i )
 
-  Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front; default: no-op).
+  Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front; if *id* is already visible and *img* needs more hardware slots than available, extra planes may be dropped; default: no-op).
 
 - **sprshow** ( id :i on :i -> :i )
 
@@ -55,11 +56,13 @@ Commodore 64 VIC-II hardware sprites (hires 24x21 or multicolor 12x21, 1x scale)
 
 ### msx2
 
-MSX2 V9938 Sprite Mode 2 (32 x 16x16 hardware sprites in SCREEN 8)
+MSX2 V9938 Sprite Mode 2 (dynamic 1/2-plane 16x16 hardware sprites in SCREEN 8)
 VRAM layout (page 3, R#14 = 3):
-  $F000..$F7FF ($3000..$37FF): 64 x 32-byte 16x16 sprite patterns (R#6 = $1E)
+  $F000..$F7FF ($3000..$37FF): 32 active x 32-byte 16x16 sprite patterns (R#6 = $1E)
   $F800..$F9FF ($3800..$39FF): 32 x 16-byte Sprite Color Table
   $FA00..$FA7F ($3A00..$3A7F): 32 x 4-byte Sprite Attribute Table (R#5 = $F7, R#11 = $01)
+Images with <= 1 color per scanline consume 1 hardware sprite slot; images with 2-3 colors on
+any scanline dynamically allocate 2 adjacent hardware slots (CC=0 for 2 colors, CC=1 OR for 3).
 
 ### x16
 

@@ -1,8 +1,10 @@
-\ lib/msx2/sprite.ir4 - MSX2 V9938 Sprite Mode 2 (32 x 16x16 hardware sprites in SCREEN 8)
+\ lib/msx2/sprite.ir4 - MSX2 V9938 Sprite Mode 2 (dynamic 1/2-plane 16x16 hardware sprites in SCREEN 8)
 \ VRAM layout (page 3, R#14 = 3):
-\   $F000..$F7FF ($3000..$37FF): 64 x 32-byte 16x16 sprite patterns (R#6 = $1E)
+\   $F000..$F7FF ($3000..$37FF): 32 active x 32-byte 16x16 sprite patterns (R#6 = $1E)
 \   $F800..$F9FF ($3800..$39FF): 32 x 16-byte Sprite Color Table
 \   $FA00..$FA7F ($3A00..$3A7F): 32 x 4-byte Sprite Attribute Table (R#5 = $F7, R#11 = $01)
+\ Images with <= 1 color per scanline consume 1 hardware sprite slot; images with 2-3 colors on
+\ any scanline dynamically allocate 2 adjacent hardware slots (CC=0 for 2 colors, CC=1 OR for 3).
 
 require "graphics.ir4"
 require "memory.ir4"
@@ -10,18 +12,27 @@ require "memory.ir4"
 fwd __rt_materialize ( )
 
 const sprcount    32:i
-const sprimgcount 64:i
-const sprdepth    1:i
+const sprimgcount 80:i
+const sprdepth    2:i
 const sprmaxw     16:i
 const sprmaxh     16:i
 
-var __msx_spr_img  :bytes 32
-var __msx_spr_vis  :bytes 32
-var __msx_spr_x    :bytes 64
-var __msx_spr_y    :bytes 64
-var __msx_spr_cols :bytes 1024
-var __msx_spr_pat  :bytes 32
-var __msx_spr_tmp  :bytes 16
+\ RAM-backed encoded sprite image bank (80 images x 1-or-2 planes)
+var __msx_img_p0     :bytes 2560
+var __msx_img_p1     :bytes 2560
+var __msx_img_c0     :bytes 1280
+var __msx_img_c1     :bytes 1280
+var __msx_img_2p     :bytes 80
+
+\ Logical sprite state (0..31) and compacted hardware slot mapping
+var __msx_spr_img    :bytes 32
+var __msx_spr_vis    :bytes 32
+var __msx_spr_hw     :bytes 32
+var __msx_spr_planes :bytes 32
+var __msx_spr_ec     :bytes 32
+var __msx_spr_x      :bytes 64
+var __msx_spr_y      :bytes 64
+var __msx_spr_tmp    :bytes 16
 
 \ Write *count* bytes from 24-bit *src* to VRAM bank 3 ($C000..$FFFF, *off16* = 0..$3FFF).
 code msx2 __msx_vram3_wr ( off16 :i src :a count :i )
@@ -81,116 +92,306 @@ code msx2 __msx_vram3_b ( off16 :i val :i )
 end \\ cf95
 
 \ Map SCREEN 8 GRB332 color byte to closest MSX2 SCREEN 8 4-bit sprite color (1..15).
+\ SCREEN 8 sprite table is IGRB: bit3=bright, bit2=G(3/7), bit1=R(3/7), bit0=B(2/3).
 fn __msx_grb_to_spr4 ( grb :i -> :i )
   grb 2 u>> 7 and -> var r :i
   grb 5 u>> 7 and -> var g :i
   grb 3 and -> var b :i
   0 -> var c :i
-  b 2 >= if c 1 or -> c then
-  r 4 >= if c 2 or -> c then
-  g 4 >= if c 4 or -> c then
-  r 6 >= g 6 >= or b 3 >= or if c 8 or -> c then
+  r 5 >= g 5 >= or b 3 >= or if
+    8 -> c
+    b 2 >= if c 1 or -> c then
+    r 3 >= if c 2 or -> c then
+    g 3 >= if c 4 or -> c then
+  else
+    b 1 >= if c 1 or -> c then
+    r 2 >= if c 2 or -> c then
+    g 2 >= if c 4 or -> c then
+  then
   c 0 = if 1 -> c then
   c
 end
 
-fn __msx_spr_sync ( id :i )
-  __msx_spr_vis id a+ u8@ -> var vis :i
-  __msx_spr_img id a+ u8@ -> var img :i
+\ Upload 32-byte pattern for *img* plane (*pl* = 0 or 1) to hardware slot *hw* ($3000 + hw*32).
+fn __msx_hw_upload_pat ( hw :i img :i pl :i )
+  pl 0 = if __msx_img_p0 else __msx_img_p1 then img 5 << a+ -> var src :a
+  $3000 hw 5 << + src 32 __msx_vram3_wr
+end
+
+\ Upload 16-byte SCT for *img* plane (*pl* = 0 or 1) with Early Clock bit *ec* to hardware slot *hw*.
+fn __msx_hw_upload_sct ( hw :i img :i pl :i ec :i )
+  pl 0 = if __msx_img_c0 else __msx_img_c1 then img 4 << a+ -> var src :a
+  0 -> var r :i
+  begin r 16 < while
+    src r a+ u8@ ec or __msx_spr_tmp r a+ i8!
+    1 +-> r
+  repeat
+  $3800 hw 4 << + __msx_spr_tmp 16 __msx_vram3_wr
+end
+
+\ Compute hardware SAT coordinates (sy, sx, ec) for logical sprite *id*.
+fn __msx_calc_sat ( id :i -> :i :i :i )
   __msx_spr_x id 1 << a+ i16@ -> var x :i
   __msx_spr_y id 1 << a+ i16@ -> var y :i
   0 -> var ec :i
-  vis 0 = x -32 < or x 255 > or y -16 < or y 211 > or if
-    217 -> var sy :i
-    0 -> var sx :i
-  else
-    x 0 < if
-      x 32 + -> sx
-      $80 -> ec
-    else
-      x -> sx
-    then
-    y 1 - 255 and -> sy
-    sy 216 = if 215 -> sy then
+  x -32 < x 255 > or y -16 < or y 211 > or if
+    217 0 0 return
   then
-  \ Upload per-row colors with EC bit into SCT ($F800 + id*16)
-  img 4 << -> var coff :i
-  0 -> var r :i
-  begin r 16 < while
-    __msx_spr_cols coff r + a+ u8@ ec or __msx_spr_tmp r a+ i8!
-    1 +-> r
-  repeat
-  $3800 id 4 << + __msx_spr_tmp 16 __msx_vram3_wr
-  \ Upload 4-byte SAT entry ($FA00 + id*4)
-  sy __msx_spr_tmp i8!
-  sx __msx_spr_tmp 1 a+ i8!
-  img 2 << __msx_spr_tmp 2 a+ i8!
-  0 __msx_spr_tmp 3 a+ i8!
-  $3A00 id 2 << + __msx_spr_tmp 4 __msx_vram3_wr
+  x 0 < if
+    x 32 + -> var sx :i
+    $80 -> ec
+  else
+    x -> sx
+  then
+  y 1 - 255 and -> var sy :i
+  sy 216 = if 215 -> sy then
+  sy sx ec
 end
 
+\ Write 4-byte SAT entry for hardware slot *hw* (pattern = hw*4).
+fn __msx_hw_write_sat ( hw :i sy :i sx :i )
+  sy __msx_spr_tmp i8!
+  sx __msx_spr_tmp 1 a+ i8!
+  hw 2 << __msx_spr_tmp 2 a+ i8!
+  0 __msx_spr_tmp 3 a+ i8!
+  $3A00 hw 2 << + __msx_spr_tmp 4 __msx_vram3_wr
+end
+
+\ Compact all visible logical sprites (0..31) sequentially into hardware slots 0..31,
+\ preserving logical priority order and keeping 2-plane pairs adjacent for CC=1 color-OR.
+fn __msx_spr_repack ( )
+  0 -> var hw :i
+  0 -> var id :i
+  begin id 32 < while
+    __msx_spr_vis id a+ u8@ 0 <> if
+      __msx_spr_img id a+ u8@ -> var img :i
+      __msx_img_2p img a+ u8@ 0 <> if 2 else 1 then -> var need :i
+      hw need + 32 > if 32 hw - -> need then
+      need 0 > if
+        hw __msx_spr_hw id a+ i8!
+        need __msx_spr_planes id a+ i8!
+        id __msx_calc_sat -> var ec :i -> var sx :i -> var sy :i
+        ec __msx_spr_ec id a+ i8!
+        hw img 0 __msx_hw_upload_pat
+        hw img 0 ec __msx_hw_upload_sct
+        hw sy sx __msx_hw_write_sat
+        need 2 = if
+          hw 1 + img 1 __msx_hw_upload_pat
+          hw 1 + img 1 ec __msx_hw_upload_sct
+          hw 1 + sy sx __msx_hw_write_sat
+        then
+        hw need + -> hw
+      else
+        $FF __msx_spr_hw id a+ i8!
+        0 __msx_spr_planes id a+ i8!
+      then
+    else
+      $FF __msx_spr_hw id a+ i8!
+      0 __msx_spr_planes id a+ i8!
+    then
+    1 +-> id
+  repeat
+  begin hw 32 < while
+    $3A00 hw 2 << + 217 __msx_vram3_b
+    1 +-> hw
+  repeat
+end
+
+\ Define sprite image *img* (0..79) of size *w* x *h* (1..16).
+\ Automatically uses 1 plane when every scanline has <= 1 non-zero color, or 2 planes
+\ when any scanline has 2 colors (CC=0 disjoint) or 3 colors (CC=1 bitwise color-OR).
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
-  img 0 < img 63 > or w 1 < or w 16 > or h 1 < or h 16 > or ncolors 1 < or if
+  img 0 < img 79 > or w 1 < or w 16 > or h 1 < or h 16 > or ncolors 1 < or if
     0 return
   then
-  __msx_spr_pat 32 0 memfill
-  img 4 << -> var coff :i
+  __msx_img_p0 img 5 << a+ -> var p0 :a
+  __msx_img_p1 img 5 << a+ -> var p1 :a
+  __msx_img_c0 img 4 << a+ -> var c0_arr :a
+  __msx_img_c1 img 4 << a+ -> var c1_arr :a
+  p0 32 0 memfill
+  p1 32 0 memfill
+
+  0 -> var uses_p1 :i
   0 -> var r :i
   begin r 16 < while
-    15 -> var rcol :i
-    0 -> var has_col :i
+    15 -> var col0 :i
+    15 -> var col1 :i
+    0 -> var cc_bit :i
+
     r h < if
-      0 -> var bl :i
-      0 -> var br :i
+      \ Pass 1: collect up to 3 distinct 4-bit sprite colors on scanline *r*
+      0 -> var u0 :i
+      0 -> var u1 :i
+      0 -> var u2 :i
+      0 -> var ucnt :i
       0 -> var c :i
       begin c w < while
         data r w * c + a+ u8@ -> var px :i
         px 0 <> px ncolors <= and if
-          has_col 0 = if
-            pal px 1 - a+ u8@ __msx_grb_to_spr4 -> rcol
-            1 -> has_col
-          then
-          c 8 < if
-            bl $80 c u>> or -> bl
-          else
-            br $80 c 8 - u>> or -> br
-          then
+          pal px 1 - a+ u8@ __msx_grb_to_spr4 -> var sc :i
+          ucnt 0 = if
+            sc -> u0
+            1 -> ucnt
+          else ucnt 1 = if
+            sc u0 <> if
+              sc -> u1
+              2 -> ucnt
+            then
+          else ucnt 2 = if
+            sc u0 <> sc u1 <> and if
+              sc -> u2
+              3 -> ucnt
+            then
+          then then then
         then
         1 +-> c
       repeat
-      bl __msx_spr_pat r a+ i8!
-      br __msx_spr_pat 16 r + a+ i8!
+
+      ucnt 1 = if
+        u0 -> col0
+        u0 -> col1
+      else ucnt 2 = if
+        1 -> uses_p1
+        u0 -> col0
+        u1 -> col1
+      else ucnt 3 = if
+        1 -> uses_p1
+        $40 -> cc_bit
+        u1 u2 or u0 = if
+          u1 -> col0  u2 -> col1
+        else u0 u2 or u1 = if
+          u0 -> col0  u2 -> col1
+        else
+          u0 -> col0  u1 -> col1
+        then then
+      then then then
+
+      \ Pass 2: encode plane 0 (and plane 1 when ucnt >= 2) bitmasks for scanline *r*
+      ucnt 0 > if
+        0 -> var b0l :i
+        0 -> var b0r :i
+        0 -> var b1l :i
+        0 -> var b1r :i
+        0 -> c
+        begin c w < while
+          data r w * c + a+ u8@ -> px
+          px 0 <> px ncolors <= and if
+            pal px 1 - a+ u8@ __msx_grb_to_spr4 -> sc
+            0 -> var set0 :i
+            0 -> var set1 :i
+            ucnt 1 = if
+              1 -> set0
+            else ucnt 2 = if
+              sc col0 = if 1 -> set0 else 1 -> set1 then
+            else
+              sc col0 = if
+                1 -> set0
+              else sc col1 = if
+                1 -> set1
+              else
+                1 -> set0
+                1 -> set1
+              then then
+            then then
+            c 8 < if
+              $80 c u>> -> var bit :i
+              set0 0 <> if b0l bit or -> b0l then
+              set1 0 <> if b1l bit or -> b1l then
+            else
+              $80 c 8 - u>> -> bit
+              set0 0 <> if b0r bit or -> b0r then
+              set1 0 <> if b1r bit or -> b1r then
+            then
+          then
+          1 +-> c
+        repeat
+        b0l p0 r a+ i8!
+        b0r p0 16 r + a+ i8!
+        b1l p1 r a+ i8!
+        b1r p1 16 r + a+ i8!
+      then
     then
-    rcol __msx_spr_cols coff r + a+ i8!
+
+    col0 c0_arr r a+ i8!
+    col1 cc_bit or c1_arr r a+ i8!
     1 +-> r
   repeat
-  $3000 img 5 << + __msx_spr_pat 32 __msx_vram3_wr
+
+  uses_p1 __msx_img_2p img a+ i8!
+  0 -> var k :i
+  begin k 32 < while
+    __msx_spr_vis k a+ u8@ 0 <> __msx_spr_img k a+ u8@ img = and if
+      __msx_spr_repack
+      1 return
+    then
+    1 +-> k
+  repeat
   1
 end
 
 fn sprset ( id :i img :i )
-  id 0 < id 31 > or img 0 < or img 63 > or if return then
+  id 0 < id 31 > or img 0 < or img 79 > or if return then
   img __msx_spr_img id a+ i8!
-  id __msx_spr_sync
+  __msx_spr_vis id a+ u8@ 0 = if return then
+  __msx_img_2p img a+ u8@ 0 <> if 2 else 1 then -> var need :i
+  __msx_spr_planes id a+ u8@ -> var curp :i
+  need curp = curp 0 > and if
+    __msx_spr_hw id a+ u8@ -> var hw :i
+    __msx_spr_ec id a+ u8@ -> var ec :i
+    hw img 0 __msx_hw_upload_pat
+    hw img 0 ec __msx_hw_upload_sct
+    need 2 = if
+      hw 1 + img 1 __msx_hw_upload_pat
+      hw 1 + img 1 ec __msx_hw_upload_sct
+    then
+  else
+    __msx_spr_repack
+  then
 end
 
 fn sprpos ( id :i x :i y :i )
   id 0 < id 31 > or if return then
   x __msx_spr_x id 1 << a+ i16!
   y __msx_spr_y id 1 << a+ i16!
-  id __msx_spr_sync
+  __msx_spr_vis id a+ u8@ 0 = if return then
+  __msx_spr_planes id a+ u8@ -> var pl :i
+  pl 0 = if return then
+  __msx_spr_hw id a+ u8@ -> var hw :i
+  id __msx_calc_sat -> var ec :i -> var sx :i -> var sy :i
+  __msx_spr_ec id a+ u8@ ec <> if
+    ec __msx_spr_ec id a+ i8!
+    __msx_spr_img id a+ u8@ -> var img :i
+    hw img 0 ec __msx_hw_upload_sct
+    pl 2 = if hw 1 + img 1 ec __msx_hw_upload_sct then
+  then
+  hw sy sx __msx_hw_write_sat
+  pl 2 = if hw 1 + sy sx __msx_hw_write_sat then
 end
 
 fn sprshow ( id :i on :i -> :i )
   id 0 < id 31 > or if 0 return then
-  on 0 <> if 1 else 0 then __msx_spr_vis id a+ i8!
-  id __msx_spr_sync
+  on 0 <> if 1 else 0 then -> var vis :i
+  __msx_spr_vis id a+ u8@ vis = if 1 return then
+  vis 0 <> if
+    0 -> var total :i
+    0 -> var k :i
+    begin k 32 < while
+      k id = __msx_spr_vis k a+ u8@ 0 <> or if
+        __msx_img_2p __msx_spr_img k a+ u8@ a+ u8@ 0 <> if 2 else 1 then total + -> total
+      then
+      1 +-> k
+    repeat
+    total 32 > if 0 return then
+  then
+  vis __msx_spr_vis id a+ i8!
+  __msx_spr_repack
   1
 end
 
 init
   0 -> var i :i
   begin i 32 < while
+    $FF __msx_spr_hw i a+ i8!
     $3A00 i 2 << + 217 __msx_vram3_b
     1 +-> i
   repeat
