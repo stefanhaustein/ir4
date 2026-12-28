@@ -41,7 +41,7 @@ static const Platform *const platforms[] = {
     &plat_6502_c64,
 #endif
 #if IR4_TARGET_X16
-    &plat_6502_x16, &plat_6502_x16_cart,
+    &plat_6502_x16,
 #endif
 #if IR4_TARGET_MACOS
     &plat_arm64_macos,
@@ -71,7 +71,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|c64|x16|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--compact] [--rebuild] [--progress] <input.ir4>\n");
 }
@@ -480,6 +480,9 @@ int main(int argc, char **argv) {
     if (plat && plat->write) {
 #if IR4_TARGET_X16GS
         x16gs_set_out_path(out_path);
+#endif
+#if IR4_TARGET_X16
+        x16_set_out_path(out_path);
 #endif
 #if IR4_TARGET_CPM
         cpm_ovl_set_out_path(out_path);

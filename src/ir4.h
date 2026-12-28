@@ -414,7 +414,9 @@ void x16gs_set_out_path(const char *path);
 #endif
 extern const Platform plat_6502_c64;
 extern const Platform plat_6502_x16;
-extern const Platform plat_6502_x16_cart;
+#if IR4_TARGET_X16
+void x16_set_out_path(const char *path);
+#endif
 extern const Platform plat_arm64_macos;
 extern const Platform plat_arm64_linux;
 extern const Platform plat_rv32_virt;
@@ -432,7 +434,7 @@ void be_6502_set_compact(int compact);
 int be_6502_get_compact(void);
 size_t be_ez80_rsp_off(void);
 void be_6502_peep_fence(void);
-void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr);
+void be_6502_set_trampoline(u16 bank_call_addr);
 void be_6502_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_z80_set_trampoline(u16 bank_call_addr);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);

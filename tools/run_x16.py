@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Commander X16 (-t x16, -t x16-cart) and X16GS (-t x16gs) emulator tests."""
+"""Run Commander X16 (-t x16) and X16GS (-t x16gs) emulator tests."""
 
 import argparse
 import filecmp
@@ -20,17 +20,9 @@ DEFAULT_EMU = os.path.join(ROOT_DIR, "x16-emulator", "build", "x16emu")
 DEFAULT_ROM = os.path.expanduser("~/opt/x16emu_macos_m1-r49/rom.bin")
 
 # test_core.ir4 pushes 128 16-bit params (256 bytes), exceeding X16's 56-byte default ZP stack ($22..$5A).
-# test_file.ir4 exceeds X16's 37.7 KB Low RAM natively and uses --compact.
 X16_EXTRA_FLAGS = {
     "core": ["--no-stack-zp"],
-    "file": ["--compact"],
 }
-
-CART_TESTS = [
-    ("hello", os.path.join("examples", "hello.ir4"), [], "Hello, world!"),
-    ("core", os.path.join("tests", "test_core.ir4"), ["--no-stack-zp"], None),
-    ("math", os.path.join("tests", "test_math.ir4"), [], None),
-]
 
 
 def run_cmd(cmd, cwd=ROOT_DIR, env=None, timeout=180):
@@ -127,36 +119,60 @@ def run_prg_suite(target, emu, rom, tests):
             raise RuntimeError(f"{target} test_{name}.ir4 returned {res} (expected 0)")
 
 
-def run_cart_suite(emu, rom):
+def run_x16_banked_smoke(emu, rom):
+    """Verify multi-bank streaming (.BIN sidecar), fn pointers, and >8 KB auto-compact on x16emu."""
     ir4c = os.path.join(ROOT_DIR, "build", "ir4c")
-    out_dir = os.path.join(ROOT_DIR, "build", "x16-cart-tests")
-    if os.path.exists(out_dir):
-        shutil.rmtree(out_dir)
-    os.makedirs(out_dir, exist_ok=True)
+    fsroot = os.path.join(ROOT_DIR, "build", "x16-banked-smoke")
+    if os.path.exists(fsroot):
+        shutil.rmtree(fsroot)
+    os.makedirs(fsroot, exist_ok=True)
 
-    poweroff_bas = os.path.join(out_dir, "poweroff.bas")
-    with open(poweroff_bas, "w", encoding="ascii") as f:
-        f.write('PRINT"@@CART"\nPOWEROFF\n')
+    # 1) Multi-bank streaming sidecar (>40 KB across >=6 High RAM banks + cross-bank fnptr)
+    body = " ".join(["1 + 2 - 3 + 2 -"] * 120)
+    fns = "\n".join(f"fn f_{i} ( x :i -> :i ) x {body} end" for i in range(16))
+    chain = " ".join(f"f_{i}" for i in range(16))
+    stream_src = os.path.join(fsroot, "t_stream.ir4")
+    with open(stream_src, "w", encoding="ascii") as f:
+        f.write(
+            f"{fns}\n"
+            f"fn run_all ( x :i -> :i ) x {chain} end\n"
+            f"fn apply1 ( x :i fp :a -> :i ) x fp ( :i -> :i ) end\n"
+            f"fn main ( -> :i ) 19 & run_all apply1 19 - end\n"
+        )
+    stream_prg = os.path.join(fsroot, "t_stream.prg")
+    run_cmd([ir4c, "-t", "x16", "--rebuild", "-o", stream_prg, stream_src])
+    if not os.path.isfile(os.path.join(fsroot, "T_STREAM.BIN")):
+        raise RuntimeError("Expected T_STREAM.BIN sidecar for >40 KB multi-bank test")
 
-    for name, rel_src, extra, expect_str in CART_TESTS:
-        src = os.path.join(ROOT_DIR, rel_src)
-        crt_path = os.path.join(out_dir, f"{name}.crt")
-        run_cmd([ir4c, "-t", "x16-cart", *extra, "-o", crt_path, src])
-        log_text = run_x16emu(emu, rom, poweroff_bas, cart=crt_path, gs=False, timeout=90)
-        with open(os.path.join(out_dir, f"{name}.log"), "w", encoding="latin1") as f:
-            f.write(log_text)
-        if "B*\n   PC" in log_text:
-            raise RuntimeError(f"x16-cart {name}.crt dropped to monitor:\n{log_text[:400]}")
-        if "@@CART" not in log_text:
-            raise RuntimeError(f"x16-cart {name}.crt did not reach BASIC:\n{log_text[:400]}")
-        head = log_text.split("COMMANDER X16 BASIC", 1)[0]
-        if expect_str and expect_str not in head:
-            raise RuntimeError(f"x16-cart {name}.crt missing {expect_str!r} in:\n{head}")
-        nums = re.findall(r"(-?\d+)\s*$", head, flags=re.MULTILINE)
-        res = nums[-1] if nums else None
-        print(f"x16emu x16-cart {name}.crt -> {res}")
+    # 2) >8 KB native function auto-compacted into a High RAM bank + cross-bank call
+    big_body = " ".join(["1 + 2 - 3 + 2 -"] * 220)
+    ac_src = os.path.join(fsroot, "t_autocomp.ir4")
+    with open(ac_src, "w", encoding="ascii") as f:
+        f.write(
+            f"fn helper ( x :i -> :i ) x 5 + end\n"
+            f"fn big_fn ( x :i -> :i ) x {big_body} helper end\n"
+            f"fn main ( -> :i ) 37 big_fn 42 - end\n"
+        )
+    ac_prg = os.path.join(fsroot, "t_autocomp.prg")
+    run_cmd([ir4c, "-t", "x16", "--rebuild", "-o", ac_prg, ac_src])
+
+    bas_path = os.path.join(fsroot, "run_smoke.bas")
+    with open(bas_path, "w", encoding="ascii") as f:
+        f.write(
+            'LOAD"T_STREAM.PRG"\nRUN\n\n\n\nPRINT"@@STREAM"\n'
+            'LOAD"T_AUTOCOMP.PRG"\nRUN\n\n\n\nPRINT"@@AUTOCOMP"\n'
+            'POWEROFF\n'
+        )
+    log_text = run_x16emu(emu, rom, bas_path, fsroot=fsroot, gs=False, timeout=90)
+    with open(os.path.join(fsroot, "smoke.log"), "w", encoding="latin1") as f:
+        f.write(log_text)
+    for name in ("stream", "autocomp"):
+        res, err = parse_batch_result(log_text, name)
+        print(f"x16emu x16 banked_{name} -> {res if err is None else 'FAIL'}")
+        if err is not None:
+            raise RuntimeError(f"x16 banked_{name} failed: {err}")
         if res != "0":
-            raise RuntimeError(f"x16-cart {name}.crt returned {res} (expected 0):\n{head}")
+            raise RuntimeError(f"x16 banked_{name} returned {res} (expected 0)")
 
 
 def run_x16gs_selfhost(emu, rom):
@@ -218,7 +234,7 @@ def main():
     ap.add_argument(
         "--target",
         action="append",
-        choices=["x16", "x16-cart", "x16gs", "all"],
+        choices=["x16", "x16gs", "all"],
         help="Target suite to run (repeatable; default: x16gs)",
     )
     ap.add_argument("--emu", default=os.environ.get("X16_EMU", DEFAULT_EMU), help="Path to x16emu binary")
@@ -234,7 +250,7 @@ def main():
 
     targets = args.target or ["x16gs"]
     if "all" in targets:
-        targets = ["x16", "x16-cart", "x16gs"]
+        targets = ["x16", "x16gs"]
 
     tests = [t.strip() for t in args.only.split(",") if t.strip()] if args.only else list(IR4_TESTS)
 
@@ -242,8 +258,8 @@ def main():
         if tgt == "x16":
             if not args.skip_tests:
                 run_prg_suite("x16", args.emu, args.rom, tests)
-        elif tgt == "x16-cart":
-            run_cart_suite(args.emu, args.rom)
+            if not args.only:
+                run_x16_banked_smoke(args.emu, args.rom)
         elif tgt == "x16gs":
             if not args.skip_tests:
                 run_prg_suite("x16gs", args.emu, args.rom, tests)

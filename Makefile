@@ -203,13 +203,9 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t msx2 --rebuild -o $(BUILD)/i4o_e2e/msx_m_c.com tests/test_math.ir4 >/dev/null && \
 	./$(TARGET) -t msx2 -o $(BUILD)/i4o_e2e/msx_m_w.com tests/test_math.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/msx_m_c.com $(BUILD)/i4o_e2e/msx_m_w.com && \
-	./$(TARGET) -t x16-cart --rebuild -o $(BUILD)/i4o_e2e/crt_c.bin examples/hello.ir4 >/dev/null && \
-	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_w.bin examples/hello.ir4 >/dev/null && \
-	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_w.bin && \
-	./$(TARGET) -t x16 -o $(BUILD)/i4o_e2e/x16_zp.prg examples/hello.ir4 >/dev/null && \
-	./$(TARGET) -t x16-cart -o $(BUILD)/i4o_e2e/crt_x.bin examples/hello.ir4 >/dev/null && \
-	cmp -s $(BUILD)/i4o_e2e/crt_c.bin $(BUILD)/i4o_e2e/crt_x.bin && \
-	./$(TARGET) -t x16 -o $(BUILD)/i4o_e2e/x16_zp2.prg examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t x16 --rebuild -o $(BUILD)/i4o_e2e/x16_c.prg examples/hello.ir4 >/dev/null && \
+	./$(TARGET) -t x16 -o $(BUILD)/i4o_e2e/x16_w.prg examples/hello.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/x16_c.prg $(BUILD)/i4o_e2e/x16_w.prg && \
 	./$(TARGET) -t x16 --no-stack-zp -o $(BUILD)/i4o_e2e/x16_nzp_w.prg examples/hello.ir4 >/dev/null && \
 	./$(TARGET) -t x16 --no-stack-zp --rebuild -o $(BUILD)/i4o_e2e/x16_nzp_c.prg examples/hello.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/x16_nzp_c.prg $(BUILD)/i4o_e2e/x16_nzp_w.prg && \
@@ -225,6 +221,13 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t cpm-ovl --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/multi.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/multi.com $(BUILD)/i4o_e2e/mwarm.com && \
 	cmp -s $(BUILD)/i4o_e2e/multi.ovl $(BUILD)/i4o_e2e/mwarm.ovl && \
+	./$(TARGET) -t x16 -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/xseed.prg $(BUILD)/i4o_e2e/warm_seed.ir4 >/dev/null && \
+	./$(TARGET) -t x16 -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/xmulti.prg $(BUILD)/i4o_e2e/multi.ir4 >/dev/null && \
+	mv $(BUILD)/i4o_e2e/xmulti.prg $(BUILD)/i4o_e2e/xmwarm.prg && \
+	mv $(BUILD)/i4o_e2e/XMULTI.BIN $(BUILD)/i4o_e2e/XMWARM.BIN && \
+	./$(TARGET) -t x16 --rebuild -I $(BUILD)/i4o_e2e -o $(BUILD)/i4o_e2e/xmulti.prg $(BUILD)/i4o_e2e/multi.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/xmulti.prg $(BUILD)/i4o_e2e/xmwarm.prg && \
+	cmp -s $(BUILD)/i4o_e2e/XMULTI.BIN $(BUILD)/i4o_e2e/XMWARM.BIN && \
 	if command -v tnylpo >/dev/null 2>&1; then \
 		out=$$(cd $(BUILD)/i4o_e2e && tnylpo multi.com | tr -d '\r\n'); \
 		test "$$out" = "0" || exit 1; \
@@ -975,7 +978,7 @@ $(BUILD)/web/pasta80.bc: $(BUILD)/.asm_sync $(TARGET) pasta84/pasta80.pas pasta8
 	fi
 
 test-x16: $(BUILD)/.asm_sync $(TARGET)
-	python3 tools/run_x16.py --target x16 --target x16-cart --emu "$(X16_EMU)" --rom "$(X16_ROM)"
+	python3 tools/run_x16.py --target x16 --emu "$(X16_EMU)" --rom "$(X16_ROM)"
 
 test-x16gs: x16gs
 	python3 tools/run_x16.py --target x16gs --emu "$(X16_EMU)" --rom "$(X16_ROM)"

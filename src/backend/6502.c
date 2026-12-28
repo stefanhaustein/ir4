@@ -32,15 +32,10 @@ static u16 wozfp_addr = 0;
 static int m6502_compact = 0; /* 0 = native (default), 1 = compact (non-hot functions use VM) */
 static u16 vm_enter_addr = 0;
 static u16 m6502_bank_call_addr = 0;
-static u16 m6502_kernal_call_addr = 0;
-static u8 m6502_phys_bank_offset = 32;
 
 void be_6502_set_compact(int compact) { m6502_compact = compact; }
 int be_6502_get_compact(void) { return m6502_compact; }
-void be_6502_set_trampoline(u16 bank_call_addr, u16 kernal_call_addr) {
-    m6502_bank_call_addr = bank_call_addr;
-    m6502_kernal_call_addr = kernal_call_addr;
-}
+void be_6502_set_trampoline(u16 bank_call_addr) { m6502_bank_call_addr = bank_call_addr; }
 
 static void m6502_bc_local_op(LocalOp op, int slot, StackType type);
 static void m6502_pop2(void);
@@ -476,12 +471,7 @@ static void m6502_call_extern_native(const FnSig *sig) {
         cb_emit8_8(M6502_LDY_ZP, (u8)(zp_scratch + 2));
     }
 
-    if (cb_is_banked() && sig->addr >= 0xC000 && m6502_kernal_call_addr != 0) {
-        cb_emit8_16(M6502_JSR, m6502_kernal_call_addr);
-        cb_emit16(sig->addr);
-    } else {
-        cb_emit8_16(M6502_JSR, sig->addr);
-    }
+    cb_emit8_16(M6502_JSR, sig->addr);
 
     if (sig->out_cnt == 1) {
         const char *r = FN_EXT_OUT_REG(sig);
@@ -505,7 +495,7 @@ static void m6502_call_extern_native(const FnSig *sig) {
 
 static void m6502_call_extern(const FnSig *sig) {
     if (m6502_compact) {
-        u16 jmp_patch;
+        size_t jmp_patch;
         u16 stub_addr;
         cb_emit8(BC_JMP);
         jmp_patch = cb_pc();
@@ -605,7 +595,7 @@ static void m6502_push_i32(i32 val) {
 }
 
 static void m6502_push_data(size_t offset) {
-    u16 lo_pos, hi_pos;
+    size_t lo_pos, hi_pos;
     if (m6502_compact) {
         cb_emit8(BC_PUSH_W);
         bc_emit_data_reloc(offset, 2);
@@ -664,7 +654,7 @@ static void m6502_local_set(int slot, StackType type, int stack_bytes) {
 }
 
 static void m6502_local_addr(size_t slot) {
-    u16 lo_pos, hi_pos;
+    size_t lo_pos, hi_pos;
     if (m6502_static_frame) {
         cb_set_data_target(cb_get_cur_unit(), CB_DATA_BSS);
         m6502_push_data((u16)(m6502_static_base + m6502_local_off.data[slot]));
@@ -1869,8 +1859,8 @@ static void m6502_op(IrOp op) {
         wozfp_push_from(WOZFP_ZP_X1);
         break;
     case OP_F2W: {
-        u16 skip_neg1;
-        u16 skip_neg2;
+        size_t skip_neg1;
+        size_t skip_neg2;
         wozfp_pop_to(WOZFP_ZP_X1);
         /* Truncate toward zero: if M1 < 0, negate before FIX and negate result */
         cb_emit8_8(M6502_LDA_ZP, WOZFP_ZP_M1);
@@ -2213,8 +2203,8 @@ static void m6502_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_add
         bc_patch_fn_op(patch_pc, target_addr, 2);
         return;
     }
-    cb_patch_globally8((u16)(patch_pc + 1), (u8)(target_addr & 0xFF));
-    cb_patch_globally8((u16)(patch_pc + 2 + sta_len + 1), (u8)((target_addr >> 8) & 0xFF));
+    cb_patch_globally8(patch_pc + 1, (u8)(target_addr & 0xFF));
+    cb_patch_globally8(patch_pc + 2 + sta_len + 1, (u8)((target_addr >> 8) & 0xFF));
 }
 
 static void m6502_icall(void) {
@@ -3021,7 +3011,7 @@ static void m6502_alloc_rt_bss(void) { (void)be_6502_stack_data_off(); }
 static size_t m6502_emit_bank_veneer(u16 target_bank) {
     size_t patch_pc;
     cb_emit8_16(M6502_JSR, m6502_bank_call_addr);
-    cb_emit8((u8)(m6502_phys_bank_offset + target_bank));
+    cb_emit8((u8)target_bank);
     patch_pc = cb_pc();
     cb_emit16(0);
     return patch_pc;
@@ -3070,7 +3060,7 @@ const Backend be_6502 = {"6502",
                          false,
                          1,
                          m6502_emit_helpers,
-                         BE_FL_RAW_CODE,
+                         BE_FL_RAW_CODE | BE_FL_BANK_MAIN,
                          NULL,
                          m6502_emit_raw_ret,
                          m6502_alloc_rt_bss,
