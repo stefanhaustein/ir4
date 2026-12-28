@@ -76,10 +76,6 @@ static void add_cg_edge(IntVec *fwd_to, IntVec *fwd_next, int *fwd_head,
     rev_head[v] = e;
 }
 
-#if IR4_TARGET_6502
-static int get_be_compact(void);
-#endif
-
 static int can_inline_hot_code(int fidx, size_t *out_len) {
     FnSig *sig = &ir_unit.fn_sigs.data[fidx];
     FnIR *cw = &ir_unit.fn_irs.data[fidx];
@@ -89,7 +85,7 @@ static int can_inline_hot_code(int fidx, size_t *out_len) {
     if (!(be->flags & BE_FL_RAW_CODE))
         return 0;
 #if IR4_TARGET_6502
-    if (get_be_compact() == 1)
+    if (be == &be_6502 && be_6502_get_compact())
         return 0;
 #endif
     *out_len = cw->raw_len;
@@ -807,19 +803,6 @@ static void compute_unit_recursion(u16 uid, const IrUnit *all_units) {
     }
 }
 
-#if IR4_TARGET_6502
-static int get_be_compact(void) {
-    if (be == &be_6502)
-        return be_6502_get_compact();
-    return 0;
-}
-
-static void set_be_compact(int c) {
-    if (be == &be_6502)
-        be_6502_set_compact(c);
-}
-#endif
-
 static void ensure_rt_bss_allocs(void) {
     if (be->alloc_rt_bss)
         be->alloc_rt_bss();
@@ -841,7 +824,7 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
     size_t total_fwd_len = 0;
     int pass;
 #if IR4_TARGET_6502
-    int saved_compact = get_be_compact();
+    int saved_compact = (be == &be_6502) ? be_6502_get_compact() : 0;
 #endif
     (void)num_units;
 
@@ -883,11 +866,8 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
             if ((w->is_code ? 0 : 1) != pass)
                 continue;
 #if IR4_TARGET_6502
-            if (cb_is_banked() || FN_FLAG(sig, FN_FL_HOT)) {
-                set_be_compact(0);
-            } else {
-                set_be_compact(saved_compact);
-            }
+            if (saved_compact)
+                be_6502_set_compact((cb_is_banked() || FN_FLAG(sig, FN_FL_HOT)) ? 0 : 1);
 #endif
             if (w->is_code)
                 FN_SET_FLAG(sig, FN_FL_IS_CODE);
@@ -902,7 +882,8 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
     }
 
 #if IR4_TARGET_6502
-    set_be_compact(saved_compact);
+    if (saved_compact)
+        be_6502_set_compact(1);
 #endif
 #if IR4_HAS_STACK_BE
     free(ir_addr.data);

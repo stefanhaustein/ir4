@@ -72,8 +72,9 @@ int be_6502_cbm_write(FILE *fp, size_t base) {
     size_t end_addr = base + cb_pc() + cb_data_size();
     if (end_addr > (size_t)cbm_ram_top) {
         char msg[128];
-        sprintf(msg, "%s program exceeds RAM below 0x%04X (end 0x%04lX)",
-                cbm_is_x16 ? "X16" : "C64", (unsigned)cbm_ram_top, (unsigned long)end_addr);
+        sprintf(msg, "%s program exceeds RAM below 0x%04X (end 0x%04lX)%s",
+                cbm_is_x16 ? "X16" : "C64", (unsigned)cbm_ram_top, (unsigned long)end_addr,
+                be_6502_get_compact() ? "" : " (try --compact)");
         ir4_die(msg);
     }
     cb_put_le16(hdr, base);

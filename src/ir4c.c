@@ -73,7 +73,7 @@ static const Platform *const platforms[] = {
 static void print_usage(void) {
     fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
-                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--compact|--no-compact] [--rebuild] [--progress] <input.ir4>\n");
+                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--compact] [--rebuild] [--progress] <input.ir4>\n");
 }
 
 static void die_path_err(const char *prefix, const char *path) {
@@ -322,8 +322,6 @@ int main(int argc, char **argv) {
             cfg_hash = ir4_hash_u8(ir4_hash_u8(ir4_hash_u8(cfg_hash, 2), 0), 0);
         } else if (strcmp(argv[i], "--compact") == 0) {
             be_6502_set_compact(1);
-        } else if (strcmp(argv[i], "--no-compact") == 0) {
-            be_6502_set_compact(0);
 #endif
         } else if (strcmp(argv[i], "--rebuild") == 0) {
             ir4_set_rebuild(1);

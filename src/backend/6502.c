@@ -29,7 +29,7 @@ static u16 udivmod16_addr = 0;
 static u16 sdivmod16_addr = 0;
 static u16 icall_addr = 0;
 static u16 wozfp_addr = 0;
-static int m6502_compact = 1; /* 0 = native, 1 = compact (non-hot functions use VM) */
+static int m6502_compact = 0; /* 0 = native (default), 1 = compact (non-hot functions use VM) */
 static u16 vm_enter_addr = 0;
 static u16 m6502_bank_call_addr = 0;
 static u16 m6502_kernal_call_addr = 0;

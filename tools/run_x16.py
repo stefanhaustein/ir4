@@ -20,8 +20,10 @@ DEFAULT_EMU = os.path.join(ROOT_DIR, "x16-emulator", "build", "x16emu")
 DEFAULT_ROM = os.path.expanduser("~/opt/x16emu_macos_m1-r49/rom.bin")
 
 # test_core.ir4 pushes 128 16-bit params (256 bytes), exceeding X16's 56-byte default ZP stack ($22..$5A).
+# test_file.ir4 exceeds X16's 37.7 KB Low RAM natively and uses --compact.
 X16_EXTRA_FLAGS = {
     "core": ["--no-stack-zp"],
+    "file": ["--compact"],
 }
 
 CART_TESTS = [
