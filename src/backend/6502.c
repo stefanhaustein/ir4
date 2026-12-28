@@ -541,6 +541,15 @@ static void encode_wozfp(double val, u8 out[4]) {
     m = frexp(val, &exp2); /* val = m * 2^exp2, 0.5 <= |m| < 1.0 */
     mant = (i32)(m * 8388608.0 + (m >= 0.0 ? 0.5 : -0.5));
     exp2 -= 1;
+    /* Positive rounding to 0x800000 overflows 24-bit signed mantissa into negative */
+    if (mant == 0x800000L) {
+        if (exp2 < 127) {
+            mant = 0x400000L;
+            exp2 += 1;
+        } else {
+            mant = 0x7FFFFFL;
+        }
+    }
     /* Normalize 24-bit 2's complement mantissa so bits 23 and 22 differ */
     if (mant != 0) {
         while (((mant >> 23) & 1) == ((mant >> 22) & 1)) {
