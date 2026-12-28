@@ -36,6 +36,10 @@ Atari ST GEMDOS synchronous child execution (Pexec $4B)
 
 Web VM synchronous child execution
 
+### msx2
+
+MSX2 / MSX-DOS 2 synchronous .COM child execution via _FORK/_DEFAB/_JOIN
+
 ### x16gs
 
 Commander X16GS resident Bank $F0 child execution

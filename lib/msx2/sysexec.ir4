@@ -1,0 +1,525 @@
+\ lib/msx2/sysexec.ir4 - MSX2 / MSX-DOS 2 synchronous .COM child execution via _FORK/_DEFAB/_JOIN
+
+require "system.ir4"
+require "heap.ir4"
+require "memory.ir4"
+require "string.ir4"
+require "stdio.ir4"
+
+fwd __rt_materialize ( )
+fwd __rt_map_code_bank ( )
+fwd __msx_bdos ( )
+
+\ Contiguous scratch buffers in virtual data space (vpage 4+)
+var __msx_exec_prog   :bytes 128
+var __msx_saved_prog  :bytes 128
+var __msx_saved_tail  :bytes 128
+var __msx_child_tail  :bytes 128
+\ +0..63 env name ("PROGRAM\0"), +64..319 env value
+var __msx_exec_env    :bytes 320
+
+data __msx_exec_pvar "PROGRAM" 0:i8 end
+
+\ BDOS _OPEN ($43): open NUL-terminated path read-only -> raw DOS handle (0..63) or -1.
+code msx2 __msx_exec_open ( path :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"EB"                     \\   EX DE, HL
+  $"3E 01"                  \\   LD A, 1
+  $"0E 43"                  \\   LD C, 0x43
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"B7"                     \\   OR A
+  $"28 05"                  \\   JR Z, eo_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"18 03"                  \\   JR eo_ret
+                            \\ eo_ok:
+  $"68"                     \\   LD L, B
+  $"26 00"                  \\   LD H, 0
+                            \\ eo_ret:
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 1a58
+
+\ BDOS _SENV ($6C): base = __msx_exec_env (+0 name, +64 value) -> 0 ok or DOS error code.
+code msx2 __msx_exec_senv ( base :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"11 40 00"               \\   LD DE, 64
+  $"E5"                     \\   PUSH HL
+  $"19"                     \\   ADD HL, DE
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"0E 6C"                  \\   LD C, 0x6C
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"6F"                     \\   LD L, A
+  $"26 00"                  \\   LD H, 0
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 5618
+
+\ Pinned Bank 0 child runner: releases unused parent heap segments above *keep_vp*,
+\ loads child .COM from *fh* into TPA ($0100..$BFFF), snapshots parent Page 3
+\ ($C000..MSX_MAIN_SP) into a mapper segment, lowers ($0006) by 256 bytes to host
+\ a BDOS-chain + _DEFAB trampoline, runs child via _FORK / JP $0100, restores parent
+\ Page 3 and re-acquires heap segments on _TERM, and returns child exit code (0..255) or -1.
+pinned code msx2 __msx_exec_run ( fh :i keep_vp :i -> :i )
+  $"FD E1"                    \\   POP IY
+  $"C1"                       \\   POP BC
+  $"D1"                       \\   POP DE
+  $"FD E5"                    \\   PUSH IY
+  $"C5"                       \\   PUSH BC
+  $"D5"                       \\   PUSH DE
+                              \\   ; Free unused parent heap segments vpage[keep_vp .. 4+num_alloc_vp-1]
+  $"3A 10 C0"                 \\   LD A, (0xC010)
+  $"C6 04"                    \\   ADD A, 4
+  $"91"                       \\   SUB C
+  $"28 1B"                    \\   JR Z, er_freed
+  $"38 19"                    \\   JR C, er_freed
+  $"47"                       \\   LD B, A
+  $"26 C1"                    \\   LD H, 0xC1
+  $"69"                       \\   LD L, C
+                              \\ er_free_lp:
+  $"C5"                       \\   PUSH BC
+  $"E5"                       \\   PUSH HL
+  $"3A 0E C0"                 \\   LD A, (0xC00E)
+  $"47"                       \\   LD B, A
+  $"7E"                       \\   LD A, (HL)
+  $"CD 33 C0"                 \\   CALL 0xC033
+  $"E1"                       \\   POP HL
+  $"C1"                       \\   POP BC
+  $"2C"                       \\   INC L
+  $"10 F1"                    \\   DJNZ er_free_lp
+  $"79"                       \\   LD A, C
+  $"D6 04"                    \\   SUB 4
+  $"32 10 C0"                 \\   LD (0xC010), A
+                              \\ er_freed:
+  $"3E FF"                    \\   LD A, 0xFF
+  $"32 09 C0"                 \\   LD (0xC009), A
+                              \\   ; Allocate 16 KB mapper segment for parent Page 3 snapshot
+  $"AF"                       \\   XOR A
+  $"47"                       \\   LD B, A
+  $"CD 30 C0"                 \\   CALL 0xC030
+  $"30 0D"                    \\   JR NC, er_got_save
+                              \\   ; OOM: close child handle via __msx_bdos and re-acquire heap
+  $"D1"                       \\   POP DE
+  $"43"                       \\   LD B, E
+  $"0E 45"                    \\   LD C, 0x45
+  $"CD" & __msx_bdos          \\   CALL __msx_bdos
+  $"21 FF FF"                 \\   LD HL, 0xFFFF
+  $"C3" 402:ar                \\   JP er_reacq
+                              \\ er_got_save:
+  $"32 3F C0"                 \\   LD (0xC03F), A
+  $"D1"                       \\   POP DE
+  $"57"                       \\   LD D, A
+  $"D5"                       \\   PUSH DE
+                              \\   ; Map original TPA Pages 0, 1, 2 (BDOS $0005 now directly callable)
+  $"3A 0B C0"                 \\   LD A, (0xC00B)
+  $"CD 27 C0"                 \\   CALL 0xC027
+  $"3A 0C C0"                 \\   LD A, (0xC00C)
+  $"CD 2A C0"                 \\   CALL 0xC02A
+  $"3A 0D C0"                 \\   LD A, (0xC00D)
+  $"CD 2D C0"                 \\   CALL 0xC02D
+                              \\   ; Read child .COM into $0100 (max $BF00 = 48,896 bytes)
+  $"D1"                       \\   POP DE
+  $"D5"                       \\   PUSH DE
+  $"43"                       \\   LD B, E
+  $"11 00 01"                 \\   LD DE, 0x0100
+  $"21 00 BF"                 \\   LD HL, 0xBF00
+  $"0E 48"                    \\   LD C, 0x48
+  $"CD 05 00"                 \\   CALL 0x0005
+  $"B7"                       \\   OR A
+  $"C2" 374:ar                \\   JP NZ, er_load_fail
+  $"7C"                       \\   LD A, H
+  $"B5"                       \\   OR L
+  $"CA" 374:ar                \\   JP Z, er_load_fail
+  $"7C"                       \\   LD A, H
+  $"FE BF"                    \\   CP 0xBF
+  $"20 1A"                    \\   JR NZ, er_load_ok
+  $"7D"                       \\   LD A, L
+  $"B7"                       \\   OR A
+  $"20 16"                    \\   JR NZ, er_load_ok
+                              \\   ; Exactly 48,896 bytes read: verify file is at EOF
+  $"D1"                       \\   POP DE
+  $"D5"                       \\   PUSH DE
+  $"43"                       \\   LD B, E
+  $"11 3E C0"                 \\   LD DE, 0xC03E
+  $"21 01 00"                 \\   LD HL, 1
+  $"0E 48"                    \\   LD C, 0x48
+  $"CD 05 00"                 \\   CALL 0x0005
+  $"B7"                       \\   OR A
+  $"20 05"                    \\   JR NZ, er_load_ok
+  $"7C"                       \\   LD A, H
+  $"B5"                       \\   OR L
+  $"C2" 374:ar                \\   JP NZ, er_load_fail
+                              \\ er_load_ok:
+  $"D1"                       \\   POP DE
+  $"D5"                       \\   PUSH DE
+  $"43"                       \\   LD B, E
+  $"0E 45"                    \\   LD C, 0x45
+  $"CD 05 00"                 \\   CALL 0x0005
+                              \\   ; Create child process via MSX-DOS 2 _FORK ($60)
+  $"0E 60"                    \\   LD C, 0x60
+  $"CD 05 00"                 \\   CALL 0x0005
+  $"B7"                       \\   OR A
+  $"C2" 382:ar                \\   JP NZ, er_fork_fail
+  $"78"                       \\   LD A, B
+  $"32 3E C0"                 \\   LD (0xC03E), A
+                              \\   ; Record parent SP and snapshot $C000..MSX_MAIN_SP into save_p3_seg
+  $"21 00 00"                 \\   LD HL, 0
+  $"39"                       \\   ADD HL, SP
+  $"22 3C C0"                 \\   LD (0xC03C), HL
+  $"3A 3F C0"                 \\   LD A, (0xC03F)
+  $"CD 2A C0"                 \\   CALL 0xC02A
+  $"2A 38 C0"                 \\   LD HL, (0xC038)
+  $"7C"                       \\   LD A, H
+  $"D6 C0"                    \\   SUB 0xC0
+  $"47"                       \\   LD B, A
+  $"4D"                       \\   LD C, L
+  $"21 00 C0"                 \\   LD HL, 0xC000
+  $"11 00 40"                 \\   LD DE, 0x4000
+  $"ED B0"                    \\   LDIR
+                              \\   ; Snapshot frozen! Switch SP to T = MSX_MAIN_SP - $0100
+  $"2A 38 C0"                 \\   LD HL, (0xC038)
+  $"25"                       \\   DEC H
+  $"F9"                       \\   LD SP, HL
+                              \\   ; Restore orig_p1 so child .COM in $0100..$BFFF is intact
+  $"3A 0C C0"                 \\   LD A, (0xC00C)
+  $"CD 2A C0"                 \\   CALL 0xC02A
+                              \\   ; Copy tramp_tpl (166B, $00..$A5) to T and set IX = T + 0xC0 (metadata $C0..$CF, magic $FC..$FF)
+  $"2A 38 C0"                 \\   LD HL, (0xC038)
+  $"25"                       \\   DEC H
+  $"E5"                       \\   PUSH HL
+  $"EB"                       \\   EX DE, HL
+  $"21" 496:ar                \\   LD HL, er_tramp_tpl
+  $"01 A6 00"                 \\   LD BC, er_tramp_end - er_tramp_tpl
+  $"ED B0"                    \\   LDIR
+  $"E1"                       \\   POP HL
+  $"2E C0"                    \\   LD L, 0xC0
+  $"E5"                       \\   PUSH HL
+  $"DD E1"                    \\   POP IX
+                              \\   ; Patch orig_0006 at T+1 (JP orig_0006) and IX+2 (metadata); keep H = T_hi
+  $"2A 06 00"                 \\   LD HL, (0x0006)
+  $"DD 75 02"                 \\   LD (IX+2), L
+  $"DD 74 03"                 \\   LD (IX+3), H
+  $"EB"                       \\   EX DE, HL
+  $"DD E5"                    \\   PUSH IX
+  $"E1"                       \\   POP HL
+  $"2E 01"                    \\   LD L, 1
+  $"73"                       \\   LD (HL), E
+  $"2C"                       \\   INC L
+  $"72"                       \\   LD (HL), D
+                              \\   ; Patch LD IX, T+0xC0 inside tramp_tpl
+  $"2E 05"                    \\   LD L, er_tr_ldix - er_tramp_tpl + 2
+  $"36 C0"                    \\   LD (HL), 0xC0
+  $"2C"                       \\   INC L
+  $"74"                       \\   LD (HL), H
+                              \\   ; Patch real mapper PUT_P0 / PUT_P2 / PUT_P1 targets from Bank 0 jump table
+  $"ED 5B 28 C0"              \\   LD DE, (0xC028)
+  $"2E 17"                    \\   LD L, er_tr_p0 - er_tramp_tpl + 1
+  $"73"                       \\   LD (HL), E
+  $"2C"                       \\   INC L
+  $"72"                       \\   LD (HL), D
+  $"ED 5B 2E C0"              \\   LD DE, (0xC02E)
+  $"2E 1D"                    \\   LD L, er_tr_p2 - er_tramp_tpl + 1
+  $"73"                       \\   LD (HL), E
+  $"2C"                       \\   INC L
+  $"72"                       \\   LD (HL), D
+  $"ED 5B 2B C0"              \\   LD DE, (0xC02B)
+  $"2E 65"                    \\   LD L, er_tr_p1 - er_tramp_tpl + 1
+  $"73"                       \\   LD (HL), E
+  $"2C"                       \\   INC L
+  $"72"                       \\   LD (HL), D
+                              \\   ; Fill trampoline metadata (IX+4..IX+13) and "I4EX" magic (IX+60..63 = T+$FC..$FF)
+  $"3A 3E C0"                 \\   LD A, (0xC03E)
+  $"DD 77 04"                 \\   LD (IX+4), A
+  $"3A 3F C0"                 \\   LD A, (0xC03F)
+  $"DD 77 05"                 \\   LD (IX+5), A
+  $"2A 38 C0"                 \\   LD HL, (0xC038)
+  $"7C"                       \\   LD A, H
+  $"D6 C0"                    \\   SUB 0xC0
+  $"DD 75 06"                 \\   LD (IX+6), L
+  $"DD 77 07"                 \\   LD (IX+7), A
+  $"2A 3C C0"                 \\   LD HL, (0xC03C)
+  $"DD 75 08"                 \\   LD (IX+8), L
+  $"DD 74 09"                 \\   LD (IX+9), H
+  $"21" 387:ar                \\   LD HL, er_resume
+  $"DD 75 0A"                 \\   LD (IX+10), L
+  $"DD 74 0B"                 \\   LD (IX+11), H
+  $"3A 0B C0"                 \\   LD A, (0xC00B)
+  $"DD 77 0C"                 \\   LD (IX+12), A
+  $"3A 0D C0"                 \\   LD A, (0xC00D)
+  $"DD 77 0D"                 \\   LD (IX+13), A
+  $"DD 36 3C 49"              \\   LD (IX+60), 0x49
+  $"DD 36 3D 34"              \\   LD (IX+61), 0x34
+  $"DD 36 3E 45"              \\   LD (IX+62), 0x45
+  $"DD 36 3F 58"              \\   LD (IX+63), 0x58
+                              \\   ; Register _DEFAB ($63) at T + 3
+  $"DD E5"                    \\   PUSH IX
+  $"D1"                       \\   POP DE
+  $"1E 03"                    \\   LD E, 0x03
+  $"0E 63"                    \\   LD C, 0x63
+  $"CD 05 00"                 \\   CALL 0x0005
+                              \\   ; Lower ($0006) to T, set child SP = T, push $0000, jump to child $0100
+  $"DD E5"                    \\   PUSH IX
+  $"E1"                       \\   POP HL
+  $"2E 00"                    \\   LD L, 0x00
+  $"22 06 00"                 \\   LD (0x0006), HL
+  $"F9"                       \\   LD SP, HL
+  $"21 00 00"                 \\   LD HL, 0x0000
+  $"E5"                       \\   PUSH HL
+  $"C3 00 01"                 \\   JP 0x0100
+                              \\ er_load_fail:
+  $"D1"                       \\   POP DE
+  $"D5"                       \\   PUSH DE
+  $"43"                       \\   LD B, E
+  $"0E 45"                    \\   LD C, 0x45
+  $"CD 05 00"                 \\   CALL 0x0005
+                              \\ er_fork_fail:
+  $"21 FF FF"                 \\   LD HL, 0xFFFF
+  $"18 04"                    \\   JR er_free_save
+                              \\ er_resume:
+  $"FB"                       \\   EI
+  $"6F"                       \\   LD L, A
+  $"26 00"                    \\   LD H, 0
+                              \\ er_free_save:
+  $"D1"                       \\   POP DE
+  $"E5"                       \\   PUSH HL
+  $"3A 0E C0"                 \\   LD A, (0xC00E)
+  $"47"                       \\   LD B, A
+  $"7A"                       \\   LD A, D
+  $"CD 33 C0"                 \\   CALL 0xC033
+  $"E1"                       \\   POP HL
+                              \\ er_reacq:
+  $"C1"                       \\   POP BC
+  $"E5"                       \\   PUSH HL
+  $"26 C1"                    \\   LD H, 0xC1
+  $"69"                       \\   LD L, C
+                              \\ er_ra_lp:
+  $"7D"                       \\   LD A, L
+  $"FE FC"                    \\   CP 252
+  $"30 13"                    \\   JR NC, er_ra_done
+  $"E5"                       \\   PUSH HL
+  $"AF"                       \\   XOR A
+  $"47"                       \\   LD B, A
+  $"CD 30 C0"                 \\   CALL 0xC030
+  $"E1"                       \\   POP HL
+  $"38 0A"                    \\   JR C, er_ra_done
+  $"77"                       \\   LD (HL), A
+  $"2C"                       \\   INC L
+  $"E5"                       \\   PUSH HL
+  $"21 10 C0"                 \\   LD HL, 0xC010
+  $"34"                       \\   INC (HL)
+  $"E1"                       \\   POP HL
+  $"18 E8"                    \\   JR er_ra_lp
+                              \\ er_ra_done:
+  $"7D"                       \\   LD A, L
+  $"FE FE"                    \\   CP 254
+  $"30 05"                    \\   JR NC, er_ra_sp1
+  $"3A 0C C0"                 \\   LD A, (0xC00C)
+  $"77"                       \\   LD (HL), A
+  $"2C"                       \\   INC L
+                              \\ er_ra_sp1:
+  $"7D"                       \\   LD A, L
+  $"FE FE"                    \\   CP 254
+  $"30 05"                    \\   JR NC, er_ra_sp2
+  $"3A 0D C0"                 \\   LD A, (0xC00D)
+  $"77"                       \\   LD (HL), A
+  $"2C"                       \\   INC L
+                              \\ er_ra_sp2:
+  $"2B"                       \\   DEC HL
+  $"7E"                       \\   LD A, (HL)
+  $"23"                       \\   INC HL
+  $"77"                       \\   LD (HL), A
+                              \\   ; Recompute 24-bit MSX_HEAP_END = (u32)L << 14
+  $"7D"                       \\   LD A, L
+  $"0F"                       \\   RRCA
+  $"0F"                       \\   RRCA
+  $"5F"                       \\   LD E, A
+  $"E6 C0"                    \\   AND 0xC0
+  $"67"                       \\   LD H, A
+  $"2E 00"                    \\   LD L, 0
+  $"22 11 C0"                 \\   LD (0xC011), HL
+  $"7B"                       \\   LD A, E
+  $"E6 3F"                    \\   AND 0x3F
+  $"6F"                       \\   LD L, A
+  $"26 00"                    \\   LD H, 0
+  $"22 13 C0"                 \\   LD (0xC013), HL
+  $"3E FF"                    \\   LD A, 0xFF
+  $"32 09 C0"                 \\   LD (0xC009), A
+  $"3A 0A C0"                 \\   LD A, (0xC00A)
+  $"B7"                       \\   OR A
+  $"28 03"                    \\   JR Z, er_ret
+  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
+                              \\ er_ret:
+  $"E1"                       \\   POP HL
+  $"FD E1"                    \\   POP IY
+  $"E5"                       \\   PUSH HL
+  $"FD E9"                    \\   JP (IY)
+                              \\   ; --- Position-independent trampoline template copied to T = MSX_MAIN_SP - $0100 ---
+                              \\ er_tramp_tpl:
+  $"C3 00 00"                 \\   JP 0x0000
+                              \\ er_tr_ldix:
+  $"DD 21 00 00"              \\   LD IX, 0x0000
+  $"DD 77 00"                 \\   LD (IX+0), A
+  $"DD 70 01"                 \\   LD (IX+1), B
+  $"DD E5"                    \\   PUSH IX
+  $"E1"                       \\   POP HL
+  $"2E FA"                    \\   LD L, 0xFA
+  $"F9"                       \\   LD SP, HL
+  $"DD 7E 0C"                 \\   LD A, (IX+12)
+                              \\ er_tr_p0:
+  $"CD 00 00"                 \\   CALL 0x0000
+  $"DD 7E 0D"                 \\   LD A, (IX+13)
+                              \\ er_tr_p2:
+  $"CD 00 00"                 \\   CALL 0x0000
+  $"31 00 BF"                 \\   LD SP, 0xBF00
+  $"DD 6E 02"                 \\   LD L, (IX+2)
+  $"DD 66 03"                 \\   LD H, (IX+3)
+  $"22 06 00"                 \\   LD (0x0006), HL
+  $"DD 46 04"                 \\   LD B, (IX+4)
+  $"0E 61"                    \\   LD C, 0x61
+  $"CD 05 00"                 \\   CALL 0x0005
+                              \\   ; Restore outer _DEFAB if orig_0006 is an outer sysexec trampoline ("I4EX")
+  $"DD 6E 02"                 \\   LD L, (IX+2)
+  $"DD 66 03"                 \\   LD H, (IX+3)
+  $"11 00 00"                 \\   LD DE, 0x0000
+  $"7D"                       \\   LD A, L
+  $"B7"                       \\   OR A
+  $"20 1C"                    \\   JR NZ, er_tr_defab
+  $"2E FC"                    \\   LD L, 0xFC
+  $"7E"                       \\   LD A, (HL)
+  $"FE 49"                    \\   CP 0x49
+  $"20 15"                    \\   JR NZ, er_tr_defab
+  $"2C"                       \\   INC L
+  $"7E"                       \\   LD A, (HL)
+  $"FE 34"                    \\   CP 0x34
+  $"20 0F"                    \\   JR NZ, er_tr_defab
+  $"2C"                       \\   INC L
+  $"7E"                       \\   LD A, (HL)
+  $"FE 45"                    \\   CP 0x45
+  $"20 09"                    \\   JR NZ, er_tr_defab
+  $"2C"                       \\   INC L
+  $"7E"                       \\   LD A, (HL)
+  $"FE 58"                    \\   CP 0x58
+  $"20 03"                    \\   JR NZ, er_tr_defab
+  $"54"                       \\   LD D, H
+  $"1E 03"                    \\   LD E, 0x03
+                              \\ er_tr_defab:
+  $"0E 63"                    \\   LD C, 0x63
+  $"CD 05 00"                 \\   CALL 0x0005
+                              \\   ; Map save_p3_seg into Page 1 ($4000..$7FFF)
+  $"DD 7E 05"                 \\   LD A, (IX+5)
+                              \\ er_tr_p1:
+  $"CD 00 00"                 \\   CALL 0x0000
+                              \\   ; Copy 16-byte stage2 restore stub to $8000 (in orig_p2) and patch it
+  $"DD E5"                    \\   PUSH IX
+  $"E1"                       \\   POP HL
+  $"2E 96"                    \\   LD L, er_tr_s2 - er_tramp_tpl
+  $"11 00 80"                 \\   LD DE, 0x8000
+  $"01 10 00"                 \\   LD BC, er_tramp_end - er_tr_s2
+  $"ED B0"                    \\   LDIR
+  $"DD 6E 08"                 \\   LD L, (IX+8)
+  $"DD 66 09"                 \\   LD H, (IX+9)
+  $"22 09 80"                 \\   LD (0x8009), HL
+  $"DD 7E 00"                 \\   LD A, (IX+0)
+  $"32 0C 80"                 \\   LD (0x800C), A
+  $"DD 6E 0A"                 \\   LD L, (IX+10)
+  $"DD 66 0B"                 \\   LD H, (IX+11)
+  $"22 0E 80"                 \\   LD (0x800E), HL
+  $"DD 4E 06"                 \\   LD C, (IX+6)
+  $"DD 46 07"                 \\   LD B, (IX+7)
+  $"F3"                       \\   DI
+  $"C3 00 80"                 \\   JP 0x8000
+                              \\ er_tr_s2:
+  $"21 00 40"                 \\   LD HL, 0x4000
+  $"11 00 C0"                 \\   LD DE, 0xC000
+  $"ED B0"                    \\   LDIR
+  $"31 00 00"                 \\   LD SP, 0x0000
+  $"3E 00"                    \\   LD A, 0x00
+  $"C3 00 00"                 \\   JP 0x0000
+                              \\ er_tramp_end:
+end \\ d727
+
+\ Set MSX-DOS 2 PROGRAM environment variable to NUL-terminated *val0* (empty deletes it).
+fn __msx_set_program ( val0 :a )
+  __msx_exec_env __msx_exec_pvar 8 memcpy
+  val0 strlen0 -> var vlen :i
+  vlen 126 > if 126 -> vlen then
+  vlen 0 > if __msx_exec_env 64 a+ val0 vlen memcpy then
+  0 __msx_exec_env 64 vlen + a+ i8!
+  __msx_exec_env __msx_exec_senv drop
+end
+
+fn sysexec ( prog :a plen :i args :a alen :i -> :i )
+  plen 0 <= plen 125 > or if -1 return then
+  \ Ensure TPA has enough headroom to lower ($0006) by 256 bytes
+  $C038 i>a u16@ -> var main_sp :i
+  main_sp $C800 u< if -1 return then
+
+  \ Compute highest live virtual data page used by parent (data + BSS + live heap)
+  __heap_ptr 0 i>a a<> if __heap_ptr else __heap_start then -> var used_top :a
+  used_top 0 i>a adiff32 16383 i>i32 i32+ 14 i32>> i32>i -> var keep_vp :i
+  keep_vp 5 < if 5 -> keep_vp then
+  $C010 i>a u8@ 4 + -> var alloc_end :i
+  keep_vp alloc_end > if -1 return then
+
+  \ Normalize program path ('/' -> '\') and NUL-terminate
+  0 -> var i :i
+  begin i plen < while
+    prog i a+ u8@ -> var ch :i
+    ch 47 = if 92 -> ch then
+    ch __msx_exec_prog i a+ i8!
+    1 +-> i
+  repeat
+  0 __msx_exec_prog plen a+ i8!
+
+  \ Open child .COM before modifying environment or TPA
+  __msx_exec_prog __msx_exec_open -> var fh :i
+  fh 0 < if -1 return then
+
+  \ Save parent PROGRAM env var and command tail ($0080..$00FF)
+  __msx_exec_pvar 7 __msx_saved_prog 127 sysenv -> var saved_plen :i
+  saved_plen 0 < if 0 __msx_saved_prog i8! then
+  __msx_saved_tail $0080 i>a 128 memcpy
+
+  \ Build child MSX-DOS 2 command tail at $0080: [len][' '][args...][\r]
+  alen 0 < if 0 -> alen then
+  alen 125 > if 125 -> alen then
+  alen 0 > if
+    alen 1 + __msx_child_tail i8!
+    32 __msx_child_tail 1 a+ i8!
+    __msx_child_tail 2 a+ args alen memcpy
+    13 __msx_child_tail alen 2 + a+ i8!
+  else
+    0 __msx_child_tail i8!
+    13 __msx_child_tail 1 a+ i8!
+  then
+  $0080 i>a __msx_child_tail 128 memcpy
+  __msx_exec_prog __msx_set_program
+
+  \ Sync console cursor to BIOS CSRX/CSRY and hide blink cursor before launching child
+  __msx_cur_vis -> var saved_vis :i
+  __msx_cur_hide
+  13 0 __msx_vdp_reg
+  $0800 240 0 __msx_vram_fill
+  __msx_tx 1 + $F3DD i>a i8!
+  __msx_ty 1 + $F3DC i>a i8!
+
+  \ Run child synchronously
+  fh keep_vp __msx_exec_run -> var rc :i
+
+  \ Restore parent command tail, PROGRAM env var, and V9938 console state
+  $0080 i>a __msx_saved_tail 128 memcpy
+  __msx_saved_prog __msx_set_program
+  __msx_con_init
+  saved_vis -> __msx_cur_vis
+  rc
+end

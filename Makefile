@@ -17,7 +17,7 @@ MSXDOS2_DIR ?= $(HOME)/.openMSX/share/msxdos2
 MSXDOS2_TURBOR_DIR ?= $(HOME)/.openMSX/share/msxdos244
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 amiga amiga-pkg atari atari-pkg web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-sysexec test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 amiga amiga-pkg atari atari-pkg web selfhost clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -401,6 +401,9 @@ test-msx2: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 		./$(TARGET) -t msx2 -o "$(BUILD)/msx_$${b}.com" "$$f" >/dev/null || exit 1; \
 	done
 	python3 tools/run_msx2.py --emu "$(OPENMSX)" --dos-dir "$(MSXDOS2_DIR)" --turbor-dos-dir "$(MSXDOS2_TURBOR_DIR)" --quiet-vram --machine "$(or $(MSX2_MACHINE),both)" $(MSX2_TESTS)
+
+test-msx2-sysexec: $(BUILD)/.asm_sync $(TARGET)
+	python3 tools/run_msx2.py --emu "$(OPENMSX)" --dos-dir "$(MSXDOS2_DIR)" --turbor-dos-dir "$(MSXDOS2_TURBOR_DIR)" --sysexec --machine "$(or $(MSX2_MACHINE),both)"
 
 test-msx2-selfhost: msx2
 	python3 tools/run_msx2.py --emu "$(OPENMSX)" --dos-dir "$(MSXDOS2_DIR)" --turbor-dos-dir "$(MSXDOS2_TURBOR_DIR)" --selfhost --timeout 1200 --machine "$(or $(MSX2_MACHINE),both)"

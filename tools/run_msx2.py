@@ -144,7 +144,7 @@ set idx 0
 set names [list {tcl_labels}]
 set failed 0
 
-debug set_bp 0x0005 {{[reg C] == 0x62 && [peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038])}} {{
+debug set_bp 0x0005 {{[reg C] == 0x62 && [peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038]) && ([peek 0x0006] != 0 || [peek [expr {{[peek 0x0007]*256 + 0xFC}}]] != 0x49 || [peek [expr {{[peek 0x0007]*256 + 0xFD}}]] != 0x34)}} {{
     set nm [lindex $::names $::idx]
     set code [reg B]
     incr ::idx
@@ -310,7 +310,7 @@ debug set_bp 0xC021 {{$::idx == 1 && [peek 0xC021] == 0xC3}} {{
     debug cont
 }}
 
-debug set_bp 0x0005 {{[reg C] == 0x62 && [peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038])}} {{
+debug set_bp 0x0005 {{[reg C] == 0x62 && [peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038]) && ([peek 0x0006] != 0 || [peek [expr {{[peek 0x0007]*256 + 0xFC}}]] != 0x49 || [peek [expr {{[peek 0x0007]*256 + 0xFD}}]] != 0x34)}} {{
     set nm [lindex $::names $::idx]
     set code [reg B]
     incr ::idx
@@ -385,6 +385,198 @@ after time 8.0 [list poll_done 0]
     return ok
 
 
+def run_sysexec_test(emu, machine, dos_dir, build_dir, work_dir, timeout_s):
+    ir4c = os.path.join(build_dir, "ir4c")
+    sx_dir = os.path.join(work_dir, "sysexec_src")
+    os.makedirs(sx_dir, exist_ok=True)
+
+    # Inline child (<= 42 KB): verifies args, PROGRAM, heap, exit code, and optional nested sysexec
+    child1_src = os.path.join(sx_dir, "child1.ir4")
+    with open(child1_src, "w") as f:
+        f.write(
+            'require "stdio.ir4"\n'
+            'require "system.ir4"\n'
+            'require "heap.ir4"\n'
+            'require "string.ir4"\n'
+            'require "sysexec.ir4"\n'
+            'data s_nest "--nest" 0:i8 end\n'
+            'data s_zero "--zero" 0:i8 end\n'
+            'data s_foo "FOO" 0:i8 end\n'
+            'data s_bar "BAR" 0:i8 end\n'
+            'data s_123 "123" 0:i8 end\n'
+            'data s_c1 "CHILD1.COM" 0:i8 end\n'
+            'data s_c2 "CHILD2.COM" 0:i8 end\n'
+            'data s_nargs "NESTED OK" 0:i8 end\n'
+            'data s_ok "CHILD1 OK" 0:i8 end\n'
+            'var buf :bytes 64\n'
+            'fn main ( -> :i )\n'
+            '  0 buf 63 sysargv -> var l0 :i\n'
+            '  l0 0 <= if 10 return then\n'
+            '  0 buf l0 a+ i8!\n'
+            '  buf s_c1 strcmp0 0 <> if 11 return then\n'
+            '  1 buf 63 sysargv -> var l1 :i\n'
+            '  l1 0 <= if 12 return then\n'
+            '  0 buf l1 a+ i8!\n'
+            '  buf s_nest strcmp0 0 = if\n'
+            '    s_c2 s_nargs sysexec0 -> var rc :i\n'
+            '    rc 7 <> if 13 return then\n'
+            '    99 return\n'
+            '  then\n'
+            '  buf s_zero strcmp0 0 = if 0 return then\n'
+            '  sysargc 4 <> if 14 return then\n'
+            '  buf s_foo strcmp0 0 <> if 15 return then\n'
+            '  2 buf 63 sysargv -> var l2 :i\n'
+            '  l2 0 <= if 16 return then\n'
+            '  0 buf l2 a+ i8!\n'
+            '  buf s_bar strcmp0 0 <> if 17 return then\n'
+            '  3 buf 63 sysargv -> var l3 :i\n'
+            '  l3 0 <= if 18 return then\n'
+            '  0 buf l3 a+ i8!\n'
+            '  buf s_123 strcmp0 0 <> if 19 return then\n'
+            '  1024 i>i32 heapalloc -> var p :a\n'
+            '  p 0 i>a a= if 20 return then\n'
+            '  $5A p i8! $A5 p 1023 a+ i8!\n'
+            '  p u8@ $5A <> p 1023 a+ u8@ $A5 <> or if 21 return then\n'
+            '  p heapfree\n'
+            '  s_ok type0 cr\n'
+            '  42\n'
+            'end\n'
+        )
+
+    # Streaming child (> 42 KB -> CHILD2.COM + CHILD2.BIN): 44 KB init data across 3 vpages
+    child2_src = os.path.join(sx_dir, "child2.ir4")
+    with open(child2_src, "w") as f:
+        f.write(
+            'require "stdio.ir4"\n'
+            'require "system.ir4"\n'
+            'require "string.ir4"\n'
+            'data s_c2 "CHILD2.COM" 0:i8 end\n'
+            'data s_stream "STREAM" 0:i8 end\n'
+            'data s_nested "NESTED" 0:i8 end\n'
+            'data s_ok_arg "OK" 0:i8 end\n'
+            'data s_msg "CHILD2 OK" 0:i8 end\n'
+            'data big_blob\n'
+        )
+        row = " ".join(f"{(i * 7 + 3) & 0xFF}:i8" for i in range(16))
+        for _ in range(2816):  # 2816 * 16 = 45,056 bytes > 42,000 inline limit
+            f.write(f"  {row}\n")
+        f.write(
+            'end\n'
+            'var buf :bytes 64\n'
+            'fn main ( -> :i )\n'
+            '  sysargc 3 <> if 30 return then\n'
+            '  0 buf 63 sysargv -> var l0 :i\n'
+            '  l0 0 <= if 31 return then\n'
+            '  0 buf l0 a+ i8!\n'
+            '  buf s_c2 strcmp0 0 <> if 32 return then\n'
+            '  1 buf 63 sysargv -> var l1 :i\n'
+            '  l1 0 <= if 33 return then\n'
+            '  0 buf l1 a+ i8!\n'
+            '  buf s_stream strcmp0 0 <> buf s_nested strcmp0 0 <> and if 34 return then\n'
+            '  2 buf 63 sysargv -> var l2 :i\n'
+            '  l2 0 <= if 35 return then\n'
+            '  0 buf l2 a+ i8!\n'
+            '  buf s_ok_arg strcmp0 0 <> if 36 return then\n'
+            '  big_blob u8@ 3 <> if 37 return then\n'
+            '  big_blob 20000 a+ u8@ 3 <> if 38 return then\n'
+            '  big_blob 20000 a+ 25055 a+ u8@ 108 <> if 39 return then\n'
+            '  s_msg type0 cr\n'
+            '  7\n'
+            'end\n'
+        )
+
+    # Parent runner: tests missing file, inline child, streaming child, nested child, heap & env preservation
+    parent_src = os.path.join(sx_dir, "parent.ir4")
+    with open(parent_src, "w") as f:
+        f.write(
+            'require "stdio.ir4"\n'
+            'require "system.ir4"\n'
+            'require "heap.ir4"\n'
+            'require "string.ir4"\n'
+            'require "sysexec.ir4"\n'
+            'data s_nofile "NOFILE.COM" 0:i8 end\n'
+            'data s_c1 "CHILD1.COM" 0:i8 end\n'
+            'data s_c2 "CHILD2.COM" 0:i8 end\n'
+            'data s_a1 "FOO BAR 123" 0:i8 end\n'
+            'data s_a2 "STREAM OK" 0:i8 end\n'
+            'data s_nest "--nest" 0:i8 end\n'
+            'data s_zero "--zero" 0:i8 end\n'
+            'data s_parg "P_ARG" 0:i8 end\n'
+            'data s_empty 0:i8 end\n'
+            'data s_pvar "PROGRAM" 0:i8 end\n'
+            'data s_pass "SYSEXEC ALL PASS" 0:i8 end\n'
+            'var pprog0 :bytes 64\n'
+            'var pprog1 :bytes 64\n'
+            'var argbuf :bytes 64\n'
+            'fn main ( -> :i )\n'
+            '  sysargc 2 <> if 1 return then\n'
+            '  1 argbuf 63 sysargv -> var al :i\n'
+            '  al 0 <= if 2 return then\n'
+            '  0 argbuf al a+ i8!\n'
+            '  argbuf s_parg strcmp0 0 <> if 3 return then\n'
+            '  s_pvar pprog0 63 sysenv0 -> var pl0 :i\n'
+            '  pl0 0 < if 4 return then\n'
+            '  0 pprog0 pl0 a+ i8!\n'
+            '  256 i>i32 heapalloc -> var hbuf :a\n'
+            '  hbuf 0 i>a a= if 5 return then\n'
+            '  0 -> var i :i\n'
+            '  begin i 256 < while\n'
+            '    i 3 * 17 + 255 and hbuf i a+ i8!\n'
+            '    1 +-> i\n'
+            '  repeat\n'
+            '  heaptail -> var ht0 :i32\n'
+            '  s_nofile s_empty sysexec0 0 >= if 6 return then\n'
+            '  s_c1 s_zero sysexec0 0 <> if 17 return then\n'
+            '  s_c1 s_a1 sysexec0 42 <> if 7 return then\n'
+            '  s_c2 s_a2 sysexec0 7 <> if 8 return then\n'
+            '  s_c1 s_nest sysexec0 99 <> if 9 return then\n'
+            '  \\ Verify parent args, PROGRAM env, live heap block, and zero leaked mapper segments\n'
+            '  sysargc 2 <> if 10 return then\n'
+            '  1 argbuf 63 sysargv -> al\n'
+            '  al 0 <= if 11 return then\n'
+            '  0 argbuf al a+ i8!\n'
+            '  argbuf s_parg strcmp0 0 <> if 12 return then\n'
+            '  s_pvar pprog1 63 sysenv0 -> var pl1 :i\n'
+            '  pl1 pl0 <> if 13 return then\n'
+            '  0 pprog1 pl1 a+ i8!\n'
+            '  pprog0 pprog1 strcmp0 0 <> if 14 return then\n'
+            '  0 -> i\n'
+            '  begin i 256 < while\n'
+            '    hbuf i a+ u8@ i 3 * 17 + 255 and <> if 15 return then\n'
+            '    1 +-> i\n'
+            '  repeat\n'
+            '  heaptail ht0 i32<> if 16 return then\n'
+            '  hbuf heapfree\n'
+            '  s_pass type0 cr\n'
+            '  0\n'
+            'end\n'
+        )
+
+    c1_com = os.path.join(sx_dir, "CHILD1.COM")
+    c2_com = os.path.join(sx_dir, "CHILD2.COM")
+    c2_bin = os.path.join(sx_dir, "CHILD2.BIN")
+    p_com = os.path.join(sx_dir, "PARENT.COM")
+    for src, out in ((child1_src, c1_com), (child2_src, c2_com), (parent_src, p_com)):
+        subprocess.run([ir4c, "-t", "msx2", "-o", out, src], check=True)
+    if not os.path.isfile(c2_bin):
+        print(f"Expected streaming sidecar {c2_bin}", file=sys.stderr)
+        return False
+
+    extra_files = [
+        (c1_com, "CHILD1.COM"),
+        (c2_com, "CHILD2.COM"),
+        (c2_bin, "CHILD2.BIN"),
+    ]
+    return run_batch(
+        emu, machine, dos_dir,
+        [("sysexec", p_com, "P_ARG")],
+        os.path.join(work_dir, "sysexec_run"),
+        timeout_s,
+        quiet_vram=False,
+        extra_files=extra_files,
+    )
+
+
 def main():
     ap = argparse.ArgumentParser(description="Run MSX2 IR4th tests under openMSX.")
     ap.add_argument("--emu", default=os.environ.get("OPENMSX", "openmsx"))
@@ -406,12 +598,32 @@ def main():
     ap.add_argument("--quiet-vram", action="store_true", help="Suppress VRAM dump when all tests pass")
     ap.add_argument("--selfhost", action="store_true",
                     help="Run streaming build/msx2/ir4c.com + IR4C.BIN self-host check on hello.ir4")
+    ap.add_argument("--sysexec", action="store_true",
+                    help="Run MSX2 sysexec test (inline, streaming .COM+.BIN, nested, heap/env preservation)")
     ap.add_argument("tests", nargs="*", help="Test names (e.g. fib core system:ALPHA BETA)")
     args = ap.parse_args()
 
     if not shutil.which(args.emu):
         print(f"{args.emu} not found; skipping MSX2 execution")
         return 0
+
+    if args.sysexec:
+        machines = (
+            ["Boosted_MSX2_EN", "Panasonic_FS-A1GT"]
+            if args.machine == "both"
+            else [args.machine]
+        )
+        os.makedirs(args.work_dir, exist_ok=True)
+        all_ok = True
+        for m in machines:
+            is_tr = is_turbor_machine(m)
+            dos_dir = find_dos_dir(args.dos_dir, turbor_explicit=args.turbor_dos_dir, is_turbor=is_tr)
+            if not dos_dir:
+                print(f"MSX-DOS 2 files (MSXDOS2.SYS, COMMAND2.COM) not found for {m}; skipping")
+                continue
+            if not run_sysexec_test(args.emu, m, dos_dir, args.build_dir, args.work_dir, args.timeout):
+                all_ok = False
+        return 0 if all_ok else 1
 
     if args.selfhost:
         machines = (

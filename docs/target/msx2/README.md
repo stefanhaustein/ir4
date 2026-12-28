@@ -39,7 +39,7 @@ All standard companion modules are implemented in lib/msx2/ (with `i32` and IEEE
 - Memory and Strings (memory.ir4, string.ir4): Unpinned 1-page src (Page 1 `$4000..$7FFF`) / 1-page dst (Page 2 `$8000..$BFFF`) `memcpy`, `memcmp`, and `strcmp0`, plus unpinned `memfill` and `strlen0`, requiring zero pinned Bank 0 RAM
 - Console and Terminal (stdio.ir4, terminal.ir4): Direct V9938 SCREEN 0 WIDTH 80 (80x24) console using `R#7` for normal text and solid `R#12` via `R#13 = $F0` for highlight/reverse colors and block cursor, preserving pre-existing MSX-DOS 2 screen contents on entry and syncing `CSRX`/`CSRY` on exit, with BIOS `CHSNS`/`CHGET` keyboard input
 - File I/O (file.ir4): Native MSX-DOS 2 file handle (`_OPEN`, `_CREATE`, `_CLOSE`, `_ENSURE`, `_READ`, `_WRITE`, `_SEEK`, `_DELETE`, `_RENAME`) and directory (`_FFIRST`, `_FNEXT`, `_GETCD`) I/O with shared 2 x 512-byte buffering (`__fsbuf.ir4`)
-- System (system.ir4): Monotonic `JIFFY` (`$FC9E`) millisecond clock (auto-detecting 50 Hz PAL vs. 60 Hz NTSC from Main ROM `$002B`), MSX-DOS 2 CLI arguments (`PROGRAM` + `$0080`), `_GENV` environment variables (`sysenv`), dynamic `__heap_end`, and cleanup-safe `sysexit`
+- System (system.ir4, sysexec.ir4): Monotonic `JIFFY` (`$FC9E`) millisecond clock (auto-detecting 50 Hz PAL vs. 60 Hz NTSC from Main ROM `$002B`), MSX-DOS 2 CLI arguments (`PROGRAM` + `$0080`), `_GENV` environment variables (`sysenv`), dynamic `__heap_end`, cleanup-safe `sysexit`, and synchronous `.com`/`.com`+`.bin` child execution (`sysexec`) via `_FORK`/`_DEFAB`/`_JOIN` with Page 3 snapshot and heap segment release/re-acquire
 - Graphics, Sprites, Sound, and Joystick (graphics.ir4, sprite.ir4, sound.ir4, joystick.ir4): V9938 SCREEN 8 (256x212 8-bpp GRB332) with hardware `HMMV` fills, 32 hardware 16x16 Sprite Mode 2 sprites, 3-channel AY-3-8910 PSG audio, and 2 PSG joystick ports plus PPI keyboard-as-joystick
 
 ## Running and Testing in openMSX
@@ -58,6 +58,7 @@ Automated test runner (`tools/run_msx2.py` + `make test-msx2`):
 
 ```sh
 make test-msx2
+make test-msx2-sysexec
 make test-msx2-selfhost
 make test-msx2 MSX2_MACHINE=Boosted_MSX2_EN
 make test-msx2 MSX2_MACHINE=Panasonic_FS-A1GT MSX2_TESTS="fib core i32"
