@@ -70,13 +70,11 @@ Compile to `hello.prg` (BASIC stub at `$0801`):
 ./pasta84/pasta84.sh -t x16 pasta84/examples/hello.pas
 ```
 
-Run in `x16emu`:
+Run in `x16emu` (pass `-fsroot` when a large program emits a `<STEM>.BIN` High RAM sidecar alongside the `.prg`):
 
 ```sh
-x16emu -prg pasta84/examples/hello.prg -run
+x16emu -fsroot pasta84/examples -prg pasta84/examples/hello.prg -run
 ```
-
-If you need a cartridge ROM image instead of a `.prg`, use `-t x16-cart`.
 
 *(If you prefer to invoke the two stages manually: `./pasta84/pasta80 <program>.pas` followed by `./build/ir4c -I pasta84/rtl -t <target> -o <output> <program>.ir4`.)*
 

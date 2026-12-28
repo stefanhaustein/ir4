@@ -31,7 +31,7 @@ Each compilation unit (`Unit`) stores its state in flat, pointerless arrays so i
 - **Link (`ir4c -t <plat> -o out main.i4o ...` or `main.ir4`):**
   - Resolves strong symbols across `.i4o` (and optional `.i4a` archive) inputs.
   - Runs section-level reachability GC (`--gc-sections`) starting from `main` (plus `init` and `__cleanup`), dropping unreferenced `fn`, `data`, and runtime-helper sections.
-  - Packs surviving sections into resident bank 0 (`HOT`, `ADDR_TAKEN`, `main`, `init`, `DATA`, `BSS`) and overlay/ROM banks using exact emitted byte sizes rather than pre-codegen estimates, synthesizing per-bank call veneers where needed (`x16-cart`, `cpm-ovl`).
+  - Packs surviving sections into resident bank 0 (`HOT`, `ADDR_TAKEN`, `main`, `init`, `DATA`, `BSS`) and overlay/High-RAM banks using exact emitted byte sizes rather than pre-codegen estimates, synthesizing per-bank call veneers where needed (`x16`, `cpm-ovl`, `zxnext`, `msx2`).
   - Applies relocations and invokes the existing platform writer (`x16gs.c`, `amiga.c`, `cpm.c`, `c64.c`, etc.).
 
 ### Zero-Makefile `require` Integration

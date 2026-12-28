@@ -87,7 +87,7 @@ make zxnext       # Cross-compile self-hosted build/zxnext/ir4c.nex via LCC (ir4
 Compile with `ir4c`:
 
 ```sh
-./build/ir4c [-t z80|z80_24|ez80|6502|65816|m68k|arm64|macos|linux|rv32|bc|bc32|cpm|cpm-ovl|zx81|spectrum|zxnext|agon|sim65|x16gs|c64|x16|x16-cart|amiga|atari|virt|virt-m68k|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact|--auto-compact] [--rebuild] [--progress] <input.ir4>
+./build/ir4c [-t z80|z80_24|ez80|6502|65816|m68k|arm64|macos|linux|rv32|bc|bc32|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|x16gs|c64|x16|amiga|atari|virt|virt-m68k|obj|web|web-js] [-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1] [--platform name] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact] [--rebuild] [--progress] <input.ir4>
 ```
 
 Pass `-I dir` (repeatable) to add library search directories ahead of the built-in `lib/` directory.
@@ -98,7 +98,7 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
 - **[6502](docs/target/6502/README.md)** (-t 6502, configurable `--zp`, `--stack-zp`, `--no-stack-zp`, `--compact`)
   - [c64](docs/target/c64/README.md) (-t c64) — Commodore 64 PRG
   - sim65 (-t sim65) — cc65 simulator
-  - [x16](docs/target/x16/README.md) (-t x16, -t x16-cart) — Commander X16 PRG and banked CRT cartridges
+  - [x16](docs/target/x16/README.md) (-t x16) — Commander X16 High RAM banked PRG executables
 - **[65816](docs/target/65816/README.md)** (-t 65816) — W65C816 native mode (16-bit word, 24-bit flat address)
   - [x16gs](docs/target/x16gs/README.md) (-t x16gs) — Commander X16GS SuperRAM executables
 - **ARM64** (-t arm64, -t macos, -t linux) — AArch64 machine code and native macOS/Linux executables

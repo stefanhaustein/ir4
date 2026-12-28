@@ -1,6 +1,6 @@
 # 6502 (`-t 6502`)
 
-16-bit cell / 16-bit address backend (`src/backend/6502.c`) used by `-t c64`, `-t x16`, `-t x16-cart`, and `-t sim65`.
+16-bit cell / 16-bit address backend (src/backend/6502.c) used by `-t c64`, `-t x16`, and `-t sim65`.
 
 ## Compiler Flags
 
@@ -11,7 +11,7 @@
 - **`--zp <addr>`:** Base zero-page address for scratch/compiler temporaries.
 - **`--stack-zp <addr[:init_x]>`:** Zero-page base for the 6502 data stack (indexed via `X`).
 - **`--no-stack-zp`:** Place the data stack outside zero page.
-- **`--compact`:** Emit bytecode VM instructions for non-`hot` functions on flat 6502 targets to fit larger programs in 64 KB (`hot` functions and banked targets such as `-t x16-cart` always emit native 6502 code).
+- `--compact`: Emit bytecode VM instructions for non-`hot` functions on flat 6502 targets to fit larger programs in 64 KB (`hot` functions always emit native 6502 code; banked `-t x16` emits native 6502 into 8 KB High RAM banks and automatically compacts only individual non-`hot` functions that exceed a single bank).
 
 ## Execution Model
 
@@ -30,4 +30,4 @@
 ## Platforms
 
 - [Commodore 64 (`-t c64`)](../c64/README.md)
-- [Commander X16 (`-t x16`, `-t x16-cart`)](../x16/README.md)
+- [Commander X16 (-t x16)](../x16/README.md)

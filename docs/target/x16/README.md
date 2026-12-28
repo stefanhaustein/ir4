@@ -1,4 +1,6 @@
-# Commander X16 (`-t x16`)
+# Commander X16 (-t x16)
+
+16-bit cell / 16-bit address 65C02 platform targeting the Commander X16 (src/platform/x16.c), using 8 KB High RAM code banking at `$A000..$BFFF` (via `$00`) to keep Low RAM free for data, BSS, and heap while leaving KERNAL ROM mapped at `$C000..$FFFF`.
 
 ## Compiler Flags
 
@@ -6,69 +8,56 @@
 ./build/ir4c -t x16 -o out.prg input.ir4
 ```
 
-- **Target / Platform:** `-t x16` (implies `-t 6502`, platform name `"x16"`)
-- **Base address:** `0x0801` (BASIC `10 SYS ...` autostart `.prg` header)
-- **Fallback chain:** `lib/x16/` → `lib/6502/` → `lib/`
+- Target and platform: `-t x16` (implies `-t 6502`, platform name x16)
+- Base address: `0x0801` (BASIC `10 SYS 2061` autostart `.prg`)
+- Output format: single self-contained `.prg` when Bank 0, initialized data, and packed High RAM code banks fit below `$9F00`; automatically switches to a ~275-byte `.prg` loader plus `<STEM>.BIN` sidecar for larger binaries
+- Fallback chain: lib/x16/ → lib/6502/ → lib/
 
 ## Memory Layout
 
-- **Zero Page:**
+- Zero Page:
   - `default_zp`: `0x7C`
-  - `default_stack_zp`: `0x22..0x5A`
-  - `tmp`: `0x02/0x03`
-- **`ram_top` / `bfp`:** `0x9F00` (below `$9F00–$9FFF` I/O)
-- **Program / BSS / Heap:** `0x0801..0x9EFF` (~37.7 KB contiguous)
+  - `default_stack_zp`: `0x22..0x5A` (override with `--stack-zp` or `--no-stack-zp`)
+  - `tmp`: `0x02..0x03`
+- Golden RAM (`$0400..$07FF`): used transiently at boot by the streaming `.prg` loader (`$0400..$05FF` + 2-byte length scratch at `$0600..$0601`), then completely free at runtime
+- Low RAM (`$0801..$9EFF`, ~37.7 KB, `ram_top` / `bfp` = `0x9F00`):
+  - Bank 0 resident stub (~225 B), `__bank_call` trampoline, `pinned` words, runtime helpers, and Bank 0 function-pointer veneers
+  - Initialized `data`, static `var` BSS, downward-growing recursive frame stack (`bfp`), and heap (`__heap_start` upward to `$9EFF`)
+- High RAM (`$A000..$BFFF`, 8 KB banks via `$00`):
+  - Bank `0` is left untouched for KERNAL
+  - Banks `1..N` hold native 6502 code packed by the linker (up to 63 banks / 504 KB on stock 512 KB X16, or 255 banks / ~2 MB on 2 MB machines)
+- ROM (`$C000..$FFFF`, `$01` untouched): KERNAL ROM remains permanently mapped across all code bank switches
 
-## Assumptions & Notes
+## High RAM Code Banking
 
-- **No `$01` ROM unmapping:** Unlike C64, `$01` is the X16 ROM/RAM bank register and is left untouched.
-- **Console & Terminal (`lib/x16/stdio.ir4`, `lib/x16/terminal.ir4`):** Best-match ANSI `0..15` → PETSCII color codes, KERNAL `rawemit` (`$FFD2`) / `inkey` (`$FFE4`) / `termgoto` & `termx`/`termy` via `PLOT` (`$FFF0`), `termwidth`/`termheight` via `SCREEN` (`$FFED`), and `$80` verbatim `"` handling in `emit`.
-- **Graphics (`lib/x16/graphics.ir4`):**
+- Cross-bank calls (`__bank_call`): calls between High RAM banks (or from Bank 0 into a High RAM bank) go through 6-byte per-bank veneers (`JSR __bank_call; .byte bank; .word addr`). The Bank 0 trampoline saves `$00` on the hardware stack, switches `$00` to the target bank, calls the target without clobbering `X` (the data stack pointer), and restores `$00` on return.
+- Indirect calls (`icall`): function pointers targeting banked functions resolve to Bank 0 veneers, keeping all `:a` pointers 16-bit.
+- Oversized functions (>7.5 KB): non-`pinned`, non-`hot` IR4th functions whose native 6502 code exceeds the usable 8 KB bank budget are automatically re-emitted in compact bytecode VM form so they fit inside a High RAM bank without consuming Low RAM. Any `hot` or raw `code` component still exceeding 8 KB at link time is automatically pinned to Bank 0.
+- Boot loaders:
+  - Inline `.prg` mode: an ~117-byte unpacker appended after initialized data copies packed bank slices into High RAM banks `1..N`, restores the `$080D` entry jump, and jumps to the resident entry stub (which then zeroes BSS, reclaiming the temporary copy).
+  - Streaming `.prg` + `<STEM>.BIN` mode: the `.prg` copies a ~215-byte loader into Golden RAM (`$0400`) which streams Bank 0 + initialized data to `$0801` and High RAM banks `1..N` directly into `$A000..$BFFF` via KERNAL `MACPTR` (`$FF44`).
+
+## Companion Libraries
+
+- Console and Terminal (lib/x16/stdio.ir4, lib/x16/terminal.ir4): Best-match ANSI `0..15` → PETSCII color codes, KERNAL `rawemit` (`$FFD2`) / `inkey` (`$FFE4`) / `termgoto` & `termx`/`termy` via `PLOT` (`$FFF0`), `termwidth`/`termheight` via `SCREEN` (`$FFED`), and `$80` verbatim `"` handling in `emit`.
+- File I/O (lib/x16/file.ir4): CMDR-DOS file and directory I/O via KERNAL `SETLFS`/`SETNAM`/`OPEN`/`CHKIN`/`CKOUT`/`CHRIN`/`CHROUT`/`CLOSE`.
+- Graphics (lib/x16/graphics.ir4):
   - Mode `128`: `320×240×8bpp` (VERA Mode `$80` via KERNAL `screen_mode` `$FF5F`)
   - Mode `1`: `160×120×8bpp` (VERA Mode `$80` with `DC_HSCALE`/`DC_VSCALE = 32`)
   - `gfxmode` programs VERA palette indices `16..231` (`$1FA20`) to a `6×6×6` RGB cube (`v * 3` per 4-bit channel) for `gfxrgb`.
   - `gfxfillrect` uses VERA `+1` (`$10`) auto-increment for rows and `+320` (`$E0`) auto-increment for `w = 1` vertical spans.
-- **Running in `x16emu`:**
-  ```sh
-  x16emu -rom /path/to/rom.bin -prg out.prg -run
-  ```
+- Native APIs: [x16/kernal](../../lib/x16/kernal.md) — Direct Commander X16 KERNAL bindings (`require "x16/kernal.ir4"`).
 
-## Native APIs
+## Running in x16emu
 
-- [x16/kernal](../../lib/x16/kernal.md) — Direct Commander X16 KERNAL bindings (`require "x16/kernal.ir4"`).
-
----
-
-# Commander X16 Cartridge (`-t x16-cart`) & Bank Switching
-
-For programs larger than Low RAM (`$0801–$9EFF`, ~37.7 KB), `-t x16-cart` emits a banked `.crt` cartridge image with 16 KB ROM banks mapped at `$C000–$FFFF` (controlled via `$01`).
-
-## Compiler Flags
+For small single-file `.prg` outputs:
 
 ```sh
-./build/ir4c -t x16-cart -o out.crt input.ir4
+x16emu -rom /path/to/rom.bin -prg out.prg -run
 ```
 
-- **Running in `x16emu`:**
-  ```sh
-  x16emu -rom /path/to/rom.bin -cart out.crt
-  ```
+When a `<STEM>.BIN` sidecar is emitted alongside `out.prg`, place both files in the `-fsroot` directory:
 
-## Shared Bank-Switching Architecture
-
-The bank-switching layer in `src/codebuf.c` and `src/frontend/ir_emit.c` is target-independent (shared with future banked targets such as ZX Spectrum 128K):
-
-- **`FuncSig.bank` (`src/ir4.h`):** `0` for fixed Low RAM, `1..N` for switchable 16 KB banks.
-- **`codebuf` bank descriptors (`src/codebuf.c`):** `cb_set_bank_config(bank_base, bank_size)` enables banked mode while keeping a single flat `code_buf`, so `cb_pc()`, data relocations, and forward-call records remain globally unique. `cb_begin_bank(id)` / `cb_end_banks()` track each bank's `{ base, start_pc, len }` slice, and `cb_cur_addr()` computes the virtual address within the active bank.
-- **Pass 2 bank assignment (`src/frontend/ir_emit.c`):**
-  - `bank 0` (fixed Low RAM): `main`, `init`, `hot fn`s, function-pointer targets (`is_code`, keeping function pointers 16-bit), and any runtime helpers (`mul16`, `divmod16`, `icall`, `wozfp`) referenced by banked code.
-  - `bank 1..N` (16 KB banks at `$C000`): remaining reachable functions are packed greedily up to a soft cap (`bank_size - 4096`).
-
-## X16 `.crt` Layout & Runtime Trampolines (`src/platform/x16.c`, `src/backend/6502.c`)
-
-- **`.crt` file format:**
-  - `480`-byte `CX16 CARTRIDGE` header (`01.00`, bank-type table starting at offset `256` with `1` for each ROM bank).
-  - **Physical bank 32 (boot bank):** `"CX16"` signature at `$C000`, boot stub at `$C004` that copies `bank 0` + initialized `data` to `$0801`, zeroes BSS, initializes `X`, calls `main`, optionally prints a 16-bit return value, and enters BASIC via `$FF47` (`CLC`).
-  - **Physical banks `33+`:** Logical code banks `1..N`, zero-padded to 16 KB each.
-- **Cross-bank calls (`__bank_call`):** Calls between different ROM banks (or from Low RAM to a ROM bank) emit `JSR __bank_call; .byte phys_bank; .word addr` (6 bytes). The Low-RAM trampoline saves the caller's `$01` bank on the hardware stack, updates the return address past the 3-byte inline descriptor, switches `$01`, calls the target without clobbering `X` (the data stack pointer), and restores `$01`.
-- **KERNAL calls (`__kernal_call`):** Calls to `extern` routines at `>= $C000` (e.g. `CHROUT` `$FFD2`) go through a Low-RAM `__kernal_call` trampoline (`JSR __kernal_call; .word ext_addr`) that saves `$01`, switches to KERNAL ROM (`$01 = 0`), preserves `A`/`X`/`Y`/Carry across the call, and restores the caller's bank.
+```sh
+x16emu -rom /path/to/rom.bin -fsroot /path/to/dir -prg out.prg -run
+```
