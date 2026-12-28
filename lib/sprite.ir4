@@ -2,10 +2,10 @@
 
 require "graphics.ir4"
 
-\ Number of hardware sprite slots (0 = hardware sprites unsupported)
+\ Maximum number of hardware sprite slots (0 = hardware sprites unsupported; larger or multi-plane sprites may consume multiple hardware slots)
 default const sprcount 0:i
 
-\ Number of sprite image slots (0 = hardware sprites unsupported)
+\ Maximum number of sprite image slots (0 = hardware sprites unsupported; VRAM limits may exhaust resources earlier)
 default const sprimgcount 0:i
 
 \ Maximum sprite color depth in bits per pixel (default: 0)
@@ -20,7 +20,7 @@ default const sprmaxh 0:i
 \ Define sprite image/frame *img* of screen size *w* x *h*.
 \ *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index).
 \ *pal* holds *ncolors* unsigned bytes (color values returned by gfxrgb).
-\ Returns -1 on success, 0 if unsupported or out of sprite resources.
+\ Returns 1 on success, 0 if unsupported or out of sprite resources.
 default fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i ) 0 end
 
 \ Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front; default: no-op).
@@ -29,5 +29,5 @@ default fn sprset ( id :i img :i ) end
 \ Move sprite *id* to screen position (*x*, *y*) (default: no-op)
 default fn sprpos ( id :i x :i y :i ) end
 
-\ Show (*on* <> 0) or hide (*on* = 0) sprite *id* (returns -1 on success, 0 on failure; default: 0)
+\ Show (*on* <> 0) or hide (*on* = 0) sprite *id* (returns 1 on success, 0 on failure or out of hardware slots; default: 0)
 default fn sprshow ( id :i on :i -> :i ) 0 end

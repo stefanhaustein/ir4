@@ -45,9 +45,9 @@ fn main ( -> :i )
     sprimgcount 0 <= if 22 return then
     sprimgcount 4 4 spr_px spr_pal 1 sprimg 0 <> if 23 return then
 
-    \ Valid 1-color and 3-color sprite images must return -1
-    0 4 4 spr_px spr_pal 1 sprimg -1 <> if 18 return then
-    1 4 4 spr_px spr_pal 3 sprimg -1 <> if 19 return then
+    \ Valid 1-color and 3-color sprite images must return 1
+    0 4 4 spr_px spr_pal 1 sprimg 1 <> if 18 return then
+    1 4 4 spr_px spr_pal 3 sprimg 1 <> if 19 return then
   then
 
   \ Invalid sprite ids must be safe no-ops and return 0 from sprshow
@@ -61,13 +61,13 @@ fn main ( -> :i )
   \ Bind, move (including >255 X coordinate MSB), show, and hide
   0 0 sprset
   0 300 50 sprpos
-  0 1 sprshow has_hw if -1 else 0 then <> if 24 return then
+  0 1 sprshow has_hw if 1 else 0 then <> if 24 return then
   0 0 sprshow drop
 
   has_hw if
     sprcount 1 - 1 sprset
     sprcount 1 - 40 80 sprpos
-    sprcount 1 - 1 sprshow -1 <> if 25 return then
+    sprcount 1 - 1 sprshow 1 <> if 25 return then
     sprcount 1 - 0 sprshow drop
   then
 

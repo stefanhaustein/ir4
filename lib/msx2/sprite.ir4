@@ -165,7 +165,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     1 +-> r
   repeat
   $3000 img 5 << + __msx_spr_pat 32 __msx_vram3_wr
-  -1
+  1
 end
 
 fn sprset ( id :i img :i )
@@ -185,7 +185,7 @@ fn sprshow ( id :i on :i -> :i )
   id 0 < id 31 > or if 0 return then
   on 0 <> if 1 else 0 then __msx_spr_vis id a+ i8!
   id __msx_spr_sync
-  -1
+  1
 end
 
 init

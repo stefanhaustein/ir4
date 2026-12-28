@@ -88,7 +88,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
       1 +-> sy
     repeat
   then
-  -1
+  1
 end
 
 fn sprset ( id :i img :i )
@@ -125,5 +125,5 @@ fn sprshow ( id :i on :i -> :i )
     __c64_spr_vis __c64_spr_inv_tbl id a+ u8@ and -> __c64_spr_vis
   then
   __c64_spr_vis $D015 i>a i8!
-  -1
+  1
 end

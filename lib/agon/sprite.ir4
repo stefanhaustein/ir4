@@ -62,7 +62,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     then
     1 +-> i
   repeat
-  -1
+  1
 end
 
 fn sprset ( id :i img :i )
@@ -103,5 +103,5 @@ fn sprshow ( id :i on :i -> :i )
   on 0 <> __agon_spr_cap id size_i * a+ @ 0 <= and if 0 return then
   23 rawemit 27 rawemit 4 rawemit 63 id - rawemit
   23 rawemit 27 rawemit on 0 <> if 11 else 12 then rawemit
-  -1
+  1
 end

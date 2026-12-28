@@ -76,7 +76,7 @@ hot fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   hc 6 << wc 4 << or __x16gs_img_sz img a+ i8!
 
   spr_u units + -> __x16gs_spr_u
-  -1
+  1
 end
 
 fn sprset ( id :i img :i )
@@ -101,5 +101,5 @@ fn sprshow ( id :i on :i -> :i )
   id 0 < id 127 > or if 0 return then
   id 6 __x16gs_spr_attr_addr
   on 0 <> if $0C else 0 then __VERA_DATA0 i8!
-  -1
+  1
 end

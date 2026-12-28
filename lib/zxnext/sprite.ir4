@@ -149,7 +149,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     1 +-> y
   repeat
   img 1 u>> img 1 and 7 << or __zxn_spr_pat __zxn_spr_upload
-  -1
+  1
 end
 
 fn sprset ( id :i img :i )
@@ -185,5 +185,5 @@ fn sprshow ( id :i on :i -> :i )
   cur p 3 a+ i8!
   p 4 a+ u8@ $80 or p 4 a+ i8!
   id p __zxn_spr_write_attr
-  -1
+  1
 end

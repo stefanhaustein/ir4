@@ -2032,7 +2032,7 @@
           }
           sctx.putImageData(idata, 0, 0);
           sprImgs[imgId] = c;
-          vm.pushI32(-1);
+          vm.pushI32(1);
         },
         vm_sprset: function (vm) {
           var imgId = vm.popI32(), id = vm.popI32();
@@ -2054,7 +2054,7 @@
           var on = vm.popI32(), id = vm.popI32();
           if (id < 0 || id >= 64) { vm.pushI32(0); return; }
           sprCanvases[id].style.display = on ? "block" : "none";
-          vm.pushI32(-1);
+          vm.pushI32(1);
         },
         vm_sfxplay: function (vm) {
           var dur = vm.popI32(), wave = vm.popI32(), vol = vm.popI32(), freq = vm.popI32(), ch = vm.popI32();
@@ -2423,13 +2423,13 @@
         vm_sprimg: function (vm) {
           var n = vm.popI32(); vm.popU32(); vm.popU32();
           var sh = vm.popI32(), sw = vm.popI32(), id = vm.popI32();
-          vm.pushI32((id >= 0 && id < 256 && sw > 0 && sw <= 64 && sh > 0 && sh <= 64 && n > 0) ? -1 : 0);
+          vm.pushI32((id >= 0 && id < 256 && sw > 0 && sw <= 64 && sh > 0 && sh <= 64 && n > 0) ? 1 : 0);
         },
         vm_sprset: function (vm) { vm.popI32(); vm.popI32(); },
         vm_sprpos: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); },
         vm_sprshow: function (vm) {
           var on = vm.popI32(), id = vm.popI32();
-          vm.pushI32((id >= 0 && id < 64) ? -1 : 0);
+          vm.pushI32((id >= 0 && id < 64) ? 1 : 0);
         },
         vm_sfxplay: function (vm) { vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); vm.popI32(); },
         vm_sfxstop: function (vm) { vm.popI32(); },
