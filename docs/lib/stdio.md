@@ -152,7 +152,7 @@ Commander X16GS KERNAL console I/O ($FFD2 / $FFE4)
 
 ### zx81
 
-Sinclair ZX81 console I/O (ROM RST `$10` / CLS `$0A2A`)
+Sinclair ZX81 console I/O (ROM RST `$10`)
 
 ### zxnext
 

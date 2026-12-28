@@ -49,8 +49,9 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
+\ Leave 1 KB headroom below RAMTOP ($4004) for the Z80 hardware stack
 fn __heap_end ( -> :a )
-  $4004 i>a @ i>a
+  $4004 i>a u16@ 1024 - i>a
 end
 
 data __zx81_bin_ext ".p" end

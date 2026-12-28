@@ -29,6 +29,9 @@ static void zx81_end(int main_idx) {
         cb_emit16(0x0000);
     }
     cb_emit8(Z80_RET);
+    /* Place D_FILE (793 B) + VARS ($80) right after 2 REM code so code + D_FILE stay < $8000
+     * and data + BSS + heap sit cleanly after D_FILE. */
+    cb_set_data_base(ZX81_BASE + cb_pc() + 1U + 793U + 1U);
 }
 
 static int zx81_write(FILE *fp, size_t base) {
@@ -41,15 +44,20 @@ static int zx81_write(FILE *fp, size_t base) {
     size_t data_sz = cb_data_size();
     size_t init_sz = cb_init_data_size();
     size_t bss_sz = data_sz - init_sz;
-    size_t rem_body_len = code_len + data_sz + 1;
-    size_t dfile_addr = base + rem_body_len;
+    const u8 *init_data = cb_init_data();
+    size_t rem_line_len = code_len + 2U; /* REM byte + code + NL */
+    size_t dfile_addr = base + code_len + 1U;
     size_t vars_addr = dfile_addr + sizeof(dfile);
-    size_t eline_addr = vars_addr + 1;
-    size_t stk_addr = eline_addr + 2;
+    size_t data_addr = vars_addr + 1U;
+    size_t eline_addr = data_addr + data_sz;
+    size_t stk_addr = eline_addr + 2U;
     size_t r;
 
-    if (stk_addr > 0xFF00) {
-        ir4_die("ZX81 program exceeds 64K address space");
+    if (vars_addr > 0x8000U) {
+        ir4_die("ZX81 code + D_FILE exceeds 0x8000");
+    }
+    if (stk_addr > 0xFF00U) {
+        ir4_die("ZX81 program exceeds 48K RAM");
     }
 
     /* System variables $4009..$407C (116 bytes) */
@@ -95,10 +103,10 @@ static int zx81_write(FILE *fp, size_t base) {
     line1[13] = 0x0B; /* " */
     line1[14] = 0x76; /* NL */
 
-    /* Line 2 ($408C): 2 REM <code + data + bss + NL> */
+    /* Line 2 ($408C): 2 REM <code + NL> */
     line2_hdr[0] = 0x00;
     line2_hdr[1] = 0x02;
-    cb_put_le16(&line2_hdr[2], (u16)rem_body_len);
+    cb_put_le16(&line2_hdr[2], (u16)rem_line_len);
     line2_hdr[4] = 0xEA; /* REM */
 
     if (fwrite(sysvars, 1, sizeof(sysvars), fp) != sizeof(sysvars) ||
@@ -106,13 +114,8 @@ static int zx81_write(FILE *fp, size_t base) {
         fwrite(line2_hdr, 1, sizeof(line2_hdr), fp) != sizeof(line2_hdr)) {
         return 0;
     }
-    if (!cb_write_raw(fp, 1)) {
+    if (!cb_write_raw(fp, 0)) {
         return 0;
-    }
-    while (bss_sz-- > 0) {
-        if (fputc(0x00, fp) == EOF) {
-            return 0;
-        }
     }
 
     /* Expanded 32x24 D_FILE (793 bytes) */
@@ -122,7 +125,7 @@ static int zx81_write(FILE *fp, size_t base) {
         dfile[1 + r * 33 + 32] = 0x76;
     }
 
-    /* Line 2 NL + VARS (0x80) + E_LINE (0x76, 0x80) */
+    /* Line 2 NL + VARS (0x80) + init_data + BSS + E_LINE (0x76, 0x80) */
     trailer[0] = 0x76;
     trailer[1] = 0x80;
     trailer[2] = 0x76;
@@ -130,7 +133,18 @@ static int zx81_write(FILE *fp, size_t base) {
 
     if (fwrite(&trailer[0], 1, 1, fp) != 1 ||
         fwrite(dfile, 1, sizeof(dfile), fp) != sizeof(dfile) ||
-        fwrite(&trailer[1], 1, 3, fp) != 3) {
+        fwrite(&trailer[1], 1, 1, fp) != 1) {
+        return 0;
+    }
+    if (init_sz > 0 && fwrite(init_data, 1, init_sz, fp) != init_sz) {
+        return 0;
+    }
+    while (bss_sz-- > 0) {
+        if (fputc(0x00, fp) == EOF) {
+            return 0;
+        }
+    }
+    if (fwrite(&trailer[2], 1, 2, fp) != 2) {
         return 0;
     }
     return 1;

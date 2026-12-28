@@ -27,6 +27,7 @@ or writing ULA attributes directly on Spectrum).
 
   Clear screen (applying active background color where supported) and home cursor (ANSI default)
   - *c64:* Applies saved termbg color (`$D021`) and clears the text screen.
+  - *zx81:* Clear the pre-expanded 32x24 D_FILE in place without calling ROM CLS (which shifts VARS..E_LINE).
 
 - **termcleareol** ( ) — Clear from cursor to end of current line (ANSI default)
 - **termcleareos** ( ) — Clear from cursor to end of screen (ANSI default)

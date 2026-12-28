@@ -2,10 +2,10 @@
 
 **IR4(th)** is a minimal, statically typed, monomorphic concatenative intermediate language designed for retro-computing CPUs and constrained embedded systems.
 
-The architecture is structured around three tiers of targets:
+The architecture is structured around three classes of targets:
 
 - **8-bit execution targets (Z80, 6502):** Code generation for classic 64 KB machines (CP/M, ZX81, ZX Spectrum, Commodore 64, Commander X16).
-- **24-bit retro host & toolchain targets (eZ80, W65C816, Z80-24):** 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS, ZX Spectrum Next) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
+- **24-bit retro host & toolchain targets (eZ80, W65C816, Z80-24):** 24-bit addressing for expanded retro systems (Agon Light / Console8, Commander X16GS, MSX2, ZX Spectrum Next) capable of hosting full toolchains, compilers, and IDEs directly on retro hardware.
 - **32-bit targets (m68k, RISC-V RV32IM):** Flat 32-bit addressing for classic 32-bit systems (Amiga, Atari ST) and modern minimalistic hardware (RISC-V).
 
 Furthermore, IR4(th) includes native ARM64 executables (`-t macos`, `-t linux`) and a built-in bytecode VM (`bc`) for fast host-side development, web demos and verification.
@@ -95,27 +95,7 @@ Pass `-I dir` (repeatable) to add library search directories ahead of the built-
 
 ## Architectures & Platforms
 
-- **[6502](docs/target/6502/README.md)** (-t 6502, configurable `--zp`, `--stack-zp`, `--no-stack-zp`, `--compact`)
-  - [c64](docs/target/c64/README.md) (-t c64) — Commodore 64 PRG
-  - sim65 (-t sim65) — cc65 simulator
-  - [x16](docs/target/x16/README.md) (-t x16) — Commander X16 High RAM banked PRG executables
-- **[65816](docs/target/65816/README.md)** (-t 65816) — W65C816 native mode (16-bit word, 24-bit flat address)
-  - [x16gs](docs/target/x16gs/README.md) (-t x16gs) — Commander X16GS SuperRAM executables
-- **ARM64** (-t arm64, -t macos, -t linux) — AArch64 machine code and native macOS/Linux executables
-- **Bytecode VM & Web** (-t bc, -t bc32, -t web, -t web-js) — 64-bit host stack VM and 32-bit JavaScript/HTML5 Canvas + WebAudio VM (`-t web`, `-t web-js`, `-t bc32`)
-- **[eZ80](docs/target/ez80/README.md)** (-t ez80)
-  - [agon](docs/target/agon/README.md) (-t agon) — Agon Light / Console8 24-bit ADL MOS executables
-- **[m68k](docs/target/m68k/README.md)** (-t m68k) — Motorola 68000 (32-bit big-endian)
-  - [amiga](docs/target/amiga/README.md) (-t amiga) — AmigaOS HUNK executables
-  - atari (-t atari) — Atari ST GEMDOS `.tos` executables
-- **RISC-V RV32IM** (-t rv32)
-  - obj (-t obj) — relocatable ELF32 object files (linking extern symbols and libgcc soft-float)
-  - virt (-t virt) — standalone QEMU virt ELF32
-- **[Z80 & Z80-24](docs/target/z80/README.md)** (-t z80, -t z80_24)
-  - [cpm](docs/target/cpm/README.md) (-t cpm, -t cpm-ovl) — CP/M COM executables (and overlaid binaries)
-  - spectrum (-t spectrum) — Sinclair ZX Spectrum 48K `.tap` tape images
-  - [zx81](docs/target/zx81/README.md) (-t zx81) — Sinclair ZX81 `.p` snapshots
-  - [zxnext](docs/target/zxnext/README.md) (-t zxnext) — Sinclair ZX Spectrum Next 24-bit banked `.nex` executables
+IR4(th) targets 6502, W65C816, Z80 / Z80-24, eZ80, m68k, RISC-V RV32IM, ARM64, and a 32/64-bit bytecode VM across retro and host platforms. See [docs/target/README.md](docs/target/README.md) for the full target support matrix (Tier 0 self-hosting, Tier 1 full, Tier 2 constrained), flags, and per-target documentation.
 
 If your favourite obscure platform is missing, please file an issue or send a PR
 (if the backend needs changes that are not isolated to the backend, please

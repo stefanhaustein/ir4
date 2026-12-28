@@ -1,4 +1,6 @@
-\ lib/zx81/stdio.ir4 - Sinclair ZX81 console I/O (ROM RST `$10` / CLS `$0A2A`)
+\ lib/zx81/stdio.ir4 - Sinclair ZX81 console I/O (ROM RST `$10`)
+
+require "memory.ir4"
 
 extern __zx81_rst10 $0010 ( A :i )
 extern __zx81_find_char $07BD ( BC :i -> HL :a )
@@ -37,19 +39,8 @@ end
 \ Scroll 22-line D_FILE text area up by 1 row and clear row 21.
 fn __zx81_scroll ( )
   $400C i>a a@ -> var dfile :a
-  dfile 1 a+ -> var dst :a
-  dfile 34 a+ -> var src :a
-  0 -> var i :i
-  begin i 693 < while
-    src i a+ u8@ dst i a+ i8!
-    1 +-> i
-  repeat
-  dfile 694 a+ -> dst
-  0 -> i
-  begin i 32 < while
-    0 dst i a+ i8!
-    1 +-> i
-  repeat
+  dfile 1 a+ dfile 34 a+ 693 memcpy
+  dfile 694 a+ 32 0 memfill
 end
 
 \ Text output with ASCII-to-ZX81 translation and automatic 22-line D_FILE scrolling (avoids ROM SCROLL? prompt).

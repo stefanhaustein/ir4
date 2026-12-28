@@ -2,16 +2,27 @@
 
 require "stdio.ir4"
 
-extern __zx81_cls $0A2A ( )
-
 fn termwidth ( -> :i ) 32 end
 fn termheight ( -> :i ) 22 end
 
 fn termx ( -> :i ) 33 $4039 i>a u8@ - end
 fn termy ( -> :i ) 24 $403A i>a u8@ - end
 
+\ Clear the pre-expanded 32x24 D_FILE in place without calling ROM CLS (which shifts VARS..E_LINE).
 fn termclear ( )
-  __zx81_cls
+  $400C i>a a@ -> var df :a
+  0 -> var r :i
+  begin r 24 < while
+    0 -> var c :i
+    begin c 32 < while
+      0 df 1 r 33 * + c + a+ i8!
+      1 +-> c
+    repeat
+    1 +-> r
+  repeat
+  df 1 a+ $400E i>a a!
+  33 $4039 i>a i8!
+  24 $403A i>a i8!
 end
 
 \ Updates DF_CC (`$400E`) and S_POSN (`$4039`/`$403A`) directly in D_FILE (clamped to 32x22).
