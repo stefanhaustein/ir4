@@ -233,6 +233,23 @@ fn main ( -> :i )
   test_fname2 fsdelete0 0 <> if 47 return then
   test_fname2 fsdelete0 0 = if 48 return then
 
+  \ Test 0-byte file read (must return clean fs_eof, not error)
+  test_fname2 fsmode_write fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 136 return then
+  fd fsclose 0 <> if 137 return then
+  test_fname2 fsmode_read fsopen0 -> st -> fd
+  st fs_ok <> fd 0 < or if 138 return then
+  fd fssize -> st -> p32
+  st fs_ok <> p32 0 i>i32 i32<> or if 139 return then
+  fd rbuf 8 fsread -> st -> n
+  st fs_eof <> n 0 <> or if 140 return then
+  fd fsgetc -> st -> ch
+  st fs_eof <> ch 0 <> or if 141 return then
+  fd rbuf 8 10 fsreaduntil -> st -> n
+  st fs_eof <> n 0 <> or if 142 return then
+  fd fsclose 0 <> if 143 return then
+  test_fname2 fsdelete0 0 <> if 144 return then
+
   \ Test >1 KB buffered write/read across 1024 B boundary + read->write & write->read transitions
   test_fname2 fsmode_write fsopen0 -> st -> fd
   st fs_ok <> fd 0 < or if 80 return then

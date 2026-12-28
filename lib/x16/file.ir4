@@ -387,12 +387,20 @@ fn fsread ( fd :i buf :a len :i -> :i :i )
     kernal_readst -> var st :i
     st 131 and 0 <> if
       1 __x16_feof fd a+ i8!
-      kernal_clrchn
-      total 0 > if total 0 else 0 -1 then return
+      st 64 and 0 <> st 129 and 0 = and if
+        1 __x16_fclosed fd a+ i8!
+      else
+        kernal_clrchn
+        total 0 > if
+          __x16_fpos fd 2 << a+ i32@ total i>i32 i32+ __x16_fpos fd 2 << a+ i32!
+          total 0
+        else 0 -1 then return
+      then
+    else
+      st 64 and 0 <> if 1 __x16_feof fd a+ i8! 1 __x16_fclosed fd a+ i8! then
+      b buf total a+ i8!
+      1 +-> total
     then
-    st 64 and 0 <> if 1 __x16_feof fd a+ i8! 1 __x16_fclosed fd a+ i8! then
-    b buf total a+ i8!
-    1 +-> total
   repeat
   kernal_clrchn
   __x16_fpos fd 2 << a+ i32@ total i>i32 i32+ __x16_fpos fd 2 << a+ i32!
