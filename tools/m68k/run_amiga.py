@@ -68,7 +68,7 @@ def stage_hd(hd_dir, tests):
         f.write("\n".join(lines) + "\n")
 
 
-def run_fsuae(fsuae_bin, hd_dir, timeout_s, amiga_model="A1200"):
+def run_fsuae(fsuae_bin, hd_dir, timeout_s, amiga_model="A1200", realtime=False):
     abs_hd = os.path.abspath(hd_dir)
     base_dir = os.path.join(os.path.dirname(abs_hd), ".fsuae_base")
     os.makedirs(base_dir, exist_ok=True)
@@ -79,7 +79,7 @@ def run_fsuae(fsuae_bin, hd_dir, timeout_s, amiga_model="A1200"):
             fsuae_bin,
             f"--base_dir={base_dir}",
             f"--amiga_model={amiga_model}",
-            "--warp_mode=1",
+            f"--warp_mode={0 if realtime else 1}",
             "--headless=1",
             "--grab_input=0",
             "--sound_volume=0",
