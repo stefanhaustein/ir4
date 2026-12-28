@@ -12,7 +12,7 @@ Date: 2026-12-28
 | 🟩 | [Agon](#agon) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 24.12s |
 | 🟩 | [Amiga](#amiga) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | n/a | 32 | 1891 | 15.40s |
 | 🟩 | [ARM64](#arm64) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 7.56s |
-| 🟥 | [Atari](#atari) | 432 | 621 | 357 | 223 | 17 | 194 | 6 | 4 | 32 | 1886 | 80.43s |
+| 🟩 | [Atari](#atari) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 79.59s |
 | 🟥 | [C64](#c64) | 429 | 621 | 357 | 222 | 26 | ³⁾??? | ²⁾n/a | 4 | 32 | 1691 | 1379.37s |
 | 🟥 | [CP/M](#cpm) | 432 | 621 | 357 | 223 | 26 | ³⁾180 | 6 | 4 | 32 | 1881 | 7.09s |
 | 🟩 | [RV32](#rv32) | 432 | 621 | 357 | 223 | 26 | ²⁾n/a | ²⁾n/a | 4 | 32 | 1695 | 0.38s |
@@ -21,7 +21,6 @@ Date: 2026-12-28
 | 🟩 | [X16GS](#x16gs) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 37.92s |
 | 🟩 | [ZX Next](#zx-next) | 432 | 621 | 357 | 223 | 26 | 194 | 6 | 4 | 32 | 1895 | 27.64s |
 | 🟩 | [ZX Spectrum](#zx-spectrum) | 432 | 621 | 357 | 223 | 26 | ²⁾n/a | ²⁾n/a | 4 | 32 | 1695 | 172.34s |
-| 🟥 | [ZX81](#zx81) | ¹⁾n/a | ¹⁾n/a | ¹⁾n/a | ¹⁾n/a | ³⁾??? | ²⁾n/a | ²⁾n/a | 4 | 32 | 36 | 188.29s |
 
 ## Timing Progression
 
@@ -35,7 +34,7 @@ Date: 2026-12-28
 | 2026-12-17 | 75a1c72 | 1883 | 34.81s 🟦 | 13.96s 🟦 | 7.02s 🟦 | — | 684.15s* 🟥 | 12.74s 🟥 | 0.29s 🟦 | 0.77s 🟦 | 29.05s 🟩 | 63.93s 🟩 | — | — | 661.42s* 🟥 |
 | 2026-12-27 | 72aa175 | 1895 | 21.85s 🟦 | 11.18s 🟦 | 6.91s 🟦 | — | 84.00s* 🟥 | 13.21s 🟥 | 0.27s 🟦 | 0.74s 🟦 | 29.11s 🟩 | 38.82s 🟩 | — | — | 214.49s* 🟥 |
 | 2026-12-28 | b89f9e6 | 1895 | 21.87s 🟦 | 12.22s 🟦 | 6.95s 🟦 | 69.30s 🟥 | 84.01s* 🟥 | 13.30s 🟥 | 0.33s 🟦 | 0.73s 🟦 | 29.04s 🟩 | 38.86s 🟩 | 27.47s 🟥 | 53.34s 🟩 | 214.61s* 🟥 |
-| 2026-12-28 | 0489945 | 1895 | 24.12s 🟩 | 15.40s 🟩 | 7.56s 🟩 | 80.43s 🟥 | 1379.37s* 🟥 | 7.09s 🟥 | 0.38s 🟩 | 0.80s 🟩 | 158.28s 🟥 | 37.92s 🟩 | 27.64s 🟩 | 172.34s 🟩 | 188.29s* 🟥 |
+| 2026-12-28 | 0489945 | 1895 | 24.12s 🟩 | 15.40s 🟩 | 7.56s 🟩 | 79.59s 🟩 | 1379.37s* 🟥 | 7.09s 🟥 | 0.38s 🟩 | 0.80s 🟩 | 158.28s 🟥 | 37.92s 🟩 | 27.64s 🟩 | 172.34s 🟩 | 188.29s* 🟥 |
 
 * Target had one or more timed-out (???) suites; elapsed time includes timeout waits.
 
@@ -162,28 +161,17 @@ Results of PASTA/80 version 1.00 tests
    types       621       621         0
     ctrl       357       357         0
     text       223       223         0
-    heap        26        17         9
+    heap        26        26         0
    files       194       194         0
   params         6         6         0
    sound         4         4         0
 overlays        32        32         0
 --------  --------  --------  --------
-   Total      1895      1886         9
+   Total      1895      1895         0
 
-              [  FAIL  ]
+              [  PASS  ]
 
-Tests finished (80.434s).
-
-Failed assertions:
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
-  heap.pas:118 (TestStress)
+Tests finished (79.594s).
 ```
 
 ### C64
@@ -491,34 +479,4 @@ overlays        32        32         0
               [  PASS  ]
 
 Tests finished (172.339s).
-```
-
-### ZX81
-
-Target flag: -t zx81 — Z80 (16-bit int, 16-bit addr, 16 KB exec / 48 KB RAM)
-
-```text
-======================================
-Results of PASTA/80 version 1.00 tests
-======================================
-
-       Darwin (arm64) ---> ZX81
-
-   Tests     Cases    Passed    Failed
---------  --------  --------  --------
-     ops       n/a       n/a       n/a
-   types       n/a       n/a       n/a
-    ctrl       n/a       n/a       n/a
-    text       n/a       n/a       n/a
-    heap       ???       ???       ???
-   files       n/a       n/a       n/a
-  params       n/a       n/a       n/a
-   sound         4         4         0
-overlays        32        32         0
---------  --------  --------  --------
-   Total        36        36         0
-
-              [  FAIL  ]
-
-Tests finished (188.291s).
-```
+````

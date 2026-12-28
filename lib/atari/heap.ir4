@@ -53,6 +53,8 @@ fn __tos_free_insert ( blk :a )
   var psz :i32
   var csz :i32
   var nxt :a
+  var cprev :a
+  var chk :a
   0 i>a -> pprev
   0 i>a -> prev
   __tos_free -> cur
@@ -84,13 +86,48 @@ fn __tos_free_insert ( blk :a )
       psz bsz i32+ prev i32!
       nxt prev 8 a+ a!
       prev -> blk
+      pprev -> prev
     else
       blk prev 8 a+ a!
     then
   else
     blk -> __tos_free
   then
-  pprev drop
+  blk i32@ -> bsz
+  __tos_cur 0 i>a a<> if
+    blk bsz a32+ __tos_cur a= if
+      blk 8 a+ a@ -> nxt
+      prev 0 i>a a= if nxt -> __tos_free else nxt prev 8 a+ a! then
+      blk -> __tos_cur
+      __tos_cur __tos_chunks 8 a+ a= if
+        __tos_chunks -> chk
+        chk a@ -> __tos_chunks
+        0 i>a -> __tos_cur
+        0 i>a -> __tos_end
+        $49 chk a>i tos_gemdos1l drop
+      then
+      return
+    then
+    __tos_chunks -> cprev
+    __tos_chunks a@ -> chk
+  else
+    0 i>a -> cprev
+    __tos_chunks -> chk
+  then
+  begin chk 0 i>a a<> while
+    chk 8 a+ blk a= if
+      chk 4 a+ i32@ 8 i>i32 i32- bsz i32- 16 i>i32 i32< if
+        blk 8 a+ a@ -> nxt
+        prev 0 i>a a= if nxt -> __tos_free else nxt prev 8 a+ a! then
+        chk a@ -> nxt
+        cprev 0 i>a a= if nxt -> __tos_chunks else nxt cprev a! then
+        $49 chk a>i tos_gemdos1l drop
+      then
+      return
+    then
+    chk -> cprev
+    chk a@ -> chk
+  repeat
 end
 
 fn heapalloc ( bytes :i32 -> :a )
@@ -136,10 +173,11 @@ fn heapalloc ( bytes :i32 -> :a )
   then
   tail need i32< if
     tail 16 i>i32 i32>= if
-      tail __tos_cur i32!
-      __tos_cur __tos_free_insert
+      __tos_cur -> split
       0 i>a -> __tos_cur
       0 i>a -> __tos_end
+      tail split i32!
+      split __tos_free_insert
     then
     need 8 i>i32 i32+ -> cneed
     262144 i>i32 -> want
@@ -186,5 +224,31 @@ fn heaprealloc ( p :a bytes :i32 -> :a )
 end
 
 fn heapinfo ( -> :i32 :i32 )
-  heaptail dup
+  var gem_avail :i32
+  var bump_avail :i32
+  var avail :i32
+  var best :i32
+  var u :i32
+  var cur :a
+  $48 -1 tos_gemdos1l i>i32 -> gem_avail
+  __tos_end __tos_cur a> if
+    __tos_end __tos_cur adiff32 -> bump_avail
+  else
+    0 i>i32 -> bump_avail
+  then
+  gem_avail bump_avail i32+ -> avail
+  gem_avail 16 i>i32 i32- -> best
+  best 0 i>i32 i32< if 0 i>i32 -> best then
+  bump_avail 8 i>i32 i32- -> u
+  u best i32> if u -> best then
+  __tos_free -> cur
+  begin cur 0 i>a a<> while
+    cur i32@ 8 i>i32 i32- -> u
+    u 0 i>i32 i32> if
+      avail u i32+ -> avail
+      u best i32> if u -> best then
+    then
+    cur 8 a+ a@ -> cur
+  repeat
+  avail best
 end
