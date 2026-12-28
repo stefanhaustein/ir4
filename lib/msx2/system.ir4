@@ -43,7 +43,7 @@ fn __msx_ticks32 ( -> :i32 )
     1 +-> __msx_jiffy_hi
   then
   cur -> __msx_jiffy_last
-  __msx_jiffy_hi i>i32 16 i32<< cur 65535 and i>i32 i32or
+  __msx_jiffy_hi i>i32 16 i32<< cur 8 u>> i>i32 8 i32<< i32or cur 255 and i>i32 i32or
 end
 
 \ Return monotonic milliseconds since startup (50 Hz PAL -> * 20; 60 Hz NTSC -> * 50 / 3)

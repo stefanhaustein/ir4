@@ -75,8 +75,9 @@ python3 tools/run_msx2.py --make-hd build/msx2/pasta80-msx2.dsk
 openmsx -machine Boosted_MSXturboR_with_IDE -hda build/msx2/pasta80-msx2.dsk
 ```
 
-Because `IR4C.BIN` is ~458 KB before heap, on-target compilation requires >= 1 MB RAM mapper (e.g. `Boosted_MSXturboR_with_IDE` or `Boosted_MSX2_EN -ext ide`). Automated end-to-end verification of the staged HD package:
+Because `IR4C.BIN` is ~458 KB before heap, on-target compilation requires >= 1 MB RAM mapper (e.g. `Boosted_MSXturboR_with_IDE` or `Boosted_MSX2_EN -ext ide`). For full on-device Pascal self-hosting, IDE setup, and benchmarks, see [../../frontend/pasta80/msx2.md](../../frontend/pasta80/msx2.md). Automated end-to-end verification of the staged HD package:
 
 ```sh
 python3 tools/run_msx2.py --pkg-selftest params
+python3 tools/run_msx2.py --pkg-selftest all --timeout 6000
 ```

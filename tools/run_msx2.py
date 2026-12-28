@@ -772,9 +772,10 @@ def main():
             return 0
         os.makedirs(args.work_dir, exist_ok=True)
         hd_path = os.path.join(args.work_dir, "pkg_selftest.dsk")
+        st_cmd = "DOLCE --selftest" if args.pkg_selftest == "all" else f"DOLCE --selftest {args.pkg_selftest}"
         autoexec = [
             "MODE 80",
-            f"DOLCE --selftest {args.pkg_selftest}",
+            st_cmd,
             "ECHO ===ALL_DONE===",
         ]
         if not build_hd_image(args.emu, dos_dir, args.pkg_dir, hd_path, args.work_dir, autoexec_lines=autoexec):

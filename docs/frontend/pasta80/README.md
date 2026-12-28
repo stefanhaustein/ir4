@@ -116,4 +116,4 @@ For PASTA/84's additional includes (`dos.pas`, `graph.pas`, `joystick.pas`, `mou
 
 ## Self-Hosted Targets
 
-For the shared `dolce`/`pano` IDE workflow see [IDE](ide.md), and for target-specific toolchain builds, staging, and test results see [Agon](agon.md), [X16GS](x16gs.md), [ZX Spectrum Next](zxnext.md), [Amiga](amiga.md), and [Atari TT / Falcon](atari.md).
+For the shared `dolce`/`pano` IDE workflow see [IDE](ide.md), and for target-specific toolchain builds, staging, and test results see [Agon](agon.md), [Amiga](amiga.md), [Atari TT / Falcon](atari.md), [MSX2 / MSX turboR](msx2.md), [X16GS](x16gs.md), and [ZX Spectrum Next](zxnext.md).
