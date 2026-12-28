@@ -73,7 +73,7 @@ static const Platform *const platforms[] = {
 static void print_usage(void) {
     fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|c64|x16|x16-cart|amiga|atari|virt|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
-                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--rebuild] [--progress] <input.ir4>\n");
+                    "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--compact|--no-compact] [--rebuild] [--progress] <input.ir4>\n");
 }
 
 static void die_path_err(const char *prefix, const char *path) {
@@ -320,15 +320,22 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--no-stack-zp") == 0) {
             be_6502_set_stack_zp(0, 0);
             cfg_hash = ir4_hash_u8(ir4_hash_u8(ir4_hash_u8(cfg_hash, 2), 0), 0);
+#endif
+#if IR4_TARGET_6502 || IR4_TARGET_EZ80
         } else if (strcmp(argv[i], "--compact") == 0) {
+#if IR4_TARGET_6502
             be_6502_set_compact(1);
-            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), 1);
+#endif
+#if IR4_TARGET_EZ80
+            be_ez80_set_compact(1);
+#endif
         } else if (strcmp(argv[i], "--no-compact") == 0) {
+#if IR4_TARGET_6502
             be_6502_set_compact(0);
-            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), 0);
-        } else if (strcmp(argv[i], "--auto-compact") == 0) {
-            be_6502_set_compact(2);
-            cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), 2);
+#endif
+#if IR4_TARGET_EZ80
+            be_ez80_set_compact(0);
+#endif
 #endif
         } else if (strcmp(argv[i], "--rebuild") == 0) {
             ir4_set_rebuild(1);
@@ -432,6 +439,14 @@ int main(int argc, char **argv) {
     }
     if (plat && plat->flag)
         cfg_hash = ir4_hash_bytes(cfg_hash, plat->flag, strlen(plat->flag));
+#if IR4_TARGET_6502
+    if (be == &be_6502)
+        cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), (u8)be_6502_get_compact());
+#endif
+#if IR4_TARGET_EZ80
+    if (be == &be_ez80)
+        cfg_hash = ir4_hash_u8(ir4_hash_u8(cfg_hash, 3), (u8)be_ez80_get_compact());
+#endif
     ir4_set_obj_dir(out_path, base, cfg_hash);
     ir4_compile_stream(in_fp, in_path, be, platform);
     /* lexer.c closes sf->fp on EOF to conserve file handles on 8-slot targets */

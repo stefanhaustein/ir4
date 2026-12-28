@@ -5,12 +5,13 @@
 ## Compiler Flags
 
 ```sh
-./build/ir4c -t 6502 [-b hex_addr] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] -o out.bin input.ir4
+./build/ir4c -t 6502 [-b hex_addr] [--zp hex_addr] [--stack-zp hex_addr[:init_x]] [--no-stack-zp] [--compact|--no-compact] -o out.bin input.ir4
 ```
 
 - **`--zp <addr>`:** Base zero-page address for scratch/compiler temporaries.
 - **`--stack-zp <addr[:init_x]>`:** Zero-page base for the 6502 data stack (indexed via `X`).
 - **`--no-stack-zp`:** Place the data stack outside zero page.
+- **`--compact` / `--no-compact`:** Enable (default on flat 6502 targets) or disable bytecode VM emission for non-`hot` functions. Banked targets (`-t x16-cart`) always emit native code.
 
 ## Execution Model
 
@@ -22,7 +23,7 @@
 ## Backend Optimizations
 
 - **Static scalar locals:** Non-recursive functions place scalar locals in static RAM rather than `bfp` frames.
-- **Auto compact mode:** `hot` functions emit native 6502 code while cold functions emit compact bytecode to fit larger programs in 64 KB.
+- **Compact mode (default on flat 6502):** `hot` functions emit native 6502 code while non-`hot` functions emit compact bytecode to fit larger programs in 64 KB; pass `--no-compact` to emit native code everywhere.
 - **Peepholes & immediate lowering:** Eliminates redundant `INX; INX` / `DEX; DEX` pairs around stack pops, fuses compare-and-branch, and emits immediate/static-local memory ops (`add_imm`, `cmp_imm`, `shift_imm`, `bit_imm`, `mem_imm`, `data_mem`, `local_mem`, `local_add_imm`).
 - **Hot `code` inlining:** `hot` `code` words up to 16 bytes are inlined directly into callers.
 

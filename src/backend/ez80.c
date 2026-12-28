@@ -15,7 +15,7 @@ static size_t ez_tmp_off = 0;
 static size_t ez_vm_ip_off = 0;
 static size_t ez_vm_leave_off = 0;
 static int ez_rt_inited = 0;
-static int ez_compact = 2; /* 0 = native, 1 = all compact, 2 = auto */
+static int ez_compact = 0; /* 0 = native, 1 = compact (non-hot functions use VM) */
 static size_t ez_vm_enter_addr = 0;
 
 void be_ez80_set_compact(int compact) { ez_compact = compact; }

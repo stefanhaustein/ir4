@@ -830,113 +830,6 @@ static void set_be_compact(int c) {
         be_ez80_set_compact(c);
 #endif
 }
-
-static Bool *select_compact_fns(void) {
-    Bool *fn_compact = NULL;
-    u32 *est = (u32 *)vec_calloc(ir_unit.fn_sigs.len, sizeof(u32));
-    u32 *heat = (u32 *)vec_calloc(ir_unit.fn_sigs.len, sizeof(u32));
-    u32 total_est = 0;
-    u32 compact_thresh = 10240;
-    u32 native_budget = 6144;
-    int max_ir = 1;
-    int f;
-
-#if IR4_TARGET_EZ80
-    if (be == &be_ez80 && (cb_cur_addr() - cb_pc()) < 0x0B0000UL) {
-        free(est);
-        free(heat);
-        return NULL;
-    }
-#endif
-
-    for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-        const FnSig *sig = &ir_unit.fn_sigs.data[f];
-        if (!FN_FLAG(sig, FN_FL_EXTERN) && !FN_FLAG(sig, FN_FL_IMPORT) &&
-            FN_FLAG(sig, FN_FL_DEFINED) && !ir_unit.fn_irs.data[f].is_code) {
-            int ilen = (int)ir_unit.fn_irs.data[f].ir_len;
-            est[f] = (u32)ilen * 10U;
-            total_est += est[f];
-            if (ilen > max_ir)
-                max_ir = ilen;
-        }
-    }
-    if (total_est > compact_thresh) {
-        u8 *depth = (u8 *)vec_calloc((size_t)max_ir, sizeof(u8));
-        int pass;
-        fn_compact = (Bool *)vec_calloc((size_t)ir_unit.fn_sigs.len, sizeof(Bool));
-        for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-            const FnSig *sig = &ir_unit.fn_sigs.data[f];
-            FnIR *w = &ir_unit.fn_irs.data[f];
-            int i, ilen = (int)w->ir_len;
-            if (FN_FLAG(sig, FN_FL_EXTERN) || FN_FLAG(sig, FN_FL_IMPORT) ||
-                !FN_FLAG(sig, FN_FL_DEFINED) || w->is_code)
-                continue;
-            fn_compact[f] = !FN_FLAG(sig, FN_FL_HOT);
-            if (FN_FLAG(sig, FN_FL_HOT)) {
-                native_budget = (est[f] < native_budget) ? (native_budget - est[f]) : 0;
-            }
-            if (FN_FLAG(sig, FN_FL_RECURSIVE))
-                heat[f] += 100;
-            memset(depth, 0, (size_t)ilen);
-            for (i = 0; i < ilen; i++) {
-                const IrInstr *ins = &FN_IR_PTR(w)[i];
-                if (ins->kind == IR_BR_BACK) {
-                    int k;
-                    for (k = ins->u.br.target; k <= i; k++) {
-                        if (depth[k] < 255)
-                            depth[k]++;
-                    }
-                }
-            }
-            for (i = 0; i < ilen; i++) {
-                const IrInstr *ins = &FN_IR_PTR(w)[i];
-                u32 wgt = (depth[i] == 0) ? 0 : (depth[i] == 1 ? 10 : 100);
-                heat[f] += wgt;
-                if (ins->kind == IR_CALL && wgt > 0) {
-                    heat[ins->u.fn_idx] += wgt * 4;
-                }
-            }
-        }
-        for (pass = 0; pass < 2; pass++) {
-            for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-                const FnSig *sig = &ir_unit.fn_sigs.data[f];
-                FnIR *w = &ir_unit.fn_irs.data[f];
-                int i, ilen = (int)w->ir_len;
-                if (FN_FLAG(sig, FN_FL_EXTERN) || FN_FLAG(sig, FN_FL_IMPORT) ||
-                    !FN_FLAG(sig, FN_FL_DEFINED) || w->is_code || heat[f] == 0)
-                    continue;
-                for (i = 0; i < ilen; i++) {
-                    const IrInstr *ins = &FN_IR_PTR(w)[i];
-                    if (ins->kind == IR_CALL && heat[ins->u.fn_idx] < heat[f]) {
-                        heat[ins->u.fn_idx] += heat[f] / 2;
-                    }
-                }
-            }
-        }
-        for (;;) {
-            int best_f = ir_unit.fn_sigs.len;
-            u32 best_score = 0;
-            for (f = 0; f < ir_unit.fn_sigs.len; f++) {
-                u32 score;
-                if (!fn_compact[f] || heat[f] == 0 || est[f] > native_budget)
-                    continue;
-                score = (heat[f] * 100) / (est[f] ? est[f] : 1);
-                if (score > best_score) {
-                    best_score = score;
-                    best_f = f;
-                }
-            }
-            if (best_f == ir_unit.fn_sigs.len)
-                break;
-            fn_compact[best_f] = false;
-            native_budget -= est[best_f];
-        }
-        free(depth);
-    }
-    free(est);
-    free(heat);
-    return fn_compact;
-}
 #endif
 
 static void ensure_rt_bss_allocs(void) {
@@ -959,7 +852,6 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
     int f, n_fns = ir_unit.fn_sigs.len;
     size_t total_fwd_len = 0;
     int pass;
-    Bool *fn_compact = NULL;
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
     int saved_compact = get_be_compact();
 #endif
@@ -977,12 +869,6 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
     compute_unit_recursion(uid, all_units);
 
     ensure_rt_bss_allocs();
-
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
-    if (!cb_is_banked() && saved_compact == 2 && n_fns > 0) {
-        fn_compact = select_compact_fns();
-    }
-#endif
 
     cb_begin_unit_emit(i4o_fp);
     {
@@ -1009,14 +895,10 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
             if ((w->is_code ? 0 : 1) != pass)
                 continue;
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
-            if (cb_is_banked()) {
+            if (cb_is_banked() || FN_FLAG(sig, FN_FL_HOT)) {
                 set_be_compact(0);
-            } else if (FN_FLAG(sig, FN_FL_HOT)) {
-                set_be_compact(0);
-            } else if (fn_compact) {
-                set_be_compact(fn_compact[f] ? 1 : 0);
-            } else if (saved_compact == 2) {
-                set_be_compact(0);
+            } else {
+                set_be_compact(saved_compact);
             }
 #endif
             if (w->is_code)
@@ -1034,7 +916,6 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
 #if IR4_TARGET_6502 || IR4_TARGET_EZ80
     set_be_compact(saved_compact);
 #endif
-    free(fn_compact);
 #if IR4_HAS_STACK_BE
     free(ir_addr.data);
     ir_addr.data = NULL;
