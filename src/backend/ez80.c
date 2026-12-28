@@ -6,26 +6,15 @@
  */
 #include "backend/ez80.h"
 #include "backend/ez80_rt.h"
-#include "backend/bc.h"
 #include "codebuf.h"
 
 static size_t ez_rsp_off = 0;
 static size_t ez_rstack_off = 0;
 static size_t ez_tmp_off = 0;
-static size_t ez_vm_ip_off = 0;
-static size_t ez_vm_leave_off = 0;
 static int ez_rt_inited = 0;
-static int ez_compact = 0; /* 0 = native, 1 = compact (non-hot functions use VM) */
-static size_t ez_vm_enter_addr = 0;
-
-void be_ez80_set_compact(int compact) { ez_compact = compact; }
-int be_ez80_get_compact(void) { return ez_compact; }
-static void ez_op(IrOp op);
-static void ez_stack_op(StackOp op, StackType t1, StackType t2);
 
 enum {
-    HEZ_VM = 0,
-    HEZ_MUL24,
+    HEZ_MUL24 = 0,
     HEZ_UDIVMOD24,
     HEZ_SDIVMOD24,
     HEZ_SHL24,
@@ -168,8 +157,6 @@ static void ez_ensure_rt_data(void) {
         ez_rstack_off = cb_alloc_rt_bss(256 * 3, 1);
         ez_rsp_off = cb_alloc_rt_bss(3, 1);
         ez_tmp_off = cb_alloc_rt_bss(18, 1);
-        ez_vm_ip_off = cb_alloc_rt_bss(3, 1);
-        ez_vm_leave_off = cb_alloc_rt_bss(4, 1);
         ez_rt_inited = 1;
     }
 }
@@ -258,36 +245,16 @@ static int ez_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm) 
     if (ez_is_static.data[slot]) {
         size_t addr_off = ez_static_base + ez_local_off.data[slot];
         cb_set_data_target(cb_get_cur_unit(), CB_DATA_BSS);
-        if (ez_compact) {
-            cb_emit8(BC_STATIC_GET);
-            cb_add_data_reloc24(cb_pc(), addr_off);
-            cb_emit24(0);
-            if (imm == 1)
-                cb_emit8(BC_INC);
-            else if (imm == -1)
-                cb_emit8(BC_DEC);
-            else if (imm >= -128 && imm <= 127)
-                cb_emit8_8(BC_ADD_IMM8, (u8)(i8)imm);
-            else {
-                cb_emit8(BC_PUSH_DATA);
-                cb_emit24((u32)imm & 0xFFFFFFUL);
-                cb_emit8(BC_ADD);
-            }
-            cb_emit8(BC_STATIC_SET);
-            cb_add_data_reloc24(cb_pc(), addr_off);
-            cb_emit24(0);
+        ez_ld_hl_ind_data(addr_off);
+        if (imm == 1) {
+            cb_emit8(0x23); /* INC HL */
+        } else if (imm == -1) {
+            cb_emit8(0x2B); /* DEC HL */
         } else {
-            ez_ld_hl_ind_data(addr_off);
-            if (imm == 1) {
-                cb_emit8(0x23); /* INC HL */
-            } else if (imm == -1) {
-                cb_emit8(0x2B); /* DEC HL */
-            } else {
-                emit8_24(EZ80_LD_DE_N24, (u32)imm);
-                cb_emit8(EZ80_ADD_HL_DE);
-            }
-            ez_ld_data_hl(addr_off);
+            emit8_24(EZ80_LD_DE_N24, (u32)imm);
+            cb_emit8(EZ80_ADD_HL_DE);
         }
+        ez_ld_data_hl(addr_off);
         cb_reset_data_target();
         return 1;
     }
@@ -297,54 +264,6 @@ static int ez_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm) 
 static void ez_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     size_t off;
     int is4 = (type == TY_F || type == TY_I32);
-
-    if (ez_compact) {
-        if (ez_is_static.data[slot]) {
-            size_t addr_off = ez_static_base + ez_local_off.data[slot];
-            cb_set_data_target(cb_get_cur_unit(), CB_DATA_BSS);
-            if (op == LOCAL_ADDR) {
-                cb_emit8(BC_PUSH_DATA);
-                cb_add_data_reloc24(cb_pc(), addr_off);
-                cb_emit24(0);
-            } else if (op == LOCAL_GET) {
-                cb_emit8(is4 ? BC_STATIC_GET32 : BC_STATIC_GET);
-                cb_add_data_reloc24(cb_pc(), addr_off);
-                cb_emit24(0);
-            } else if (op == LOCAL_ADD) {
-                cb_emit8(BC_STATIC_GET);
-                cb_add_data_reloc24(cb_pc(), addr_off);
-                cb_emit24(0);
-                cb_emit8(BC_ADD);
-                cb_emit8(BC_STATIC_SET);
-                cb_add_data_reloc24(cb_pc(), addr_off);
-                cb_emit24(0);
-            } else {
-                cb_emit8(is4 ? BC_STATIC_SET32 : BC_STATIC_SET);
-                cb_add_data_reloc24(cb_pc(), addr_off);
-                cb_emit24(0);
-            }
-            cb_reset_data_target();
-            return;
-        }
-        off = ez_local_off.data[slot] + stack_bytes;
-        if (op == LOCAL_ADDR) {
-            cb_emit8(BC_LOCAL_ADDR);
-            cb_emit24((u32)off);
-        } else if (op == LOCAL_GET) {
-            cb_emit8(is4 ? BC_LOCAL_GET32 : BC_LOCAL_GET);
-            cb_emit24((u32)off);
-        } else if (op == LOCAL_ADD) {
-            cb_emit8(BC_LOCAL_GET);
-            cb_emit24((u32)(off + 3));
-            cb_emit8(BC_ADD);
-            cb_emit8(BC_LOCAL_SET);
-            cb_emit24((u32)off);
-        } else {
-            cb_emit8(is4 ? BC_LOCAL_SET32 : BC_LOCAL_SET);
-            cb_emit24((u32)off);
-        }
-        return;
-    }
 
     if (ez_is_static.data[slot]) {
         size_t addr_off = ez_static_base + ez_local_off.data[slot];
@@ -438,18 +357,14 @@ static void ez_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
     (void)name;
     ez_ensure_rt_data();
 
-    if (ez_compact) {
-        ez_call_helper(HEZ_VM, 0);
-    } else {
-        /* Save 3-byte return address from SP onto BSS rstack */
-        cb_emit8(EZ80_POP_DE);
-        ez_ld_hl_ind_data(ez_rsp_off);
-        cb_emit8(EZ80_DEC_HL);
-        cb_emit8(EZ80_DEC_HL);
-        cb_emit8(EZ80_DEC_HL);
-        ez_ld_data_hl(ez_rsp_off);
-        cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    }
+    /* Save 3-byte return address from SP onto BSS rstack */
+    cb_emit8(EZ80_POP_DE);
+    ez_ld_hl_ind_data(ez_rsp_off);
+    cb_emit8(EZ80_DEC_HL);
+    cb_emit8(EZ80_DEC_HL);
+    cb_emit8(EZ80_DEC_HL);
+    ez_ld_data_hl(ez_rsp_off);
+    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
 
     VEC_ENSURE(ez_local_off, total_locals);
     VEC_ENSURE(ez_is_static, total_locals);
@@ -476,14 +391,9 @@ static void ez_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
         }
         ez_frame_bytes = sp_bytes;
         if (sp_bytes > 0) {
-            if (ez_compact) {
-                cb_emit8(BC_ENTER);
-                cb_emit24((u32)sp_bytes);
-            } else {
-                emit8_24(EZ80_LD_HL_N24, (u32)(0x1000000UL - (sp_bytes & 0xFFFFFFUL)));
-                cb_emit8(EZ80_ADD_HL_SP);
-                cb_emit8(EZ80_LD_SP_HL);
-            }
+            emit8_24(EZ80_LD_HL_N24, (u32)(0x1000000UL - (sp_bytes & 0xFFFFFFUL)));
+            cb_emit8(EZ80_ADD_HL_SP);
+            cb_emit8(EZ80_LD_SP_HL);
         }
     } else {
         /* Layout on SP: [local_only vars (0..local_bytes-1)] [params (param_cnt-1 .. 0)] */
@@ -508,27 +418,22 @@ static void ez_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
             ez_frame_bytes += sz;
         }
         if (local_bytes > 0) {
-            if (ez_compact) {
-                cb_emit8(BC_ENTER);
-                cb_emit24((u32)local_bytes);
-            } else {
-                /* Allocate only non-param locals on SP; params are already on SP above them */
-                emit8_24(EZ80_LD_HL_N24, (u32)(0x1000000UL - (local_bytes & 0xFFFFFFUL)));
-                cb_emit8(EZ80_ADD_HL_SP);
-                cb_emit8(EZ80_LD_SP_HL);
-                if (has_scalar_local) {
-                    emit8_24(EZ80_LD_DE_N24, 0);
-                    for (i = param_cnt; i < total_locals; i++) {
-                        if (locals[i].size == 0) {
-                            size_t off = ez_local_off.data[i];
-                            emit8_24(EZ80_LD_HL_N24, (u32)off);
+            /* Allocate only non-param locals on SP; params are already on SP above them */
+            emit8_24(EZ80_LD_HL_N24, (u32)(0x1000000UL - (local_bytes & 0xFFFFFFUL)));
+            cb_emit8(EZ80_ADD_HL_SP);
+            cb_emit8(EZ80_LD_SP_HL);
+            if (has_scalar_local) {
+                emit8_24(EZ80_LD_DE_N24, 0);
+                for (i = param_cnt; i < total_locals; i++) {
+                    if (locals[i].size == 0) {
+                        size_t off = ez_local_off.data[i];
+                        emit8_24(EZ80_LD_HL_N24, (u32)off);
+                        cb_emit8(EZ80_ADD_HL_SP);
+                        cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
+                        if (locals[i].type == TY_F || locals[i].type == TY_I32) {
+                            emit8_24(EZ80_LD_HL_N24, (u32)(off + 3));
                             cb_emit8(EZ80_ADD_HL_SP);
                             cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-                            if (locals[i].type == TY_F || locals[i].type == TY_I32) {
-                                emit8_24(EZ80_LD_HL_N24, (u32)(off + 3));
-                                cb_emit8(EZ80_ADD_HL_SP);
-                                cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-                            }
                         }
                     }
                 }
@@ -542,22 +447,6 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
     (void)sizeof(ir4_ez80_max_outs_check);
     (void)locals;
     (void)total_locals;
-    if (ez_compact) {
-        if (ez_frame_bytes > 0) {
-            int i, out_words = 0;
-            for (i = 0; i < (int)sig->out_cnt; i++) {
-                StackType t = FN_OUT_TYPE(sig, i);
-                out_words += (t == TY_F || t == TY_I32) ? 2 : 1;
-            }
-            if (out_words > 8)
-                ir4_die("eZ80 SP-frame return values exceed 24 bytes");
-            cb_emit8(BC_LEAVE);
-            cb_emit24((u32)ez_frame_bytes);
-            cb_emit8((u8)out_words);
-        }
-        cb_emit8(BC_RET);
-        return;
-    }
     if (ez_frame_bytes > 0) {
         int i, k, out_words = 0;
         for (i = 0; i < (int)sig->out_cnt; i++) {
@@ -598,30 +487,20 @@ static void ez_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals
     cb_emit8(EZ80_JP_MHL);
 }
 
-static void ez_call(size_t target_addr) {
-    emit8_24(ez_compact ? BC_CALL : EZ80_CALL, (u32)target_addr);
-}
+static void ez_call(size_t target_addr) { emit8_24(EZ80_CALL, (u32)target_addr); }
 
 static void ez_call_extern(const FnSig *sig) {
     if (!FN_FLAG(sig, FN_FL_HAS_ADDR))
         ir4_die("eZ80 extern requires fixed address");
-    emit8_24(ez_compact ? BC_CALL : EZ80_CALL, (u32)sig->addr);
+    emit8_24(EZ80_CALL, (u32)sig->addr);
 }
 
 static void ez_push_w(i32 val) {
-    if (ez_compact) {
-        bc_emit_push_w(val, 3);
-        return;
-    }
     emit8_24(EZ80_LD_HL_N24, (u32)val & 0xFFFFFFUL);
     ez_push_hl();
 }
 
 static void ez_push_a(u32 val) {
-    if (ez_compact) {
-        bc_emit_push_a(val, 3);
-        return;
-    }
     emit8_24(EZ80_LD_HL_N24, val & 0xFFFFFFUL);
     ez_push_hl();
 }
@@ -630,10 +509,6 @@ static void ez_push_f(double val) {
     float f = (float)val;
     u32 bits;
     memcpy(&bits, &f, 4);
-    if (ez_compact) {
-        bc_emit_push_f(val);
-        return;
-    }
     emit8_24(EZ80_LD_HL_N24, (bits >> 24) & 0xFFUL);
     ez_push_hl();
     emit8_24(EZ80_LD_HL_N24, bits & 0xFFFFFFUL);
@@ -642,10 +517,6 @@ static void ez_push_f(double val) {
 
 static void ez_push_i32(i32 val) {
     u32 u = (u32)val;
-    if (ez_compact) {
-        bc_emit_push_i32(val);
-        return;
-    }
     emit8_24(EZ80_LD_HL_N24, (u >> 24) & 0xFFUL);
     ez_push_hl();
     emit8_24(EZ80_LD_HL_N24, u & 0xFFFFFFUL);
@@ -653,10 +524,6 @@ static void ez_push_i32(i32 val) {
 }
 
 static void ez_push_data(size_t data_offset) {
-    if (ez_compact) {
-        bc_emit_push_data(data_offset, 3);
-        return;
-    }
     ez_ld_hl_data(data_offset);
     ez_push_hl();
 }
@@ -664,10 +531,6 @@ static void ez_push_data(size_t data_offset) {
 static void ez_stack_op(StackOp op, StackType t1, StackType t2) {
     int is4_1 = (t1 == TY_F || t1 == TY_I32);
     int is4_2 = (t2 == TY_F || t2 == TY_I32);
-    if (ez_compact) {
-        bc_emit_stack_op(op, t1, t2);
-        return;
-    }
     switch (op) {
     case OP_DUP:
         if (!is4_1) {
@@ -956,10 +819,6 @@ static void ez_emit_shifts_helper(void) {
 }
 
 static void ez_op(IrOp op) {
-    if (ez_compact) {
-        bc_emit_op(op, 3);
-        return;
-    }
     switch (op) {
     case OP_ADD:
     case OP_AADD:
@@ -1814,8 +1673,7 @@ static void ez_op(IrOp op) {
 
 static int ez_add_imm(int is_addr, i32 imm) {
     (void)is_addr;
-    if (ez_compact)
-        return bc_emit_add_imm(imm);
+    (void)imm;
     return 0;
 }
 
@@ -1833,8 +1691,6 @@ static int ez_shift_imm(IrOp op, u8 count) {
 
 static int ez_bit_imm(IrOp op, i32 imm) {
     u32 v = (u32)imm & 0xFFFFFFUL;
-    if (ez_compact)
-        return 0;
     if (op != OP_AND && op != OP_OR && op != OP_XOR)
         return 0;
     if (v > 0xFF)
@@ -1889,8 +1745,6 @@ static int ez_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
 
 static size_t ez_emit_br_fwd(BranchCond cond) {
     size_t pos;
-    if (ez_compact)
-        return bc_emit_br_fwd_op(cond, 3);
     if (cond == BR_JZ) {
         ez_pop_hl();
         cb_emit8(EZ80_EX_DE_HL);
@@ -1910,10 +1764,6 @@ static size_t ez_emit_br_fwd(BranchCond cond) {
 }
 
 static void ez_emit_br_back(BranchCond cond, size_t target_addr) {
-    if (ez_compact) {
-        bc_emit_br_back_op(cond, target_addr, 3);
-        return;
-    }
     if (cond == BR_JZ) {
         ez_pop_hl();
         cb_emit8(EZ80_EX_DE_HL);
@@ -1931,9 +1781,6 @@ static int ez_cmp_br_emit(IrOp op, int has_imm, i32 imm, int is_fwd, size_t targ
                           size_t *patch_offset) {
     u8 swap_ops;
     u8 jcc = 0;
-
-    if (ez_compact)
-        return 0;
 
     if (op < OP_EQ || op > OP_AGE)
         return 0;
@@ -2066,14 +1913,6 @@ static int ez_cmp_br_back(IrOp op, int has_imm, i32 imm, size_t target_addr) {
 static size_t ez_emit_jtab(int count) {
     size_t tbl_addr_pc, tbl_off;
     int k;
-    if (ez_compact) {
-        cb_emit8(BC_JTAB);
-        cb_emit24((u32)count);
-        tbl_off = cb_pc();
-        for (k = 0; k < count; k++)
-            cb_emit24(0);
-        return tbl_off;
-    }
     ez_pop_hl();
     cb_emit8(EZ80_PUSH_HL);
     cb_emit8(EZ80_POP_DE);
@@ -2108,12 +1947,6 @@ static void ez_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) 
 
 static size_t ez_push_fn(size_t target_addr) {
     size_t pos;
-    if (ez_compact) {
-        cb_emit8(BC_PUSH_DATA);
-        pos = cb_pc();
-        cb_emit24((u32)target_addr);
-        return pos;
-    }
     cb_emit8(EZ80_LD_HL_N24);
     pos = cb_pc();
     cb_emit24((u32)target_addr);
@@ -2128,10 +1961,6 @@ static void ez_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr) 
 
 static void ez_icall(void) {
     size_t ret_pc;
-    if (ez_compact) {
-        cb_emit8(BC_ICALL);
-        return;
-    }
     ez_pop_hl();
     emit8_24(EZ80_LD_DE_N24, 0); /* ret_addr */
     ret_pc = cb_pc() - 3;
@@ -2142,489 +1971,8 @@ static void ez_icall(void) {
 
 static size_t ez_stack_data_off(void) { return 0; }
 
-static void ez_vm_emit_read_a_ip(void) {
-    ez_ld_hl_ind_data(ez_vm_ip_off);
-    cb_emit8(EZ80_LD_A_MHL);
-    cb_emit8(EZ80_INC_HL);
-    ez_ld_data_hl(ez_vm_ip_off);
-}
-
-static void ez_emit_bc_vm_helper(void) {
-    int saved = ez_compact;
-    size_t vm_tbl_pc, vm_tbl_addr;
-    size_t rpush_addr, rpop_addr, read_u24_addr;
-    size_t vm_next_addr, vm_restore_ip_addr, vm_call_tmp_addr;
-    size_t bmi_imm7_pc;
-    size_t handlers[BC_FGE + 1];
-    int i;
-
-    ez_compact = 0;
-    ez_ensure_rt_data();
-    for (i = 0; i <= BC_FGE; i++)
-        handlers[i] = 0;
-
-    cb_begin_sec(cb_cur_addr());
-
-    /* rpush_addr: push DE onto ez_rstack (clobbers HL) */
-    rpush_addr = cb_cur_addr();
-    ez_ld_hl_ind_data(ez_rsp_off);
-    cb_emit8(EZ80_DEC_HL);
-    cb_emit8(EZ80_DEC_HL);
-    cb_emit8(EZ80_DEC_HL);
-    ez_ld_data_hl(ez_rsp_off);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    cb_emit8(EZ80_RET);
-
-    /* rpop_addr: pop ez_rstack into DE (clobbers HL) */
-    rpop_addr = cb_cur_addr();
-    ez_ld_hl_ind_data(ez_rsp_off);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_DE_MHL);
-    cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_INC_HL);
-    ez_ld_data_hl(ez_rsp_off);
-    cb_emit8(EZ80_RET);
-
-    /* read_u24_addr: read 24-bit value at (ez_vm_ip) into HL, advance by 3 (clobbers DE) */
-    read_u24_addr = cb_cur_addr();
-    ez_ld_hl_ind_data(ez_vm_ip_off);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_DE_MHL);
-    cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_INC_HL);
-    ez_ld_data_hl(ez_vm_ip_off);
-    cb_emit8(EZ80_EX_DE_HL);
-    cb_emit8(EZ80_RET);
-
-    /* vm_enter: SP = [new_ip, caller_ret, ...] */
-    ez_vm_enter_addr = cb_cur_addr();
-    cb_set_helper_addr(HEZ_VM, ez_vm_enter_addr);
-    cb_emit8(EZ80_POP_HL);
-    ez_ld_data_hl(ez_vm_ip_off);
-    cb_emit8(EZ80_POP_DE);
-    emit8_24(EZ80_CALL, (u32)rpush_addr);
-
-    /* vm_next */
-    vm_next_addr = cb_cur_addr();
-    ez_vm_emit_read_a_ip();
-    cb_emit8(EZ80_OR_A);
-    cb_emit8(EZ80_JP_M);
-    bmi_imm7_pc = cb_pc();
-    cb_emit24(0);
-    emit8_24(EZ80_LD_HL_N24, 0);
-    cb_emit8(EZ80_LD_L_A);
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8(EZ80_ADD_HL_HL);
-    cb_emit8(EZ80_ADD_HL_DE);
-    cb_emit8(EZ80_LD_DE_N24);
-    {
-        size_t tbl_ref_pc = cb_pc();
-        cb_emit24(0);
-        cb_emit8(EZ80_ADD_HL_DE);
-        cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-        cb_emit8(EZ80_JP_MHL);
-
-        /* push_imm7 */
-        ez_patch_addr24(bmi_imm7_pc, cb_cur_addr());
-        cb_emit8_8(EZ80_AND_N, 0x7F);
-        emit8_24(EZ80_LD_HL_N24, 0);
-        cb_emit8(EZ80_LD_L_A);
-        cb_emit8(EZ80_PUSH_HL);
-        ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-        /* vm_restore_ip */
-        vm_restore_ip_addr = cb_cur_addr();
-        emit8_24(EZ80_CALL, (u32)rpop_addr);
-        cb_emit8(EZ80_EX_DE_HL);
-        ez_ld_data_hl(ez_vm_ip_off);
-        ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-        /* vm_call_tmp: target in HL */
-        vm_call_tmp_addr = cb_cur_addr();
-        ez_ld_data_hl(ez_tmp_off);
-        ez_ld_hl_ind_data(ez_vm_ip_off);
-        cb_emit8(EZ80_EX_DE_HL);
-        emit8_24(EZ80_CALL, (u32)rpush_addr);
-        emit8_24(EZ80_LD_DE_N24, (u32)vm_restore_ip_addr);
-        cb_emit8(EZ80_PUSH_DE);
-        ez_ld_hl_ind_data(ez_tmp_off);
-        cb_emit8(EZ80_JP_MHL);
-
-        /* Jump table */
-        vm_tbl_pc = cb_pc();
-        vm_tbl_addr = cb_cur_addr();
-        ez_patch_addr24(tbl_ref_pc, vm_tbl_addr);
-        for (i = 0; i <= BC_FGE; i++)
-            cb_emit24(0);
-    }
-
-    /* BC_RET */
-    handlers[BC_RET] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)rpop_addr);
-    cb_emit8(EZ80_EX_DE_HL);
-    cb_emit8(EZ80_JP_MHL);
-
-    /* BC_ENTER <u24 frame_bytes> */
-    handlers[BC_ENTER] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_POP_BC); /* BC = frame_bytes */
-    cb_emit8(EZ80_EX_DE_HL);
-    emit8_24(EZ80_LD_HL_N24, 0);
-    cb_emit8(EZ80_OR_A);
-    cb_emit8_8(EZ80_ED, EZ80_ED_SBC_HL_DE);
-    cb_emit8(EZ80_ADD_HL_SP);
-    cb_emit8(EZ80_LD_SP_HL);
-    cb_emit8_8(0x36, 0x00); /* LD (HL), 0 */
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8(EZ80_INC_DE);
-    cb_emit8(0x0B); /* DEC BC */
-    cb_emit8(EZ80_PUSH_HL);
-    emit8_24(EZ80_LD_HL_N24, 0);
-    cb_emit8(EZ80_OR_A);
-    cb_emit8_8(EZ80_ED, 0x4A); /* ADC HL, BC */
-    cb_emit8(EZ80_POP_HL);
-    ez_emit_jp24(EZ80_JP_Z, vm_next_addr);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LDIR);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_LEAVE <u24 frame_bytes> <u8 out_words> */
-    handlers[BC_LEAVE] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    ez_ld_data_hl(ez_vm_leave_off);
-    ez_vm_emit_read_a_ip();
-    cb_emit8(0x32);
-    cb_add_data_reloc24(cb_pc(), ez_vm_leave_off + 3);
-    cb_emit24(0);
-    {
-        size_t skip[8], r2, r1;
-        int k;
-        cb_emit8(EZ80_OR_A);
-        cb_emit8(EZ80_JP_Z); skip[0] = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_POP_DE);
-        cb_emit8_8(0xFE, 2); cb_emit8(EZ80_JP_C); skip[1] = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_POP_BC);
-        for (k = 3; k <= 8; k++) {
-            cb_emit8_8(0xFE, (u8)k); cb_emit8(EZ80_JP_C); skip[k - 1] = cb_pc(); cb_emit24(0);
-            cb_emit8(EZ80_POP_HL);
-            ez_ld_data_hl(ez_tmp_off + (size_t)(k - 3) * 3);
-        }
-        for (k = 0; k < 8; k++)
-            ez_patch_addr24(skip[k], cb_cur_addr());
-
-        ez_ld_hl_ind_data(ez_vm_leave_off);
-        cb_emit8(EZ80_ADD_HL_SP);
-        cb_emit8(EZ80_LD_SP_HL);
-
-        cb_emit8(0x3A);
-        cb_add_data_reloc24(cb_pc(), ez_vm_leave_off + 3);
-        cb_emit24(0);
-        for (k = 8; k >= 3; k--) {
-            size_t rk;
-            cb_emit8_8(0xFE, (u8)k); cb_emit8(EZ80_JP_C); rk = cb_pc(); cb_emit24(0);
-            ez_ld_hl_ind_data(ez_tmp_off + (size_t)(k - 3) * 3);
-            cb_emit8(EZ80_PUSH_HL);
-            ez_patch_addr24(rk, cb_cur_addr());
-        }
-        cb_emit8_8(0xFE, 2); cb_emit8(EZ80_JP_C); r2 = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_PUSH_BC);
-        ez_patch_addr24(r2, cb_cur_addr());
-        cb_emit8(EZ80_OR_A); cb_emit8(EZ80_JP_Z); r1 = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_PUSH_DE);
-        ez_patch_addr24(r1, cb_cur_addr());
-        ez_emit_jp24(EZ80_JP, vm_next_addr);
-    }
-
-    /* BC_PUSH_0_32 */
-    handlers[BC_PUSH_0_32] = cb_cur_addr();
-    emit8_24(EZ80_LD_HL_N24, 0);
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_PUSH_I8 <i8> */
-    handlers[BC_PUSH_I8] = cb_cur_addr();
-    ez_vm_emit_read_a_ip();
-    cb_emit8(EZ80_OR_A);
-    {
-        size_t neg_pc, done_pc;
-        cb_emit8(EZ80_JP_M); neg_pc = cb_pc(); cb_emit24(0);
-        emit8_24(EZ80_LD_HL_N24, 0);
-        cb_emit8(EZ80_JP); done_pc = cb_pc(); cb_emit24(0);
-        ez_patch_addr24(neg_pc, cb_cur_addr());
-        emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        ez_patch_addr24(done_pc, cb_cur_addr());
-    }
-    cb_emit8(EZ80_LD_L_A);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_PUSH_W <i16> */
-    handlers[BC_PUSH_W] = cb_cur_addr();
-    ez_ld_hl_ind_data(ez_vm_ip_off);
-    cb_emit8(EZ80_LD_E_MHL);
-    cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_LD_D_MHL);
-    cb_emit8(EZ80_INC_HL);
-    ez_ld_data_hl(ez_vm_ip_off);
-    cb_emit8(EZ80_LD_A_D);
-    cb_emit8(EZ80_OR_A);
-    {
-        size_t neg_pc, done_pc;
-        cb_emit8(EZ80_JP_M); neg_pc = cb_pc(); cb_emit24(0);
-        emit8_24(EZ80_LD_HL_N24, 0);
-        cb_emit8(EZ80_JP); done_pc = cb_pc(); cb_emit24(0);
-        ez_patch_addr24(neg_pc, cb_cur_addr());
-        emit8_24(EZ80_LD_HL_N24, 0xFFFFFFUL);
-        ez_patch_addr24(done_pc, cb_cur_addr());
-    }
-    cb_emit8(EZ80_LD_H_D);
-    cb_emit8(EZ80_LD_L_E);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_PUSH_I32 / BC_PUSH_F <u32:4> */
-    handlers[BC_PUSH_I32] = cb_cur_addr();
-    handlers[BC_PUSH_F] = handlers[BC_PUSH_I32];
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_PUSH_HL); /* save lo24 temporarily */
-    ez_vm_emit_read_a_ip();
-    cb_emit8(EZ80_POP_HL); /* lo24 */
-    emit8_24(EZ80_LD_DE_N24, 0);
-    cb_emit8(0x5F); /* LD E, A (hi8) */
-    cb_emit8(EZ80_PUSH_DE);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_PUSH_DATA / BC_PUSH_FN <u24> */
-    handlers[BC_PUSH_DATA] = cb_cur_addr();
-    handlers[BC_PUSH_FN] = handlers[BC_PUSH_DATA];
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_INC / BC_DEC / BC_ADD_IMM8 */
-    handlers[BC_INC] = cb_cur_addr();
-    cb_emit8(EZ80_POP_HL);
-    cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_DEC] = cb_cur_addr();
-    cb_emit8(EZ80_POP_HL);
-    cb_emit8(EZ80_DEC_HL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_ADD_IMM8] = cb_cur_addr();
-    ez_vm_emit_read_a_ip();
-    cb_emit8(EZ80_OR_A);
-    {
-        size_t neg_pc, done_pc;
-        cb_emit8(EZ80_JP_M); neg_pc = cb_pc(); cb_emit24(0);
-        emit8_24(EZ80_LD_DE_N24, 0);
-        cb_emit8(EZ80_JP); done_pc = cb_pc(); cb_emit24(0);
-        ez_patch_addr24(neg_pc, cb_cur_addr());
-        emit8_24(EZ80_LD_DE_N24, 0xFFFFFFUL);
-        ez_patch_addr24(done_pc, cb_cur_addr());
-    }
-    cb_emit8(0x5F); /* LD E, A */
-    cb_emit8(EZ80_POP_HL);
-    cb_emit8(EZ80_ADD_HL_DE);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_STATIC_GET / GET32 / SET / SET32 */
-    handlers[BC_STATIC_GET] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_STATIC_GET32] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-    cb_emit8(EZ80_EX_SP_HL);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_STATIC_SET] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_STATIC_SET32] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_LOCAL_ADDR / GET / GET32 / SET / SET32 */
-    handlers[BC_LOCAL_ADDR] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_ADD_HL_SP);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_LOCAL_GET] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_ADD_HL_SP);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_LOCAL_GET32] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_ADD_HL_SP);
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-    cb_emit8(EZ80_EX_SP_HL);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-    cb_emit8(EZ80_PUSH_HL);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_LOCAL_SET] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8(EZ80_ADD_HL_SP);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_LOCAL_SET32] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8(EZ80_POP_BC);
-    cb_emit8(EZ80_ADD_HL_SP);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL); cb_emit8(EZ80_INC_HL);
-    cb_emit8(EZ80_PUSH_BC);
-    cb_emit8(EZ80_POP_DE);
-    cb_emit8_8(EZ80_ED, EZ80_ED_LD_MHL_DE);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* BC_JMP / BC_JZ / BC_JTAB / BC_CALL / BC_ICALL */
-    handlers[BC_JMP] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    ez_ld_data_hl(ez_vm_ip_off);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_JZ] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_EX_DE_HL); /* DE = target */
-    cb_emit8(EZ80_POP_HL);
-    emit8_24(EZ80_LD_BC_N24, 0);
-    cb_emit8(EZ80_OR_A);
-    cb_emit8_8(EZ80_ED, EZ80_ED_SBC_HL_BC);
-    ez_emit_jp24(EZ80_JP_NZ, vm_next_addr);
-    cb_emit8(EZ80_EX_DE_HL);
-    ez_ld_data_hl(ez_vm_ip_off);
-    ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    handlers[BC_JTAB] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    cb_emit8(EZ80_PUSH_HL);
-    cb_emit8(EZ80_POP_BC); /* BC = count */
-    cb_emit8(EZ80_POP_DE); /* DE = idx */
-    cb_emit8(EZ80_OR_A);
-    cb_emit8_8(EZ80_ED, EZ80_ED_SBC_HL_DE);
-    {
-        size_t oob1, oob2;
-        cb_emit8(EZ80_JP_Z); oob1 = cb_pc(); cb_emit24(0);
-        cb_emit8(EZ80_JP_C); oob2 = cb_pc(); cb_emit24(0);
-        ez_ld_hl_ind_data(ez_vm_ip_off);
-        cb_emit8(EZ80_ADD_HL_DE);
-        cb_emit8(EZ80_ADD_HL_DE);
-        cb_emit8(EZ80_ADD_HL_DE);
-        cb_emit8_8(EZ80_ED, EZ80_ED_LD_HL_MHL);
-        ez_ld_data_hl(ez_vm_ip_off);
-        ez_emit_jp24(EZ80_JP, vm_next_addr);
-        ez_patch_addr24(oob1, cb_cur_addr());
-        ez_patch_addr24(oob2, cb_cur_addr());
-        ez_ld_hl_ind_data(ez_vm_ip_off);
-        cb_emit8(EZ80_ADD_HL_BC);
-        cb_emit8(EZ80_ADD_HL_BC);
-        cb_emit8(EZ80_ADD_HL_BC);
-        ez_ld_data_hl(ez_vm_ip_off);
-        ez_emit_jp24(EZ80_JP, vm_next_addr);
-    }
-
-    handlers[BC_CALL] = cb_cur_addr();
-    emit8_24(EZ80_CALL, (u32)read_u24_addr);
-    ez_emit_jp24(EZ80_JP, vm_call_tmp_addr);
-
-    handlers[BC_ICALL] = cb_cur_addr();
-    cb_emit8(EZ80_POP_HL);
-    ez_emit_jp24(EZ80_JP, vm_call_tmp_addr);
-
-    /* Stack ops */
-    handlers[BC_DUP] = cb_cur_addr(); ez_stack_op(OP_DUP, TY_W, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_DUP32] = cb_cur_addr(); ez_stack_op(OP_DUP, TY_I32, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_DROP] = cb_cur_addr(); ez_stack_op(OP_DROP, TY_W, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_DROP32] = cb_cur_addr(); ez_stack_op(OP_DROP, TY_I32, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_SWAP] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_W, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_SWAP_W32] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_I32, TY_W); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_SWAP_32W] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_W, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
-    handlers[BC_SWAP32] = cb_cur_addr(); ez_stack_op(OP_SWAP, TY_I32, TY_I32); ez_emit_jp24(EZ80_JP, vm_next_addr);
-
-    /* ALU, memory, float, i32 ops via native ez_op */
-    {
-        static const struct { u8 bc; IrOp op; } map[] = {
-            {BC_ADD, OP_ADD}, {BC_SUB, OP_SUB}, {BC_MUL, OP_MUL}, {BC_DIV, OP_DIV},
-            {BC_MOD, OP_MOD}, {BC_UDIV, OP_UDIV}, {BC_UMOD, OP_UMOD},
-            {BC_DIVMOD, OP_DIVMOD}, {BC_UDIVMOD, OP_UDIVMOD}, {BC_AND, OP_AND},
-            {BC_OR, OP_OR}, {BC_XOR, OP_XOR}, {BC_INVERT, OP_INVERT}, {BC_LSHIFT, OP_LSHIFT},
-            {BC_ARSHIFT, OP_ARSHIFT}, {BC_RSHIFT, OP_RSHIFT},
-            {BC_FADD, OP_FADD}, {BC_FSUB, OP_FSUB}, {BC_FMUL, OP_FMUL}, {BC_FDIV, OP_FDIV},
-            {BC_FNEG, OP_FNEG},
-            {BC_ADD32, OP_ADD32}, {BC_SUB32, OP_SUB32}, {BC_MUL32, OP_MUL32}, {BC_DIV32, OP_DIV32},
-            {BC_MOD32, OP_MOD32}, {BC_UDIV32, OP_UDIV32}, {BC_UMOD32, OP_UMOD32},
-            {BC_DIVMOD32, OP_DIVMOD32}, {BC_UDIVMOD32, OP_UDIVMOD32},
-            {BC_AND32, OP_AND32}, {BC_OR32, OP_OR32}, {BC_XOR32, OP_XOR32}, {BC_INV32, OP_INV32},
-            {BC_SHL32, OP_SHL32}, {BC_ASHR32, OP_ASHR32}, {BC_RSHR32, OP_RSHR32},
-            {BC_EQ, OP_EQ}, {BC_NE, OP_NE}, {BC_LT, OP_LT}, {BC_GT, OP_GT},
-            {BC_LE, OP_LE}, {BC_GE, OP_GE}, {BC_ULT, OP_ULT}, {BC_UGT, OP_UGT},
-            {BC_ULE, OP_ULE}, {BC_UGE, OP_UGE},
-            {BC_FEQ, OP_FEQ}, {BC_FNE, OP_FNE}, {BC_FLT, OP_FLT}, {BC_FGT, OP_FGT},
-            {BC_FLE, OP_FLE}, {BC_FGE, OP_FGE},
-            {BC_EQ32, OP_EQ32}, {BC_NE32, OP_NE32}, {BC_LT32, OP_LT32}, {BC_GT32, OP_GT32},
-            {BC_LE32, OP_LE32}, {BC_GE32, OP_GE32}, {BC_ULT32, OP_ULT32}, {BC_UGT32, OP_UGT32},
-            {BC_ULE32, OP_ULE32}, {BC_UGE32, OP_UGE32},
-            {BC_I8FETCH, OP_I8FETCH}, {BC_U8FETCH, OP_U8FETCH}, {BC_I8STORE, OP_I8STORE},
-            {BC_U16FETCH, OP_U16FETCH}, {BC_I16FETCH, OP_I16FETCH}, {BC_STORE16, OP_I16STORE},
-            {BC_FETCH, OP_FETCH}, {BC_STORE, OP_STORE},
-            {BC_FETCH32, OP_I32FETCH}, {BC_STORE32, OP_I32STORE},
-            {BC_BCOPY, OP_BCOPY}, {BC_SEXT, OP_SEXT},
-            {BC_W2F, OP_W2F}, {BC_F2W, OP_F2W},
-            {BC_I322F, OP_I322F}, {BC_F2I32, OP_F2I32},
-            {BC_W2I32, OP_W2I32}, {BC_U2I32, OP_U2I32}, {BC_I322W, OP_I322W}
-        };
-        for (i = 0; i < (int)(sizeof(map) / sizeof(map[0])); i++) {
-            handlers[map[i].bc] = cb_cur_addr();
-            ez_op(map[i].op);
-            ez_emit_jp24(EZ80_JP, vm_next_addr);
-        }
-    }
-
-    for (i = 0; i <= BC_FGE; i++)
-        ez_patch_addr24(vm_tbl_pc + i * 3, handlers[i]);
-    cb_end_sec();
-    ez_compact = saved;
-}
-
 static void ez_emit_helpers(void) {
     cb_set_data_target(0, CB_DATA_RT_BSS);
-    if (cb_helper_needed(HEZ_VM) && cb_helper_addr(HEZ_VM) == 0)
-        ez_emit_bc_vm_helper();
     if (cb_helper_needed(HEZ_MUL24) && cb_helper_addr(HEZ_MUL24) == 0)
         ez_emit_mul24_helper();
     if ((cb_helper_needed(HEZ_UDIVMOD24) || cb_helper_needed(HEZ_SDIVMOD24)) &&

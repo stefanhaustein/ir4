@@ -76,7 +76,7 @@ static void add_cg_edge(IntVec *fwd_to, IntVec *fwd_next, int *fwd_head,
     rev_head[v] = e;
 }
 
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+#if IR4_TARGET_6502
 static int get_be_compact(void);
 #endif
 
@@ -88,7 +88,7 @@ static int can_inline_hot_code(int fidx, size_t *out_len) {
         return 0;
     if (!(be->flags & BE_FL_RAW_CODE))
         return 0;
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+#if IR4_TARGET_6502
     if (get_be_compact() == 1)
         return 0;
 #endif
@@ -807,28 +807,16 @@ static void compute_unit_recursion(u16 uid, const IrUnit *all_units) {
     }
 }
 
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
-static int get_be_compact(void) {
 #if IR4_TARGET_6502
+static int get_be_compact(void) {
     if (be == &be_6502)
         return be_6502_get_compact();
-#endif
-#if IR4_TARGET_EZ80
-    if (be == &be_ez80)
-        return be_ez80_get_compact();
-#endif
     return 0;
 }
 
 static void set_be_compact(int c) {
-#if IR4_TARGET_6502
     if (be == &be_6502)
         be_6502_set_compact(c);
-#endif
-#if IR4_TARGET_EZ80
-    if (be == &be_ez80)
-        be_ez80_set_compact(c);
-#endif
 }
 #endif
 
@@ -852,7 +840,7 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
     int f, n_fns = ir_unit.fn_sigs.len;
     size_t total_fwd_len = 0;
     int pass;
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+#if IR4_TARGET_6502
     int saved_compact = get_be_compact();
 #endif
     (void)num_units;
@@ -894,7 +882,7 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
                 continue;
             if ((w->is_code ? 0 : 1) != pass)
                 continue;
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+#if IR4_TARGET_6502
             if (cb_is_banked() || FN_FLAG(sig, FN_FL_HOT)) {
                 set_be_compact(0);
             } else {
@@ -913,7 +901,7 @@ void emit_unit(u16 uid, const IrUnit *all_units, int num_units, FILE *i4o_fp) {
         }
     }
 
-#if IR4_TARGET_6502 || IR4_TARGET_EZ80
+#if IR4_TARGET_6502
     set_be_compact(saved_compact);
 #endif
 #if IR4_HAS_STACK_BE

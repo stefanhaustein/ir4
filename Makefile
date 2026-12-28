@@ -669,7 +669,7 @@ rt-m68k:
 	python3 tools/m68k/gen_m68k_fp.py --input tools/m68k/m68k_fp.c --output src/backend/m68k_fp.h
 
 AGON_SRCS = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend/ir_emit.c src/frontend/i4o.c src/codebuf.c src/path.c src/collections.c \
-            src/backend/ez80.c src/backend/bc.c src/platform/agon.c
+            src/backend/ez80.c src/platform/agon.c
 
 agon: $(BUILD)/agon/ir4c.bin
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/agon/dolce.bin; fi
