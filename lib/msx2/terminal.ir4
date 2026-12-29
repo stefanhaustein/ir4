@@ -7,13 +7,14 @@ fn termheight ( -> :i ) 24 end
 fn termx ( -> :i ) __msx_tx end
 fn termy ( -> :i ) __msx_ty end
 
+\ Applies saved termfg/termbg to R#7 (and inverted pair to R#12) and clears the text screen.
 fn termclear ( )
   __msx_cur_hide
-  0 -> __msx_col_dirty
   __msx_cur_fg 4 << __msx_cur_bg or -> var pair :i
   __msx_cur_fg __msx_cur_bg <> if
     pair -> __msx_base_col
     __msx_cur_bg 4 << __msx_cur_fg or -> __msx_alt_col
+    __msx_cur_bg_dark -> __msx_base_dark
     7 __msx_base_col __msx_vdp_reg
     12 __msx_alt_col __msx_vdp_reg
   then
@@ -67,17 +68,19 @@ end
 
 fn termfg ( c :i )
   __msx_ansi_pal c 15 and a+ u8@ -> __msx_cur_fg
-  1 -> __msx_col_dirty
 end
 
+\ Records background color for the next termclear and toggles R#12 inversion by dark/light polarity.
 fn termbg ( c :i )
-  __msx_ansi_pal c 15 and a+ u8@ -> __msx_cur_bg
-  1 -> __msx_col_dirty
+  c 15 and -> var ci :i
+  __msx_ansi_pal ci a+ u8@ -> __msx_cur_bg
+  $0137 ci >> 1 and -> __msx_cur_bg_dark
+  __msx_cur_bg_dark __msx_base_dark <> -> __msx_use_alt
 end
 
 fn termreset ( )
   __msx_base_col 4 u>> 15 and -> __msx_cur_fg
   __msx_base_col 15 and -> __msx_cur_bg
-  0 -> __msx_col_dirty
+  __msx_base_dark -> __msx_cur_bg_dark
   0 -> __msx_use_alt
 end

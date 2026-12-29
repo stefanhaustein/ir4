@@ -22,11 +22,13 @@ or writing ULA attributes directly on Spectrum).
 
   Set background text color *c* using ANSI color index (0..7, 8..15 bright; ANSI default)
   - *c64:* Records background color for the next termclear (`$D021`; standard text mode has no per-character background).
+  - *msx2:* Records background color for the next termclear and toggles R#12 inversion by dark/light polarity.
 
 - **termclear** ( )
 
   Clear screen (applying active background color where supported) and home cursor (ANSI default)
   - *c64:* Applies saved termbg color (`$D021`) and clears the text screen.
+  - *msx2:* Applies saved termfg/termbg to R#7 (and inverted pair to R#12) and clears the text screen.
   - *zx81:* Clear the pre-expanded 32x24 D_FILE in place without calling ROM CLS (which shifts VARS..E_LINE).
 
 - **termcleareol** ( ) — Clear from cursor to end of current line (ANSI default)

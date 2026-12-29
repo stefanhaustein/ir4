@@ -14,5 +14,6 @@
 ## Rejected
 
 - Portable extended-memory module (lib/xmem.ir4): all Tier 0 targets (`x16gs`, `zxnext`, `msx2`, `agon`, `amiga`, `atari`, `web`, `arm64`) already have 24/32/64-bit `:a` pointers where `heapalloc` and normal memory ops reach all RAM. Only stock 16-bit `-t x16` (or future C64 REU / Spectrum 128K) has expansion RAM outside `:a`, and a copy-in/copy-out handle API cannot transparently back normal pointer-based code without rewriting data structures.
+
 - Portable hardware tile-layer API: hardware tilemaps only exist on a subset of targets (VERA on X16/X16GS, ZX Next tilemap, C64 char mode) with incompatible tile formats, bit depths, palette rules, and scrolling/layering constraints, while bitmap-only targets (Agon, Amiga, Atari ST, MSX2 bitmap modes, Spectrum, Web Canvas) would require costly software emulation. Portable 2D games are better served by lib/graphics.ir4 + lib/sprite.ir4, leaving hardware tilemaps to target-native modules.
 
