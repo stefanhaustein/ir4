@@ -21,7 +21,7 @@
 - **Graphics (`lib/agon/graphics.ir4`):** Uses VDP VDU `22` (mode), `18` (color), `25` (`PLOT` pixel/line/fillrect).
 - **Modes:** Supports Agon VDP modes `8` (`320×240×6`), `9–11` (`320×240` 4/2/1-bpp), `1–2` (`512×384`), `0`/`4` (`640×480`), `12` (`320×200×6`), `16` (`640×240×6`).
 - **`gfxrgb`:** Maps `0..255` RGB to Agon's default 16-color VGA palette (`0..15`, where `15` = bright white and `8` = dark gray) for 4/6-bpp modes, plus 1-bpp and 2-bpp handling.
-- **Running in `fab-agon-emulator`:** Place `out.bin` on the emulated SD card alongside `MOS.bin`/`firmware.bin`, then `load out.bin` and `run` (or use `SDL_AUDIODRIVER=dummy` for silent headless runs).
+- **Running in fab-agon-emulator:** Use `python3 tools/run_emu.py agon examples/spheres.ir4` or `python3 tools/run_emu.py agon --ide /examples/fibo.pas` (defaults to `--scale integer` and resolves `firmware/mos_platform.bin` + `firmware/vdp_platform.so`). Manually, place `out.bin` on the emulated SD card alongside `autoexec.txt`, then run `fab-agon-emulator --scale integer --mos <fw>/mos_platform.bin --vdp <fw>/vdp_platform.so --sdcard <dir>` (or `SDL_AUDIODRIVER=dummy` for silent headless runs).
 
 ## Native APIs
 

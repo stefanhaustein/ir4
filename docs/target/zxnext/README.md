@@ -44,6 +44,17 @@ All standard companion modules are implemented in lib/zxnext/ (with `i32` and IE
 
 ## Running in ZEsarUX
 
+Full Next keyboard support (NextREG `$B0`/`$B1` extended keys) and ESXDOS file I/O (`F_WRITE`, `F_STAT`, `F_FSTAT`, `F_GETPOS`, `F_RMDIR`) require the patched ZEsarUX fork at [stefanhaustein/zesarux](https://github.com/stefanhaustein/zesarux) (`local-dev` branch). Clone it alongside this repository (`../zesarux`) or set `ZESARUX_EMU` to the built binary; verify discovery with `python3 tools/run_emu.py --doctor`.
+
+Interactive launch helper:
+
+```sh
+python3 tools/run_emu.py zxnext examples/spheres.ir4
+python3 tools/run_emu.py zxnext --ide examples/fibo.pas
+```
+
+Manual ZEsarUX command line:
+
 ```sh
 zesarux --noconfigfile --machine tbblue --allowturbotbbluerom \
   --tbblue-autoconfigure-sd-already-asked --enable-divmmc-paging \

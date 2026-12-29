@@ -36,12 +36,21 @@
 
 - [x16gs/kernal](../../lib/x16gs/kernal.md) — Direct Bank-0 KERNAL trampolines and wrappers (`require "x16gs/kernal.ir4"`).
 
-## Running in `x16emu`
+## Running in x16emu
 
-Place both `out.prg` and `OUT.BIN` in the host filesystem directory (`-fsroot`):
+X16GS (`-gs` W65C816 support) requires building [X16Community/x16-emulator](https://github.com/X16Community/x16-emulator) from `master` (placed in `./x16-emulator/build/x16emu`, `../x16-emulator/build/x16emu`, or `X16_EMU`) paired with an X16 `rom.bin` (`X16_ROM` or `~/opt/x16emu*/rom.bin`). Verify with `python3 tools/run_emu.py --doctor`.
+
+Interactive launch helper (runs at 12 MHz):
 
 ```sh
-x16emu -gs -rom /path/to/rom.bin -fsroot /path/to/dir -prg out.prg -run
+python3 tools/run_emu.py x16gs examples/spheres.ir4
+python3 tools/run_emu.py x16gs --ide
+```
+
+Manual command line (place both `out.prg` and `OUT.BIN` in `-fsroot`):
+
+```sh
+x16emu -gs -mhz 12 -rom /path/to/rom.bin -fsroot /path/to/dir -prg out.prg -run
 ```
 
 ## Self-Hosting `ir4c` on X16GS

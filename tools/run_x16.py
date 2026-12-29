@@ -13,11 +13,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, SCRIPT_DIR)
 
+from emulators import find_x16emu  # noqa: E402
 from stage_pkg import IR4_TESTS  # noqa: E402
 
 
-DEFAULT_EMU = os.path.join(ROOT_DIR, "x16-emulator", "build", "x16emu")
-DEFAULT_ROM = os.path.expanduser("~/opt/x16emu_macos_m1-r49/rom.bin")
+_EMU, _ROM, _ = find_x16emu(ROOT_DIR)
+DEFAULT_EMU = _EMU or os.path.join(ROOT_DIR, "x16-emulator", "build", "x16emu")
+DEFAULT_ROM = _ROM or os.path.expanduser("~/opt/x16emu_macos_m1-r49/rom.bin")
 
 # test_core.ir4 pushes 128 16-bit params (256 bytes), exceeding X16's 56-byte default ZP stack ($22..$5A).
 X16_EXTRA_FLAGS = {
