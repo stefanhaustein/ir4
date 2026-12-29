@@ -7,6 +7,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import emulators as emu_mod
+
 DEFAULT_TESTS = [
     ("fib", ""),
     ("core", ""),
@@ -45,24 +48,14 @@ def find_dos_dir(explicit, turbor_explicit=None, is_turbor=False):
         candidates.append(turbor_explicit)
     if explicit:
         candidates.append(explicit)
-    if is_turbor:
-        env_tr = os.environ.get("MSXDOS2_TURBOR_DIR")
-        if env_tr:
-            candidates.append(env_tr)
-    env_dir = os.environ.get("MSXDOS2_DIR")
-    if env_dir:
-        candidates.append(env_dir)
-    home = os.path.expanduser("~")
-    if is_turbor:
-        candidates.append(os.path.join(home, ".openMSX", "share", "msxdos244"))
-    candidates.extend([
-        os.path.join(home, ".openMSX", "share", "msxdos2"),
-        os.path.join(home, "opt", "msxdos2"),
-    ])
     for d in candidates:
         if d and os.path.isfile(os.path.join(d, "MSXDOS2.SYS")) and os.path.isfile(os.path.join(d, "COMMAND2.COM")):
             return d
-    return None
+    if is_turbor:
+        found = emu_mod.find_msxdos2(True)
+        if found:
+            return found
+    return emu_mod.find_msxdos2(False)
 
 
 def make_short_name(idx, name):
@@ -716,7 +709,7 @@ after time 6.0 [list poll_done 0]
 
 def main():
     ap = argparse.ArgumentParser(description="Run MSX2 IR4th tests under openMSX.")
-    ap.add_argument("--emu", default=os.environ.get("OPENMSX", "openmsx"))
+    ap.add_argument("--emu", default=emu_mod.find_openmsx() or "openmsx")
     ap.add_argument("--machine", default="both",
                     help="openMSX machine name, or 'both' for Boosted_MSX2_EN + Panasonic_FS-A1GT")
     ap.add_argument("--dos-dir", default=None,

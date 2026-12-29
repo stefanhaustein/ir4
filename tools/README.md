@@ -47,3 +47,15 @@ make atari-pkg   # -> build/atari-fs/ + build/pasta80-atari.zip
 make x16gs-pkg   # -> build/x16gs-fs/ + build/pasta80-x16gs.zip
 make zxnext-pkg  # -> build/zxnext-fs/ + build/pasta80-zxnext.zip
 ```
+
+## `emulators.py` & `run_emu.py` — Emulator Discovery & Interactive Launcher
+
+`emulators.py` provides shared, machine-independent emulator discovery and capability verification (preferring patched ZEsarUX `local-dev` and W65C816 `-gs`-capable `x16emu` builds, and honoring `ZESARUX_EMU`, `X16_EMU`, `X16_ROM`, `AGON_EMU`, `OPENMSX`, `MSXDOS2_DIR`, `MSXDOS2_TURBOR_DIR`, `FS_UAE`, `HATARI`, `X64SC`, `TNYLPO`, `SIM65`, `QEMU_RV32`, and `QEMU_M68K`). It is shared by `run_emu.py`, `run_x16.py`, `run_msx2.py`, `m68k/run_amiga.py`, and `pasta84/selftest.py`.
+
+`run_emu.py` launches targets interactively at real hardware speed and prints emulator health diagnostics:
+
+```sh
+python3 tools/run_emu.py --doctor                         # check all emulators and patches
+python3 tools/run_emu.py zxnext --ide examples/fibo.pas   # boot staged IDE with a file
+python3 tools/run_emu.py amiga examples/spheres.ir4       # compile and boot a single program
+```

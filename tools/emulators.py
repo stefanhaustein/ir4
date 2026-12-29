@@ -31,7 +31,12 @@ def _is_exec(path: str | Path | None) -> bool:
 
 
 def zesarux_is_patched(path: str | Path) -> bool:
-    """Return True if *path* includes the local-dev NextREG $B0/$B1 patch."""
+    """Return True if *path* includes the local-dev patch marker.
+
+    Checks for ``tbblue_extended_key_event`` (from ``feat-next-ext-keys``),
+    which serves as a lightweight marker for the ``local-dev`` branch that
+    carries both the NextREG $B0/$B1 extended-key and ESXDOS fixes.
+    """
     p = Path(path)
     try:
         data = p.read_bytes()
@@ -107,22 +112,45 @@ def x16emu_supports_gs(path: str | Path) -> bool:
 
 
 def find_x16emu(root: str | Path = ROOT) -> tuple[str | None, str | None, bool]:
-    """Return (emu_path, rom_path, has_gs) for Commander X16 / X16GS."""
+    """Return (emu_path, rom_path, has_gs) for Commander X16 / X16GS.
+
+    Respects X16_EMU / X16_ROM if set. Otherwise scans conventional build
+    directories and PATH, preferring a binary with W65C816 (-gs) support.
+    """
     root_p = Path(root).resolve()
 
-    emu = os.environ.get("X16_EMU")
-    if emu:
-        emu = emu if _is_exec(emu) else None
+    env_emu = os.environ.get("X16_EMU")
+    if env_emu:
+        emu = env_emu if _is_exec(env_emu) else None
+        has_gs = x16emu_supports_gs(emu) if emu else False
     else:
-        for cand in (
+        candidates = (
             str(root_p / "x16-emulator" / "build" / "x16emu"),
             str(root_p.parent / "x16-emulator" / "build" / "x16emu"),
             os.path.expanduser("~/src/x16-emulator/build/x16emu"),
             shutil.which("x16emu"),
-        ):
-            if _is_exec(cand):
+        )
+        seen = set()
+        emu = None
+        has_gs = False
+        first_no_gs = None
+        for cand in candidates:
+            if not cand:
+                continue
+            real = os.path.realpath(cand)
+            if real in seen:
+                continue
+            seen.add(real)
+            if not _is_exec(cand):
+                continue
+            if x16emu_supports_gs(cand):
                 emu = cand
+                has_gs = True
                 break
+            if first_no_gs is None:
+                first_no_gs = cand
+        if emu is None:
+            emu = first_no_gs
 
     rom = os.environ.get("X16_ROM")
     if rom:
@@ -138,7 +166,6 @@ def find_x16emu(root: str | Path = ROOT) -> tuple[str | None, str | None, bool]:
                 rom = cand
                 break
 
-    has_gs = x16emu_supports_gs(emu) if emu else False
     return emu, rom, has_gs
 
 

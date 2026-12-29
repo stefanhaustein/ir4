@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,43 @@ def compile_source(target: str, src: Path, out_path: Path) -> None:
     else:
         if src.resolve() != out_path.resolve():
             shutil.copy2(src, out_path)
+        if out_path.suffix.lower() in (".prg", ".com"):
+            for sc_ext in (".BIN", ".bin"):
+                sc_src = src.with_suffix(sc_ext)
+                if sc_src.is_file():
+                    sc_dst = out_path.with_name(out_path.stem.upper() + ".BIN")
+                    if sc_src.resolve() != sc_dst.resolve():
+                        shutil.copy2(sc_src, sc_dst)
+                    break
+
+
+def write_x16_ir4a_bas(bas_path: Path, prg_name: str, argv: list[str]) -> None:
+    """Write a BASIC launcher that populates the $0500 IR4A mailbox and runs *prg_name*."""
+    payload = b"IR4A" + bytes([len(argv)]) + b"".join(a.encode("ascii") + b"\x00" for a in argv)
+    if len(payload) > 256:
+        sys.exit("IR4A argument list exceeds 256 bytes")
+    lines = [
+        "NEW",
+        f"10 FOR I=0 TO {len(payload) - 1}:READ B:POKE $0500+I,B:NEXT",
+    ]
+    line_no = 20
+    for i in range(0, len(payload), 16):
+        chunk = ",".join(str(b) for b in payload[i : i + 16])
+        lines.append(f"{line_no} DATA {chunk}")
+        line_no += 10
+    lines += [
+        "RUN",
+        f'LOAD"{prg_name}"',
+        "RUN",
+    ]
+    bas_path.parent.mkdir(parents=True, exist_ok=True)
+    bas_path.write_text("\n".join(lines) + "\n", encoding="ascii")
+
+
+def msx_short_stem(stem: str) -> str:
+    """Return a valid uppercase MSX-DOS 8.3 stem (1..8 chars)."""
+    clean = re.sub(r"[^A-Z0-9_]", "", stem.upper())[:8]
+    return clean or "APP"
 
 
 def patch_nex_ir4a(src_nex: Path, dst_nex: Path, argv: list[str]) -> None:
@@ -199,6 +237,8 @@ def main() -> int:
         return launch(cmd, cwd=Path(os.path.realpath(emu)).parent, dry_run=args.dry_run)
 
     if t == "spectrum":
+        if args.ide:
+            ap.error("--ide is not supported on spectrum")
         emu, _ = emu_mod.find_zesarux(ROOT)
         if not emu:
             sys.exit("zesarux not found")
@@ -214,6 +254,8 @@ def main() -> int:
         return launch(cmd, cwd=Path(os.path.realpath(emu)).parent, dry_run=args.dry_run)
 
     if t == "zx81":
+        if args.ide:
+            ap.error("--ide is not supported on zx81")
         emu, _ = emu_mod.find_zesarux(ROOT)
         if not emu:
             sys.exit("zesarux not found")
@@ -234,13 +276,18 @@ def main() -> int:
             sys.exit(f"x16emu or rom.bin not found (build {emu_mod.X16EMU_REPO_URL} master; set X16_EMU/X16_ROM)")
         if t == "x16gs" and not has_gs:
             sys.exit(f"{emu} does not support -gs (build {emu_mod.X16EMU_REPO_URL} master)")
+        bas_path = None
         if args.ide:
             if t != "x16gs":
-                sys.exit("--ide is only supported on x16gs")
+                ap.error("--ide is only supported on x16gs")
             fs_dir = BUILD / "x16gs-fs"
             prg = fs_dir / "DOLCE.PRG"
             if not prg.is_file():
                 sys.exit(f"Missing {prg}; run `make x16gs-pkg` first.")
+            if args.file:
+                ide_file = args.file.lstrip("/")
+                bas_path = BUILD / "x16gs_ide.bas"
+                write_x16_ir4a_bas(bas_path, "DOLCE.PRG", ["dolce", ide_file])
         else:
             if not args.file:
                 ap.error(f"{t} requires a file" + (" or --ide" if t == "x16gs" else ""))
@@ -254,10 +301,16 @@ def main() -> int:
         cmd = [emu]
         if t == "x16gs":
             cmd += ["-gs", "-mhz", "12"]
-        cmd += ["-rom", rom, "-fsroot", str(fs_dir), "-prg", str(prg), "-run", *extra]
+        cmd += ["-rom", rom, "-fsroot", str(fs_dir)]
+        if bas_path is not None:
+            cmd += ["-bas", str(bas_path), *extra]
+        else:
+            cmd += ["-prg", str(prg), "-run", *extra]
         return launch(cmd, dry_run=args.dry_run)
 
     if t == "c64":
+        if args.ide:
+            ap.error("--ide is not supported on c64")
         emu = emu_mod.find_tool("X64SC", "x64sc")
         if not emu:
             sys.exit("x64sc not found in PATH")
@@ -277,6 +330,8 @@ def main() -> int:
         if not emu:
             sys.exit("hatari not found in PATH")
         if args.ide:
+            if args.file:
+                ap.error("atari --ide does not accept a file argument (open files inside the IDE)")
             fs_dir = BUILD / "atari-fs"
             if not fs_dir.is_dir():
                 sys.exit(f"Missing {fs_dir}; run `make atari-pkg` first.")
@@ -298,9 +353,39 @@ def main() -> int:
         emu = emu_mod.find_tool("FS_UAE", "fs-uae")
         if not emu:
             sys.exit("fs-uae not found in PATH")
-        hd_dir = BUILD / "amiga-fs"
-        if not hd_dir.is_dir():
-            sys.exit(f"Missing {hd_dir}; run `make amiga-pkg` first.")
+        if args.ide:
+            hd_dir = BUILD / "amiga-fs"
+            if not hd_dir.is_dir():
+                sys.exit(f"Missing {hd_dir}; run `make amiga-pkg` first.")
+            ide_file = (args.file or "examples/boing.pas").lstrip("/")
+            s_dir = hd_dir / "S"
+            s_dir.mkdir(parents=True, exist_ok=True)
+            (s_dir / "Startup-Sequence").write_text(
+                "FailAt 20\n"
+                "CD DH0:\n"
+                "Assign >NIL: C: bin ADD\n"
+                f"C:dolce >NIL: <NIL: {ide_file}\n"
+                "EndCLI >NIL:\n",
+                encoding="ascii",
+            )
+        else:
+            if not args.file:
+                ap.error("amiga requires a file or --ide")
+            src = Path(args.file)
+            hd_dir = BUILD / "amiga-run"
+            out_bin = hd_dir / "C" / src.stem
+            if not args.no_build:
+                compile_source("amiga", src, out_bin)
+            elif not out_bin.is_file():
+                sys.exit(f"Missing {out_bin}")
+            s_dir = hd_dir / "S"
+            s_dir.mkdir(parents=True, exist_ok=True)
+            (s_dir / "Startup-Sequence").write_text(
+                "FailAt 20\n"
+                "CD DH0:\n"
+                f"C:{out_bin.name}\n",
+                encoding="ascii",
+            )
         cmd = [
             emu,
             "--amiga_model=A1200",
@@ -317,6 +402,8 @@ def main() -> int:
         if not emu:
             sys.exit("openmsx not found")
         if args.ide:
+            if args.file:
+                ap.error("msx2 --ide does not accept a file argument (open files inside the IDE)")
             dsk = BUILD / "msx2" / "pasta80-msx2.dsk"
             if not dsk.is_file():
                 sys.exit(f"Missing {dsk}; run `make msx2-pkg` and `python3 tools/run_msx2.py --make-hd {dsk}` first.")
@@ -329,8 +416,17 @@ def main() -> int:
                 sys.exit("MSX-DOS 2 files (MSXDOS2.SYS, COMMAND2.COM) not found; set MSXDOS2_DIR")
             src = Path(args.file)
             run_dir = BUILD / "msx2-run"
-            com = run_dir / (src.stem.upper() + ".COM")
+            if src.suffix.lower() == ".com":
+                if len(src.stem) > 8:
+                    sys.exit(f"Prebuilt MSX-DOS .COM stem exceeds 8 characters: {src.name}")
+                short = src.stem.upper()
+            else:
+                short = msx_short_stem(src.stem)
+            com = run_dir / (short + ".COM")
             if not args.no_build:
+                stale_bin = com.with_suffix(".BIN")
+                if stale_bin.exists():
+                    stale_bin.unlink()
                 compile_source("msx2", src, com)
             elif not com.is_file():
                 sys.exit(f"Missing {com}")

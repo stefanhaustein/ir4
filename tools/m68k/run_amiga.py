@@ -8,6 +8,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import emulators as emu_mod
+
 
 DEFAULT_TESTS = [
     ("hello", "build/hello_amiga", "", "hello_out.txt", "Hello, world!"),
@@ -119,7 +122,7 @@ def main():
     ap.add_argument("specs", nargs="*", help="Optional NAME:PATH[:ARGS] test specs")
     args = ap.parse_args()
 
-    fsuae_bin = shutil.which("fs-uae")
+    fsuae_bin = emu_mod.find_tool("FS_UAE", "fs-uae")
     if not fsuae_bin:
         print("fs-uae not found; skipping Amiga runtime tests", file=sys.stderr)
         return 1
