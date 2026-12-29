@@ -155,6 +155,8 @@ See [docs/lib/README.md](docs/lib/README.md) for the full reference.
 | <img src="docs/img/sysinfo_c64.png" alt="C64 sysinfo" width="260"> | <img src="docs/img/julia_c64.png" alt="C64 Julia" width="260"> | <img src="docs/img/testcard_c64.png" alt="C64 testcard" width="260"> |
 | **CP/M** | | |
 | <img src="docs/img/sysinfo_cpm.png" alt="CP/M sysinfo" width="260"> | <img src="docs/img/julia_cpm.png" alt="CP/M Julia" width="260"> | — |
+| **MSX2** | | |
+| <img src="docs/img/sysinfo_msx2.png" alt="MSX2 sysinfo" width="260"> | <img src="docs/img/julia_msx2.png" alt="MSX2 Julia" width="260"> | <img src="docs/img/testcard_msx2.png" alt="MSX2 testcard" width="260"> |
 | **Terminal (ANSI half-blocks)** | | |
 | <img src="docs/img/sysinfo_arm64.png" alt="ARM64 ANSI sysinfo" width="260"> | <img src="docs/img/julia_arm64.png" alt="ARM64 ANSI Julia" width="260"> | <img src="docs/img/testcard_ansi.png" alt="ANSI terminal testcard" width="260"> |
 | **Web (32-bit bytecode VM)** | [Live Spheres Demo](https://stefanhaustein.github.io/ir4/web/spheres.html) | [Live Web IDE](https://stefanhaustein.github.io/ir4/web/ide.html) |
