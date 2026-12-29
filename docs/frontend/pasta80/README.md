@@ -91,7 +91,7 @@ x16emu -fsroot pasta84/examples -prg pasta84/examples/hello.prg -run
 | Commander X16GS | `-t x16gs` | `.prg` | 24-bit W65C816 |
 | ZX Spectrum Next | `-t zxnext` | `.nex` | 24-bit banked Z80N (28 MHz) |
 | QEMU RISC-V `virt` | `-t virt` | `.elf` | Run with `qemu-system-riscv32` |
-| Bytecode VM | `-t bc` | `.ir4b` | Portable bytecode |
+| Bytecode VM | `-t bc32` | `.bin` | Portable 32-bit bytecode |
 
 Example host test run:
 

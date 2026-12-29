@@ -118,10 +118,6 @@ POSIX ARM64 console I/O, raw termios, keyavail, and key
 
 Atari ST TOS console stdio for IR4th
 
-### bc
-
-Host I/O for bytecode VM
-
 ### bc32
 
 Web runtime stdio

@@ -1,4 +1,4 @@
-/* bc.c - Compact 16-bit Bytecode Backend for IR4th */
+/* bc.c - 32-bit Bytecode Backend and Shared Bytecode Emitters for IR4th */
 #include "backend/bc.h"
 #include "codebuf.h"
 
@@ -21,52 +21,44 @@ const char *bc_extern_name(u16 id) {
 
 static size_t bc_cur_addr(void) { return cb_cur_addr(); }
 
-static u8 type_size_w(StackType t, u8 word_bytes) {
-    return (t == TY_F || t == TY_I32 || word_bytes == 4) ? 4 : 2;
+static u8 type_size(StackType t) {
+    return (t == TY_F || t == TY_I32) ? 4 : 2;
 }
 
-static u8 type_size(StackType t) { return type_size_w(t, 2); }
-
-static void bc_local_op_w(LocalOp op, int slot, StackType type, int stack_bytes,
-                          u8 word_bytes) {
-    u8 sz = type_size_w(type, word_bytes);
+static void bc32_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
     size_t off = bc_local_off.data[slot];
+    (void)type;
     (void)stack_bytes;
     if (op == LOCAL_ADD) {
-        bc_local_op_w(LOCAL_GET, slot, type, stack_bytes, word_bytes);
+        bc32_local_op(LOCAL_GET, slot, type, stack_bytes);
         cb_emit8(BC_ADD);
-        bc_local_op_w(LOCAL_SET, slot, type, stack_bytes, word_bytes);
+        bc32_local_op(LOCAL_SET, slot, type, stack_bytes);
         return;
     }
     if (bc_local_is_static.data[slot]) {
         if (op == LOCAL_ADDR) {
             cb_emit8(BC_PUSH_DATA);
         } else if (op == LOCAL_GET) {
-            cb_emit8(sz == 4 ? BC_STATIC_GET32 : BC_STATIC_GET);
+            cb_emit8(BC_STATIC_GET32);
         } else {
-            cb_emit8(sz == 4 ? BC_STATIC_SET32 : BC_STATIC_SET);
+            cb_emit8(BC_STATIC_SET32);
         }
-        bc_emit_data_reloc(off, word_bytes);
+        bc_emit_data_reloc(off, 4);
     } else {
         if (op == LOCAL_ADDR) {
             cb_emit8(BC_LOCAL_ADDR);
         } else if (op == LOCAL_GET) {
-            cb_emit8(sz == 4 ? BC_LOCAL_GET32 : BC_LOCAL_GET);
+            cb_emit8(BC_LOCAL_GET32);
         } else {
-            cb_emit8(sz == 4 ? BC_LOCAL_SET32 : BC_LOCAL_SET);
+            cb_emit8(BC_LOCAL_SET32);
         }
-        bc_emit_addr(off, word_bytes);
+        bc_emit_addr(off, 4);
     }
 }
 
-static void bc_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
-    bc_local_op_w(op, slot, type, stack_bytes, 2);
-}
-
-static void bc_fn_begin_w(const char *name, int param_cnt, const LocalVar *locals,
-                          int total_locals, Bool is_recursive, u8 word_bytes) {
+static void bc32_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
+                          int total_locals, Bool is_recursive) {
     int i;
-    u8 align = (word_bytes == 4) ? 4 : 2;
     (void)name;
     bc_local_off.len = 0;
     bc_local_is_static.len = 0;
@@ -74,14 +66,14 @@ static void bc_fn_begin_w(const char *name, int param_cnt, const LocalVar *local
     bc_is_rec = is_recursive;
 
     for (i = 0; i < total_locals; i++) {
-        size_t sz = locals[i].size ? locals[i].size : type_size_w(locals[i].type, word_bytes);
+        size_t sz = locals[i].size ? locals[i].size : 4;
         if (!is_recursive) {
-            size_t off = cb_alloc_data(sz, align);
+            size_t off = cb_alloc_data(sz, 4);
             VEC_PUSH(bc_local_off, off);
             VEC_PUSH(bc_local_is_static, 1);
         } else {
             size_t off = bc_frame_bytes;
-            bc_frame_bytes += (sz + align - 1) & ~(size_t)(align - 1);
+            bc_frame_bytes += (sz + 3) & ~(size_t)3;
             VEC_PUSH(bc_local_off, off);
             VEC_PUSH(bc_local_is_static, 0);
         }
@@ -89,39 +81,24 @@ static void bc_fn_begin_w(const char *name, int param_cnt, const LocalVar *local
 
     if (is_recursive && bc_frame_bytes > 0) {
         cb_emit8(BC_ENTER);
-        bc_emit_addr(bc_frame_bytes, word_bytes);
+        bc_emit_addr(bc_frame_bytes, 4);
     }
 
     for (i = param_cnt; i > 0; i--) {
         int p = i - 1;
-        bc_local_op_w(LOCAL_SET, p, locals[p].type, 0, word_bytes);
+        bc32_local_op(LOCAL_SET, p, locals[p].type, 0);
     }
 }
 
-static void bc_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
-                        int total_locals, Bool is_recursive) {
-    bc_fn_begin_w(name, param_cnt, locals, total_locals, is_recursive, 2);
-}
-
-static void bc_fn_end_w(const FnSig *sig, const LocalVar *locals, int total_locals,
-                        u8 word_bytes) {
+static void bc32_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals) {
     (void)sig;
     (void)locals;
     (void)total_locals;
     if (bc_is_rec && bc_frame_bytes > 0) {
         cb_emit8(BC_LEAVE);
-        bc_emit_addr(bc_frame_bytes, word_bytes);
+        bc_emit_addr(bc_frame_bytes, 4);
     }
     cb_emit8(BC_RET);
-}
-
-static void bc_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals) {
-    bc_fn_end_w(sig, locals, total_locals, 2);
-}
-
-static void bc_call(size_t target_addr) {
-    cb_emit8(BC_CALL);
-    cb_emit16((u16)target_addr);
 }
 
 static void bc32_call(size_t target_addr) {
@@ -159,8 +136,6 @@ static void bc_call_extern(const FnSig *sig) {
 void bc_emit_addr(size_t val, u8 addr_bytes) {
     if (addr_bytes == 4)
         cb_emit32((u32)val);
-    else if (addr_bytes == 3)
-        cb_emit24((u32)val);
     else
         cb_emit16((u16)val);
 }
@@ -168,8 +143,6 @@ void bc_emit_addr(size_t val, u8 addr_bytes) {
 void bc_patch_addr(size_t patch_off, size_t target, u8 addr_bytes) {
     if (addr_bytes == 4)
         cb_patch_globally32(patch_off, (u32)target);
-    else if (addr_bytes == 3)
-        cb_patch_globally24(patch_off, (u32)target);
     else
         cb_patch_globally16(patch_off, (u16)target);
 }
@@ -178,9 +151,6 @@ void bc_emit_data_reloc(size_t data_off, u8 addr_bytes) {
     if (addr_bytes == 4) {
         cb_add_data_reloc32(cb_pc(), data_off);
         cb_emit32(0);
-    } else if (addr_bytes == 3) {
-        cb_add_data_reloc24(cb_pc(), data_off);
-        cb_emit24(0);
     } else {
         cb_add_data_reloc(cb_pc(), data_off);
         cb_emit16(0);
@@ -197,19 +167,6 @@ void bc_emit_push_w(i32 val, u8 word_bytes) {
             cb_emit8(BC_PUSH_W);
             cb_emit32((u32)val);
         }
-    } else if (word_bytes == 3) {
-        u32 u = (u32)val & 0xFFFFFFUL;
-        i32 sv = (u & 0x800000UL) ? (i32)(u | 0xFF000000UL) : (i32)u;
-        if (sv >= 0 && sv <= 127) {
-            cb_emit8((u8)(BC_PUSH_IMM7_BASE | sv));
-        } else if (sv >= -128 && sv < 0) {
-            cb_emit8_8(BC_PUSH_I8, (u8)(sv & 0xFF));
-        } else if (sv >= -32768 && sv <= 32767) {
-            cb_emit8_16(BC_PUSH_W, (u16)(sv & 0xFFFF));
-        } else {
-            cb_emit8(BC_PUSH_DATA);
-            cb_emit24(u);
-        }
     } else {
         i16 v = (i16)val;
         if (v >= 0 && v <= 127) {
@@ -223,8 +180,8 @@ void bc_emit_push_w(i32 val, u8 word_bytes) {
 }
 
 void bc_emit_push_a(u32 val, u8 addr_bytes) {
-    if (addr_bytes == 3 || addr_bytes == 4) {
-        bc_emit_push_w((i32)val, addr_bytes);
+    if (addr_bytes == 4) {
+        bc_emit_push_w((i32)val, 4);
     } else {
         cb_emit8_16(BC_PUSH_W, (u16)val);
     }
@@ -278,13 +235,6 @@ void bc_emit_stack_op(StackOp op, StackType t1, StackType t2) {
         break;
     }
 }
-
-static void bc_push_w(i32 val) { bc_emit_push_w(val, 2); }
-static void bc_push_a(u32 val) { bc_emit_push_a(val, 2); }
-static void bc_push_f(double val) { bc_emit_push_f(val); }
-static void bc_push_i32(i32 val) { bc_emit_push_i32(val); }
-static void bc_push_data(size_t data_offset) { bc_emit_push_data(data_offset, 2); }
-static void bc_stack_op(StackOp op, StackType t1, StackType t2) { bc_emit_stack_op(op, t1, t2); }
 
 void bc_emit_op(IrOp op, u8 word_bytes) {
     switch (op) {
@@ -576,8 +526,6 @@ void bc_emit_op(IrOp op, u8 word_bytes) {
     }
 }
 
-static void bc_op(IrOp op) { bc_emit_op(op, 2); }
-
 int bc_emit_add_imm(i32 imm) {
     if (imm == 0)
         return 1;
@@ -595,11 +543,6 @@ int bc_emit_add_imm(i32 imm) {
         return 1;
     }
     return 0;
-}
-
-static int bc_add_imm(int is_addr, i32 imm) {
-    (void)is_addr;
-    return bc_emit_add_imm((i16)imm);
 }
 
 static int bc_cmp_imm(IrOp op, i32 imm) {
@@ -684,41 +627,13 @@ void bc_patch_fn_op(size_t patch_pc, size_t target_addr, u8 addr_bytes) {
     bc_patch_addr(patch_pc, target_addr, addr_bytes);
 }
 
-static size_t bc_emit_br_fwd(BranchCond cond) { return bc_emit_br_fwd_op(cond, 2); }
-static void bc_emit_br_back(BranchCond cond, size_t target_addr) { bc_emit_br_back_op(cond, target_addr, 2); }
-static void bc_patch_fwd(size_t patch_offset) { bc_patch_fwd_op(patch_offset, 2); }
-static size_t bc_emit_jtab(int count) { return bc_emit_jtab_op(count, 2); }
-static void bc_patch_jtab(size_t patch_offset, int idx, int count, size_t target_addr) {
-    (void)count;
-    bc_patch_jtab_op(patch_offset, idx, target_addr, 2);
-}
-static void bc_patch_call(size_t call_pc, size_t call_addr, size_t target_addr) {
-    (void)call_addr;
-    bc_patch_call_op(call_pc, target_addr, 2);
-}
-static size_t bc_push_fn(size_t target_addr) { return bc_emit_push_fn_op(target_addr, 2); }
-static void bc_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr) {
-    (void)patch_addr;
-    bc_patch_fn_op(patch_pc, target_addr, 2);
-}
-
 static void bc_icall(void) { cb_emit8(BC_ICALL); }
 
 static size_t bc_stack_data_off(void) { return 0; }
 
-static void bc32_fn_begin(const char *name, int param_cnt, const LocalVar *locals,
-                          int total_locals, Bool is_recursive) {
-    bc_fn_begin_w(name, param_cnt, locals, total_locals, is_recursive, 4);
-}
-static void bc32_fn_end(const FnSig *sig, const LocalVar *locals, int total_locals) {
-    bc_fn_end_w(sig, locals, total_locals, 4);
-}
 static void bc32_push_w(i32 val) { bc_emit_push_w(val, 4); }
 static void bc32_push_a(u32 val) { bc_emit_push_a(val, 4); }
 static void bc32_push_data(size_t data_offset) { bc_emit_push_data(data_offset, 4); }
-static void bc32_local_op(LocalOp op, int slot, StackType type, int stack_bytes) {
-    bc_local_op_w(op, slot, type, stack_bytes, 4);
-}
 static void bc32_op(IrOp op) { bc_emit_op(op, 4); }
 static int bc32_add_imm(int is_addr, i32 imm) {
     (void)is_addr;
@@ -744,56 +659,6 @@ static void bc32_patch_fn(size_t patch_pc, size_t patch_addr, size_t target_addr
     bc_patch_fn_op(patch_pc, target_addr, 4);
 }
 
-const Backend be_bc = {"bc",
-                       2,
-                       2,
-                       4,
-                       bc_cur_addr,
-                       bc_fn_begin,
-                       bc_fn_end,
-                       bc_call,
-                       NULL,
-                       bc_call_extern,
-                       bc_push_w,
-                       bc_push_a,
-                       bc_push_f,
-                       bc_push_i32,
-                       bc_push_data,
-                       bc_local_op,
-                       NULL,
-                       bc_stack_op,
-                       bc_op,
-                       bc_add_imm,
-                       bc_cmp_imm,
-                       bc_shift_imm,
-                       NULL,
-                       bc_mem_imm,
-                       bc_data_mem,
-                       bc_local_mem,
-                       NULL,
-                       bc_emit_br_fwd,
-                       bc_emit_br_back,
-                       NULL,
-                       NULL,
-                       bc_patch_fwd,
-                       bc_emit_jtab,
-                       bc_patch_jtab,
-                       bc_patch_call,
-                       bc_push_fn,
-                       bc_patch_fn,
-                       bc_icall,
-                       bc_stack_data_off,
-                       NULL,
-                       false,
-                       1,
-                       NULL,
-                       BE_FL_HAS_I32,
-                       NULL,
-                       NULL,
-                       NULL,
-                       NULL,
-                       NULL};
-
 const Backend be_bc32 = {"bc32",
                          4,
                          4,
@@ -806,12 +671,12 @@ const Backend be_bc32 = {"bc32",
                          bc_call_extern,
                          bc32_push_w,
                          bc32_push_a,
-                         bc_push_f,
-                         bc_push_i32,
+                         bc_emit_push_f,
+                         bc_emit_push_i32,
                          bc32_push_data,
                          bc32_local_op,
                          NULL,
-                         bc_stack_op,
+                         bc_emit_stack_op,
                          bc32_op,
                          bc32_add_imm,
                          bc_cmp_imm,

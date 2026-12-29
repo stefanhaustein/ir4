@@ -10,8 +10,6 @@ Short working list of concrete follow-ups and open issues. Prune entries once im
 
 - Simplify VM extern name mapping across lib/bc32/ and tools/web/ir4vm.js: drop the `vm_` prefix in the JS host extern tables so 0/1-return functions can be declared directly as `extern <name> (...)` instead of ~55 trivial `fn <name>` forwarding wrappers (keeping wrappers only for multi-return functions, `sysexit`, or functions whose address may be taken).
 - Pre-resolve `OP_CALL_EXTERN` IDs to function references once at VM startup in tools/web/ir4vm.js instead of doing `img.externs[id]` -> `host.externs[name]` on every call, and deduplicate shared extern table scaffolding between the browser and headless Node/JSC hosts.
-- Remove dead 24-bit (`addr_bytes == 3` / `word_bytes == 3`) branches in src/backend/bc.c left over after removing eZ80 compact mode.
-- Decide whether to remove the standalone 16-bit `be_bc` target (`-t bc` and lib/bc/), since 6502 compact mode calls `bc_emit_*` directly without `be_bc` and web uses `be_bc32`.
 
 ## Language & RFCs
 

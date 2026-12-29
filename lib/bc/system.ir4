@@ -1,5 +1,0 @@
-\ lib/bc/system.ir4 - Bytecode VM system hooks
-
-fn __heap_end ( -> :a )
-  $FF00 i>a
-end

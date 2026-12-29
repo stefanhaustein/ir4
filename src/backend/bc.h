@@ -3,7 +3,7 @@
 
 #include "ir4.h"
 
-/* Compact 16-bit stack-VM bytecode opcodes (<= 128 opcodes; 0x80..0xFF push 0..127). */
+/* Compact stack-VM bytecode opcodes (<= 128 opcodes; 0x80..0xFF push 0..127). */
 #define BC_PUSH_IMM7_BASE 0x80
 
 typedef enum {
@@ -171,7 +171,6 @@ size_t bc_emit_push_fn_op(size_t target_addr, u8 addr_bytes);
 void bc_patch_fn_op(size_t patch_pc, size_t target_addr, u8 addr_bytes);
 void bc_patch_call_op(size_t call_pc, size_t target_addr, u8 addr_bytes);
 
-extern const Backend be_bc;
 extern const Backend be_bc32;
 extern const Platform plat_bc32;
 extern const Platform plat_web;

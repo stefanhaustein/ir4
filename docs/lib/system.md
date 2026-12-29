@@ -73,10 +73,6 @@ macOS ARM64 JIT system, CLI args, environment, CWD, and clock
 
 Atari ST system, CLI arguments, environment, clock, and exit
 
-### bc
-
-Bytecode VM system hooks
-
 ### bc32
 
 Web runtime system functions

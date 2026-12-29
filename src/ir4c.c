@@ -71,7 +71,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|arm64|macos|linux|rv32|bc|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|c64|x16|amiga|atari|virt|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|65816|arm64|macos|linux|rv32|m68k|bc32|web|web-js|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|x16gs|c64|x16|amiga|atari|virt|virt-m68k|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--compact] [--rebuild] [--progress] <input.ir4>\n");
 }
@@ -97,12 +97,7 @@ static void make_default_out(char *dst, size_t dst_sz, const char *in_path,
         if (ext[0] == '.')
             ext++;
     } else {
-#if IR4_TARGET_BC
-        if (be == &be_bc)
-            ext = "ir4b";
-        else
-#endif
-            ext = "bin";
+        ext = "bin";
     }
     (void)be;
 
@@ -184,7 +179,7 @@ int main(int argc, char **argv) {
     const Backend *be = &be_m68k;
     size_t base = 0x0000;
 #elif IR4_TARGET_BC
-    const Backend *be = &be_bc;
+    const Backend *be = &be_bc32;
     size_t base = 0x0100;
 #else
 #error "At least one IR4_TARGET_* backend must be enabled"
@@ -286,12 +281,6 @@ int main(int argc, char **argv) {
                 be = &be_m68k;
                 if (!base_set)
                     base = 0x0000;
-#endif
-#if IR4_TARGET_BC
-            } else if (strcmp(argv[i], "bc") == 0) {
-                be = &be_bc;
-                if (!base_set)
-                    base = 0x0100;
 #endif
             } else {
                 const Platform *matched = NULL;
@@ -400,7 +389,7 @@ int main(int argc, char **argv) {
         }
     }
 
-#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2)
+#if defined(IR4_HOST_X16GS) || defined(IR4_HOST_ZXNEXT) || defined(IR4_HOST_MSX2) || defined(IR4_HOST_WEB)
     if (!plat && !target_set && platforms[0] != NULL) {
         plat = platforms[0];
         be = plat->be;
@@ -409,6 +398,10 @@ int main(int argc, char **argv) {
         if (!platform && plat->req_platform)
             platform = plat->req_platform;
     }
+#endif
+#ifdef IR4_HOST_WEB
+    if (!platform)
+        platform = "web";
 #endif
 
     if (plat) {

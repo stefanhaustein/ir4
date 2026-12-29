@@ -33,7 +33,7 @@ Targets are grouped into three support tiers that set the bar for verification a
 | 2 | sim65 | `-t sim65` | 6502 (16/16) | cc65 simulator binary | `make test-6502` |
 | 2 | [ZX81](zx81/README.md) | `-t zx81` | Z80 (16/16) | `.p` (16 KB / 48 KB) | `tests/test_*.ir4` in ZEsarUX |
 
-Raw CPU / object targets (`-t z80`, `-t z80_24`, `-t ez80`, `-t 6502`, `-t 65816`, `-t m68k`, `-t rv32`, `-t obj`, `-t arm64`, `-t bc`, `-t virt-m68k`) are Tier 2 building blocks verified through `make test` and their hosted platform targets above.
+Raw CPU / object targets (`-t z80`, `-t z80_24`, `-t ez80`, `-t 6502`, `-t 65816`, `-t m68k`, `-t rv32`, `-t obj`, `-t arm64`, `-t virt-m68k`) are Tier 2 building blocks verified through `make test` and their hosted platform targets above.
 
 ## IR4A Argument Mailbox
 

@@ -107,7 +107,7 @@ VEC_OF(PendingDataRelocVec, PendingDataReloc);
 static PendingDataRelocVec pending_data_relocs;
 
 static const char *const known_targets[] = {
-    "z80", "z80_24", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc", "bc32",
+    "z80", "z80_24", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc32",
     "cpm", "zx81", "spectrum", "zxnext", "msx2", "agon", "sim65", "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
 
 static int is_known_raw_target(const char *tok) {
@@ -115,7 +115,7 @@ static int is_known_raw_target(const char *tok) {
     if (!tok)
         return 0;
     for (i = 0; i < sizeof(known_targets) / sizeof(known_targets[0]); i++) {
-        if (strcmp(known_targets[i], "bc") != 0 && strcmp(known_targets[i], tok) == 0)
+        if (strcmp(known_targets[i], tok) == 0)
             return 1;
     }
     return 0;
