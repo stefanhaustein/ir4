@@ -50,7 +50,8 @@ static u16 z80_local_bytes = 0;
 static u16 z24_bframe_bytes = 0;
 static size_t z80_last_push_pc = 0;
 static u8 z80_last_push_op = 0;
-static int z24_mat_valid = 0;
+enum { Z24_MAT_NONE = 0, Z24_MAT_DATA = 1, Z24_MAT_LOCAL = 2 };
+static u8 z24_mat_kind = Z24_MAT_NONE;
 static size_t rt_scratch_off = 0;
 static u8 rt_scratch_inited = 0;
 static size_t rt_bstack_off = 0;
@@ -101,7 +102,7 @@ static void z80_peep_barrier(void) { z80_last_push_op = 0; }
 static void z80_peep_fence(void) {
     z80_last_push_op = 0;
     if (Z80_IS24())
-        z24_mat_valid = 0;
+        z24_mat_kind = Z24_MAT_NONE;
 }
 
 static void z80_push(u8 op) {
@@ -190,7 +191,7 @@ static size_t z80_cur_addr(void) { return cb_cur_addr(); }
 
 static void z80_call(size_t target_addr) {
     if (Z80_IS24())
-        z24_mat_valid = 0;
+        z24_mat_kind = Z24_MAT_NONE;
     cb_emit8_16(Z80_CALL, (u16)target_addr);
 }
 
@@ -1016,7 +1017,7 @@ static size_t z80_emit_br_fwd(BranchCond cond) {
         cb_emit8(Z80_JP_Z);
     } else {
         if (Z80_IS24())
-            z24_mat_valid = 0;
+            z24_mat_kind = Z24_MAT_NONE;
         cb_emit8(Z80_JP);
     }
     patch_pos = cb_pc();
@@ -1032,7 +1033,7 @@ static void z80_emit_br_back(BranchCond cond, size_t target_addr) {
         z80_emit_jp(Z80_JP_Z, (u16)target_addr);
     } else {
         if (Z80_IS24())
-            z24_mat_valid = 0;
+            z24_mat_kind = Z24_MAT_NONE;
         z80_emit_jp(Z80_JP, (u16)target_addr);
     }
 }
@@ -1158,7 +1159,7 @@ static size_t z80_emit_jtab(int count) {
     u16 tbl_addr;
     z80_pop(Z80_POP_HL);
     if (Z80_IS24())
-        z24_mat_valid = 0;
+        z24_mat_kind = Z24_MAT_NONE;
     cb_emit8(Z80_ADD_HL_HL);
     tbl_addr = (u16)(cb_cur_addr() + 9);
     tbl_addr_pc = cb_pc() + 1;
@@ -2211,6 +2212,13 @@ static size_t z24_static_base = 0;
 static u16 z24_mat_unit = 0;
 static u8 z24_mat_region = 0;
 static size_t z24_mat_base_off = 0;
+static int z24_mat_slot = -1;
+static u8 z24_sp_addr_taken = 0;
+
+static int z24_is_store_op(IrOp op) {
+    return op == OP_I8STORE || op == OP_I16STORE || op == OP_STORE ||
+           op == OP_ASTORE || op == OP_FSTORE || op == OP_I32STORE;
+}
 
 static u16 rt_mat_addr = 0;
 static u16 rt_mat_vp_addr = 0;
@@ -2224,7 +2232,7 @@ void be_z80_24_configure(const BeZ80_24Config *cfg) {
         memset(&z24_cfg, 0, sizeof(z24_cfg));
         z24_cfg.max_win_off = 0x7FFF;
     }
-    z24_mat_valid = 0;
+    z24_mat_kind = Z24_MAT_NONE;
     rt_mat_addr = 0;
     rt_mat_vp_addr = 0;
     rt_bcopy_addr = 0;
@@ -2275,6 +2283,7 @@ static void z24_fn_begin(const char *name, int param_cnt, const LocalVar *locals
     VEC_ENSURE(z24_local_off, total_locals);
     VEC_ENSURE(z24_slot_kind, total_locals);
     z24_static_base = 0;
+    z24_sp_addr_taken = 0;
     z80_local_bytes = 0;
     z24_bframe_bytes = 0;
     {
@@ -2395,6 +2404,8 @@ static void z24_local_get(int slot, StackType type, int stack_bytes) {
 
 static void z24_local_set(int slot, StackType type, int stack_bytes) {
     u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
+    if (z24_mat_kind == Z24_MAT_LOCAL && z24_mat_slot == slot)
+        z24_mat_kind = Z24_MAT_NONE;
     if (z80_slot_bytes(type) == 4) {
         u8 i;
         z80_peep_barrier();
@@ -2432,6 +2443,7 @@ static void z24_local_addr(int slot, int stack_bytes) {
     }
     {
         u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
+        z24_sp_addr_taken = 1;
         cb_emit8_16(Z80_LD_HL_NN, off);
         cb_emit8(Z80_ADD_HL_SP);
         cb_emit8_16(Z80_LD_DE_NN, 0x0000);
@@ -2442,6 +2454,8 @@ static void z24_local_addr(int slot, int stack_bytes) {
 
 static void z24_local_add(int slot, StackType type, int stack_bytes) {
     u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
+    if (z24_mat_kind == Z24_MAT_LOCAL && z24_mat_slot == slot)
+        z24_mat_kind = Z24_MAT_NONE;
     z80_pop(Z80_POP_DE);
     if (type == TY_A) {
         cb_emit8(Z80_LD_A_D);
@@ -2473,6 +2487,8 @@ static int z24_local_add_imm(int slot, StackType type, int stack_bytes, i32 imm)
     if ((d > 0 && d <= 255) || (d < 0 && d >= -255)) {
         u16 off = (u16)(z24_local_off.data[slot] + stack_bytes);
         u8 mag = (u8)(d > 0 ? d : -d);
+        if (z24_mat_kind == Z24_MAT_LOCAL && z24_mat_slot == slot)
+            z24_mat_kind = Z24_MAT_NONE;
         cb_emit8_16(Z80_LD_HL_NN, off);
         cb_emit8(Z80_ADD_HL_SP);
         cb_emit8(Z80_LD_A_MHL);
@@ -2548,7 +2564,7 @@ static void z24_emit_data_mat(size_t base_off, u16 delta) {
         u8 region = cb_get_data_target_region();
         size_t full_off = (base_off == CB_HEAP_START_OFF) ? CB_HEAP_START_OFF
                                                           : (base_off + (size_t)delta);
-        if (ir4_get_opt_level() && z24_mat_valid &&
+        if (ir4_get_opt_level() && z24_mat_kind == Z24_MAT_DATA &&
             z24_mat_unit == unit && z24_mat_region == region &&
             base_off != CB_HEAP_START_OFF && z24_mat_base_off != CB_HEAP_START_OFF &&
             full_off >= z24_mat_base_off &&
@@ -2568,7 +2584,7 @@ static void z24_emit_data_mat(size_t base_off, u16 delta) {
         cb_add_data_reloc_win16(cb_pc(), z24_cfg.page_shift, z24_cfg.win_base_hi, base_off);
         cb_emit16(delta);
         if (ir4_get_opt_level() && base_off != CB_HEAP_START_OFF) {
-            z24_mat_valid = 1;
+            z24_mat_kind = Z24_MAT_DATA;
             z24_mat_unit = unit;
             z24_mat_region = region;
             z24_mat_base_off = base_off;
@@ -2687,6 +2703,8 @@ static int z24_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
         return 0;
     if (op < OP_I8FETCH || op > OP_I32STORE)
         return 0;
+    if (z24_is_store_op(op) && z24_mat_kind == Z24_MAT_LOCAL)
+        z24_mat_kind = Z24_MAT_NONE;
     z80_peep_barrier();
     cb_emit8_16(Z80_LD_HL_NN, (u16)disp);
     cb_emit8(Z80_ADD_HL_SP);
@@ -2696,23 +2714,51 @@ static int z24_local_mem(int slot, i32 off, IrOp op, int stack_bytes) {
 
 static int z24_local_deref(int slot, i32 off, IrOp op, int stack_bytes) {
     u16 sp_off;
+    int in_win;
     if (z24_slot_kind.data[slot] != Z24_SLOT_SP)
         return 0;
     if (op < OP_I8FETCH || op > OP_I32STORE)
         return 0;
     sp_off = (u16)(z24_local_off.data[slot] + stack_bytes);
+    in_win = (off >= 0 && off <= (i32)z24_cfg.max_win_off);
     z80_peep_barrier();
     cb_emit8_16(Z80_LD_HL_NN, sp_off);
     cb_emit8(Z80_ADD_HL_SP);
-    cb_emit8(Z80_LD_E_MHL);
-    cb_emit8(Z80_INC_HL);
-    cb_emit8(Z80_LD_D_MHL);
-    cb_emit8(Z80_INC_HL);
-    cb_emit8(Z80_LD_A_MHL);
-    cb_emit8(Z80_EX_DE_HL);
-    if (off >= 0 && off <= (i32)z24_cfg.max_win_off) {
-        cb_emit8(Z80_LD_E_A);
-        z24_emit_mat_call();
+    if (in_win && ir4_get_opt_level() && z24_cfg.page_shift != 0 &&
+        z24_mat_kind == Z24_MAT_LOCAL && z24_mat_slot == slot) {
+        u8 hi_mask = (u8)((1U << (z24_cfg.page_shift - 8)) - 1U);
+        cb_emit8(Z80_LD_E_MHL);
+        cb_emit8(Z80_INC_HL);
+        cb_emit8(Z80_LD_A_MHL);
+        cb_emit8_8(Z80_AND_N, hi_mask);
+        cb_emit8_8(Z80_OR_N, z24_cfg.win_base_hi);
+        cb_emit8(Z80_LD_H_A);
+        cb_emit8(Z80_LD_L_E);
+    } else {
+        cb_emit8(Z80_LD_E_MHL);
+        cb_emit8(Z80_INC_HL);
+        cb_emit8(Z80_LD_D_MHL);
+        cb_emit8(Z80_INC_HL);
+        cb_emit8(Z80_LD_A_MHL);
+        cb_emit8(Z80_EX_DE_HL);
+        if (in_win) {
+            cb_emit8(Z80_LD_E_A);
+            z24_emit_mat_call();
+            if (ir4_get_opt_level() && z24_cfg.page_shift != 0) {
+                z24_mat_kind = Z24_MAT_LOCAL;
+                z24_mat_slot = slot;
+            }
+        } else {
+            u32 u = (u32)off & 0xFFFFFFUL;
+            u8 hi8 = (u8)((u >> 16) & 0xFFU);
+            cb_emit8_16(Z80_LD_DE_NN, (u16)(u & 0xFFFFU));
+            cb_emit8(Z80_ADD_HL_DE);
+            cb_emit8_8(Z80_ADC_A_N, hi8);
+            cb_emit8(Z80_LD_E_A);
+            z24_emit_mat_call();
+        }
+    }
+    if (in_win) {
         if (off >= 1 && off <= 3) {
             i32 k;
             for (k = 0; k < off; k++)
@@ -2721,15 +2767,9 @@ static int z24_local_deref(int slot, i32 off, IrOp op, int stack_bytes) {
             cb_emit8_16(Z80_LD_DE_NN, (u16)off);
             cb_emit8(Z80_ADD_HL_DE);
         }
-    } else {
-        u32 u = (u32)off & 0xFFFFFFUL;
-        u8 hi8 = (u8)((u >> 16) & 0xFFU);
-        cb_emit8_16(Z80_LD_DE_NN, (u16)(u & 0xFFFFU));
-        cb_emit8(Z80_ADD_HL_DE);
-        cb_emit8_8(Z80_ADC_A_N, hi8);
-        cb_emit8(Z80_LD_E_A);
-        z24_emit_mat_call();
     }
+    if (z24_sp_addr_taken && z24_is_store_op(op) && z24_mat_kind == Z24_MAT_LOCAL)
+        z24_mat_kind = Z24_MAT_NONE;
     z80_emit_deref_hl(op);
     return 1;
 }
