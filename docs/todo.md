@@ -6,13 +6,13 @@ Short working list of concrete follow-ups and open issues. Prune entries once im
 
 - Consider a portable extended-memory module (e.g. lib/xmem.ir4) with a copy-in/copy-out API (handle/offset to caller buffer) backed by `heapalloc`/`memcpy` by default on flat and virtual-24-bit targets (`zxnext`, `msx2`), and overridden by 16-bit targets with bank-switched or DMA expansion RAM — starting with lib/x16/xmem.ir4 exposing remaining High RAM banks (`(last_code_bank + 1)..MEMTOP` via KERNAL `MEMTOP` `$FF99`) from `pinned` Bank 0 helpers, and extensible to future targets such as C64 REU or Spectrum 128K.
 
-## PASTA/80 Cross-Target Test Gaps
+## Bytecode VM & Compiler Cleanup
 
-Tracked from docs/frontend/pasta80/test-results.md:
+- Simplify VM extern name mapping across lib/bc32/ and tools/web/ir4vm.js: drop the `vm_` prefix in the JS host extern tables so 0/1-return functions can be declared directly as `extern <name> (...)` instead of ~55 trivial `fn <name>` forwarding wrappers (keeping wrappers only for multi-return functions, `sysexit`, or functions whose address may be taken).
+- Pre-resolve `OP_CALL_EXTERN` IDs to function references once at VM startup in tools/web/ir4vm.js instead of doing `img.externs[id]` -> `host.externs[name]` on every call, and deduplicate shared extern table scaffolding between the browser and headless Node/JSC hosts.
+- Remove dead 24-bit (`addr_bytes == 3` / `word_bytes == 3`) branches in src/backend/bc.c left over after removing eZ80 compact mode.
+- Decide whether to remove the standalone 16-bit `be_bc` target (`-t bc` and lib/bc/), since 6502 compact mode calls `bc_emit_*` directly without `be_bc` and web uses `be_bc32`.
 
-- Amiga (`-t amiga`): evaluate adding `sound` support (currently `n/a`).
-- Atari (`-t atari`): fix `heap.pas:118` (`TestStress`, 17/26 passed).
-- C64 (`-t c64`): diagnose `files` suite timeout.
-- CP/M (`-t cpm`): fix `files` failures (180/195 in `TestTextWithStrings`, `TestTypedFileIO`, and `TestLargeFiles`) and `core.pas:2746` (`TestReal`).
-- X16 (`-t x16`): investigate `core` 6 `wozfp` float assertions (`TestConst`, `TestReal`, `TestVal`) and `files` 34 failures (`TestTextBooleanResultBytes`, `TestTextReadLnBounds`, `TestTypedFileIO`, `TestLargeFiles`, `TestIOResult` — align lib/x16/file.ir4 with lib/x16gs/file.ir4).
-- ZX Next (`-t zxnext`): fix `core.pas:2746` (`TestReal`, 1571/1572).
+## Language & RFCs
+
+- Evaluate and implement dynamic stack allocation (`stackalloc`) per docs/rfc/stackalloc.md.
