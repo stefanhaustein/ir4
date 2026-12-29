@@ -6,25 +6,6 @@ var __agon_spr_vis :bytes 64
 var __agon_spr_cap :bytes 192
 var __agon_img_sz  :bytes 768
 
-data __agon_spr_pal
-  0:i8   0:i8   0:i8 255:i8
-  170:i8   0:i8   0:i8 255:i8
-  0:i8 170:i8   0:i8 255:i8
-  170:i8  85:i8   0:i8 255:i8
-  0:i8   0:i8 170:i8 255:i8
-  170:i8   0:i8 170:i8 255:i8
-  0:i8 170:i8 170:i8 255:i8
-  170:i8 170:i8 170:i8 255:i8
-  85:i8  85:i8  85:i8 255:i8
-  255:i8  85:i8  85:i8 255:i8
-  85:i8 255:i8  85:i8 255:i8
-  255:i8 255:i8  85:i8 255:i8
-  85:i8  85:i8 255:i8 255:i8
-  255:i8  85:i8 255:i8 255:i8
-  85:i8 255:i8 255:i8 255:i8
-  255:i8 255:i8 255:i8 255:i8
-end
-
 \ 64 hardware sprites; mapped to VDP slots 63-id so sprite 0 renders in front.
 const sprcount    64:i
 const sprimgcount 256:i
@@ -44,20 +25,10 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     c 0 = c ncolors > or if
       0 rawemit 0 rawemit 0 rawemit 0 rawemit
     else
-      pal c 1 - a+ u8@ -> var col :i
-      __gd 1 = if
-        col 0 <> if 15 else 0 then -> col
-      else
-        __gd 2 = if
-          col 0 = if 0 else col 1 = if 8 else col 2 = if 7 else 15 then then then -> col
-        else
-          col 15 and -> col
-        then
-      then
-      __agon_spr_pal col 2 << a+ -> var p :a
-      p u8@ rawemit
-      p 1 a+ u8@ rawemit
-      p 2 a+ u8@ rawemit
+      pal c 1 - a+ u8@ gfxgetpal -> var b :i -> var g :i -> var r :i
+      r rawemit
+      g rawemit
+      b rawemit
       255 rawemit
     then
     1 +-> i

@@ -1170,15 +1170,15 @@ static void mark_live_functions(IrUnit *all_units, int num_units, int main_idx,
                 ir4_die("corrupt .i4o section index");
             sec_alive[cur.unit_id][sec] = 1;
             if (be->helper_fn_name && cu->cb.secs[sec].helpers_mask) {
-                u16 hm = cu->cb.secs[sec].helpers_mask & (u16)~seen_helpers;
+                unsigned hm = (unsigned)cu->cb.secs[sec].helpers_mask & ~(unsigned)seen_helpers;
                 u16 hid;
-                seen_helpers |= hm;
+                seen_helpers |= (u16)hm;
                 for (hid = 0; hm != 0 && hid < CB_MAX_HELPERS; hid++) {
-                    if (hm & (u16)(1U << hid)) {
+                    if (hm & (1U << hid)) {
                         const char *hname = be->helper_fn_name(hid);
                         u16 hu;
                         u32 hf;
-                        hm &= (u16)~(1U << hid);
+                        hm ^= (1U << hid);
                         if (hname && find_unit_fn(all_units, num_units, hname, &hu, &hf) &&
                             !alive[hu][hf]) {
                             UnitFnRef *nr = VEC_ADD(q);
