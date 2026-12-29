@@ -142,21 +142,20 @@ def render_demo_page(demo: dict, all_demos: list[dict]) -> str:
             nav_items.append(f'<a href="{esc(other["slug"])}.html">{label}</a>')
     nav_html = " | ".join(nav_items)
 
-    meta_links = []
+    web_link_html = ""
     if demo["web"] and not demo["web_embed"]:
-        meta_links.append(f'<a href="{esc(demo["web"])}">Try Live in Browser</a>')
+        web_link_html = f'  <p><a href="{esc(demo["web"])}">Try Live in Browser</a></p>\n'
+
+    source_html = ""
     if demo["source"]:
         src_rel = demo["source"].lstrip("/")
         if src_rel.startswith("pasta84/"):
             src_url = PASTA84_BLOB_BASE + src_rel[len("pasta84/"):]
         else:
             src_url = GITHUB_BLOB_BASE + src_rel
-        meta_links.append(
-            f'Source: <a href="{esc(src_url)}"><code>{esc(demo["source"])}</code></a>'
+        source_html = (
+            f'  <p>Source: <a href="{esc(src_url)}"><code>{esc(demo["source"])}</code></a></p>\n'
         )
-    meta_html = ""
-    if meta_links:
-        meta_html = f'  <p>{" · ".join(meta_links)}</p>\n'
 
     desc_html = ""
     if demo["description"]:
@@ -218,12 +217,13 @@ def render_demo_page(demo: dict, all_demos: list[dict]) -> str:
         f'<body class="wide">\n'
         f"  <p>{nav_html}</p>\n"
         f"  <h1>{esc(title)}</h1>\n"
+        f"{web_link_html}"
         f'  <div class="video-grid">\n'
         f"{grid_html}\n"
         f"  </div>\n"
         f"{controls_html}"
         f"{desc_html}"
-        f"{meta_html}"
+        f"{source_html}"
         f'  <script src="player.js"></script>\n'
         f"</body>\n"
         f"</html>\n"
