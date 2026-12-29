@@ -197,6 +197,10 @@ static void z80_call(size_t target_addr) {
 
 static void z80_call_helper(u16 hid, u16 entry_off) {
     cb_add_helper_reloc(hid, entry_off, cb_pc(), cb_cur_addr());
+    if (hid == HZ80_MUL || hid == HZ80_UDIVMOD || hid == HZ80_SDIVMOD || hid == HZ80_BFRAME) {
+        cb_emit8_16(Z80_CALL, 0);
+        return;
+    }
     z80_call(0);
 }
 
