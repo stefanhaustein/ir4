@@ -1187,7 +1187,6 @@
     var pal = new Uint32Array(VGA_PAL);
     var color = 0xFFFFFF;
     var gfxActive = false;
-    var gfxScale = 1;
     var idxFb = new Uint8Array(w * h);
     var startMs = Date.now();
     var ticks = 0;
@@ -1236,7 +1235,7 @@
     wrap.tabIndex = 0;
 
     var gfxWrap = document.createElement("div");
-    gfxWrap.style.cssText = "position:absolute;left:0;top:0;display:none;image-rendering:crisp-edges;image-rendering:pixelated;";
+    gfxWrap.style.cssText = "position:absolute;left:0;top:0;display:none;overflow:hidden;transform-origin:0 0;image-rendering:crisp-edges;image-rendering:pixelated;";
 
     var bgCanvas = document.createElement("canvas");
     bgCanvas.width = w;
@@ -1261,26 +1260,12 @@
     gfxWrap.appendChild(bgCanvas);
 
     var sprCanvases = [];
-    var sprPos = [];
     var sprImgs = [];
     for (var si = 0; si < 64; si++) {
       var sc = document.createElement("canvas");
       sc.style.cssText = "position:absolute;left:0;top:0;display:none;pointer-events:none;image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (64 - si) + ";";
       gfxWrap.appendChild(sc);
       sprCanvases.push(sc);
-      sprPos.push({ x: 0, y: 0 });
-    }
-
-    function syncSpritesScale() {
-      for (var i = 0; i < 64; i++) {
-        var sc = sprCanvases[i];
-        if (sc.width > 0 && sc.height > 0) {
-          sc.style.width = Math.round(sc.width * gfxScale) + "px";
-          sc.style.height = Math.round(sc.height * gfxScale) + "px";
-        }
-        sc.style.left = Math.round(sprPos[i].x * gfxScale) + "px";
-        sc.style.top = Math.round(sprPos[i].y * gfxScale) + "px";
-      }
     }
 
     wrap.appendChild(gfxWrap);
@@ -1329,19 +1314,16 @@
         el.style.width = av.vw + "px";
         el.style.height = av.vh + "px";
         if (gfxActive) {
-          var s = (av.vw >= w && av.vh >= h)
-            ? Math.max(1, Math.floor(Math.min(av.vw / w, av.vh / h)))
-            : Math.min(av.vw / w, av.vh / h);
-          gfxScale = s;
+          var s = Math.min(av.vw / w, av.vh / h);
           var gw = Math.round(w * s);
           var gh = Math.round(h * s);
-          gfxWrap.style.width = gw + "px";
-          gfxWrap.style.height = gh + "px";
+          gfxWrap.style.width = w + "px";
+          gfxWrap.style.height = h + "px";
           gfxWrap.style.left = Math.max(0, Math.floor((av.vw - gw) / 2)) + "px";
           gfxWrap.style.top = Math.max(0, Math.floor((av.vh - gh) / 2)) + "px";
-          bgCanvas.style.width = gw + "px";
-          bgCanvas.style.height = gh + "px";
-          syncSpritesScale();
+          gfxWrap.style.transform = "scale(" + s + ")";
+          bgCanvas.style.width = w + "px";
+          bgCanvas.style.height = h + "px";
           gfxWrap.style.display = "block";
           termPre.style.display = "none";
           termPre.setAttribute("aria-hidden", "true");
@@ -1361,21 +1343,20 @@
       el.style.display = "inline-block";
       if (gfxActive) {
         var effScale = scale;
-        if (w * effScale > av.vw) effScale = Math.max(1, Math.floor(av.vw / w));
-        gfxScale = effScale;
+        if (w * effScale > av.vw) effScale = av.vw / w;
         var gw = Math.round(w * effScale);
         var gh = Math.round(h * effScale);
         wrap.style.width = gw + "px";
         wrap.style.height = gh + "px";
         el.style.width = gw + "px";
         el.style.height = gh + "px";
-        gfxWrap.style.width = gw + "px";
-        gfxWrap.style.height = gh + "px";
+        gfxWrap.style.width = w + "px";
+        gfxWrap.style.height = h + "px";
         gfxWrap.style.left = "0px";
         gfxWrap.style.top = "0px";
-        bgCanvas.style.width = gw + "px";
-        bgCanvas.style.height = gh + "px";
-        syncSpritesScale();
+        gfxWrap.style.transform = "scale(" + effScale + ")";
+        bgCanvas.style.width = w + "px";
+        bgCanvas.style.height = h + "px";
         gfxWrap.style.display = "block";
         termPre.style.display = "none";
         termPre.setAttribute("aria-hidden", "true");
@@ -2039,16 +2020,15 @@
           if (id < 0 || id >= 64 || !sprImgs[imgId]) return;
           var src = sprImgs[imgId], dst = sprCanvases[id];
           dst.width = src.width; dst.height = src.height;
-          dst.style.width = Math.round(src.width * gfxScale) + "px";
-          dst.style.height = Math.round(src.height * gfxScale) + "px";
+          dst.style.width = src.width + "px";
+          dst.style.height = src.height + "px";
           dst.getContext("2d").drawImage(src, 0, 0);
         },
         vm_sprpos: function (vm) {
           var y = vm.popI32(), x = vm.popI32(), id = vm.popI32();
           if (id < 0 || id >= 64) return;
-          sprPos[id].x = x; sprPos[id].y = y;
-          sprCanvases[id].style.left = Math.round(x * gfxScale) + "px";
-          sprCanvases[id].style.top = Math.round(y * gfxScale) + "px";
+          sprCanvases[id].style.left = x + "px";
+          sprCanvases[id].style.top = y + "px";
         },
         vm_sprshow: function (vm) {
           var on = vm.popI32(), id = vm.popI32();
@@ -2058,7 +2038,7 @@
         },
         vm_sfxplay: function (vm) {
           var dur = vm.popI32(), wave = vm.popI32(), vol = vm.popI32(), freq = vm.popI32(), ch = vm.popI32();
-          if (ch < 0 || ch >= 4 || typeof AudioContext === "undefined") return;
+          if (opts.muted || ch < 0 || ch >= 4 || typeof AudioContext === "undefined") return;
           if (!audioCtx) audioCtx = new AudioContext();
           if (voices[ch]) { try { voices[ch].stop(); } catch (e) {} }
           var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
@@ -2232,8 +2212,9 @@
       var s = (scaleAttr === "auto") ? "auto" : parseFloat(scaleAttr);
       var fit = (this.getAttribute("fit") === "window") || (s === "auto");
       var mem = parseInt(this.getAttribute("mem") || "1048576", 10);
+      var muted = (typeof location !== "undefined") && /[?&]mute=1(?:&|$)/.test(location.search);
       var bytes = decodeBase64(b64);
-      var host = createBrowserHost(this, { width: w, height: h, scale: s, fitWindow: fit });
+      var host = createBrowserHost(this, { width: w, height: h, scale: s, fitWindow: fit, muted: muted });
       var self = this;
       var exitDiv = document.createElement("div");
       exitDiv.style.cssText = "display:none;position:absolute;inset:0;z-index:100;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);";
@@ -2246,13 +2227,18 @@
         this.shadowRoot.firstChild.appendChild(exitDiv);
       }
       var vm = null;
+      var paused = false;
+      var resumePending = false;
       function start() {
         exitDiv.style.display = "none";
+        paused = false;
+        resumePending = false;
         host.reset();
         vm = createIr4VM(bytes, host, mem);
         pump();
       }
       function pump() {
+        if (paused) { resumePending = true; return; }
         var st = vm.step(50000);
         if (st === "running") {
           setTimeout(pump, 0);
@@ -2271,6 +2257,21 @@
         start();
         self.focus();
       });
+      if (typeof window !== "undefined") {
+        window.addEventListener("message", function (e) {
+          if (!e.data || typeof e.data !== "object") return;
+          if (e.data.type === "ir4-pause") {
+            paused = true;
+          } else if (e.data.type === "ir4-resume") {
+            if (paused) {
+              paused = false;
+              if (resumePending) { resumePending = false; pump(); }
+            }
+          } else if (e.data.type === "ir4-restart") {
+            start();
+          }
+        });
+      }
       vm = createIr4VM(bytes, host, mem);
       pump();
     };
