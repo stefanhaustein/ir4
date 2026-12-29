@@ -201,3 +201,60 @@ code 6502 memcmp ( a :a b :a len :i -> :i )
   $"E9 00"          \\   SBC #0
   $"9D" 1:as        \\   STA STACK+1,X
 end \\ ffdd
+
+code 6502 memscan ( ptr :a len :i val :i -> :i )
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 08"          \\   STA T0
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 06"          \\   STA L0
+  $"BD" 1:as        \\   LDA STACK+1,X
+  $"85 07"          \\   STA L1
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 02"          \\   STA P0
+  $"BD" 1:as        \\   LDA STACK+1,X
+  $"85 03"          \\   STA P1
+  $"A5 07"          \\   LDA L1
+  $"30 30"          \\   BMI scan_miss
+  $"05 06"          \\   ORA L0
+  $"F0 2C"          \\   BEQ scan_miss
+  $"A9 00"          \\   LDA #0
+  $"85 05"          \\   STA Q1
+  $"A5 07"          \\   LDA L1
+  $"F0 13"          \\   BEQ scan_tail
+  $"A0 00"          \\   LDY #0
+                    \\ scan_ploop:
+  $"B1 02"          \\   LDA (P0),Y
+  $"C5 08"          \\   CMP T0
+  $"F0 25"          \\   BEQ scan_found
+  $"C8"             \\   INY
+  $"D0 F7"          \\   BNE scan_ploop
+  $"E6 03"          \\   INC P1
+  $"E6 05"          \\   INC Q1
+  $"C6 07"          \\   DEC L1
+  $"D0 EF"          \\   BNE scan_ploop
+                    \\ scan_tail:
+  $"A5 06"          \\   LDA L0
+  $"F0 0D"          \\   BEQ scan_miss
+  $"A0 00"          \\   LDY #0
+                    \\ scan_tloop:
+  $"B1 02"          \\   LDA (P0),Y
+  $"C5 08"          \\   CMP T0
+  $"F0 0E"          \\   BEQ scan_found
+  $"C8"             \\   INY
+  $"C4 06"          \\   CPY L0
+  $"D0 F5"          \\   BNE scan_tloop
+                    \\ scan_miss:
+  $"A9 FF"          \\   LDA #$FF
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ scan_found:
+  $"98"             \\   TYA
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"A5 05"          \\   LDA Q1
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ f448

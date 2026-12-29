@@ -17,7 +17,6 @@
 \ Optional default hooks targets may override:
 \   __fs_raw_rewind ( fd :i n :i -> :i )
 \   __fs_raw_sync   ( fd :i -> :i )
-\   __fsbuf_scan    ( ptr :a len :i byte :i -> :i )
 
 var __fsbuf_r_fd  :i
 var __fsbuf_r_pos :i
@@ -38,17 +37,6 @@ end
 
 default fn __fs_raw_sync ( fd :i -> :i )
   fd drop 0
-end
-
-default fn __fsbuf_scan ( ptr :a len :i byte :i -> :i )
-  ptr -> var p :a
-  ptr len a+ -> var endp :a
-  begin
-    p endp a< if p u8@ byte <> else 0 then
-  while
-    1 +-> p
-  repeat
-  p ptr adiff
 end
 
 fn __fsbuf_flush_w ( -> :i )
@@ -235,8 +223,8 @@ fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
     max out - -> var rem :i
     avail rem < if avail else rem then -> var scan_n :i
     __fsbuf_rbuf bp a+ -> var src :a
-    src scan_n delim __fsbuf_scan -> var hit :i
-    hit scan_n < if
+    src scan_n delim memscan -> var hit :i
+    hit 0 >= if
       hit 0 > if
         buf out a+ src hit memcpy
         out hit + -> out

@@ -113,7 +113,7 @@ Hardware sprite API for targets with sprite support (Agon, Amiga, C64, Commander
 
 Source: pasta84/rtl/sysutils.pas · Backed by sysutils_p.ir4 and [lib/system.ir4](../../lib/system.md)
 
-- **TSystemTarget** — Enum of IR4(th) CPU and platform targets (SystemTargetZ80, SystemTargetEz80, SystemTarget6502, SystemTarget65816, SystemTargetArm64, SystemTargetRv32, SystemTargetM68k, SystemTargetBc, SystemTargetBc32, SystemTargetCpm, SystemTargetZx81, SystemTargetSpectrum, SystemTargetZxNext, SystemTargetAgon, SystemTargetSim65, SystemTargetX16GS, SystemTargetC64, SystemTargetX16, SystemTargetVirt, SystemTargetWeb, SystemTargetAmiga, SystemTargetAtari).
+- **TSystemTarget** — Enum of IR4(th) CPU and platform targets (SystemTargetZ80, SystemTargetEz80, SystemTarget6502, SystemTarget65816, SystemTargetArm64, SystemTargetRv32, SystemTargetM68k, SystemTargetBc32, SystemTargetCpm, SystemTargetZx81, SystemTargetSpectrum, SystemTargetZxNext, SystemTargetAgon, SystemTargetSim65, SystemTargetX16GS, SystemTargetC64, SystemTargetX16, SystemTargetVirt, SystemTargetWeb, SystemTargetAmiga, SystemTargetAtari, SystemTargetMsx2).
 - **DeleteFile**(Name: String): Boolean [D1] — Delete file *Name*; returns True on success.
 - **ExeExt**: String — Return the target's default executable filename extension (e.g. `.com`, `.prg`, `.bin`, `.nex`, or `''`).
 - **FileExists**(Name: String): Boolean [D1] — Return True if file *Name* can be opened for reading.

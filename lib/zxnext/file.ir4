@@ -29,56 +29,6 @@ pinned code zxnext __zxn_fs_map_a ( ptr :a -> :i )
   $"C9"                     \\   RET
 end \\ b6ef
 
-\ Scan *len* bytes (<= 8192) at 24-bit *ptr* for *byte* (0..255); returns offset 0..len-1 or *len* if absent.
-code zxnext __fsbuf_scan ( ptr :a len :i byte :i -> :i )
-  $"21 04 00"               \\   LD HL, 4
-  $"39"                     \\   ADD HL, SP
-  $"4E"                     \\   LD C, (HL)
-  $"23"                     \\   INC HL
-  $"46"                     \\   LD B, (HL)
-  $"23"                     \\   INC HL
-  $"5E"                     \\   LD E, (HL)
-  $"23"                     \\   INC HL
-  $"56"                     \\   LD D, (HL)
-  $"23"                     \\   INC HL
-  $"7E"                     \\   LD A, (HL)
-  $"CB 78"                  \\   BIT 7, B
-  $"20 24"                  \\   JR NZ, scan_zero
-  $"08"                     \\   EX AF, AF'
-  $"78"                     \\   LD A, B
-  $"B1"                     \\   OR C
-  $"28 1F"                  \\   JR Z, scan_zero
-  $"08"                     \\   EX AF, AF'
-  $"EB"                     \\   EX DE, HL
-  $"5F"                     \\   LD E, A
-  $"CD" & __rt_materialize  \\   CALL __rt_materialize
-  $"EB"                     \\   EX DE, HL
-  $"21 02 00"               \\   LD HL, 2
-  $"39"                     \\   ADD HL, SP
-  $"7E"                     \\   LD A, (HL)
-  $"EB"                     \\   EX DE, HL
-  $"54"                     \\   LD D, H
-  $"5D"                     \\   LD E, L
-  $"ED B1"                  \\   CPIR
-  $"20 01"                  \\   JR NZ, scan_sub
-  $"2B"                     \\   DEC HL
-                            \\ scan_sub:
-  $"B7"                     \\   OR A
-  $"ED 52"                  \\   SBC HL, DE
-                            \\ scan_ret:
-  $"EB"                     \\   EX DE, HL
-  $"E1"                     \\   POP HL
-  $"C1"                     \\   POP BC
-  $"C1"                     \\   POP BC
-  $"C1"                     \\   POP BC
-  $"C1"                     \\   POP BC
-  $"D5"                     \\   PUSH DE
-  $"E9"                     \\   JP (HL)
-                            \\ scan_zero:
-  $"21 00 00"               \\   LD HL, 0
-  $"18 F3"                  \\   JR scan_ret
-end \\ 3364
-
 \ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
 pinned code zxnext __zxn_esx_tail ( )
   $"FD E1"          \\   POP IY

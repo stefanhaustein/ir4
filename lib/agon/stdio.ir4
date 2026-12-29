@@ -2,6 +2,7 @@
 \ ADL mode: POP DE (ret), POP HL (c), PUSH DE, LD A, L, RST $10, RET
 
 require "agon/mos.ir4"
+require "memory.ir4"
 
 var __agon_term_w :i
 var __agon_term_h :i
@@ -21,20 +22,15 @@ end
 
 fn type ( s :a len :i )
   begin len 0 > while
-    s -> var p :a
-    0 -> var n :i
-    begin n len < p u8@ 10 <> and while
-      1 +-> p
-      1 +-> n
-    repeat
-    n 0 > if s n mos_puts then
-    n len < if
-      13 rawemit 10 rawemit
-      p 1 a+ -> s
-      len n - 1 - -> len
-    else
-      0 -> len
+    s len 10 memscan -> var n :i
+    n 0 < if
+      s len mos_puts
+      return
     then
+    n 0 > if s n mos_puts then
+    13 rawemit 10 rawemit
+    s n 1 + a+ -> s
+    len n - 1 - -> len
   repeat
 end
 

@@ -140,3 +140,28 @@ code 65816 memcmp ( a0 :a b0 :a len :i -> :i )
   $"C2 20"          \\   REP #$20
                     \\ done:
 end \\ 709a
+
+code 65816 memscan ( ptr :a len :i val :i -> :i )
+  $"A5 88"          \\   LDA len
+  $"30 14"          \\   BMI miss
+  $"F0 12"          \\   BEQ miss
+  $"A0 00 00"       \\   LDY #$0000
+  $"E2 20"          \\   SEP #$20
+                    \\ loop:
+  $"B7 84"          \\   LDA [ptr],Y
+  $"C5 8C"          \\   CMP val
+  $"F0 0E"          \\   BEQ found
+  $"C8"             \\   INY
+  $"C4 88"          \\   CPY len
+  $"D0 F5"          \\   BNE loop
+  $"C2 20"          \\   REP #$20
+                    \\ miss:
+  $"A9 FF FF"       \\   LDA #$FFFF
+  $"85 84"          \\   STA RET
+  $"80 05"          \\   BRA done
+                    \\ found:
+  $"C2 20"          \\   REP #$20
+  $"98"             \\   TYA
+  $"85 84"          \\   STA RET
+                    \\ done:
+end \\ e2eb

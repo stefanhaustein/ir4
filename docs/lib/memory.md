@@ -15,6 +15,10 @@ Byte-slice memory operations
 
   Fill *len* bytes starting at *dst* with byte value *val*
 
+- **memscan** ( ptr :a len :i val :i -> :i )
+
+  Scan up to *len* bytes starting at *ptr* for byte *val* (low 8 bits); returns 0-based byte offset (0..*len*-1) of first match, or -1 if absent or *len* <= 0
+
 ## Platform Specifics
 
 ### 6502

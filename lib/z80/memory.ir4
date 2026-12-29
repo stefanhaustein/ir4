@@ -88,3 +88,29 @@ code z80 memcmp ( a :a b :a len :i -> :i )
   $"E3"             \\   EX (SP), HL         ; [SP] = result, HL = ret
   $"E9"             \\   JP (HL)
 end \\ 370a
+
+code z80 memscan ( ptr :a len :i val :i -> :i )
+  $"E1"             \\   POP HL              ; HL = ret
+  $"D1"             \\   POP DE              ; E = val (low 8 bits)
+  $"C1"             \\   POP BC              ; BC = len
+  $"E3"             \\   EX (SP), HL         ; HL = ptr, [SP] = ret
+  $"CB 78"          \\   BIT 7, B
+  $"20 11"          \\   JR NZ, scan_miss
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"28 0D"          \\   JR Z, scan_miss
+  $"7B"             \\   LD A, E
+  $"54"             \\   LD D, H
+  $"5D"             \\   LD E, L             ; DE = ptr
+  $"ED B1"          \\   CPIR
+  $"20 06"          \\   JR NZ, scan_miss
+  $"2B"             \\   DEC HL
+  $"B7"             \\   OR A
+  $"ED 52"          \\   SBC HL, DE          ; HL = offset (0..len-1)
+  $"E3"             \\   EX (SP), HL         ; [SP] = offset, HL = ret
+  $"E9"             \\   JP (HL)
+                    \\ scan_miss:
+  $"21 FF FF"       \\   LD HL, 0xFFFF       ; -1
+  $"E3"             \\   EX (SP), HL         ; [SP] = -1, HL = ret
+  $"E9"             \\   JP (HL)
+end \\ 6a5e

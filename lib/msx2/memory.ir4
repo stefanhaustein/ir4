@@ -546,3 +546,114 @@ code msx2 memcmp ( a :a b :a len :i -> :i )
   $"EB"                 \\   EX DE, HL
   $"E9"                 \\   JP (HL)
 end \\ cbd2
+
+code msx2 memscan ( ptr :a len :i val :i -> :i )
+  $"21 04 00"           \\   LD HL, 4
+  $"39"                 \\   ADD HL, SP
+  $"4E"                 \\   LD C, (HL)
+  $"23"                 \\   INC HL
+  $"46"                 \\   LD B, (HL)
+  $"CB 78"              \\   BIT 7, B
+  $"C2" 137:ar          \\   JP NZ, scan_miss_clean
+  $"78"                 \\   LD A, B
+  $"B1"                 \\   OR C
+  $"CA" 137:ar          \\   JP Z, scan_miss_clean
+  $"21 00 00"           \\   LD HL, 0
+  $"E5"                 \\   PUSH HL             ; [SP+0] = acc (bytes scanned in prior pages)
+                        \\ scan_loop:
+  $"21 08 00"           \\   LD HL, 8
+  $"39"                 \\   ADD HL, SP
+  $"5E"                 \\   LD E, (HL)
+  $"23"                 \\   INC HL
+  $"56"                 \\   LD D, (HL)
+  $"23"                 \\   INC HL
+  $"7E"                 \\   LD A, (HL)
+  $"EB"                 \\   EX DE, HL
+  $"5F"                 \\   LD E, A
+  $"CD" & __mem_map_p1  \\   CALL __mem_map_p1
+  $"E5"                 \\   PUSH HL             ; [SP+0] = mapped ptr
+  $"EB"                 \\   EX DE, HL
+  $"21 00 80"           \\   LD HL, 0x8000
+  $"B7"                 \\   OR A
+  $"ED 52"              \\   SBC HL, DE
+  $"E5"                 \\   PUSH HL
+  $"B7"                 \\   OR A
+  $"ED 42"              \\   SBC HL, BC
+  $"E1"                 \\   POP HL
+  $"30 02"              \\   JR NC, scan_chunk_ok
+  $"44"                 \\   LD B, H
+  $"4D"                 \\   LD C, L
+                        \\ scan_chunk_ok:
+  $"21 08 00"           \\   LD HL, 8
+  $"39"                 \\   ADD HL, SP
+  $"5E"                 \\   LD E, (HL)
+  $"23"                 \\   INC HL
+  $"56"                 \\   LD D, (HL)
+  $"EB"                 \\   EX DE, HL
+  $"B7"                 \\   OR A
+  $"ED 42"              \\   SBC HL, BC
+  $"EB"                 \\   EX DE, HL
+  $"72"                 \\   LD (HL), D
+  $"2B"                 \\   DEC HL
+  $"73"                 \\   LD (HL), E
+  $"23"                 \\   INC HL
+  $"23"                 \\   INC HL
+  $"7E"                 \\   LD A, (HL)
+  $"81"                 \\   ADD A, C
+  $"77"                 \\   LD (HL), A
+  $"23"                 \\   INC HL
+  $"7E"                 \\   LD A, (HL)
+  $"88"                 \\   ADC A, B
+  $"77"                 \\   LD (HL), A
+  $"23"                 \\   INC HL
+  $"7E"                 \\   LD A, (HL)
+  $"CE 00"              \\   ADC A, 0
+  $"77"                 \\   LD (HL), A
+  $"21 06 00"           \\   LD HL, 6
+  $"39"                 \\   ADD HL, SP
+  $"7E"                 \\   LD A, (HL)
+  $"E1"                 \\   POP HL
+  $"54"                 \\   LD D, H
+  $"5D"                 \\   LD E, L
+  $"ED B1"              \\   CPIR
+  $"28 1D"              \\   JR Z, scan_found
+  $"B7"                 \\   OR A
+  $"ED 52"              \\   SBC HL, DE
+  $"D1"                 \\   POP DE
+  $"19"                 \\   ADD HL, DE
+  $"E5"                 \\   PUSH HL
+  $"21 06 00"           \\   LD HL, 6
+  $"39"                 \\   ADD HL, SP
+  $"4E"                 \\   LD C, (HL)
+  $"23"                 \\   INC HL
+  $"46"                 \\   LD B, (HL)
+  $"78"                 \\   LD A, B
+  $"B1"                 \\   OR C
+  $"C2" 21:ar           \\   JP NZ, scan_loop
+  $"E1"                 \\   POP HL
+  $"3E FF"              \\   LD A, 0xFF
+  $"32 09 C0"           \\   LD (0xC009), A
+  $"01 FF FF"           \\   LD BC, 0xFFFF
+  $"18 12"              \\   JR scan_ret
+                        \\ scan_found:
+  $"2B"                 \\   DEC HL
+  $"B7"                 \\   OR A
+  $"ED 52"              \\   SBC HL, DE
+  $"D1"                 \\   POP DE
+  $"19"                 \\   ADD HL, DE
+  $"44"                 \\   LD B, H
+  $"4D"                 \\   LD C, L
+  $"3E FF"              \\   LD A, 0xFF
+  $"32 09 C0"           \\   LD (0xC009), A
+  $"18 03"              \\   JR scan_ret
+                        \\ scan_miss_clean:
+  $"01 FF FF"           \\   LD BC, 0xFFFF
+                        \\ scan_ret:
+  $"D1"                 \\   POP DE
+  $"21 08 00"           \\   LD HL, 8
+  $"39"                 \\   ADD HL, SP
+  $"F9"                 \\   LD SP, HL
+  $"C5"                 \\   PUSH BC
+  $"EB"                 \\   EX DE, HL
+  $"E9"                 \\   JP (HL)
+end \\ 43c9

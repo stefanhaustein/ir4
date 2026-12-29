@@ -37,7 +37,7 @@ Native-mode 16-bit word / 24-bit flat-address W65C816 backend (`src/backend/6581
 - **Bank-carry fast path:** Constant pointer offsets (`a+`, `a-`, `local_add_imm`) and `a32+` skip bank-byte adjustments via `BCC` / `BCS` when the low 16-bit addition does not cross a 64 KB boundary.
 - **Immediate & compare-branch fusion:** Fuses constant arithmetic, bitwise, shift, comparison, direct `:a`-local pointer dereferences, zero-compare branches (`BEQ`/`BNE`/`BMI`/`BPL` without `CMP #0`), and compare-and-branch pairs.
 - **Short relative branches & startup BSS zeroing:** Emits 2-byte signed 8-bit relative branches (`BRA`, `BEQ`, `BNE`, `BCC`, `BCS`, `BMI`, `BPL`) for both backward loops and in-range forward jumps, automatically relaxing out-of-range branches to `BRL`, and clears BSS at startup with a 16-bit `[DP_PTR0],Y` word loop.
-- **Native companion overrides (`lib/65816/`):** Provides native `code 65816` implementations for `i32<<`, `u32>>`, `i32>>`, `i32*`, `u32/mod`, `adiff32`, `memfill`, `memcpy`, `memcmp`, `strlen0`, and `strcmp0`.
+- **Native companion overrides (`lib/65816/`):** Provides native `code 65816` implementations for `i32<<`, `u32>>`, `i32>>`, `i32*`, `u32/mod`, `adiff32`, `memfill`, `memcpy`, `memcmp`, `memscan`, `strlen0`, and `strcmp0`.
 
 ## Platforms
 

@@ -64,6 +64,25 @@ fn test_rtl_bank_cross ( -> :i )
   bndry 3 a- bndry 2 a- 7 memcpy
   bndry 3 a- s_exp 7 memcmp 0 49 assert_eq
   dup 0 <> if return then drop
+  \ memscan across bank boundary and across >16 KB multi-page chunks
+  bndry 3 a- s_exp 8 memcpy
+  bndry 3 a- 8 114 memscan 4 50 assert_eq
+  dup 0 <> if return then drop
+  bndry 3 a- 8 0 memscan 7 51 assert_eq
+  dup 0 <> if return then drop
+  bndry 3 a- 8 90 memscan -1 52 assert_eq
+  dup 0 <> if return then drop
+  bndry 100 a- 18100 $41 memfill
+  $5A bndry 17000 a+ i8!
+  bndry 100 a- 18100 $5A memscan 17100 53 assert_eq
+  dup 0 <> if return then drop
+  bndry 100 a- 17100 $5A memscan -1 54 assert_eq
+  dup 0 <> if return then drop
+  bndry 100 a- 17101 $5A memscan 17100 55 assert_eq
+  dup 0 <> if return then drop
+  $41 bndry 17000 a+ i8!
+  bndry 100 a- 18100 $5A memscan -1 56 assert_eq
+  dup 0 <> if return then drop
   0
 end
 
@@ -138,6 +157,47 @@ fn main ( -> :i )
   dup 0 <> if return then drop
   buf1 buf2 -2 memcmp 0 33 assert_eq
   dup 0 <> if return then drop
+
+  \ memscan: start/middle/end, miss, NUL, high-bit/masking, len <= 0, >256 B multi-page
+  buf1 s_exp 8 memcpy
+  buf1 7 72 memscan 0 57 assert_eq
+  dup 0 <> if return then drop
+  buf1 7 87 memscan 2 58 assert_eq
+  dup 0 <> if return then drop
+  buf1 7 100 memscan 6 59 assert_eq
+  dup 0 <> if return then drop
+  buf1 6 100 memscan -1 60 assert_eq
+  dup 0 <> if return then drop
+  buf1 7 90 memscan -1 61 assert_eq
+  dup 0 <> if return then drop
+  buf1 8 0 memscan 7 62 assert_eq
+  dup 0 <> if return then drop
+  $FF buf1 6 a+ i8!
+  buf1 7 $FF memscan 6 63 assert_eq
+  dup 0 <> if return then drop
+  buf1 7 -1 memscan 6 64 assert_eq
+  dup 0 <> if return then drop
+  buf1 0 72 memscan -1 65 assert_eq
+  dup 0 <> if return then drop
+  buf1 -3 72 memscan -1 66 assert_eq
+  dup 0 <> if return then drop
+  300 i>i32 heapalloc -> p1
+  p1 300 $41 memfill
+  $5A p1 255 a+ i8!
+  p1 256 $5A memscan 255 67 assert_eq
+  dup 0 <> if return then drop
+  $41 p1 255 a+ i8!
+  p1 256 $5A memscan -1 68 assert_eq
+  dup 0 <> if return then drop
+  $5A p1 260 a+ i8!
+  p1 300 $5A memscan 260 69 assert_eq
+  dup 0 <> if return then drop
+  p1 260 $5A memscan -1 70 assert_eq
+  dup 0 <> if return then drop
+  p1 261 $5A memscan 260 71 assert_eq
+  dup 0 <> if return then drop
+  p1 heapfree
+  heapreset
 
   \ heap.ir4: heapalloc / heapfree (with coalescing) / heapreset
   10 i>i32 heapalloc -> p1

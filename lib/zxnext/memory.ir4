@@ -478,3 +478,99 @@ pinned code zxnext memcmp ( a :a b :a len :i -> :i )
   $"EB"                       \\   EX DE, HL
   $"E9"                       \\   JP (HL)
 end \\ c6dc
+
+code zxnext memscan ( ptr :a len :i val :i -> :i )
+  $"21 04 00"          \\   LD HL, 4
+  $"39"                \\   ADD HL, SP
+  $"4E"                \\   LD C, (HL)
+  $"23"                \\   INC HL
+  $"46"                \\   LD B, (HL)
+  $"CB 78"             \\   BIT 7, B
+  $"20 60"             \\   JR NZ, scan_miss
+  $"78"                \\   LD A, B
+  $"B1"                \\   OR C
+  $"28 5C"             \\   JR Z, scan_miss
+  $"21 00 00"          \\   LD HL, 0
+  $"E5"                \\   PUSH HL             ; [SP+0] = acc (full 8 KB chunks scanned)
+                       \\ scan_loop:
+  $"78"                \\   LD A, B
+  $"FE 20"             \\   CP 0x20
+  $"38 03"             \\   JR C, scan_chunk_ok
+  $"01 00 20"          \\   LD BC, 0x2000
+                       \\ scan_chunk_ok:
+  $"21 06 00"          \\   LD HL, 6
+  $"39"                \\   ADD HL, SP
+  $"5E"                \\   LD E, (HL)
+  $"23"                \\   INC HL
+  $"56"                \\   LD D, (HL)
+  $"EB"                \\   EX DE, HL
+  $"B7"                \\   OR A
+  $"ED 42"             \\   SBC HL, BC
+  $"EB"                \\   EX DE, HL
+  $"72"                \\   LD (HL), D
+  $"2B"                \\   DEC HL
+  $"73"                \\   LD (HL), E
+  $"23"                \\   INC HL
+  $"23"                \\   INC HL
+  $"5E"                \\   LD E, (HL)
+  $"7B"                \\   LD A, E
+  $"81"                \\   ADD A, C
+  $"77"                \\   LD (HL), A
+  $"23"                \\   INC HL
+  $"56"                \\   LD D, (HL)
+  $"7A"                \\   LD A, D
+  $"88"                \\   ADC A, B
+  $"77"                \\   LD (HL), A
+  $"23"                \\   INC HL
+  $"7E"                \\   LD A, (HL)
+  $"F5"                \\   PUSH AF
+  $"CE 00"             \\   ADC A, 0
+  $"77"                \\   LD (HL), A
+  $"F1"                \\   POP AF
+  $"EB"                \\   EX DE, HL
+  $"5F"                \\   LD E, A
+  $"CD" & __mem_map_a  \\   CALL __mem_map_a
+  $"EB"                \\   EX DE, HL
+  $"21 04 00"          \\   LD HL, 4
+  $"39"                \\   ADD HL, SP
+  $"7E"                \\   LD A, (HL)
+  $"62"                \\   LD H, D
+  $"6B"                \\   LD L, E
+  $"ED B1"             \\   CPIR
+  $"28 13"             \\   JR Z, scan_found
+  $"21 06 00"          \\   LD HL, 6
+  $"39"                \\   ADD HL, SP
+  $"4E"                \\   LD C, (HL)
+  $"23"                \\   INC HL
+  $"46"                \\   LD B, (HL)
+  $"78"                \\   LD A, B
+  $"B1"                \\   OR C
+  $"28 12"             \\   JR Z, scan_miss_pop
+  $"E1"                \\   POP HL
+  $"7C"                \\   LD A, H
+  $"C6 20"             \\   ADD A, 0x20
+  $"67"                \\   LD H, A
+  $"E5"                \\   PUSH HL
+  $"18 B3"             \\   JR scan_loop
+                       \\ scan_found:
+  $"2B"                \\   DEC HL
+  $"B7"                \\   OR A
+  $"ED 52"             \\   SBC HL, DE
+  $"D1"                \\   POP DE
+  $"19"                \\   ADD HL, DE
+  $"44"                \\   LD B, H
+  $"4D"                \\   LD C, L
+  $"18 04"             \\   JR scan_ret
+                       \\ scan_miss_pop:
+  $"E1"                \\   POP HL
+                       \\ scan_miss:
+  $"01 FF FF"          \\   LD BC, 0xFFFF
+                       \\ scan_ret:
+  $"D1"                \\   POP DE
+  $"21 08 00"          \\   LD HL, 8
+  $"39"                \\   ADD HL, SP
+  $"F9"                \\   LD SP, HL
+  $"C5"                \\   PUSH BC
+  $"EB"                \\   EX DE, HL
+  $"E9"                \\   JP (HL)
+end \\ 2e9d

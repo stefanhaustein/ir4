@@ -220,15 +220,8 @@ fn fsreaduntil ( fd :i buf :a max :i delim :i -> :i :i )
     max out - -> var rem :i
     avail rem < if avail else rem then -> var scan_n :i
     sbuf off a+ -> var src :a
-    src -> var p :a
-    src scan_n a+ -> var endp :a
-    begin
-      p endp a< if p u8@ delim <> else 0 then
-    while
-      1 +-> p
-    repeat
-    p src adiff -> var hit :i
-    hit scan_n < if
+    src scan_n delim memscan -> var hit :i
+    hit 0 >= if
       hit 0 > if
         buf out a+ src hit memcpy
         out hit + -> out

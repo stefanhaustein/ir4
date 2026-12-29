@@ -49,3 +49,18 @@ default fn memcmp ( a :a b :a len :i -> :i )
   repeat
   0
 end
+
+\ Scan up to *len* bytes starting at *ptr* for byte *val* (low 8 bits);
+\ returns 0-based byte offset (0..*len*-1) of first match, or -1 if absent or *len* <= 0
+default fn memscan ( ptr :a len :i val :i -> :i )
+  val 255 and -> val
+  ptr -> var p :a
+  begin
+    len 0 >
+  while
+    p u8@ val = if p ptr adiff return then
+    1 +-> p
+    -1 +-> len
+  repeat
+  -1
+end

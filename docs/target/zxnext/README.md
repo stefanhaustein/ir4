@@ -38,7 +38,7 @@ All standard companion modules are implemented in lib/zxnext/ (with `i32` and IE
 - Runtime (rt.ir4): Auto-loaded pinned Bank 0 implementations of `__rt_materialize`, `__rt_bcopy`, `__rt_map_code_bank`, `__rt_bank_ret`, `__rt_far_enter`, `__rt_bank_call`, and `__rt_icall`
 - Console and Terminal (stdio.ir4, terminal.ir4): 80x32 hardware tilemap text (`NEXTREG $6B = $C9`, 640x256, 8x8 48K ROM font in `$5400..$57FF`) with 16 foreground x 8 background ANSI RGB332 palette pairs, attribute-inversion software cursor (preserved across `sysexec`), and Next keyboard scanning (`$FE` matrix + extended NextREGs `$B0`/`$B1`)
 - File I/O (file.ir4): ESXDOS / NextZXOS `RST $08` file and directory I/O via pinned bounce buffer
-- Memory (memory.ir4): Bank-aware 24-bit `memfill`, `memcpy`, and `memcmp` borrowing MMU6..7 as a dual data aperture
+- Memory (memory.ir4): Bank-aware 24-bit `memfill` and `memscan` (unpinned, single MMU4..5 window), plus `memcpy` and `memcmp` borrowing MMU6..7 as a dual data aperture
 - Graphics, Sprites, Sound, and Joystick (graphics.ir4, sprite.ir4, sound.ir4, joystick.ir4): Layer 2 256x192 8-bpp RGB332 graphics, 128 hardware 16x16 4-bpp sprites, TurboSound 9-channel AY-3-8910 audio, and Kempston/keyboard input
 - System and Child Execution (system.ir4, sysexec.ir4): 50 Hz IM 2 monotonic clock, `"IR4A"` CLI arguments, cleanup-safe `sysexit`, and in-RAM `.nex` v1.2 child execution (`sysexec`) saving 16 low-RAM pages into high physical RAM and restoring the parent on child exit
 
