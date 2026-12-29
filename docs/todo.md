@@ -2,10 +2,6 @@
 
 Short working list of concrete follow-ups and open issues. Prune entries once implemented.
 
-## Standard Library & Cross-Target
-
-- Consider a portable extended-memory module (e.g. lib/xmem.ir4) with a copy-in/copy-out API (handle/offset to caller buffer) backed by `heapalloc`/`memcpy` by default on flat and virtual-24-bit targets (`zxnext`, `msx2`), and overridden by 16-bit targets with bank-switched or DMA expansion RAM — starting with lib/x16/xmem.ir4 exposing remaining High RAM banks (`(last_code_bank + 1)..MEMTOP` via KERNAL `MEMTOP` `$FF99`) from `pinned` Bank 0 helpers, and extensible to future targets such as C64 REU or Spectrum 128K.
-
 ## Bytecode VM & Compiler Cleanup
 
 - Pre-resolve `OP_CALL_EXTERN` IDs to function references once at VM startup in tools/web/ir4vm.js (with a lazy-throw stub for missing externs) and remove dead `parseIr4Bin.flushTerm` and `createBrowserHost.onYield` methods, then regenerate src/plat_web_vm.h and sync docs/web/ir4vm.js.
