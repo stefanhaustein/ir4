@@ -237,7 +237,7 @@
       scale: "auto",
       fitWindow: true,
       vfs: vfs,
-      args: ["/bin/dolce.bc", "/examples/boing.pas"]
+      args: ["/bin/dolce.bc"]
     });
 
     var exitEl = document.getElementById("ide-exit");
@@ -255,7 +255,7 @@
     var resetBtn = document.getElementById("fm-reset");
     var returnBtn = document.getElementById("fm-return");
 
-    var curDir = "";
+    var curDir = (vfs.entries["examples"] && vfs.entries["examples"].dir) ? "examples" : "";
     var selected = Object.create(null);
     var curItems = [];
     var vm = null;
@@ -816,7 +816,7 @@
       el.focus();
     }
 
-    launchVm("/bin/dolce.bc", ["/bin/dolce.bc", "/examples/boing.pas"]);
+    launchVm("/bin/dolce.bc", ["/bin/dolce.bc"]);
   })();
   </script>
 </body>

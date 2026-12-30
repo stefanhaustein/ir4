@@ -599,7 +599,7 @@ test-amiga-selfhost: amiga test-amiga
 		HD="$(BUILD)/amiga_selfhost_hd"; \
 		python3 tools/stage_pkg.py amiga --skip-make --no-zip --out-dir "$$HD"; \
 		printf "FailAt 1000000\nStack 65536\n" > "$$HD/S/Startup-Sequence"; \
-		printf "C:ir4c -t amiga -I DH0:lib -o DH0:hello_self DH0:examples/hello.ir4 >DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+		printf "C:ir4c -t amiga -I DH0:lib -o DH0:hello_self DH0:examples/ir4/hello.ir4 >DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 		printf "Echo \"ir4c_hello=\$$RC\" >DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
 		printf "DH0:hello_self >DH0:hello_self.out\n" >> "$$HD/S/Startup-Sequence"; \
 		printf "Echo \"run_hello=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
@@ -607,9 +607,9 @@ test-amiga-selfhost: amiga test-amiga
 		if [ -f "$$HD/C/pasta80" ]; then \
 			HAS_PASTA=1; \
 			python3 tools/m68k/check_hunk.py "$$HD/C/pasta80"; \
-			printf "C:pasta80 DH0:examples/fibo.pas >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "C:pasta80 DH0:examples/basics/fibo.pas >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"pasta_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
-			printf "C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:examples/fibo.i4g >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
+			printf "C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:examples/basics/fibo.i4g >>DH0:selfhost.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"ir4c_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "DH0:fibo >DH0:fibo_run.out\n" >> "$$HD/S/Startup-Sequence"; \
 			printf "Echo \"run_fibo=\$$RC\" >>DH0:results.txt\n" >> "$$HD/S/Startup-Sequence"; \
