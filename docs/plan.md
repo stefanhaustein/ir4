@@ -7,6 +7,10 @@
 - Pre-resolve `OP_CALL_EXTERN` IDs to function references once at VM startup in tools/web/ir4vm.js (with a lazy-throw stub for missing externs) and remove dead `parseIr4Bin.flushTerm` and `createBrowserHost.onYield` methods, then regenerate src/plat_web_vm.h and sync docs/web/ir4vm.js.
 - Allow `extern` to override a less-specific `default fn` / `default code` in src/frontend/frontend.c, then drop the `vm_` prefix across lib/bc32/ and tools/web/ir4vm.js to remove ~55 trivial forwarding wrappers (keeping wrappers only for multi-return functions, `sysexit`, or functions whose address may be taken), and rebuild docs/web/ bundles cleanly alongside it (no `vm_` fallback alias).
 
+### Agon File Set / Package
+
+- Publish a ready-to-run Agon SD card file set / zip package (building on `make agon-pkg` and tools/stage_pkg.py) containing the prebuilt binaries (dolce, pano, pasta80, ir4c, tela), lib/, pasta84/rtl/, curated IR4th and Pascal examples, and a short quick-start README so users can try IR4th and PASTA/80 on Agon hardware or fab-agon-emulator without building agondev or the host toolchain.
+
 ## Ideas
 
 - Evaluate and implement dynamic stack allocation (`stackalloc`) per docs/rfc/stackalloc.md.
