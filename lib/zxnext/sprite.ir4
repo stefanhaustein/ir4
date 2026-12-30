@@ -99,15 +99,26 @@ fn __zxn_ensure_spr ( )
 end
 
 fn __zxn_alloc_spr_pal ( pal :a ncolors :i -> :i )
+  var tmp :bytes 15
   ncolors 15 > if 15 -> ncolors then
+  0 -> var i :i
+  pal -> var src :a
+  begin i ncolors < while
+    src u8@ $E0 and
+    src 1 a+ u8@ $E0 and 3 u>> or
+    src 2 a+ u8@ 6 u>> or
+    tmp i a+ i8!
+    3 +-> src
+    1 +-> i
+  repeat
   0 -> var p :i
   begin p __zxn_pal_cnt < while
     __zxn_pal_len p a+ u8@ ncolors = if
       __zxn_pal_data p 15 * a+ -> var base :a
       1 -> var match :i
-      0 -> var i :i
+      0 -> i
       begin i ncolors < match and while
-        base i a+ u8@ pal i a+ u8@ <> if 0 -> match then
+        base i a+ u8@ tmp i a+ u8@ <> if 0 -> match then
         1 +-> i
       repeat
       match if p return then
@@ -121,7 +132,7 @@ fn __zxn_alloc_spr_pal ( pal :a ncolors :i -> :i )
   __zxn_pal_data p 15 * a+ -> base
   0 -> i
   begin i ncolors < while
-    pal i a+ u8@ -> var col :i
+    tmp i a+ u8@ -> var col :i
     col base i a+ i8!
     p 4 << i + 1 + col __zxn_spr_set_pal
     1 +-> i

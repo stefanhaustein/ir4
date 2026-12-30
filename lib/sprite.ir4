@@ -19,7 +19,7 @@ default const sprmaxh 0:i
 
 \ Define sprite image/frame *img* of screen size *w* x *h*.
 \ *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index).
-\ *pal* holds *ncolors* unsigned bytes (color values returned by gfxrgb).
+\ *pal* holds *ncolors* 3-byte RGB triples (3 * *ncolors* unsigned bytes: R, G, B in 0..255).
 \ Returns 1 on success, 0 if unsupported or out of sprite resources.
 default fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i ) 0 end
 

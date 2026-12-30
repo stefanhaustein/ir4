@@ -34,7 +34,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   $C000 img 6 << + i>a -> var dst :a
   ncolors 1 = if
     0 __c64_img_mc img a+ i8!
-    pal u8@ __c64_img_col img a+ i8!
+    pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb __c64_img_col img a+ i8!
     0 -> var sy :i
     begin sy 21 < while
       0 -> var b :i
@@ -58,9 +58,9 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     repeat
   else
     1 __c64_img_mc img a+ i8!
-    pal u8@ $D025 i>a i8!
-    pal 1 a+ u8@ __c64_img_col img a+ i8!
-    ncolors 3 >= if pal 2 a+ u8@ $D026 i>a i8! then
+    pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb $D025 i>a i8!
+    pal 3 a+ u8@ pal 4 a+ u8@ pal 5 a+ u8@ gfxrgb __c64_img_col img a+ i8!
+    ncolors 3 >= if pal 6 a+ u8@ pal 7 a+ u8@ pal 8 a+ u8@ gfxrgb $D026 i>a i8! then
     0 -> sy
     begin sy 21 < while
       0 -> b

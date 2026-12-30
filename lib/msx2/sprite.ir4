@@ -91,12 +91,12 @@ code msx2 __msx_vram3_b ( off16 :i val :i )
   $"FD E9"          \\   JP (IY)
 end \\ cf95
 
-\ Map SCREEN 8 GRB332 color byte to closest MSX2 SCREEN 8 4-bit sprite color (1..15).
+\ Map 8-bit RGB triple to closest MSX2 SCREEN 8 4-bit sprite color (1..15).
 \ SCREEN 8 sprite table is IGRB: bit3=bright, bit2=G(3/7), bit1=R(3/7), bit0=B(2/3).
-fn __msx_grb_to_spr4 ( grb :i -> :i )
-  grb 2 u>> 7 and -> var r :i
-  grb 5 u>> 7 and -> var g :i
-  grb 3 and -> var b :i
+fn __msx_rgb_to_spr4 ( r :i g :i b :i -> :i )
+  r 5 u>> -> r
+  g 5 u>> -> g
+  b 6 u>> -> b
   0 -> var c :i
   r 5 >= g 5 >= or b 3 >= or if
     8 -> c
@@ -110,6 +110,11 @@ fn __msx_grb_to_spr4 ( grb :i -> :i )
   then
   c 0 = if 1 -> c then
   c
+end
+
+fn __msx_pal_spr4 ( pal :a idx :i -> :i )
+  pal idx 1 << idx + a+ -> var p :a
+  p u8@ p 1 a+ u8@ p 2 a+ u8@ __msx_rgb_to_spr4
 end
 
 \ Upload 32-byte pattern for *img* plane (*pl* = 0 or 1) to hardware slot *hw* ($3000 + hw*32).
@@ -228,7 +233,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
       begin c w < while
         data r w * c + a+ u8@ -> var px :i
         px 0 <> px ncolors <= and if
-          pal px 1 - a+ u8@ __msx_grb_to_spr4 -> var sc :i
+          pal px 1 - __msx_pal_spr4 -> var sc :i
           ucnt 0 = if
             sc -> u0
             1 -> ucnt
@@ -276,7 +281,7 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
         begin c w < while
           data r w * c + a+ u8@ -> px
           px 0 <> px ncolors <= and if
-            pal px 1 - a+ u8@ __msx_grb_to_spr4 -> sc
+            pal px 1 - __msx_pal_spr4 -> sc
             0 -> var set0 :i
             0 -> var set1 :i
             ucnt 1 = if

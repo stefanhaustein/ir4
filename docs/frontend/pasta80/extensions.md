@@ -7,7 +7,7 @@ This page documents only the Pascal RTL includes and cross-target extensions add
 ## Built-in Differences
 
 - **Target-neutral compilation**: pasta80 emits target-independent .i4g IR4(th) output rather than target-specific Z80/eZ80 assembly; SYS_* compile-time conditionals are not used for portable code (use HasSystemTarget in sysutils.pas when runtime target checks are needed).
-- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, SetFillStyle, PutPixel, GetPixel, Border, DefineSprite) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode.
+- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, SetFillStyle, PutPixel, GetPixel, Border) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode. DefineSprite takes portable 3-byte RGB triples.
 - **SetGraphMode(Mode: Integer)**: On all targets, 0 exits graphics back to text mode (gfxdone), 2 requests `(320, 240, 6 bpp)`, and any other non-zero value (or lazy auto-init on Plot/Draw/Circle/SetColor) requests `(256, 176, 4 bpp)` via gfxinit.
 - **Border(Color: Integer)**: Sets overscan/border color where supported (e.g. ZX Spectrum, C64); no-op on targets without a border.
 
@@ -101,7 +101,7 @@ Source: pasta84/rtl/sprites.pas · Backed by graph_p.ir4 and [lib/sprite.ir4](..
 
 Hardware sprite API for targets with sprite support (Agon, Amiga, C64, Commander X16/X16GS, ZX Spectrum Next).
 
-- **DefineSprite**(Img, W, H: Integer; var Data, Pal; NColors: Integer): Boolean — Define sprite image slot *Img* of size *W* × *H* from indexed pixel *Data* and an *NColors*-entry native palette index *Pal* array.
+- **DefineSprite**(Img, W, H: Integer; var Data, Pal; NColors: Integer): Boolean — Define sprite image slot *Img* of size *W* × *H* from indexed pixel *Data* and an *NColors*-entry RGB byte-triple *Pal* array (3 × *NColors* bytes: R, G, B in 0..255).
 - **MoveSprite**(Id, X, Y: Integer) — Move hardware sprite *Id* to screen coordinates (*X*, *Y*).
 - **SetSprite**(Id, Img: Integer) — Assign image slot *Img* to hardware sprite *Id*.
 - **ShowSprite**(Id: Integer; Visible: Boolean) — Show or hide hardware sprite *Id*.

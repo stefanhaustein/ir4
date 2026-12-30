@@ -7,7 +7,7 @@ require "sprite.ir4"
 require "sound.ir4"
 
 var spr_buf  :bytes 256
-var pal_buf  :bytes 3
+var pal_buf  :bytes 9
 
 var bx  :bytes 64
 var by8 :bytes 64
@@ -97,8 +97,8 @@ fn setup_sprites ( )
     h draw_h_step
     1 +-> h
   repeat
-  255 255 255 gfxrgb pal_buf i8!
-  85 85 85 gfxrgb pal_buf 2 a+ i8!
+  255 pal_buf i8!  255 pal_buf 1 a+ i8!  255 pal_buf 2 a+ i8!
+  85 pal_buf 6 a+ i8!  85 pal_buf 7 a+ i8!  85 pal_buf 8 a+ i8!
   max_balls 8 < if max_balls else 8 then -> var ncols :i
   0 -> var s :i
   0 -> var i :i
@@ -107,9 +107,13 @@ fn setup_sprites ( )
     p u8@ -> var r :i
     p 1 a+ u8@ -> var g :i
     p 2 a+ u8@ -> var b :i
-    r g b gfxrgb pal_buf 1 a+ i8!
+    r pal_buf 3 a+ i8!
+    g pal_buf 4 a+ i8!
+    b pal_buf 5 a+ i8!
     sprdepth 2 > if
-      r 1 >> g 1 >> b 1 >> gfxrgb pal_buf 2 a+ i8!
+      r 1 >> pal_buf 6 a+ i8!
+      g 1 >> pal_buf 7 a+ i8!
+      b 1 >> pal_buf 8 a+ i8!
     then
     i 16 16 spr_buf pal_buf 3 sprimg drop
     i 1 + 3 << -> var target_s :i

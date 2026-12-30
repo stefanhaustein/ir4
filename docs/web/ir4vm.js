@@ -1984,15 +1984,10 @@
           if (imgId < 0 || imgId >= 256 || sw <= 0 || sw > 64 || sh <= 0 || sh > 64 || ncolors <= 0) {
             vm.pushI32(0); return;
           }
-          var palStride = (depth <= 8) ? 1 : 3;
           var palRgb = new Uint32Array(ncolors + 1);
           for (var i = 0; i < ncolors; i++) {
-            if (palStride === 1) {
-              palRgb[i + 1] = pal[vm.mem[palAddr + i]];
-            } else {
-              var o = palAddr + i * 3;
-              palRgb[i + 1] = (vm.mem[o] << 16) | (vm.mem[o + 1] << 8) | vm.mem[o + 2];
-            }
+            var o = palAddr + i * 3;
+            palRgb[i + 1] = (vm.mem[o] << 16) | (vm.mem[o + 1] << 8) | vm.mem[o + 2];
           }
           var c = document.createElement("canvas");
           c.width = sw; c.height = sh;

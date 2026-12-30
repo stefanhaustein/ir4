@@ -28,6 +28,7 @@ fn __x16gs_spr_attr_addr ( id :i off :i )
 end
 
 hot fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
+  var cpal :bytes 256
   img 0 < img 63 > or w 0 <= or h 0 <= or w 64 > or h 64 > or ncolors 0 <= or ncolors 255 > or if 0 return then
   __x16gs_spr_u -> var spr_u :i
   spr_u 0 = if 2400 -> spr_u then
@@ -42,6 +43,14 @@ hot fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   spr_u units + 3456 > spr_u 3760 < and if 3760 -> spr_u then
   spr_u units + 3968 > if 0 return then
 
+  0 -> var ci :i
+  pal -> var p :a
+  begin ci ncolors < while
+    p u8@ p 1 a+ u8@ p 2 a+ u8@ gfxrgb cpal ci a+ i8!
+    3 +-> p
+    1 +-> ci
+  repeat
+
   0 __VERA_CTRL i8!
   spr_u 7 and 5 << __VERA_ADDR_L i8!
   spr_u 3 u>> 255 and __VERA_ADDR_M i8!
@@ -54,7 +63,7 @@ hot fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
       begin x sw < while
         x w < if
           data u8@ -> var c :i
-          c 0 = c ncolors > or if 0 else pal c 1 - a+ u8@ then __VERA_DATA0 i8!
+          c 0 = c ncolors > or if 0 else cpal c 1 - a+ u8@ then __VERA_DATA0 i8!
           1 +-> data
         else
           0 __VERA_DATA0 i8!

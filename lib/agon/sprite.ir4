@@ -25,10 +25,11 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     c 0 = c ncolors > or if
       0 rawemit 0 rawemit 0 rawemit 0 rawemit
     else
-      pal c 1 - a+ u8@ gfxgetpal -> var b :i -> var g :i -> var r :i
-      r rawemit
-      g rawemit
-      b rawemit
+      c 1 - -> var ci :i
+      pal ci 1 << ci + a+ -> var p :a
+      p u8@ rawemit
+      p 1 a+ u8@ rawemit
+      p 2 a+ u8@ rawemit
       255 rawemit
     then
     1 +-> i

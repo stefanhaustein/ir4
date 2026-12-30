@@ -43,7 +43,9 @@ data spr_px
 end
 
 var pal4    :bytes 4
-var spr_pal :bytes 2
+data spr_pal
+  255:i8 255:i8 255:i8
+end
 
 fn main ( -> :i )
   tileinit
@@ -101,7 +103,6 @@ fn main ( -> :i )
 
   \ Sprite compatibility: bind a sprite before tileclear and verify it stays intact
   sprcount 0 > if
-    c_white spr_pal i8!
     0 4 4 spr_px spr_pal 1 sprimg 1 <> if 18 return then
     0 0 sprset
     0 64 64 sprpos
