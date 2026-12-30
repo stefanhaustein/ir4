@@ -11,6 +11,21 @@
 
 - Publish a ready-to-run Agon SD card file set / zip package (building on `make agon-pkg` and tools/stage_pkg.py) containing the prebuilt binaries (dolce, pano, pasta80, ir4c, tela), lib/, pasta84/rtl/, curated IR4th and Pascal examples, and a short quick-start README so users can try IR4th and PASTA/80 on Agon hardware or fab-agon-emulator without building agondev or the host toolchain.
 
+### Non-Scrolling Tilemap (lib/tile.ir4)
+
+- Add a dedicated non-scrolling 8x8 opaque tile mode prioritizing 8-bit performance and colorful backgrounds (especially C64) over hires pixel drawing, using hardware character/tile modes where available and pre-baked 8x8 bitmap/attribute fallbacks elsewhere while staying compatible with lib/sprite.ir4, gfxrgb, gfxborder, and gfxvsync.
+- Minimal API: `tileinit ( )`, `tiledone ( )`, `tilecols ( -> :i )`, `tilerows ( -> :i )`, `tilecount ( -> :i )`, `tilecolors ( bg :i c1 :i c2 :i )`, `tiledef ( id :i data :a pal :a ncolors :i -> :i )`, `tiledraw ( col :i row :i id :i )`, `tileclear ( id :i )`, and `tiletext ( col :i row :i s :a len :i fg :i )`. Grid is at least 32x24 across all targets (40x25+ on C64, X16, X16GS, ZX Next, Agon, Amiga, Atari ST, and Web), with at least 128 custom tile slots separate from preloaded ASCII text.
+- Color and baking model: `tilecolors` sets the global background and 2 shared multicolor colors; `tiledef` bakes an opaque 8x8 tile (`data` = 64 bytes indexing `pal` of `gfxrgb` values) into native format once so `tiledraw(col, row, id)` is O(1) everywhere with no dynamic recoloring.
+- Target backends over a small portable fallback in lib/tile.ir4 (backed by lib/graphics.ir4, downsampling to 1 cell on ANSI `1x2`, ZX81 `2x2`, and CP/M `1x1`):
+  - C64: VIC Bank 3 hardware Multicolor Character Mode (40x25, `$CC00` screen RAM, `$D800` Color RAM, `$E000..$E7FF` 2 KB charset under KERNAL with preloaded ASCII + 128 custom tiles, existing `$C000..$CBFF` sprites untouched). `tiledraw` is 2 byte writes (`$CC00` + `$D800`); `$D800` bit 3 selects hires 8x8 (`<= 2` colors and HUD text) vs. multicolor 4x8 (`$D021/$D022/$D023` global 16-color registers + per-cell accent `0..7`) per cell.
+  - X16 / X16GS: VERA hardware 40x30 4-bpp or 8-bpp tilemap (2 bytes/cell in VRAM, sprites untouched).
+  - ZX Next: Bank 5 hardware 40x32 4-bpp tilemap (`NEXTREG $6B`, 2 bytes/cell, sprites untouched).
+  - MSX2: V9938 SCREEN 4 hardware pattern table (32x24, 1 byte/cell, Sprite Mode 2 untouched) or SCREEN 8 offscreen VRAM `HMMM` blitter (32x26, 8-bpp).
+  - Agon: VDP bitmaps in 320x240 (`VDU 23, 27, 3`, bitmap IDs partitioned from lib/agon/sprite.ir4).
+  - Amiga / Atari ST: bitmap fallback with pre-converted planar 8x8 byte-aligned copy (zero bit-shifting; or `BltBitMap` on Amiga).
+  - ZX Spectrum: ULA 256x192 bitmap + 32x24 attribute-cell fallback (8 bitmap bytes + 1 attribute byte per cell, quantizing >2 colors to dominant paper/ink at `tiledef`).
+  - Web: offscreen cached tile images drawn via `drawImage`.
+
 ## Ideas
 
 - Evaluate and implement dynamic stack allocation (`stackalloc`) per docs/rfc/stackalloc.md.
@@ -22,5 +37,5 @@
 
 - Portable extended-memory module (lib/xmem.ir4): all Tier 0 targets (`x16gs`, `zxnext`, `msx2`, `agon`, `amiga`, `atari`, `web`, `arm64`) already have 24/32/64-bit `:a` pointers where `heapalloc` and normal memory ops reach all RAM. Only stock 16-bit `-t x16` (or future C64 REU / Spectrum 128K) has expansion RAM outside `:a`, and a copy-in/copy-out handle API cannot transparently back normal pointer-based code without rewriting data structures.
 
-- Portable hardware tile-layer API: hardware tilemaps only exist on a subset of targets (VERA on X16/X16GS, ZX Next tilemap, C64 char mode) with incompatible tile formats, bit depths, palette rules, and scrolling/layering constraints, while bitmap-only targets (Agon, Amiga, Atari ST, MSX2 bitmap modes, Spectrum, Web Canvas) would require costly software emulation. Portable 2D games are better served by lib/graphics.ir4 + lib/sprite.ir4, leaving hardware tilemaps to target-native modules.
+- Scrolling / multi-layer hardware tilemap API: pixel-scrolled multi-layer hardware tilemaps only exist on a subset of targets (VERA on X16/X16GS, ZX Next tilemap, C64 smooth-scroll char mode) with incompatible scroll/wrap registers, flip bits, and layering rules, while bitmap-only targets (Agon, Amiga, Atari ST, MSX2 bitmap modes, Spectrum, Web Canvas) would require costly software emulation. Non-scrolling cell-grid tiles are covered by lib/tile.ir4 above, leaving scrolled/layered hardware tilemaps to target-native modules.
 
