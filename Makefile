@@ -17,7 +17,7 @@ MSXDOS2_DIR ?= $(HOME)/.openMSX/share/msxdos2
 MSXDOS2_TURBOR_DIR ?= $(HOME)/.openMSX/share/msxdos244
 LCC_RCC  ?= ./lcc/build/rcc
 
-.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-sysexec test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 msx2-pkg amiga amiga-pkg atari atari-pkg web selfhost clean
+.PHONY: all test test-codebuf test-reg-lower test-path test-i4o test-m68k test-amiga test-atari test-amiga-emu test-amiga-selfhost test-err test-z80 test-msx2 test-msx2-sysexec test-msx2-selfhost test-ez80 test-6502 test-65816 test-rv32 test-web test-x16 test-x16gs docs-web rt rt-ez80 rt-6502 rt-rv32 rt-m68k rt-web agon agon-pkg x16gs x16gs-pkg zxnext zxnext-pkg msx2 msx2-pkg amiga amiga-pkg atari atari-pkg web selfhost pkgs publish-preview clean
 
 ASM_SYNC ?= 1
 ASM_IR4_FILES = $(wildcard lib/*.ir4 lib/*/*.ir4 pasta84/rtl/*.ir4)
@@ -947,6 +947,12 @@ WEB_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fronte
 web: $(BUILD)/web/ir4c.bc $(BUILD)/web/pasta80.bc
 
 selfhost: x16gs zxnext msx2 amiga atari web
+
+pkgs:
+	python3 tools/publish_pkgs.py --dry-run
+
+publish-preview:
+	python3 tools/publish_pkgs.py --tag preview
 
 $(BUILD)/web/ir4c.bc: $(BUILD)/.asm_sync $(TARGET) $(WEB_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/bc.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/bc32/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \

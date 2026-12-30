@@ -1,4 +1,4 @@
-\ lib/cpm/system.ir4 - CP/M BDOS CLI arguments and current drive letter
+\ lib/cpm/system.ir4 - CP/M BDOS CLI arguments, sleep, and exit
 
 require "i32.ir4"
 require "memory.ir4"
@@ -61,6 +61,12 @@ fn sysexit ( code :i )
   __cleanup
   code drop
   0 0 bdos drop
+end
+
+\ Sleep for approximately *ms* milliseconds via BDOS 141 (P_DELAY, 20 ms ticks; CP/M 3 / ZX Next / tnylpo)
+fn __syssleep ( ms :i )
+  ms 0 <= if return then
+  141 ms 1 - 20 / 1 + bdos drop
 end
 
 fn __heap_end ( -> :a )

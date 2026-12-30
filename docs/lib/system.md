@@ -83,7 +83,7 @@ Commodore 64 KERNAL system clock and sleep
 
 ### cpm
 
-CP/M BDOS CLI arguments and current drive letter
+CP/M BDOS CLI arguments, sleep, and exit
 
 ### msx2
 

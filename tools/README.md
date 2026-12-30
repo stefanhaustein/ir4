@@ -36,16 +36,26 @@ Regenerate runtime headers and re-verify `.ir4` `code` libraries via `make rt` (
 - `web/gen_web_vm.py` — `tools/web/ir4vm.js` → `src/plat_web_vm.h`
 - `rt_util.py` — Shared relocation-diffing and C header helpers
 
-## `stage_pkg.py` — Unified Self-Hosted Target Packager
+## `stage_pkg.py` & `publish_pkgs.py` — Unified Self-Hosted Target Packager & Publisher
 
-Builds and stages the self-hosted IR4(th) + PASTA/80 toolchain (`ir4c`, `dolce`, `pasta80`, `pano`, `selftest`, libraries, RTL, test suites, and curated examples) into `build/<target>-fs/` and `build/pasta80-<target>.zip`:
+`stage_pkg.py` builds and stages the self-hosted IR4(th) + PASTA/80 toolchain (`ir4c`, `dolce`, `pasta80`, `pano`, `tela`, `selftest`, `README.txt`, libraries, RTL, test suites, and curated examples) into `build/<target>-fs/` and `build/pasta80-<target>.zip`:
 
 ```sh
 make agon-pkg    # -> build/agon-fs/ + build/pasta80-agon.zip
 make amiga-pkg   # -> build/amiga-fs/ + build/pasta80-amiga.zip
 make atari-pkg   # -> build/atari-fs/ + build/pasta80-atari.zip
+make msx2-pkg    # -> build/msx2-fs/ + build/pasta80-msx2.zip
 make x16gs-pkg   # -> build/x16gs-fs/ + build/pasta80-x16gs.zip
 make zxnext-pkg  # -> build/zxnext-fs/ + build/pasta80-zxnext.zip
+```
+
+`publish_pkgs.py` rebuilds all 6 packages (or a subset) and publishes them to a single GitHub Release (defaulting to the rolling `preview` prerelease):
+
+```sh
+make pkgs                                  # build & verify all 6 zips (--dry-run)
+make publish-preview                       # build & upload all 6 zips to `preview`
+python3 tools/publish_pkgs.py agon zxnext  # rebuild & refresh specific targets
+python3 tools/publish_pkgs.py --tag v0.1.0 # cut a versioned release
 ```
 
 ## `emulators.py` & `run_emu.py` — Emulator Discovery & Interactive Launcher

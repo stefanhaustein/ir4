@@ -33,7 +33,6 @@ TARGETS = {
         "uppercase": False,
         "sidecar_bin": False,
         "excluded_examples": set(),
-        "agon_readme": True,
     },
     "amiga": {
         "make_target": "amiga",
@@ -180,8 +179,23 @@ def copy_with_sidecar(src_dir: str, dst_dir: str, stem: str, ext: str, uppercase
             shutil.copy2(sc_src, os.path.join(dst_dir, sc_name))
 
 
-def add_agon_readme(out_dir: str):
-    readme = (
+EDITOR_SHORTCUTS_TXT = (
+    "Editor Shortcuts (pano):\n"
+    "  Esc      Open menu bar (File / Edit / Go / Run / Help)\n"
+    "  Ctrl+B   Build current/main file\n"
+    "  Ctrl+R   Build & Run\n"
+    "  Ctrl+L   Open file (opening a .tga launches the tela sprite editor)\n"
+    "  Ctrl+O   Save file\n"
+    "  Ctrl+W   Find / Replace (Ctrl+N: Find next)\n"
+    "  Ctrl+G   Go to line\n"
+    "  Ctrl+K   Cut line (Ctrl+U: Uncut)\n"
+    "  Ctrl+Y   Page Up\n"
+    "  Ctrl+V   Page Down\n"
+    "  Ctrl+X   Exit editor\n"
+)
+
+TARGET_READMES = {
+    "agon": (
         "IR4(th) & PASTA/80 IDE for Agon Light / Console8\n"
         "================================================\n\n"
         "Installation (SD Card):\n"
@@ -202,21 +216,78 @@ def add_agon_readme(out_dir: str):
         "  run . -t agon -I /pasta84/rtl -I /lib -o /hello.bin /examples/hello.i4g\n"
         "  load /hello.bin\n"
         "  run\n\n"
-        "Editor Shortcuts (pano):\n"
-        "  Esc      Open menu bar (File / Edit / Go / Run / Help)\n"
-        "  Ctrl+B   Build current/main file\n"
-        "  Ctrl+R   Build & Run\n"
-        "  Ctrl+L   Open file (opening a .tga launches the tela sprite editor)\n"
-        "  Ctrl+O   Save file\n"
-        "  Ctrl+W   Find / Replace (Ctrl+N: Find next)\n"
-        "  Ctrl+G   Go to line\n"
-        "  Ctrl+K   Cut line (Ctrl+U: Uncut)\n"
-        "  Ctrl+Y   Page Up\n"
-        "  Ctrl+V   Page Down\n"
-        "  Ctrl+X   Exit editor\n"
-    )
-    with open(os.path.join(out_dir, "README.txt"), "w", encoding="ascii") as f:
-        f.write(readme)
+        + EDITOR_SHORTCUTS_TXT
+    ),
+    "atari": (
+        "IR4(th) & PASTA/80 IDE for Atari TT / Falcon\n"
+        "============================================\n\n"
+        "Requirements:\n"
+        "  Atari TT030 or Falcon030 (68030+, >= 4 MB RAM) for PASTA/80 and the IDE.\n"
+        "  (Standalone C/IR4 programs compiled with ir4c also run on 68000 ST/STE.)\n\n"
+        "Installation:\n"
+        "  Copy the contents of this directory onto your Atari drive, or launch in Hatari:\n"
+        "    hatari --machine tt --memsize 10 --tos-res ttmed --harddrive atari-fs\n\n"
+        "Quick Start (from a TOS shell or launcher):\n"
+        "  dolce.tos examples/fibo.pas     Open Fibonacci example in the IDE\n"
+        "  dolce.tos examples/wire3d.pas   Open Wire3D demo in the IDE\n"
+        "  dolce.tos --selftest            Run on-device PASTA/80 compiler tests\n\n"
+        + EDITOR_SHORTCUTS_TXT
+    ),
+    "msx2": (
+        "IR4(th) & PASTA/80 IDE for MSX2 / MSX turboR\n"
+        "============================================\n\n"
+        "Requirements:\n"
+        "  MSX2 / MSX2+ / MSX turboR under MSX-DOS 2 with >= 1 MB primary mapper RAM\n"
+        "  and >= 2 MB storage (Sunrise IDE / Nextor / SD hard disk image).\n"
+        "  On MSX turboR, programs switch to R800 DRAM mode automatically.\n\n"
+        "Installation:\n"
+        "  Copy the contents of this directory (all .COM/.BIN pairs, lib/, pasta84/,\n"
+        "  examples/) onto your MSX-DOS 2 hard drive or SD partition.\n\n"
+        "Quick Start (from the MSX-DOS 2 prompt, in MODE 80):\n"
+        "  DOLCE examples/fibo.pas         Open Fibonacci example in the IDE\n"
+        "  DOLCE examples/spheres.ir4      Open IR4(th) Spheres demo in the IDE\n"
+        "  DOLCE --selftest                Run on-device PASTA/80 compiler tests\n\n"
+        + EDITOR_SHORTCUTS_TXT
+    ),
+    "x16gs": (
+        "IR4(th) & PASTA/80 IDE for Commander X16GS\n"
+        "==========================================\n\n"
+        "Requirements:\n"
+        "  Commander X16GS (W65C816 + SuperRAM) or x16emu with -gs:\n"
+        "    x16emu -gs -mhz 12 -rom rom.bin -fsroot x16gs-fs -prg x16gs-fs/DOLCE.PRG -run\n\n"
+        "Installation:\n"
+        "  Copy the contents of this directory (all .PRG/.BIN pairs, lib/, pasta84/,\n"
+        "  examples/) to your SD card or HostFS root directory.\n\n"
+        "Quick Start:\n"
+        "  LOAD\"DOLCE.PRG\"\n"
+        "  RUN\n"
+        "  Inside pano, press Ctrl+L to open any file in examples/ (e.g. examples/fibo.pas,\n"
+        "  examples/boing.pas, examples/spheres.ir4).\n\n"
+        + EDITOR_SHORTCUTS_TXT
+    ),
+    "zxnext": (
+        "IR4(th) & PASTA/80 IDE for ZX Spectrum Next\n"
+        "===========================================\n\n"
+        "Requirements:\n"
+        "  2 MB ZX Spectrum Next for the full on-device compile-and-run toolchain\n"
+        "  (editing and running user .nex binaries also work on 1 MB Next).\n\n"
+        "Installation:\n"
+        "  Copy the contents of this directory (all .nex binaries, lib/, pasta84/,\n"
+        "  examples/) to a directory on your Next SD card (or ESXDOS root in ZEsarUX).\n\n"
+        "Quick Start:\n"
+        "  Launch dolce.nex from NextZXOS / ESXDOS.\n"
+        "  Inside pano, press Ctrl+L to open any file in examples/ (e.g. examples/fibo.pas,\n"
+        "  examples/boing.pas, examples/spheres.ir4).\n\n"
+        + EDITOR_SHORTCUTS_TXT
+    ),
+}
+
+
+def add_target_readme(target: str, out_dir: str):
+    readme = TARGET_READMES.get(target)
+    if readme:
+        with open(os.path.join(out_dir, "README.txt"), "w", encoding="ascii") as f:
+            f.write(readme)
 
 
 def add_amiga_workbench(out_dir: str, startup_seq: str):
@@ -425,11 +496,11 @@ def main():
             if fn.endswith(".i4o"):
                 os.remove(os.path.join(ir4_tests_dir, fn))
 
-    # 7. Platform-specific extras (Agon README; Amiga Workbench Start_IDE + C/ + S/Startup-Sequence)
-    if cfg.get("agon_readme"):
-        add_agon_readme(out_dir)
+    # 7. Platform-specific extras (per-target README.txt; Amiga Workbench Start_IDE + C/ + S/Startup-Sequence)
     if cfg.get("amiga_wb"):
         add_amiga_workbench(out_dir, amiga_startup)
+    else:
+        add_target_readme(args.target, out_dir)
 
     # 8. Optional zip archive
     if not args.no_zip:

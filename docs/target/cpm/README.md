@@ -21,6 +21,7 @@
 
 - **Terminal (`lib/cpm/stdio.ir4`):** VT52 cursor/screen control on `80×24`.
 - **Graphics (`lib/cpm/graphics.ir4`):** `80×24` VT52 ASCII luminance (`" .:+*%#@"`, 8 shades, `gfxdepth = 3`).
+- **Sleep (`lib/cpm/system.ir4`):** `syssleep` calls BDOS 141 (`P_DELAY`, 20 ms ticks — CP/M 3, ZX Next CP/M, and `tnylpo`; safely ignored on CP/M 2.2).
 - **Running in `tnylpo`:**
   ```sh
   tnylpo out.com

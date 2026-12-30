@@ -75,14 +75,22 @@ def parse_youtube_url(url: str) -> tuple[str, int | None]:
     return vid, start
 
 
-def parse_video_entry(raw: str) -> tuple[str, int | None, str]:
-    if "|" in raw:
-        url_part, note_part = raw.split("|", 1)
-        note = note_part.strip()
-    else:
-        url_part, note = raw, ""
+def resolve_link_url(target: str) -> str:
+    if target.startswith(("http://", "https://", "../", "./", "/")):
+        return target
+    rel = target.lstrip("/")
+    if rel.startswith("pasta84/"):
+        return PASTA84_BLOB_BASE + rel[len("pasta84/"):]
+    return GITHUB_BLOB_BASE + rel
+
+
+def parse_video_entry(raw: str) -> tuple[str, int | None, str, str]:
+    parts = [p.strip() for p in raw.split("|", 2)]
+    url_part = parts[0]
+    note = parts[1] if len(parts) >= 2 else ""
+    link = parts[2] if len(parts) >= 3 else ""
     vid, start = parse_youtube_url(url_part)
-    return vid, start, note
+    return vid, start, note, link
 
 
 def load_demos(ini_path: Path) -> list[dict]:
@@ -104,13 +112,14 @@ def load_demos(ini_path: Path) -> list[dict]:
         for key, value in section.items():
             if key in META_KEYS:
                 continue
-            vid, start, note = parse_video_entry(value)
+            vid, start, note, link = parse_video_entry(value)
             videos.append(
                 {
                     "platform": key.strip(),
                     "id": vid,
                     "start": start,
                     "note": note,
+                    "link": link,
                 }
             )
 
@@ -148,11 +157,7 @@ def render_demo_page(demo: dict, all_demos: list[dict]) -> str:
 
     source_html = ""
     if demo["source"]:
-        src_rel = demo["source"].lstrip("/")
-        if src_rel.startswith("pasta84/"):
-            src_url = PASTA84_BLOB_BASE + src_rel[len("pasta84/"):]
-        else:
-            src_url = GITHUB_BLOB_BASE + src_rel
+        src_url = resolve_link_url(demo["source"])
         source_html = (
             f'  <p>Source: <a href="{esc(src_url)}"><code>{esc(demo["source"])}</code></a></p>\n'
         )
@@ -181,9 +186,14 @@ def render_demo_page(demo: dict, all_demos: list[dict]) -> str:
         start_attr = f' data-start="{v["start"]}"' if v["start"] is not None else ""
 
         heading = esc(v["platform"])
-        if v["note"]:
-            heading += f" ({esc(v['note'])})"
         iframe_title = esc(f"{v['platform']} — {title}")
+        note_html = ""
+        if v["link"]:
+            href = resolve_link_url(v["link"])
+            label = v["note"] or v["link"]
+            note_html = f'      <p class="video-note"><a href="{esc(href)}">{esc(label)}</a></p>\n'
+        elif v["note"]:
+            note_html = f'      <p class="video-note">{esc(v["note"])}</p>\n'
         cards.append(
             f'    <div class="video-card" data-kind="yt" data-yt="{esc(v["id"])}"{start_attr}>\n'
             f"      <h3>{heading}</h3>\n"
@@ -191,6 +201,7 @@ def render_demo_page(demo: dict, all_demos: list[dict]) -> str:
             f'        <img src="{esc(thumb_url)}" alt="{iframe_title}" loading="lazy">\n'
             f'        <span class="yt-play" aria-hidden="true"></span>\n'
             f"      </button>\n"
+            f"{note_html}"
             f"    </div>"
         )
 
