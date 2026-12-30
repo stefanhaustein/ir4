@@ -1,0 +1,197 @@
+\ lib/__gfxans.ir4 - Internal ANSI 16-color VGA / 256-color UTF-8 half-block graphics fallback
+\ Kept in a separate unit from lib/graphics.ir4 so targets that override the default graphics
+\ primitives dead-strip all ANSI framebuffer code, data, and BSS completely.
+
+require "terminal.ir4"
+require "memory.ir4"
+require "heap.ir4"
+require "i32.ir4"
+
+var __gfx_def_modes :bytes 16
+var __gfx_w :i
+var __gfx_h :i
+var __gfx_col :i
+var __gfx_depth :i
+var __gfx_fb :a
+var __gfx_active :i
+
+data __gfx_ansi_enter
+  27:i8 "[?25l" 27:i8 "[?7l" 0:i8
+end
+
+data __gfx_ansi_exit
+  27:i8 "[0m" 27:i8 "[?7h" 27:i8 "[?25h" 0:i8
+end
+
+fn __gfx_rawstr0 ( s :a )
+  0 -> var c :i
+  begin s u8@ -> c c 0 <> while
+    c rawemit
+    1 +-> s
+  repeat
+end
+
+fn __gfx_sgr_fg ( c :i )
+  __gfx_depth 8 = if
+    27 rawemit 91 rawemit 51 rawemit 56 rawemit 59 rawemit 53 rawemit 59 rawemit c typeu 109 rawemit
+  else
+    c termfg
+  then
+end
+
+fn __gfx_sgr_bg ( c :i )
+  __gfx_depth 8 = if
+    27 rawemit 91 rawemit 52 rawemit 56 rawemit 59 rawemit 53 rawemit 59 rawemit c typeu 109 rawemit
+  else
+    c termbg
+  then
+end
+
+fn __gfx_clear_screen ( c :i )
+  __gfx_h 1 u>> -> var rows :i
+  __gfx_w rows * -> var cells :i
+  __gfx_fb 0 i>a a<> if
+    __gfx_depth 8 = if
+      __gfx_fb cells 1 << c memfill
+    else
+      __gfx_fb cells c 4 << c or memfill
+    then
+  then
+  c __gfx_sgr_bg
+  0 -> var row :i
+  begin row rows < while
+    0 row termgoto
+    __gfx_w -> var n :i
+    begin n 0 > while
+      32 rawemit
+      -1 +-> n
+    repeat
+    1 +-> row
+  repeat
+  0 0 termgoto
+end
+
+fn __gfx_emit_cell ( cx :i cy :i top :i bot :i )
+  cx cy termgoto
+  top __gfx_sgr_fg
+  bot __gfx_sgr_bg
+  226 rawemit 150 rawemit 128 rawemit
+end
+
+fn __gfx_ansi_modes ( -> :a :i )
+  0 __gfx_def_modes i16!
+  termwidth __gfx_def_modes 2 a+ i16!
+  termheight 1 << __gfx_def_modes 4 a+ i16!
+  4 __gfx_def_modes 6 a+ i16!
+  1 __gfx_def_modes 8 a+ i16!
+  termwidth __gfx_def_modes 10 a+ i16!
+  termheight 1 << __gfx_def_modes 12 a+ i16!
+  8 __gfx_def_modes 14 a+ i16!
+  __gfx_def_modes 2
+end
+
+fn __gfx_ansi_width ( -> :i ) __gfx_w end
+fn __gfx_ansi_height ( -> :i ) __gfx_h end
+fn __gfx_ansi_depth ( -> :i ) __gfx_depth 0 = if 4 else __gfx_depth then end
+
+fn __gfx_ansi_mode ( mode :i )
+  mode 1 = if 8 else 4 then -> __gfx_depth
+  termwidth -> __gfx_w
+  termheight -> var rows :i
+  rows 1 << -> __gfx_h
+  __gfx_fb 0 i>a a<> if __gfx_fb heapfree then
+  __gfx_w rows * -> var cells :i
+  __gfx_active 0 = if
+    1 termalt
+    __gfx_ansi_enter __gfx_rawstr0
+    1 -> __gfx_active
+  then
+  __gfx_depth 8 = if
+    cells 1 << i>i32 heapalloc -> __gfx_fb
+    16 __gfx_clear_screen
+    231 -> __gfx_col
+  else
+    cells i>i32 heapalloc -> __gfx_fb
+    0 __gfx_clear_screen
+    15 -> __gfx_col
+  then
+end
+
+fn __gfx_ansi_done ( )
+  __gfx_fb 0 i>a a<> if
+    __gfx_fb heapfree
+    0 i>a -> __gfx_fb
+  then
+  __gfx_active 0 <> if
+    __gfx_ansi_exit __gfx_rawstr0
+    0 termalt
+    0 -> __gfx_active
+  then
+end
+
+fn __gfx_ansi_color ( c :i )
+  __gfx_depth 8 = if c 255 and else c 15 and then -> __gfx_col
+end
+
+fn __gfx_ansi_px ( x :i y :i )
+  x 0 < x __gfx_w >= or y 0 < y __gfx_h >= or or if return then
+  y 1 u>> -> var row :i
+  __gfx_depth 8 = if
+    __gfx_fb row __gfx_w * x + 1 << a+ -> var cell :a
+    y 1 and 0 = if __gfx_col cell i8! else __gfx_col cell 1 a+ i8! then
+    x row cell u8@ cell 1 a+ u8@ __gfx_emit_cell
+    return
+  then
+  __gfx_fb row __gfx_w * x + a+ -> cell
+  cell u8@ -> var old :i
+  0 -> var val :i
+  y 1 and 0 = if
+    old 15 and __gfx_col 4 << or -> val
+  else
+    old 240 and __gfx_col or -> val
+  then
+  val cell i8!
+  x row val 4 u>> val 15 and __gfx_emit_cell
+end
+
+fn __gfx_ansi_getpx ( x :i y :i -> :i )
+  x 0 < x __gfx_w >= or y 0 < y __gfx_h >= or or if -1 return then
+  __gfx_fb 0 i>a a= if -1 return then
+  y 1 u>> -> var row :i
+  __gfx_depth 8 = if
+    __gfx_fb row __gfx_w * x + 1 << a+ -> var cell :a
+    y 1 and 0 = if cell u8@ else cell 1 a+ u8@ then
+    return
+  then
+  __gfx_fb row __gfx_w * x + a+ u8@ -> var val :i
+  y 1 and 0 = if val 4 u>> else val 15 and then
+end
+
+fn __gfx_ansi_clear ( )
+  __gfx_col __gfx_clear_screen
+end
+
+fn __gfx_ansi_text ( x :i y :i s :a len :i )
+  y 1 u>> -> var row :i
+  row 0 < row __gfx_h 1 u>> >= or if return then
+  __gfx_col __gfx_sgr_fg
+  -1 -> var last_bg :i
+  0 -> var i :i
+  begin i len < while
+    x i + -> var cx :i
+    cx 0 >= cx __gfx_w < and if
+      __gfx_depth 8 = if
+        __gfx_fb row __gfx_w * cx + 1 << y 1 and + a+ u8@
+      else
+        __gfx_fb row __gfx_w * cx + a+ u8@ y 1 and 0 = if 4 u>> else 15 and then
+      then -> var bg :i
+      bg last_bg <> if
+        bg __gfx_sgr_bg
+        bg -> last_bg
+      then
+      cx row termgoto
+      s i a+ u8@ rawemit
+    then
+    1 +-> i
+  repeat
+end

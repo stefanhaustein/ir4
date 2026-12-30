@@ -13,40 +13,19 @@ require "terminal.ir4"
 require "memory.ir4"
 require "heap.ir4"
 require "i32.ir4"
-
-var __gfx_def_modes :bytes 16
-var __gfx_w :i
-var __gfx_h :i
-var __gfx_col :i
-var __gfx_depth :i
-var __gfx_fb :a
-
-init
-  15 -> __gfx_col
-  4 -> __gfx_depth
-end
+require "__gfxans.ir4"
 
 \ Returns (addr, count) of :i16 4-tuples: (mode, width, height, depth_bpp)
-default fn gfxmodes ( -> :a :i )
-  0 __gfx_def_modes i16!
-  termwidth __gfx_def_modes 2 a+ i16!
-  termheight 1 << __gfx_def_modes 4 a+ i16!
-  4 __gfx_def_modes 6 a+ i16!
-  1 __gfx_def_modes 8 a+ i16!
-  termwidth __gfx_def_modes 10 a+ i16!
-  termheight 1 << __gfx_def_modes 12 a+ i16!
-  8 __gfx_def_modes 14 a+ i16!
-  __gfx_def_modes 2
-end
+default fn gfxmodes ( -> :a :i ) __gfx_ansi_modes end
 
 \ Current graphics screen width in pixels
-default fn gfxwidth ( -> :i ) __gfx_w end
+default fn gfxwidth ( -> :i ) __gfx_ansi_width end
 
 \ Current graphics screen height in pixels
-default fn gfxheight ( -> :i ) __gfx_h end
+default fn gfxheight ( -> :i ) __gfx_ansi_height end
 
 \ Per-pixel color depth in bits (1 on attribute-cell targets like C64/Spectrum, where gfxrgb may still return palette colors per cell)
-default fn gfxdepth ( -> :i ) __gfx_depth end
+default fn gfxdepth ( -> :i ) __gfx_ansi_depth end
 
 \ Programmable hardware palette DAC depth in total RGB bits (0 if fixed-palette or direct-color)
 default fn gfxpaldepth ( -> :i ) 0 end
@@ -67,34 +46,10 @@ end
 default fn gfxticks ( -> :i ) 0 end
 
 \ Switch to graphics mode index *mode* (default: 0 = 16-color ANSI/VGA, 1 = 256-color xterm half-block)
-default fn gfxmode ( mode :i )
-  mode 1 = if 8 else 4 then -> __gfx_depth
-  termwidth -> __gfx_w
-  termheight 1 << -> __gfx_h
-  __gfx_fb 0 i>a a<> if __gfx_fb heapfree then
-  __gfx_w termheight * -> var cells :i
-  __gfx_depth 8 = if
-    cells 1 << i>i32 heapalloc -> __gfx_fb
-    __gfx_fb cells 1 << 16 memfill
-    231 -> __gfx_col
-  else
-    cells i>i32 heapalloc -> __gfx_fb
-    __gfx_fb cells 0 memfill
-    15 -> __gfx_col
-  then
-  termclear
-end
+default fn gfxmode ( mode :i ) mode __gfx_ansi_mode end
 
 \ Restore text mode and release graphics resources
-default fn gfxdone ( )
-  __gfx_fb 0 i>a a<> if
-    __gfx_fb heapfree
-    0 i>a -> __gfx_fb
-  then
-  27 rawemit 91 rawemit 48 rawemit 109 rawemit
-  0 termheight 1 - termgoto
-  cr
-end
+default fn gfxdone ( ) __gfx_ansi_done end
 
 \ Enter best-matching mode from gfxmodes for (*w*, *h*, *depth*); (0, 0, 0) selects entry 0
 default fn gfxinit ( w :i h :i depth :i )
@@ -208,71 +163,16 @@ end
 default fn gfxsetpal ( idx :i r :i g :i b :i ) end
 
 \ Set current drawing color *c* (value returned by gfxrgb)
-default fn gfxcolor ( c :i )
-  __gfx_depth 8 = if c 255 and else c 15 and then -> __gfx_col
-end
+default fn gfxcolor ( c :i ) c __gfx_ansi_color end
 
 \ Set hardware border/overscan color *c* (value returned by gfxrgb; no-op if unsupported)
 default fn gfxborder ( c :i ) end
 
-fn __gfx_sgr_fg ( c :i )
-  __gfx_depth 8 = if
-    27 rawemit 91 rawemit 51 rawemit 56 rawemit 59 rawemit 53 rawemit 59 rawemit c typeu 109 rawemit
-  else
-    c termfg
-  then
-end
-
-fn __gfx_sgr_bg ( c :i )
-  __gfx_depth 8 = if
-    27 rawemit 91 rawemit 52 rawemit 56 rawemit 59 rawemit 53 rawemit 59 rawemit c typeu 109 rawemit
-  else
-    c termbg
-  then
-end
-
-fn __gfx_emit_cell ( cx :i cy :i top :i bot :i )
-  cx cy termgoto
-  top __gfx_sgr_fg
-  bot __gfx_sgr_bg
-  226 rawemit 150 rawemit 128 rawemit
-end
-
 \ Plot a pixel at (*x*, *y*) in the current drawing color
-default fn gfxpx ( x :i y :i )
-  x 0 < x __gfx_w >= or y 0 < y __gfx_h >= or or if return then
-  y 1 u>> -> var row :i
-  __gfx_depth 8 = if
-    __gfx_fb row __gfx_w * x + 1 << a+ -> var cell :a
-    y 1 and 0 = if __gfx_col cell i8! else __gfx_col cell 1 a+ i8! then
-    x row cell u8@ cell 1 a+ u8@ __gfx_emit_cell
-    return
-  then
-  __gfx_fb row __gfx_w * x + a+ -> cell
-  cell u8@ -> var old :i
-  0 -> var val :i
-  y 1 and 0 = if
-    old 15 and __gfx_col 4 << or -> val
-  else
-    old 240 and __gfx_col or -> val
-  then
-  val cell i8!
-  x row val 4 u>> val 15 and __gfx_emit_cell
-end
+default fn gfxpx ( x :i y :i ) x y __gfx_ansi_px end
 
 \ Read pixel color index at (*x*, *y*), or < 0 if out of bounds or unsupported
-default fn gfxgetpx ( x :i y :i -> :i )
-  x 0 < x __gfx_w >= or y 0 < y __gfx_h >= or or if -1 return then
-  __gfx_fb 0 i>a a= if -1 return then
-  y 1 u>> -> var row :i
-  __gfx_depth 8 = if
-    __gfx_fb row __gfx_w * x + 1 << a+ -> var cell :a
-    y 1 and 0 = if cell u8@ else cell 1 a+ u8@ then
-    return
-  then
-  __gfx_fb row __gfx_w * x + a+ u8@ -> var val :i
-  y 1 and 0 = if val 4 u>> else val 15 and then
-end
+default fn gfxgetpx ( x :i y :i -> :i ) x y __gfx_ansi_getpx end
 
 \ Draw a clipped, non-empty filled rectangle at (*x*, *y*) with size *w* x *h* (default: gfxpx loop)
 default fn __gfxfillrect ( x :i y :i w :i h :i )
@@ -443,16 +343,7 @@ default fn gfxrect ( x :i y :i w :i h :i )
 end
 
 \ Clear the graphics screen to the current drawing color
-default fn gfxclear ( )
-  __gfx_w termheight * -> var cells :i
-  __gfx_depth 8 = if
-    __gfx_fb cells 1 << __gfx_col memfill
-  else
-    __gfx_fb cells __gfx_col 4 << __gfx_col or memfill
-  then
-  __gfx_col __gfx_sgr_bg
-  termclear
-end
+default fn gfxclear ( ) __gfx_ansi_clear end
 
 \ Draw a circle outline of radius *r* centered at (*cx*, *cy*) using the midpoint algorithm
 default fn gfxcircle ( cx :i cy :i r :i )
@@ -555,27 +446,4 @@ default fn gfxcharh ( -> :i ) 2 end
 
 \ Draw *len* normalized-ASCII bytes starting at *s* with top-left at pixel (*x*, *y*) in the current drawing color.
 \ Text-cell targets snap (*x*, *y*) to the nearest character cell (default: ANSI `x, y/2`).
-default fn gfxtext ( x :i y :i s :a len :i )
-  y 1 u>> -> var row :i
-  row 0 < row termheight >= or if return then
-  __gfx_col __gfx_sgr_fg
-  -1 -> var last_bg :i
-  0 -> var i :i
-  begin i len < while
-    x i + -> var cx :i
-    cx 0 >= cx __gfx_w < and if
-      __gfx_depth 8 = if
-        __gfx_fb row __gfx_w * cx + 1 << y 1 and + a+ u8@
-      else
-        __gfx_fb row __gfx_w * cx + a+ u8@ y 1 and 0 = if 4 u>> else 15 and then
-      then -> var bg :i
-      bg last_bg <> if
-        bg __gfx_sgr_bg
-        bg -> last_bg
-      then
-      cx row termgoto
-      s i a+ u8@ rawemit
-    then
-    1 +-> i
-  repeat
-end
+default fn gfxtext ( x :i y :i s :a len :i ) x y s len __gfx_ansi_text end

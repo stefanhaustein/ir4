@@ -83,3 +83,8 @@ end
 default fn termreset ( )
   27 emit 91 emit 48 emit 109 emit
 end
+
+\ Enter (*on* <> 0) or leave (*on* = 0) the alternate screen buffer (no-op if unsupported)
+default fn termalt ( on :i )
+  on drop
+end

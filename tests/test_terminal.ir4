@@ -8,6 +8,7 @@ fn main ( -> :i )
   termwidth 0 <= if 1 return then
   termheight 0 <= if 2 return then
 
+  1 termalt
   7 termfg 0 termbg
   termclear
   0 0 termgoto
@@ -45,6 +46,7 @@ fn main ( -> :i )
   repeat
 
   termreset
+  0 termalt
   cr
   0
 end

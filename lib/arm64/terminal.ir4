@@ -1,8 +1,31 @@
-\ lib/arm64/terminal.ir4 - POSIX ARM64 terminal size via ioctl(TIOCGWINSZ)
+\ lib/arm64/terminal.ir4 - POSIX ARM64 terminal size via ioctl(TIOCGWINSZ) and alternate screen
+
+require "stdio.ir4"
 
 extern __ir4_rt_winsize ( cols :a rows :a -> :i )
 
 var __arm64_ws :bytes 16
+var __arm64_alt :i
+
+data __arm64_alt_on
+  27:i8 "[?1049h" 0:i8
+end
+
+data __arm64_alt_off
+  27:i8 "[?1049l" 0:i8
+end
+
+data __arm64_alt_cleanup
+  27:i8 "[0m" 27:i8 "[?7h" 27:i8 "[?25h" 27:i8 "[?1049l" 0:i8
+end
+
+fn __arm64_emit_z ( s :a )
+  0 -> var c :i
+  begin s u8@ -> c c 0 <> while
+    c rawemit
+    1 +-> s
+  repeat
+end
 
 fn termwidth ( -> :i )
   __arm64_ws __arm64_ws 8 a+ __ir4_rt_winsize 0 = if
@@ -16,4 +39,26 @@ fn termheight ( -> :i )
     __arm64_ws 8 a+ @ return
   then
   24
+end
+
+\ Switch xterm alternate screen buffer (`ESC[?1049h` / `ESC[?1049l`), restored automatically on exit
+fn termalt ( on :i )
+  on 0 <> if
+    __arm64_alt 0 = if
+      __arm64_alt_on __arm64_emit_z
+      1 -> __arm64_alt
+    then
+  else
+    __arm64_alt 0 <> if
+      __arm64_alt_off __arm64_emit_z
+      0 -> __arm64_alt
+    then
+  then
+end
+
+cleanup
+  __arm64_alt 0 <> if
+    __arm64_alt_cleanup __arm64_emit_z
+    0 -> __arm64_alt
+  then
 end
