@@ -4,6 +4,14 @@ This guide covers building and running the self-hosted PASTA/80 compiler and tes
 
 "Preview" Video: https://www.youtube.com/watch?v=Yt0tk5EAf2k&list=PLQKhMXcXxjVY
 
+## Download
+
+Prebuilt Commander X16GS package (DOLCE.PRG/.BIN, .PRG/.BIN toolchain pairs, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
+
+- [pasta80-x16gs.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-x16gs.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+
+Copy the contents of x16gs-fs/ to your SD card or x16emu `-fsroot` directory, then run `LOAD"DOLCE.PRG"` and `RUN`.
+
 ## Basic Setup
 
 Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for X16GS with hello.pas:

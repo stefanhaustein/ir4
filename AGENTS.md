@@ -53,6 +53,7 @@
 - For timed batch captures, give generous timeout headroom (>=50% over expected runtime, accounting for cold `.i4o` rebuilds after updating `ir4c`).
 - For interactive `fs-uae`, pass `--joystick_port_1=none --floppy_drive_volume=0 --floppy_drive_volume_empty=0` (never `--volume=0`) and run with `BypassSandbox: true`.
 - When staging an on-target IDE/runtime (e.g. Agon SD or Amiga HD), rebuild all components (mcp, dolce, pano, pasta80, ir4c, lib/, rtl/) from source and verify interactive rendering (cursors, incremental redraws) and input end-to-end before handover.
+- Release packaging uses `tools/stage_pkg.py` and `tools/publish_pkgs.py` (`make pkgs` for local dry-run verification of all 6 zips, `make publish-preview` for the rolling `preview` GitHub prerelease; see `tools/README.md` for the full checklist).
 
 ## Formatting
 - Keep Markdown clean: reserve backticks for code expressions, directives, commands, literals, or ambiguous identifiers; never insert `---` horizontal rules; avoid excessive bolding or visual clutter.

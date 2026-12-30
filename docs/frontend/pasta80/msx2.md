@@ -2,6 +2,14 @@
 
 This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal compiler, and dolce / pano IDE on MSX2, MSX2+, and MSX turboR under MSX-DOS 2 (`-t msx2`, 24-bit banked Z80 / R800) on real hardware or in openMSX.
 
+## Download
+
+Prebuilt MSX2 / MSX turboR package (DOLCE.COM, .COM/.BIN toolchain pairs, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
+
+- [pasta80-msx2.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-msx2.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+
+Copy the contents of msx2-fs/ onto an MSX-DOS 2 hard disk / SD partition (or pack into an IDE disk image with `tools/run_msx2.py --make-hd`), then run `DOLCE` in `MODE 80`.
+
 ## RAM and CPU Requirements
 
 - **Memory mapper (>= 1 MB RAM):** The full on-device edit-compile-run toolchain (DOLCE.COM -> PANO.COM -> PASTA80.COM -> IR4C.COM) requires at least 1 MB of MSX-DOS 2 primary mapper RAM (such as `Boosted_MSXturboR_with_IDE`, `Boosted_MSX2_EN`, or an expanded MSX2/turboR), since IR4C.BIN is ~458 KB before compiler heap.
@@ -55,7 +63,8 @@ openmsx -machine Boosted_MSXturboR_with_IDE -hda build/msx2/pasta80-msx2.dsk
 From the MSX-DOS 2 prompt (in `MODE 80`):
 
 ```text
-DOLCE examples/fibo.pas
+DOLCE                           (opens examples/hello.pas)
+DOLCE examples/basics/fibo.pas  (or pass a specific file)
 ```
 
 DOLCE.COM stays resident across child builds and runs via lib/msx2/sysexec.ir4: before launching a child `.COM` (or streaming `.COM` + `.BIN`), it releases its unused heap mapper segments, snapshots Page 3 (`$C000..MSX_MAIN_SP`) into a mapper segment, isolates child file handles with `_FORK` (`$60`) / `_JOIN` (`$61`), and catches child `_TERM` (`$62`) via a 256-byte `_DEFAB` (`$63`) trampoline at `($0006)`.

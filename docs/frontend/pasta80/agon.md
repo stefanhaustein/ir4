@@ -2,7 +2,13 @@
 
 This guide covers running the self-hosted Pascal edit-compile-run loop directly on Agon Light / Console8 or in fab-agon-emulator.
 
-"Preview" Video: https://www.youtube.com/watch?v=5mdOous_GC0
+## Download
+
+Prebuilt Agon Light / Console8 package (mos/dolce.bin, bin/, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
+
+- [pasta80-agon.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-agon.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+
+Copy the contents of agon-fs/ to the root of your Agon SD card (or pass agon-fs/ to `fab-agon-emulator --sdcard`), then run `dolce /examples/graphics/boing.pas` from the MOS prompt.
 
 ## Basic Setup
 

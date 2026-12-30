@@ -4,9 +4,9 @@ This guide covers building and running the self-hosted ir4c and PASTA/80 Pascal 
 
 ## Download
 
-Prebuilt Amiga package (pasta80-amiga.zip, containing bin/, lib/, pasta84/rtl/, examples/, and Start_IDE):
+Prebuilt Amiga package (bin/, C/, S/, lib/, pasta84/rtl/, pasta84/tests/, examples/, Start_IDE, and README.txt):
 
-- [IR4th / PASTA/80 for Amiga (amiga-pre1)](https://github.com/stefanhaustein/ir4/releases/tag/amiga-pre1)
+- [pasta80-amiga.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-amiga.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Unpack the drawer onto your Amiga drive and double-click Start_IDE from Workbench (or run `Execute Start_IDE` from Shell).
 

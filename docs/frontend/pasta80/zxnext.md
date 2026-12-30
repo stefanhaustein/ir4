@@ -2,6 +2,14 @@
 
 This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal compiler, and dolce / pano IDE on ZX Spectrum Next (`-t zxnext`, 24-bit banked Z80N at 28 MHz) on real hardware or in ZEsarUX.
 
+## Download
+
+Prebuilt ZX Spectrum Next package (dolce.nex, ir4c.nex, pasta80.nex, pano.nex, tela.nex, selftest.nex, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
+
+- [pasta80-zxnext.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-zxnext.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+
+Copy the contents of zxnext-fs/ to your Next SD card (or ZEsarUX `--esxdos-root-dir`) and launch `dolce.nex`.
+
 ## RAM Requirement (2 MB Next)
 
 - The full on-device edit-compile-run toolchain (dolce.nex -> pano.nex -> pasta80.nex -> ir4c.nex) requires a 2 MB ZX Spectrum Next (1,792 KB usable RAM, requested via `hdr[8] = 1` in the .nex v1.2 header) so dolce.nex can snapshot its low-RAM pages into high physical RAM while ir4c.nex runs with compiler heap.
@@ -42,7 +50,7 @@ examples/         <- curated Pascal and IR4th examples (incl. sphere.tga)
 
 ## Running the IDE
 
-Launch dolce.nex (with optional arguments such as `dolce --wait examples/fibo.pas` via the `"IR4A"` mailbox described below) to open the pano editor. dolce.nex stays resident by snapshotting its 16 low-RAM pages into high physical RAM during in-RAM `sysexec` calls (lib/zxnext/sysexec.ir4) and restoring itself when each child .nex exits.
+Launch dolce.nex (with optional arguments such as `dolce --wait examples/basics/fibo.pas` via the `"IR4A"` mailbox described below) to open the pano editor. dolce.nex stays resident by snapshotting its 16 low-RAM pages into high physical RAM during in-RAM `sysexec` calls (lib/zxnext/sysexec.ir4) and restoring itself when each child .nex exits.
 
 See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 

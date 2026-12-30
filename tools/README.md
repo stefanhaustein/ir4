@@ -58,6 +58,15 @@ python3 tools/publish_pkgs.py agon zxnext  # rebuild & refresh specific targets
 python3 tools/publish_pkgs.py --tag v0.1.0 # cut a versioned release
 ```
 
+### Release Checklist
+
+Prerequisites: `agondev` (in `PATH` or `~/opt/agondev/bin`), Free Pascal (`fpc`), `lcc` (`./lcc/build/rcc`), and GitHub CLI (`gh auth status` signed in).
+
+1. Ensure both `pasta84/` and `IR4th` have clean working trees and are pushed to `origin` (otherwise release notes record `-dirty` and the rolling `preview` tag will not advance to an unpushed `HEAD`).
+2. Run `make pkgs` to rebuild host `ir4c`, host `pasta84/pasta80`, and all 6 `build/pasta80-<target>.zip` archives and review the dry-run summary.
+3. Run `python3 tools/publish_pkgs.py --skip-build` (or `make publish-preview` to build and upload in one step) to create or refresh the `preview` prerelease (`--clobber` updates existing assets and notes in place).
+4. For a milestone snapshot, pass `--tag vX.Y.Z` (`--no-prerelease` is automatic when the tag does not contain `pre`).
+
 ## `emulators.py` & `run_emu.py` — Emulator Discovery & Interactive Launcher
 
 `emulators.py` provides shared, machine-independent emulator discovery and capability verification (preferring patched ZEsarUX `local-dev` and W65C816 `-gs`-capable `x16emu` builds, and honoring `ZESARUX_EMU`, `X16_EMU`, `X16_ROM`, `AGON_EMU`, `OPENMSX`, `MSXDOS2_DIR`, `MSXDOS2_TURBOR_DIR`, `FS_UAE`, `HATARI`, `X64SC`, `TNYLPO`, `SIM65`, `QEMU_RV32`, and `QEMU_M68K`). It is shared by `run_emu.py`, `run_x16.py`, `run_msx2.py`, `m68k/run_amiga.py`, and `pasta84/selftest.py`.

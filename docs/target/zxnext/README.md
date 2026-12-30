@@ -50,7 +50,7 @@ Interactive launch helper:
 
 ```sh
 python3 tools/run_emu.py zxnext examples/spheres.ir4
-python3 tools/run_emu.py zxnext --ide examples/fibo.pas
+python3 tools/run_emu.py zxnext --ide
 ```
 
 Manual ZEsarUX command line:

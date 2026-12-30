@@ -51,14 +51,14 @@ Run in VICE:
 x64sc -autostartprgmode 1 pasta84/examples/hello.prg
 ```
 
-For graphics or larger programs (such as `pasta84/examples/mandelbrot.pas` or `pasta84/examples/hat.pas`), the exact same flags apply:
+For graphics or larger programs (such as `pasta84/examples/fractals/mandelbrot.pas` or `pasta84/examples/graphics/hat.pas`), the exact same flags apply:
 
 ```sh
-./pasta84/pasta84.sh -t c64 pasta84/examples/mandelbrot.pas
-x64sc -autostartprgmode 1 pasta84/examples/mandelbrot.prg
+./pasta84/pasta84.sh -t c64 pasta84/examples/fractals/mandelbrot.pas
+x64sc -autostartprgmode 1 pasta84/examples/fractals/mandelbrot.prg
 ```
 
-Running `pasta84/examples/fibo.pas` on C64 (`./pasta84/pasta84.sh -t c64 pasta84/examples/fibo.pas`):
+Running `pasta84/examples/basics/fibo.pas` on C64 (`./pasta84/pasta84.sh -t c64 pasta84/examples/basics/fibo.pas`):
 
 <img src="../../img/pasta_fibo_c64.png" alt="PASTA/80 fibo.pas on Commodore 64" width="320">
 
@@ -96,7 +96,7 @@ x16emu -fsroot pasta84/examples -prg pasta84/examples/hello.prg -run
 Example host test run:
 
 ```sh
-./pasta84/pasta84.sh -t macos -o fibo pasta84/examples/fibo.pas && ./fibo
+./pasta84/pasta84.sh -t macos -o fibo pasta84/examples/basics/fibo.pas && ./fibo
 ```
 
 To run the full PASTA/80 test suite and print per-target report cards (pass -t x16gs, -t agon, -t arm64, etc., or omit -t for all available targets), run `python3 pasta84/selftest.py`; see [Cross-Target Test Results](test-results.md) for the current matrix.
