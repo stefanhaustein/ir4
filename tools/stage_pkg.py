@@ -436,7 +436,16 @@ def main():
                 shutil.copy2(os.path.join(rtl_dir, f), os.path.join(dst_rtl, f))
     tests_src = os.path.join(pasta_dir, "tests")
     if os.path.isdir(tests_src):
-        shutil.copytree(tests_src, dst_tests)
+        shutil.copytree(
+            tests_src,
+            dst_tests,
+            ignore=shutil.ignore_patterns(
+                "*.i4?", "*.bc", "*.bin", "*.BIN", "*.com", "*.nex",
+                "*.prg", "*.tos", "*.ovr", "*.p", "*.tap", "*.sna",
+                "*.z80", "*.lst", "*.log", "*.sym", "*.brk", "*.tny",
+                "*.[0-9][0-9][0-9]", "__pycache__", ".*",
+            ),
+        )
 
     # 5. Stage curated Pascal examples (mirroring pasta84/examples/ category folders)
     #    plus IR4th examples & assets (e.g. sphere.tga) under examples/ir4/
