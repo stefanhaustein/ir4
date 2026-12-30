@@ -101,8 +101,14 @@ fn __cpm_load_buf ( s :a rec :i -> :i )
   s __cpm_flush_buf 0 <> if -1 return then
   s rec __cpm_set_rec
   26 s 36 a+ a>i bdos drop
-  33 s a>i bdos 0 <> if
-    s 36 a+ 128 26 memfill
+  33 s a>i bdos -> var rc :i
+  rc 0 <> if
+    \ 1 = unwritten data within extent, 4 = unwritten extent (e.g. right after a 16K file)
+    rc 1 = rc 4 = or if
+      s 36 a+ 128 26 memfill
+    else
+      -1 return
+    then
   then
   rec s 174 a+ !
   1 s 176 a+ i8!
@@ -316,7 +322,8 @@ fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   oldfcb oldp oldlen __cpm_parse_fcb 0 <> if -1 return then
   newfcb newp newlen __cpm_parse_fcb 0 <> if -1 return then
   newfcb u8@ 0 = if oldfcb u8@ newfcb i8! then
-  17 newfcb a>i bdos 255 <> if -1 return then
+  \ Use BDOS 15 (Open) rather than 17 (Search First) so we don't clobber the current DMA buffer.
+  15 newfcb a>i bdos 255 <> if -1 return then
   oldfcb 16 a+ newfcb 16 memcpy
   23 oldfcb a>i bdos 255 = if -1 else 0 then
 end
