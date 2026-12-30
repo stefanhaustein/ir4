@@ -18,6 +18,11 @@ or writing ULA attributes directly on Spectrum).
 
 ## Functions
 
+- **termalt** ( on :i )
+
+  Enter (*on* <> 0) or leave (*on* = 0) the alternate screen buffer (no-op if unsupported)
+  - *arm64:* Switch xterm alternate screen buffer (`ESC[?1049h` / `ESC[?1049l`), restored automatically on exit
+
 - **termbg** ( c :i )
 
   Set background text color *c* using ANSI color index (0..7, 8..15 bright; ANSI default)
@@ -71,7 +76,7 @@ AmigaOS console.device terminal overrides for IR4th (ACTION_DISK_INFO / CSI 6 n)
 
 ### arm64
 
-POSIX ARM64 terminal size via ioctl(TIOCGWINSZ)
+POSIX ARM64 terminal size via ioctl(TIOCGWINSZ) and alternate screen
 
 ### atari
 
