@@ -114,6 +114,10 @@ hot fn __gfxvsync ( )
   begin $D011 i>a u8@ 128 and 0 = while repeat
 end
 
+fn gfxhz ( -> :i )
+  $02A6 i>a u8@ 0 <> if 50 else 60 then
+end
+
 hot fn gfxticks ( -> :i )
   $A1 i>a u8@ 8 << $A2 i>a u8@ or
 end

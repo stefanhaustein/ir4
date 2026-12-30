@@ -33,6 +33,8 @@ fn __gfxvsync ( )
   begin $4034 i>a u8@ f = while repeat
 end
 
+fn gfxhz ( -> :i ) 50 end
+
 fn gfxticks ( -> :i )
   0 -> var hi :i
   0 -> var lo :i

@@ -325,6 +325,10 @@ fn __gfxvsync ( )
   __zxn_l2_vsync
 end
 
+fn gfxhz ( -> :i )
+  $05 __zxn_nreg_rd 4 and 0 <> if 60 else 50 then
+end
+
 fn gfxticks ( -> :i )
   $7E04 i>a @
 end

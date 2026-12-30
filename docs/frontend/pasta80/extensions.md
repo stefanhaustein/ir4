@@ -41,6 +41,7 @@ Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Pl
 - **GetMaxY**: Integer [TP4] — Return the maximum vertical pixel coordinate (`gfxheight - 1`).
 - **GetPaletteDepth**: Integer — Return the programmable hardware palette DAC depth in total RGB bits via gfxpaldepth (`0` on fixed-palette or direct-color targets).
 - **GetPixel**(X, Y: Integer): Integer [TP4] — Return the native pixel value at (*X*, *Y*), or < 0 if out of bounds or unsupported.
+- **GetRefreshRate**: Integer — Return the vertical refresh rate in Hz via gfxhz (`0` if WaitVSync is unsupported / no-op).
 - **GetRGBPalette**(ColorNum: Integer; var RedValue, GreenValue, BlueValue: Integer) [FP1] — Retrieve the 8-bit (0..255) RGB components for palette entry *ColorNum* via gfxgetpal.
 - **Line**(X1, Y1, X2, Y2: Integer) [TP4] — Draw a line from (*X1*, *Y1*) to (*X2*, *Y2*) and update the graphics cursor to (*X2*, *Y2*).
 - **LineRel**(DX, DY: Integer) [TP4] — Draw a line from the current graphics cursor by relative offset (*DX*, *DY*) and update the cursor.

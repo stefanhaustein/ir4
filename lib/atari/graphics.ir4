@@ -56,6 +56,11 @@ data __tos_rd_vdo
   $4E:i8 $75:i8
 end
 
+\ MOVEQ #0, D0; MOVE.B ($FFFF820A).W, D0; RTS (Shifter sync mode: bit 1 = 50 Hz PAL)
+data __tos_rd_sync
+  $70:i8 $00:i8 $10:i8 $38:i8 $82:i8 $0A:i8 $4E:i8 $75:i8
+end
+
 data __tos_cga16_rgb
   0:i8 0:i8 0:i8
   170:i8 0:i8 0:i8
@@ -152,6 +157,23 @@ end
 fn __gfxvsync ( )
   37 tos_xbios0 drop
   syspoll
+end
+
+fn gfxhz ( -> :i )
+  __tos_get_vdo -> var vdo :i
+  vdo 3 = if
+    __tos_cur_mon -> var mon :i
+    mon 0 = if 71 return then
+    mon 2 = if 60 return then
+    88 -1 tos_xbios1w $20 and 0 <> if 50 else 60 then return
+  then
+  4 tos_xbios0 -> var rez :i
+  vdo 2 = if
+    rez 6 = if 70 return then
+    rez 4 = if 60 return then
+  then
+  rez 2 = if 71 return then
+  38 __tos_rd_sync a>i tos_xbios1l 2 and 0 <> if 50 else 60 then
 end
 
 fn gfxticks ( -> :i )

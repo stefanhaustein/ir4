@@ -296,6 +296,10 @@ fn __gfxvsync ( )
   __msx_gfx_halt
 end
 
+fn gfxhz ( -> :i )
+  $C037 i>a u8@ 0 <> if 50 else 60 then
+end
+
 fn gfxticks ( -> :i )
   $FC9E i>a u16@
 end

@@ -51,6 +51,9 @@ default fn gfxdepth ( -> :i ) __gfx_depth end
 \ Programmable hardware palette DAC depth in total RGB bits (0 if fixed-palette or direct-color)
 default fn gfxpaldepth ( -> :i ) 0 end
 
+\ Vertical refresh rate in Hz (0 if gfxvsync is unsupported / no-op)
+default fn gfxhz ( -> :i ) 0 end
+
 \ Platform vertical blank wait hook (default: no-op)
 default fn __gfxvsync ( ) end
 

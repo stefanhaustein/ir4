@@ -788,6 +788,8 @@ fn __gfxvsync ( )
   __spec_vsync_halt
 end
 
+fn gfxhz ( -> :i ) 50 end
+
 fn gfxticks ( -> :i )
   $FF04 i>a @
 end

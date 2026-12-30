@@ -181,6 +181,11 @@ fn __gfxvsync ( )
   then
 end
 
+fn gfxhz ( -> :i )
+  exec_base $212 a+ u8@ -> var hz :i
+  hz 0 <> if hz else 50 then
+end
+
 fn gfxticks ( -> :i )
   sysmillis i32>i 20 /
 end

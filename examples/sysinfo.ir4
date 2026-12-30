@@ -18,6 +18,7 @@ data s_slots  " slots " 0:i8 end
 data s_bpp    "bpp" 0:i8 end
 data s_modes  "Gfx Modes (" 0:i8 end
 data s_rpar   "):" 0:i8 end
+data s_hz     "Hz" 0:i8 end
 data s_hash   "  #" 0:i8 end
 data s_colon  ": " 0:i8 end
 data s_mid    "b (" 0:i8 end
@@ -115,7 +116,7 @@ fn draw_static ( use_raw :i fg :i cb :i sb :i bd :i jc :i -> :i :i )
 
   gfxmodes -> var nmodes :i -> var mptr :a
   0 r_sys 2 + termgoto
-  s_modes type0 nmodes typei s_rpar type0
+  s_modes type0 nmodes typei s_rpar type0 32 rawemit gfxhz typei s_hz type0
   r_sys 3 + -> var row :i
   0 -> var i :i
   begin i nmodes < while

@@ -61,6 +61,7 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *spectrum:* Read pixel color index at (*x*, *y*): cell ink+bright when set, screen background when clear, -1 if out of bounds.
 
 - **gfxheight** ( -> :i ) — Current graphics screen height in pixels
+- **gfxhz** ( -> :i ) — Vertical refresh rate in Hz (0 if gfxvsync is unsupported / no-op)
 - **gfxinit** ( w :i h :i depth :i )
 
   Enter best-matching mode from gfxmodes for (*w*, *h*, *depth*); (0, 0, 0) selects entry 0
