@@ -4,8 +4,6 @@ This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal com
 
 ## Download
 
-Prebuilt ZX Spectrum Next package (dolce.nex, ir4c.nex, pasta80.nex, pano.nex, tela.nex, selftest.nex, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
-
 - [pasta84-zxnext.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-zxnext.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of zxnext-fs/ to your Next SD card (or ZEsarUX `--esxdos-root-dir`) and launch `dolce.nex`.

@@ -4,8 +4,6 @@ This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal com
 
 ## Download
 
-Prebuilt Atari TT / Falcon package (dolce.tos, ir4c.tos, pasta80.tos, pano.tos, tela.tos, selftest.tos, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
-
 - [pasta84-atari.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-atari.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of atari-fs/ onto your Atari drive (or pass atari-fs/ to Hatari with `--harddrive`), then launch `dolce.tos`.

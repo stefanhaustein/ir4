@@ -1,12 +1,6 @@
 # AmigaOS (-t amiga)
 
-32-bit AmigaOS HUNK executable platform (`src/platform/amiga.c`) targeting the Motorola 68000 (`-t m68k`).
-
-## Download
-
-Prebuilt self-hosted PASTA/80 & IR4(th) package (Amiga 1200 / 68EC020+; Start_IDE, dolce, ir4c, pasta80, pano, tela, libraries, RTL, examples):
-
-- [pasta84-amiga.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-amiga.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview) and the [Amiga IDE guide](../../frontend/pasta80/amiga.md)
+32-bit AmigaOS HUNK executable platform (`src/platform/amiga.c`) targeting the Motorola 68000 (`-t m68k`). For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [Self-Hosted PASTA/80 on Amiga](../../frontend/pasta80/amiga.md).
 
 ## Compiler Flags
 

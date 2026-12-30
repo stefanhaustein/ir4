@@ -4,8 +4,6 @@ This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal com
 
 ## Download
 
-Prebuilt MSX2 / MSX turboR package (DOLCE.COM, .COM/.BIN toolchain pairs, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
-
 - [pasta84-msx2.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-msx2.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of msx2-fs/ onto an MSX-DOS 2 hard disk / SD partition (or pack into an IDE disk image with `tools/run_msx2.py --make-hd`), then run `DOLCE` in `MODE 80`.

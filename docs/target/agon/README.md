@@ -1,10 +1,6 @@
 # Agon Light / Console8 (`-t agon`)
 
-## Download
-
-Prebuilt self-hosted PASTA/80 & IR4(th) package (dolce, ir4c, pasta80, pano, tela, libraries, RTL, examples):
-
-- [pasta84-agon.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-agon.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview) and the [Agon IDE guide](../../frontend/pasta80/agon.md)
+For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [Self-Hosted PASTA/80 IDE on Agon](../../frontend/pasta80/agon.md).
 
 ## Compiler Flags
 
@@ -35,18 +31,17 @@ Prebuilt self-hosted PASTA/80 & IR4(th) package (dolce, ir4c, pasta80, pano, tel
 
 ## Running `ir4c` Natively on Agon
 
-You can build the Agon-only `ir4c` binary (~165 KB) and stage the full SD package using `agondev`:
+Build `build/agon/ir4c.bin` (~165 KB) with `agondev`:
 
 ```sh
 make agon       # builds build/agon/ir4c.bin + build/agon/dolce.bin
-make agon-pkg   # stages full SD tree in build/agon-fs/ + build/pasta84-agon.zip
 ```
 
-- Copy the contents of `build/agon-fs/` to the root of the Agon SD card (`/mos/dolce.bin`, `/bin/*.bin`, `/lib/`, `/pasta84/`, `/examples/`), or pass `build/agon-fs/` directly as `--sdcard` in `fab-agon-emulator` (see [../../frontend/pasta80/agon.md](../../frontend/pasta80/agon.md) for IDE setup and self-hosted PASTA/80 benchmark results: 1894/1895 assertions passing in 145.7s at 18.432 MHz).
-- Compile on Agon at the MOS prompt:
-  ```sh
-  load /bin/ir4c.bin
-  run . -t agon -I /lib -o /out.bin /examples/hello.ir4
-  load /out.bin
-  run
-  ```
+Copy `build/agon/ir4c.bin` to `/bin/ir4c.bin` alongside `/lib/` (see [Self-Hosted PASTA/80 IDE on Agon](../../frontend/pasta80/agon.md) for the full staged SD package, IDE setup, and benchmarks), then compile at the MOS prompt:
+
+```sh
+load /bin/ir4c.bin
+run . -t agon -I /lib -o /out.bin /examples/hello.ir4
+load /out.bin
+run
+```

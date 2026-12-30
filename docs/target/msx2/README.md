@@ -1,12 +1,6 @@
 # MSX2 / MSX-DOS 2 (-t msx2)
 
-24-bit banked Z80 platform targeting MSX2, MSX2+, and MSX turboR under MSX-DOS 2 (src/platform/msx2.c), emitting `.com` executables backed by the unified `z80_24` backend (src/backend/z80.c).
-
-## Download
-
-Prebuilt self-hosted PASTA/80 & IR4(th) package (MSX-DOS 2, >= 1 MB RAM; DOLCE, IR4C, PASTA80, PANO, TELA, libraries, RTL, examples):
-
-- [pasta84-msx2.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-msx2.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview) and the [MSX2 IDE guide](../../frontend/pasta80/msx2.md)
+24-bit banked Z80 platform targeting MSX2, MSX2+, and MSX turboR under MSX-DOS 2 (src/platform/msx2.c), emitting `.com` executables backed by the unified `z80_24` backend (src/backend/z80.c). For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [Self-Hosted PASTA/80 on MSX2 / MSX turboR](../../frontend/pasta80/msx2.md).
 
 ## Compiler Flags
 
@@ -72,16 +66,7 @@ make test-msx2 MSX2_MACHINE=Panasonic_FS-A1GT MSX2_TESTS="fib core i32"
 
 ## Self-Hosting ir4c and PASTA/80 on MSX2
 
-`make msx2` cross-compiles `ir4c` through LCC (`-target=ir4/16x24`) into `build/msx2/ir4c.com` + `build/msx2/IR4C.BIN` (and `build/msx2/dolce.com` when pasta84 is present). `make msx2-pkg` stages the full self-hosted toolchain (`DOLCE`, `PANO`, `PASTA80`, `IR4C`, `SELFTEST`, `TELA`, libraries, RTL, tests, and examples) into `build/msx2-fs/` and `build/pasta84-msx2.zip`:
-
-```sh
-make msx2
-make msx2-pkg
-python3 tools/run_msx2.py --make-hd build/msx2/pasta84-msx2.dsk
-openmsx -machine Boosted_MSXturboR_with_IDE -hda build/msx2/pasta84-msx2.dsk
-```
-
-Because `IR4C.BIN` is ~458 KB before heap, on-target compilation requires >= 1 MB RAM mapper (e.g. `Boosted_MSXturboR_with_IDE` or `Boosted_MSX2_EN -ext ide`). For full on-device Pascal self-hosting, IDE setup, and benchmarks, see [../../frontend/pasta80/msx2.md](../../frontend/pasta80/msx2.md). Automated end-to-end verification of the staged HD package:
+`make msx2` cross-compiles `ir4c` through LCC (`-target=ir4/16x24`) into `build/msx2/ir4c.com` + `build/msx2/IR4C.BIN` (requires >= 1 MB RAM mapper since `IR4C.BIN` is ~458 KB before heap). For full on-device Pascal self-hosting, HD staging, and benchmarks, see [Self-Hosted PASTA/80 on MSX2 / MSX turboR](../../frontend/pasta80/msx2.md). Automated end-to-end verification of the staged HD package:
 
 ```sh
 python3 tools/run_msx2.py --pkg-selftest params

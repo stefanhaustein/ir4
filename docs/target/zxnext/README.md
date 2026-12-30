@@ -1,12 +1,6 @@
 # ZX Spectrum Next (-t zxnext)
 
-24-bit banked Z80N platform targeting the Sinclair ZX Spectrum Next (`src/platform/zxnext.c`), emitting `.nex` v1.2 executables backed by the `z80_24` backend (`src/backend/z80.c`).
-
-## Download
-
-Prebuilt self-hosted PASTA/80 & IR4(th) package (2 MB Next; dolce, ir4c, pasta80, pano, tela, libraries, RTL, examples):
-
-- [pasta84-zxnext.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-zxnext.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview) and the [ZX Next IDE guide](../../frontend/pasta80/zxnext.md)
+24-bit banked Z80N platform targeting the Sinclair ZX Spectrum Next (`src/platform/zxnext.c`), emitting `.nex` v1.2 executables backed by the `z80_24` backend (`src/backend/z80.c`). For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [Self-Hosted PASTA/80 on ZX Spectrum Next](../../frontend/pasta80/zxnext.md).
 
 ## Compiler Flags
 
