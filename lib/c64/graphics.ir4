@@ -45,9 +45,12 @@ end
 
 var __c64_col :i
 var __c64_bg :i
+var __c64_saved_border :i
+var __c64_in_gfx :i
 
 init
   1 -> __c64_col
+  0 -> __c64_in_gfx
 end
 
 \ Map RAM underneath KERNAL ROM ($E000-$FFFF) with IRQs disabled
@@ -82,6 +85,11 @@ fn gfxmode ( mode :i )
   mode drop
   1 -> __c64_col
   0 -> __c64_bg
+  __c64_in_gfx 0 = if
+    $D020 i>a u8@ 15 and -> __c64_saved_border
+    1 -> __c64_in_gfx
+  then
+  0 $D020 i>a i8!
   \ Select VIC bank 3 ($C000-$FFFF): CIA2 $DD00 bits 0..1 = 0
   56576 i>a u8@ 252 and 56576 i>a i8!
   \ Character RAM at $CC00 ($0C00 in bank), Graphics RAM at $E000 ($2000 in bank): $D018 = $38
@@ -95,6 +103,10 @@ fn gfxdone ( )
   56576 i>a u8@ 252 and 3 or 56576 i>a i8!
   21 53272 i>a i8!
   27 53265 i>a i8!
+  __c64_in_gfx 0 <> if
+    __c64_saved_border $D020 i>a i8!
+    0 -> __c64_in_gfx
+  then
 end
 
 hot fn __gfxvsync ( )

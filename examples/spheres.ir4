@@ -39,7 +39,9 @@ fn rng_next ( -> :i )
 end
 
 fn draw_grid_bg ( )
-  0 0 0 gfxrgb gfxcolor
+  0 0 0 gfxrgb -> var bg :i
+  bg gfxcolor
+  bg gfxborder
   gfxclear
 end
 
@@ -142,10 +144,11 @@ end
 
 hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
   0 -> var i :i
+  bx -> var px :a
+  bvx -> var pv :a
+  by8 -> var py :a
+  bvy -> var pvy :a
   begin i active < while
-    i 1 << -> var off :i
-    bx off a+ -> var px :a
-    bvx off a+ -> var pv :a
     px i16@ pv i16@ + -> var x8 :i
     x8 min_x8 < if
       min_x8 -> x8 0 pv i16@ - pv i16!
@@ -154,21 +157,21 @@ hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
     then
     x8 px i16!
 
-    bvy off a+ -> var pvy :a
-    by8 off a+ -> var py :a
     pvy i16@ 1 + -> var vy :i
     py i16@ vy + -> var y8 :i
     y8 floor8 >= if
       floor8 -> y8
-      bbounce off a+ i16@ -> vy
+      bbounce i 1 << a+ i16@ -> vy
       0 110 i 7 and 12 * + 10 2 65 sfxplay
     then
     vy pvy i16!
     y8 py i16!
 
-    x8 4 >> -> var sx :i
-    y8 5 >> -> var sy :i
-    i sx sy sprpos
+    i x8 4 >> y8 5 >> sprpos
+    2 +-> px
+    2 +-> pv
+    2 +-> py
+    2 +-> pvy
     1 +-> i
   repeat
 end

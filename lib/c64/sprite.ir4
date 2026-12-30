@@ -101,21 +101,44 @@ fn sprset ( id :i img :i )
   img $CFF8 id + i>a i8!
 end
 
-hot fn sprpos ( id :i x :i y :i )
-  id 0 < id 7 > or if return then
-  $D000 id 1 << + i>a -> var reg :a
-  x 24 + -> var sx :i
-  sx reg i8!
-  y 50 + reg 1 a+ i8!
-  $D010 i>a -> var msbreg :a
-  msbreg u8@ -> var msb :i
-  sx 255 > if
-    msb __c64_spr_bit_tbl id a+ u8@ or
-  else
-    msb __c64_spr_inv_tbl id a+ u8@ and
-  then
-  msbreg i8!
-end
+code c64 sprpos ( id :i x :i y :i )
+  $"BD" 5:as                 \\   LDA STACK+5,X
+  $"D0 3B"                   \\   BNE done
+  $"BD" 4:as                 \\   LDA STACK+4,X
+  $"C9 08"                   \\   CMP #$08
+  $"B0 34"                   \\   BCS done
+  $"0A"                      \\   ASL A
+  $"A8"                      \\   TAY
+  $"BD" 0:as                 \\   LDA STACK+0,X
+  $"18"                      \\   CLC
+  $"69 32"                   \\   ADC #50
+  $"99 01 D0"                \\   STA $D001,Y
+  $"BD" 2:as                 \\   LDA STACK+2,X
+  $"18"                      \\   CLC
+  $"69 18"                   \\   ADC #24
+  $"99 00 D0"                \\   STA $D000,Y
+  $"BD" 3:as                 \\   LDA STACK+3,X
+  $"69 00"                   \\   ADC #$00
+  $"F0 0D"                   \\   BEQ clr_msb
+  $"30 0B"                   \\   BMI clr_msb
+  $"BC" 4:as                 \\   LDY STACK+4,X
+  $"AD 10 D0"                \\   LDA $D010
+  $"19" & __c64_spr_bit_tbl  \\   ORA __c64_spr_bit_tbl,Y
+  $"D0 09"                   \\   BNE store_msb
+                             \\ clr_msb:
+  $"BC" 4:as                 \\   LDY STACK+4,X
+  $"AD 10 D0"                \\   LDA $D010
+  $"39" & __c64_spr_inv_tbl  \\   AND __c64_spr_inv_tbl,Y
+                             \\ store_msb:
+  $"8D 10 D0"                \\   STA $D010
+                             \\ done:
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+end \\ 8345
 
 fn sprshow ( id :i on :i -> :i )
   id 0 < id 7 > or if 0 return then
