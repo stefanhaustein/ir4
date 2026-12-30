@@ -109,7 +109,7 @@ always file an issue first).
 - **[PASTA/80 (Pascal)](docs/frontend/pasta80/README.md)** — Classic Pascal compiler frontend targeting IR4(th) (forked from [PASTA/80](https://github.com/pleumann/pasta80)), supporting Commodore 64, Commander X16, Agon Light, CP/M, ZX81, and ARM64 JIT.
 - **[LCC (C89)](docs/frontend/lcc/README.md)** — Example integration of an IR4(th) backend into [LCC 4.2](https://github.com/stefanhaustein/lcc), supporting 16-, 16x24-, 32-, and 64-bit IR4(th) targets.
 
-If you have added IR4(th) as a backend somewhere, please file an issue and I'll link it here.
+If you have added IR4(th) as a backend somewhere, please file an issue and I'll link it here. Frontends we'd especially love to see include a compiled **BASIC** (a natural match for the retro companion library) and a **Python-family** compiler or backend (such as a statically typed Python subset or a MicroPython emitter/port for 24/32-bit targets).
 
 
 ## Companion Library
