@@ -14,7 +14,7 @@ Hardware sprites
 - **sprdepth** ( -> :i ) — Maximum sprite color depth in bits per pixel (default: 0)
 - **sprimg** ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
 
-  Define sprite image/frame *img* of screen size *w* x *h*. *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index). *pal* holds *ncolors* 3-byte RGB triples (3 * *ncolors* unsigned bytes: R, G, B in 0..255). Returns 1 on success, 0 if unsupported or out of sprite resources.
+  Define sprite image/frame *img* of screen size *w* x *h*. *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index). *pal* holds *ncolors* 3-byte RGB triples (3 * *ncolors* unsigned bytes: R, G, B in 0..255). Both *data* and *pal* are copied/baked on call and not retained; caller buffers may be reused or freed immediately. Returns 1 on success, 0 if unsupported or out of sprite resources.
   - *c64:* Define sprite image img (0..47) in VIC Bank 3 (`$C000 + img*64`). ncolors = 1 uses hires (24x21); ncolors >= 2 uses multicolor (12x21, 1->`$D025`, 2->`$D027`+hw, 3->`$D026`). Pads any w < 24 or h < 21 with transparent pixels (0).
   - *msx2:* Define sprite image *img* (0..79) of size *w* x *h* (1..16). Automatically uses 1 plane when every scanline has <= 1 non-zero color, or 2 planes when any scanline has 2 colors (CC=0 disjoint) or 3 colors (CC=1 bitwise color-OR).
 

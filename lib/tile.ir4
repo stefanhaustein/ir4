@@ -1,12 +1,29 @@
 \ tile.ir4 - Non-scrolling 8x8 opaque tilemap (default: lib/graphics.ir4 fallback)
-\ Dedicated cell-grid tile mode compatible with lib/sprite.ir4, gfxrgb, gfxborder, and gfxvsync.
-\ Provides at least 32x24 tile cells and 128 custom tile slots (0..tilecount-1) separate from
-\ preloaded ASCII text rendered by tiletext.
+\ Dedicated cell-grid tile mode compatible with lib/sprite.ir4 and gfxvsync, with its own
+\ 16-entry RGB palette (tilepal) completely independent of graphics.ir4 bitmap modes and gfxrgb.
+\
+\ Grid & slots:
+\ - Provides at least 32x24 tile cells and 128 custom tile slots (0..tilecount-1), separate from
+\   preloaded ASCII text rendered by tiletext.
+\
+\ Palette semantics (tilepal, indices 0..15):
+\ - 0: global background (used behind tiletext and as C64 `$D021`).
+\ - 1, 2: global shared multicolor slots (C64 `$D022`, `$D023`; regular colors on 4/8-bpp targets).
+\   On C64, place colors that map to VIC-II 8..15 (greys, brown, orange, light tints) in 0..2
+\   because per-cell accents are limited to VIC-II 0..7.
+\ - 3..15: additional palette entries (16 guaranteed across all targets).
+\ - tileinit preloads the standard 16-color ANSI/CGA palette (0 = black, 7 = light grey, 15 = white).
+\
+\ Pixel vs. text-terminal model:
+\ - Pixel targets use tiledef (tileglyph is a no-op; undefined slots show a checkerboard placeholder).
+\ - Text terminals (ANSI/CP/M/ZX81) use tileglyph (tiledef is a no-op returning 1; undefined slots
+\   show `[]`).
 
 require "graphics.ir4"
 require "__tilegfx.ir4"
 
-\ Enter non-scrolling tile mode, clear the screen to background, and preload ASCII text glyphs.
+\ Enter non-scrolling tile mode, load the default 16-color palette, clear the screen to slot 0
+\ background, preload ASCII text glyphs, and fill custom tile slots with default placeholders.
 default fn tileinit ( ) __tile_gfx_init end
 
 \ Leave tile mode, release tile resources, and restore text mode.
@@ -21,12 +38,23 @@ default fn tilerows ( -> :i ) __tile_gfx_rows end
 \ Number of custom tile slots available (at least 128; valid IDs are 0..tilecount-1).
 default fn tilecount ( -> :i ) __tile_gfx_count end
 
-\ Set global background color *bg* and shared multicolor palette colors *c1*, *c2* (values from gfxrgb).
-default fn tilecolors ( bg :i c1 :i c2 :i ) bg c1 c2 __tile_gfx_colors end
+\ Set up to 16 tile palette entries from *pal* (3 * *ncolors* unsigned RGB bytes: R, G, B in 0..255).
+\ Slot 0 is global background; slots 1 and 2 are C64 shared multicolor registers (`$D022`/`$D023`).
+\ Fixed-palette targets greedily map each RGB entry to its nearest hardware color once here.
+\ *pal* is copied/mapped on call and not retained; caller buffers may be reused or freed immediately.
+default fn tilepal ( pal :a ncolors :i ) pal ncolors __tile_gfx_pal end
 
-\ Define opaque 8x8 tile *id* from 64 palette-index bytes at *data* using *ncolors* gfxrgb entries in *pal*.
-\ Returns 1 on success, 0 if *id* or *ncolors* is out of range.
-default fn tiledef ( id :i data :a pal :a ncolors :i -> :i ) id data pal ncolors __tile_gfx_def end
+\ Set hardware border/overscan color to tilepal index *ci* (0..15; no-op if unsupported).
+default fn tileborder ( ci :i ) ci __tile_gfx_border end
+
+\ Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15).
+\ *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately.
+\ Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
+default fn tiledef ( id :i data :a -> :i ) id data __tile_gfx_def end
+
+\ Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*.
+\ Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.
+default fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i ) id c0 c1 fg bg __tile_gfx_glyph end
 
 \ Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
 default fn tiledraw ( col :i row :i id :i ) col row id __tile_gfx_draw end
@@ -34,5 +62,5 @@ default fn tiledraw ( col :i row :i id :i ) col row id __tile_gfx_draw end
 \ Fill the entire tile grid with tile *id* (no-op if *id* is out of range).
 default fn tileclear ( id :i ) id __tile_gfx_clear end
 
-\ Draw *len* normalized-ASCII bytes from *s* starting at cell (*col*, *row*) in foreground color *fg* over the global background.
+\ Draw *len* normalized-ASCII bytes from *s* starting at cell (*col*, *row*) in tilepal index *fg* over pal[0].
 default fn tiletext ( col :i row :i s :a len :i fg :i ) col row s len fg __tile_gfx_text end

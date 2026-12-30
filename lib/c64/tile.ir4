@@ -2,12 +2,22 @@
 \ Screen RAM at `$CC00-$CFE7`, Color RAM at `$D800-$DBE7`, 2 KB charset at `$E000-$E7FF`
 \ (underneath KERNAL ROM: slots 0..127 preloaded with ASCII, slots 128..255 for custom tiles 0..127).
 \ Leaves `$C000-$CBFF` sprite images and `$CFF8-$CFFF` sprite pointers untouched.
-\ `$D800` bit 3 selects per-cell hires 8x8 (<= 2 colors with accent 0..7, and HUD text) vs.
-\ multicolor 4x8 (`$D021/$D022/$D023` global 16-color registers + per-cell accent 0..7).
+\
+\ Color mapping:
+\ - tilepal maps each RGB triple (0..15) once to its nearest VIC-II color (0..15) by Manhattan RGB
+\   distance and programs `$D021 = pal[0]` (bg), `$D022 = pal[1]` (c1), `$D023 = pal[2]` (c2).
+\ - tiledef selects hires 8x8 (`$D800` bit 3 = 0) if all 64 pixels fit `{pal[0], fg}` with `fg` in
+\   VIC-II `0..7`; otherwise multicolor 4x8 (`$D800` bit 3 = 1, 2:1 horizontal pairing preferring
+\   non-bg), greedily picking the most frequent non-shared color in VIC-II `0..7` (falling back to
+\   nearest `0..7` of the most frequent `8..15` color) as per-cell accent and quantizing any extra
+\   colors to the nearest of `{bg, c1, c2, accent}`.
+\ - tiletext maps `pal[fg]` to nearest VIC-II `0..7` so text always stays hires 8x8.
+\ - tileglyph is a no-op; undefined custom slots display a crisp 8x8 checkerboard.
 
 require "graphics.ir4"
 require "memory.ir4"
 
+var __c64_tpal      :bytes 16
 var __c64_tile_attr :bytes 128
 var __c64_tbg       :i
 var __c64_tc1       :i
@@ -44,13 +54,31 @@ fn __c64_near_low8 ( c :i -> :i )
   best
 end
 
-fn tilecolors ( bg :i c1 :i c2 :i )
-  bg 15 and -> __c64_tbg
-  c1 15 and -> __c64_tc1
-  c2 15 and -> __c64_tc2
+\ Maps up to 16 RGB triples to nearest VIC-II colors and updates `$D021/$D022/$D023` from slots 0..2.
+fn tilepal ( pal :a ncolors :i )
+  ncolors 0 <= if return then
+  ncolors 16 > if 16 -> ncolors then
+  0 -> var i :i
+  pal -> var p :a
+  begin i ncolors < while
+    p u8@ p 1 a+ u8@ p 2 a+ u8@ 16 __gfx_match_pal __c64_tpal i a+ i8!
+    3 +-> p
+    1 +-> i
+  repeat
+  __c64_tpal u8@ -> __c64_tbg
   __c64_tbg $D021 i>a i8!
-  __c64_tc1 $D022 i>a i8!
-  __c64_tc2 $D023 i>a i8!
+  ncolors 1 > if
+    __c64_tpal 1 a+ u8@ -> __c64_tc1
+    __c64_tc1 $D022 i>a i8!
+  then
+  ncolors 2 > if
+    __c64_tpal 2 a+ u8@ -> __c64_tc2
+    __c64_tc2 $D023 i>a i8!
+  then
+end
+
+fn tileborder ( ci :i )
+  __c64_tpal ci 15 and a+ u8@ $D020 i>a i8!
 end
 
 fn tileinit ( )
@@ -61,23 +89,34 @@ fn tileinit ( )
     $D016 i>a u8@ -> __c64_t_sv_c2
     1 -> __c64_in_tile
   then
-  \ Clear control chars (0..31, 127) and custom tile slots (128..255) in `$E000-$E7FF`
+  \ Clear control chars (0..31, 127)
   $E000 i>a 256 0 memfill
   $E3F8 i>a 8 0 memfill
-  $E400 i>a 1024 0 memfill
-  __c64_tile_attr 128 0 memfill
+  \ Fill custom tile slots 0..127 (`$E400-$E7FF`) with hires white 8x8 checkerboard placeholder
+  $E400 i>a -> var dst :a
+  0 -> var id :i
+  begin id 128 < while
+    0 -> var r :i
+    begin r 8 < while
+      r 1 and 0 = if $AA else $55 then dst i8!
+      1 +-> dst
+      1 +-> r
+    repeat
+    1 __c64_tile_attr id a+ i8!
+    1 +-> id
+  repeat
   \ Copy printable ASCII 32..126 from Character ROM (`$D800`) into `$E000 + ch*8`
   32 -> var ch :i
   begin ch 127 < while
     $D800 i>a ch __c64_ascii_to_sc 3 << a+ -> var rom :a
     __c64_char_on
-    0 -> var r :i
+    0 -> r
     begin r 8 < while
       rom r a+ u8@ buf r a+ i8!
       1 +-> r
     repeat
     __c64_ram_off
-    $E000 i>a ch 3 << a+ -> var dst :a
+    $E000 i>a ch 3 << a+ -> dst
     0 -> r
     begin r 8 < while
       buf r a+ u8@ dst r a+ i8!
@@ -85,11 +124,12 @@ fn tileinit ( )
     repeat
     1 +-> ch
   repeat
+  \ Load default 16-color palette and set border to pal[0]
+  __gfx_cga16_rgb 16 tilepal
+  0 tileborder
   \ Clear 40x25 Screen RAM (`$CC00-$CFE7`, preserving `$CFF8-$CFFF` sprite pointers) and Color RAM
   $CC00 i>a 1000 32 memfill
   $D800 i>a 1000 1 memfill
-  0 $D020 i>a i8!
-  0 0 0 tilecolors
   \ Select VIC Bank 3 (`$C000-$FFFF`): CIA2 `$DD00` bits 0..1 = 0
   56576 i>a u8@ 252 and 56576 i>a i8!
   \ Screen RAM at `$CC00`, Charset at `$E000`: `$D018 = $38`
@@ -120,21 +160,19 @@ fn tilecols ( -> :i ) 40 end
 fn tilerows ( -> :i ) 25 end
 fn tilecount ( -> :i ) 128 end
 
-\ Bakes into `$E400 + id*8` as hires 8x8 if all pixels fit `{bg, fg}` with `fg` in `0..7`,
+\ Bakes into `$E400 + id*8` using tilepal as hires 8x8 if all pixels fit `{bg, fg}` with `fg` in `0..7`,
 \ else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
-fn tiledef ( id :i data :a pal :a ncolors :i -> :i )
+fn tiledef ( id :i data :a -> :i )
   var px   :bytes 64
   var cnt  :bytes 16
   var cmap :bytes 16
-  id 0 < id 128 >= or ncolors 0 <= or if 0 return then
+  id 0 < id 128 >= or if 0 return then
   cnt 16 0 memfill
   1 -> var hires_ok :i
   -1 -> var hires_fg :i
   0 -> var i :i
   begin i 64 < while
-    data i a+ u8@ -> var idx :i
-    idx ncolors >= if 0 -> idx then
-    pal idx a+ u8@ 15 and -> var c :i
+    __c64_tpal data i a+ u8@ 15 and a+ u8@ -> var c :i
     c px i a+ i8!
     cnt c a+ u8@ 1 + cnt c a+ i8!
     c __c64_tbg <> if
@@ -251,6 +289,11 @@ fn tiledef ( id :i data :a pal :a ncolors :i -> :i )
   1
 end
 
+\ No-op on C64 pixel tile backend.
+fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
+  id drop c0 drop c1 drop fg drop bg drop
+end
+
 hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 40 >= or row 0 < or row 25 >= or id 0 < or id 128 >= or if return then
   row 5 << row 3 << + col + -> var off :i
@@ -264,7 +307,7 @@ fn tileclear ( id :i )
   $D800 i>a 1000 __c64_tile_attr id a+ u8@ memfill
 end
 
-\ Renders hires 8x8 ASCII from preloaded slots 32..126; colors 8..15 map to nearest 0..7.
+\ Renders hires 8x8 ASCII from preloaded slots 32..126; tilepal colors in 8..15 map to nearest 0..7.
 fn tiletext ( col :i row :i s :a len :i fg :i )
   row 0 < row 25 >= or len 0 <= or if return then
   col 0 < if
@@ -275,7 +318,7 @@ fn tiletext ( col :i row :i s :a len :i fg :i )
   then
   col 40 >= len 0 <= or if return then
   col len + 40 > if 40 col - -> len then
-  fg __c64_near_low8 -> var attr :i
+  __c64_tpal fg 15 and a+ u8@ __c64_near_low8 -> var attr :i
   row 5 << row 3 << + col + -> var off :i
   $CC00 i>a off a+ -> var scr :a
   $D800 i>a off a+ -> var colr :a

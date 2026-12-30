@@ -1,35 +1,46 @@
 \ Test lib/tile.ir4 (tileinit, tiledone, tilecols, tilerows, tilecount,
-\ tilecolors, tiledef, tiledraw, tileclear, tiletext, and sprite compatibility)
+\ tilepal, tileborder, tiledef, tileglyph, tiledraw, tileclear, tiletext, and sprite compatibility)
 
 require "stdio.ir4"
 require "tile.ir4"
 require "sprite.ir4"
 
-data s_hud "TILE TEST 0123" end
+data s_hud  "TILE TEST 0123" end
 data s_clip "CLIP" end
 
-\ 8x8 solid tile (index 0)
-var tile_blank :bytes 64
-
-\ 8x8 hires 2-color sugar/grid tile (0 = bg, 1 = fg)
-data tile_hires
-  0:i8 1:i8 1:i8 1:i8 1:i8 1:i8 1:i8 0:i8
-  1:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 1:i8
-  1:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 1:i8
-  1:i8 0:i8 1:i8 0:i8 0:i8 1:i8 0:i8 1:i8
-  1:i8 0:i8 1:i8 0:i8 0:i8 1:i8 0:i8 1:i8
-  1:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 1:i8
-  1:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 1:i8
-  0:i8 1:i8 1:i8 1:i8 1:i8 1:i8 1:i8 0:i8
+\ 6-entry RGB palette:
+\ 0=black(bg), 1=mid grey(c1), 2=orange(c2), 3=white, 4=red, 5=cyan
+data test_pal
+    0:i8   0:i8   0:i8
+  120:i8 120:i8 120:i8
+  180:i8 104:i8  40:i8
+  255:i8 255:i8 255:i8
+  136:i8  24:i8  24:i8
+   80:i8 210:i8 204:i8
 end
 
-\ 8x8 4-color boulder/lava tile (0 = bg, 1 = grey, 2 = orange, 3 = red)
+\ 8x8 solid tile (palette index 0 = bg)
+var tile_blank :bytes 64
+
+\ 8x8 hires 2-color sugar/grid tile (0 = bg, 3 = white)
+data tile_hires
+  0:i8 3:i8 3:i8 3:i8 3:i8 3:i8 3:i8 0:i8
+  3:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 3:i8
+  3:i8 0:i8 3:i8 3:i8 3:i8 3:i8 0:i8 3:i8
+  3:i8 0:i8 3:i8 0:i8 0:i8 3:i8 0:i8 3:i8
+  3:i8 0:i8 3:i8 0:i8 0:i8 3:i8 0:i8 3:i8
+  3:i8 0:i8 3:i8 3:i8 3:i8 3:i8 0:i8 3:i8
+  3:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 3:i8
+  0:i8 3:i8 3:i8 3:i8 3:i8 3:i8 3:i8 0:i8
+end
+
+\ 8x8 4-color boulder/lava tile (0 = bg, 1 = grey, 2 = orange, 4 = red)
 data tile_mc
   0:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 0:i8
-  0:i8 1:i8 2:i8 2:i8 3:i8 3:i8 1:i8 0:i8
-  1:i8 2:i8 2:i8 3:i8 3:i8 2:i8 2:i8 1:i8
-  1:i8 3:i8 3:i8 2:i8 2:i8 3:i8 3:i8 1:i8
-  1:i8 2:i8 2:i8 3:i8 3:i8 2:i8 2:i8 1:i8
+  0:i8 1:i8 2:i8 2:i8 4:i8 4:i8 1:i8 0:i8
+  1:i8 2:i8 2:i8 4:i8 4:i8 2:i8 2:i8 1:i8
+  1:i8 4:i8 4:i8 2:i8 2:i8 4:i8 4:i8 1:i8
+  1:i8 2:i8 2:i8 4:i8 4:i8 2:i8 2:i8 1:i8
   1:i8 1:i8 2:i8 2:i8 2:i8 2:i8 1:i8 1:i8
   0:i8 1:i8 1:i8 1:i8 1:i8 1:i8 1:i8 0:i8
   0:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 0:i8
@@ -42,7 +53,6 @@ data spr_px
   0:i8 1:i8 1:i8 0:i8
 end
 
-var pal4    :bytes 4
 data spr_pal
   255:i8 255:i8 255:i8
 end
@@ -64,32 +74,25 @@ fn main ( -> :i )
     cnt 128 <> if 6 return then
   then
 
-  0 0 0 gfxrgb -> var c_bg :i
-  120 120 120 gfxrgb -> var c_grey :i
-  180 104 40 gfxrgb -> var c_orange :i
-  136 24 24 gfxrgb -> var c_red :i
-  255 255 255 gfxrgb -> var c_white :i
-
-  c_bg c_grey c_orange tilecolors
-  c_bg gfxborder
-
-  c_bg pal4 i8!
-  c_white pal4 1 a+ i8!
-  c_orange pal4 2 a+ i8!
-  c_red pal4 3 a+ i8!
+  test_pal 6 tilepal
+  0 tileborder
 
   \ Invalid tiledef arguments must return 0
-  -1 tile_hires pal4 2 tiledef 0 <> if 10 return then
-  cnt tile_hires pal4 2 tiledef 0 <> if 11 return then
-  0 tile_hires pal4 0 tiledef 0 <> if 12 return then
-  0 tile_hires pal4 -1 tiledef 0 <> if 13 return then
+  -1 tile_hires tiledef 0 <> if 10 return then
+  cnt tile_hires tiledef 0 <> if 11 return then
 
   \ Valid tile definitions: blank (0), hires 2-color (1), multicolor 4-color (2), max slot (cnt-1)
-  0 tile_blank pal4 1 tiledef 1 <> if 14 return then
-  1 tile_hires pal4 2 tiledef 1 <> if 15 return then
-  c_grey pal4 1 a+ i8!
-  2 tile_mc pal4 4 tiledef 1 <> if 16 return then
-  cnt 1 - tile_mc pal4 4 tiledef 1 <> if 17 return then
+  0 tile_blank tiledef 1 <> if 14 return then
+  1 tile_hires tiledef 1 <> if 15 return then
+  2 tile_mc tiledef 1 <> if 16 return then
+  cnt 1 - tile_mc tiledef 1 <> if 17 return then
+
+  \ Text-terminal glyph definitions (safe no-ops on pixel targets)
+  0 32 32 3 0 tileglyph
+  1 91 93 3 0 tileglyph
+  2 40 41 4 2 tileglyph
+  -1 63 63 3 0 tileglyph
+  cnt 63 63 3 0 tileglyph
 
   \ Out-of-bounds draws and clears must be safe no-ops
   -1 0 1 tiledraw
@@ -112,16 +115,18 @@ fn main ( -> :i )
   0 tileclear
   1 1 1 tiledraw
   2 1 2 tiledraw
+  3 1 3 tiledraw
   cols 1 - rows 1 - cnt 1 - tiledraw
 
-  \ Text drawing including edge clipping and high-palette fg color
-  0 0 s_hud 14 c_white tiletext
-  -2 2 s_clip 4 c_orange tiletext
-  cols 2 - 2 s_clip 4 c_white tiletext
-  0 -1 s_clip 4 c_white tiletext
-  0 rows s_clip 4 c_white tiletext
+  \ Text drawing including edge clipping and high-palette fg color (index 2 = orange -> low-8 on C64)
+  0 0 s_hud 14 3 tiletext
+  -2 2 s_clip 4 2 tiletext
+  cols 2 - 2 s_clip 4 3 tiletext
+  0 -1 s_clip 4 3 tiletext
+  0 rows s_clip 4 3 tiletext
 
-  \ C64 hardware sanity checks: screen RAM, Color RAM bit 3 (hires vs multicolor), sprite pointer
+  \ C64 hardware sanity checks: screen RAM, Color RAM bit 3 (hires vs multicolor),
+  \ default checkerboard placeholder (slot 3), and sprite pointer preservation
   target_c64 if
     \ Cell (1,1) = tile 1 (hires 2-color white): screen=129, color bit 3 = 0, color = 1
     $CC00 i>a 41 a+ u8@ 129 <> if 20 return then
@@ -129,6 +134,9 @@ fn main ( -> :i )
     \ Cell (2,1) = tile 2 (multicolor 4-color red accent): screen=130, color = 8 | 2 = 10
     $CC00 i>a 42 a+ u8@ 130 <> if 22 return then
     $D800 i>a 42 a+ u8@ 15 and 10 <> if 23 return then
+    \ Cell (3,1) = undefined tile 3 (hires white checkerboard): screen=131, color = 1
+    $CC00 i>a 43 a+ u8@ 131 <> if 27 return then
+    $D800 i>a 43 a+ u8@ 15 and 1 <> if 28 return then
     \ Cell (0,0) = 'T' (84) in hires white: screen=84, color = 1
     $CC00 i>a u8@ 84 <> if 24 return then
     $D800 i>a u8@ 15 and 1 <> if 25 return then
@@ -139,7 +147,7 @@ fn main ( -> :i )
   \ Repeated draw loop (50x catches stack leaks)
   0 -> var i :i
   begin i 50 < while
-    i 15 and 4 i 1 and + i 3 and tiledraw
+    i 15 and 4 i 1 and + i 1 and 1 + tiledraw
     1 +-> i
   repeat
 
