@@ -1,0 +1,38 @@
+\ tile.ir4 - Non-scrolling 8x8 opaque tilemap (default: lib/graphics.ir4 fallback)
+\ Dedicated cell-grid tile mode compatible with lib/sprite.ir4, gfxrgb, gfxborder, and gfxvsync.
+\ Provides at least 32x24 tile cells and 128 custom tile slots (0..tilecount-1) separate from
+\ preloaded ASCII text rendered by tiletext.
+
+require "graphics.ir4"
+require "__tilegfx.ir4"
+
+\ Enter non-scrolling tile mode, clear the screen to background, and preload ASCII text glyphs.
+default fn tileinit ( ) __tile_gfx_init end
+
+\ Leave tile mode, release tile resources, and restore text mode.
+default fn tiledone ( ) __tile_gfx_done end
+
+\ Number of tile columns on screen (at least 32).
+default fn tilecols ( -> :i ) __tile_gfx_cols end
+
+\ Number of tile rows on screen (at least 24).
+default fn tilerows ( -> :i ) __tile_gfx_rows end
+
+\ Number of custom tile slots available (at least 128; valid IDs are 0..tilecount-1).
+default fn tilecount ( -> :i ) __tile_gfx_count end
+
+\ Set global background color *bg* and shared multicolor palette colors *c1*, *c2* (values from gfxrgb).
+default fn tilecolors ( bg :i c1 :i c2 :i ) bg c1 c2 __tile_gfx_colors end
+
+\ Define opaque 8x8 tile *id* from 64 palette-index bytes at *data* using *ncolors* gfxrgb entries in *pal*.
+\ Returns 1 on success, 0 if *id* or *ncolors* is out of range.
+default fn tiledef ( id :i data :a pal :a ncolors :i -> :i ) id data pal ncolors __tile_gfx_def end
+
+\ Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
+default fn tiledraw ( col :i row :i id :i ) col row id __tile_gfx_draw end
+
+\ Fill the entire tile grid with tile *id* (no-op if *id* is out of range).
+default fn tileclear ( id :i ) id __tile_gfx_clear end
+
+\ Draw *len* normalized-ASCII bytes from *s* starting at cell (*col*, *row*) in foreground color *fg* over the global background.
+default fn tiletext ( col :i row :i s :a len :i fg :i ) col row s len fg __tile_gfx_text end

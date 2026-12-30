@@ -139,6 +139,9 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t c64   -o $(BUILD)/sprite_c64.prg     tests/test_sprite.ir4
 	./$(TARGET) -t x16   -o $(BUILD)/sprite_x16.prg     tests/test_sprite.ir4
 	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/sprite_host tests/test_sprite.ir4 && ./$(BUILD)/sprite_host
+	./$(TARGET) -t c64   -o $(BUILD)/tile_c64.prg       tests/test_tile.ir4
+	./$(TARGET) -t x16   -o $(BUILD)/tile_x16.prg       tests/test_tile.ir4
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/tile_host tests/test_tile.ir4 && ./$(BUILD)/tile_host
 	$(MAKE) test-codebuf
 	$(MAKE) test-reg-lower
 	$(MAKE) test-path
@@ -644,7 +647,7 @@ test-web: $(TARGET) tests/test_*.ir4
 	elif [ -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc ]; then \
 		js="/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tools/web/ir4vm.js --"; \
 	fi; \
-	for name in fib core muldiv mem float req data ext math i32 fnptr peephole file system rtl stdio terminal graphics joystick sound sprite; do \
+	for name in fib core muldiv mem float req data ext math i32 fnptr peephole file system rtl stdio terminal graphics joystick sound sprite tile; do \
 		./$(TARGET) -t bc32 --platform web -o $(BUILD)/$${name}_web.bin tests/test_$${name}.ir4 >/dev/null || exit 1; \
 		if [ -n "$$js" ]; then \
 			out=$$($$js $(BUILD)/$${name}_web.bin | tr -d '\r' | grep . | tail -n 1); \

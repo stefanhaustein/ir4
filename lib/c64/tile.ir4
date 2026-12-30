@@ -1,0 +1,292 @@
+\ lib/c64/tile.ir4 - Commodore 64 VIC Bank 3 hardware Multicolor Character Mode (40x25)
+\ Screen RAM at `$CC00-$CFE7`, Color RAM at `$D800-$DBE7`, 2 KB charset at `$E000-$E7FF`
+\ (underneath KERNAL ROM: slots 0..127 preloaded with ASCII, slots 128..255 for custom tiles 0..127).
+\ Leaves `$C000-$CBFF` sprite images and `$CFF8-$CFFF` sprite pointers untouched.
+\ `$D800` bit 3 selects per-cell hires 8x8 (<= 2 colors with accent 0..7, and HUD text) vs.
+\ multicolor 4x8 (`$D021/$D022/$D023` global 16-color registers + per-cell accent 0..7).
+
+require "graphics.ir4"
+require "memory.ir4"
+
+var __c64_tile_attr :bytes 128
+var __c64_tbg       :i
+var __c64_tc1       :i
+var __c64_tc2       :i
+var __c64_in_tile   :i
+var __c64_t_sv_bor  :i
+var __c64_t_sv_bg   :i
+var __c64_t_sv_c2   :i
+
+fn __c64_rgb_dist ( c1 :i c2 :i -> :i )
+  c1 gfxgetpal -> var b1 :i -> var g1 :i -> var r1 :i
+  c2 gfxgetpal -> var b2 :i -> var g2 :i -> var r2 :i
+  r1 r2 - -> var d :i  d 0 < if 0 d - -> d then  d -> var sum :i
+  g1 g2 - -> d  d 0 < if 0 d - -> d then  d +-> sum
+  b1 b2 - -> d  d 0 < if 0 d - -> d then  d +-> sum
+  sum
+end
+
+\ Map VIC-II color 0..15 to nearest low-8 color 0..7 (valid for `$D800` bits 0..2).
+fn __c64_near_low8 ( c :i -> :i )
+  c 15 and -> c
+  c 8 < if c return then
+  0 -> var best :i
+  32767 -> var bdist :i
+  0 -> var i :i
+  begin i 8 < while
+    c i __c64_rgb_dist -> var d :i
+    d bdist < if
+      d -> bdist
+      i -> best
+    then
+    1 +-> i
+  repeat
+  best
+end
+
+fn tilecolors ( bg :i c1 :i c2 :i )
+  bg 15 and -> __c64_tbg
+  c1 15 and -> __c64_tc1
+  c2 15 and -> __c64_tc2
+  __c64_tbg $D021 i>a i8!
+  __c64_tc1 $D022 i>a i8!
+  __c64_tc2 $D023 i>a i8!
+end
+
+fn tileinit ( )
+  var buf :bytes 8
+  __c64_in_tile 0 = if
+    $D020 i>a u8@ 15 and -> __c64_t_sv_bor
+    $D021 i>a u8@ 15 and -> __c64_t_sv_bg
+    $D016 i>a u8@ -> __c64_t_sv_c2
+    1 -> __c64_in_tile
+  then
+  \ Clear control chars (0..31, 127) and custom tile slots (128..255) in `$E000-$E7FF`
+  $E000 i>a 256 0 memfill
+  $E3F8 i>a 8 0 memfill
+  $E400 i>a 1024 0 memfill
+  __c64_tile_attr 128 0 memfill
+  \ Copy printable ASCII 32..126 from Character ROM (`$D800`) into `$E000 + ch*8`
+  32 -> var ch :i
+  begin ch 127 < while
+    $D800 i>a ch __c64_ascii_to_sc 3 << a+ -> var rom :a
+    __c64_char_on
+    0 -> var r :i
+    begin r 8 < while
+      rom r a+ u8@ buf r a+ i8!
+      1 +-> r
+    repeat
+    __c64_ram_off
+    $E000 i>a ch 3 << a+ -> var dst :a
+    0 -> r
+    begin r 8 < while
+      buf r a+ u8@ dst r a+ i8!
+      1 +-> r
+    repeat
+    1 +-> ch
+  repeat
+  \ Clear 40x25 Screen RAM (`$CC00-$CFE7`, preserving `$CFF8-$CFFF` sprite pointers) and Color RAM
+  $CC00 i>a 1000 32 memfill
+  $D800 i>a 1000 1 memfill
+  0 $D020 i>a i8!
+  0 0 0 tilecolors
+  \ Select VIC Bank 3 (`$C000-$FFFF`): CIA2 `$DD00` bits 0..1 = 0
+  56576 i>a u8@ 252 and 56576 i>a i8!
+  \ Screen RAM at `$CC00`, Charset at `$E000`: `$D018 = $38`
+  56 53272 i>a i8!
+  \ 25-row character mode (`$D011 = $1B`), 40-col multicolor mode (`$D016 = $18`)
+  27 53265 i>a i8!
+  24 53270 i>a i8!
+end
+
+fn tiledone ( )
+  \ Restore VIC Bank 0, Screen `$0400` / Char ROM `$1000` (`$D018 = $15`), Text mode (`$D011 = $1B`)
+  56576 i>a u8@ 252 and 3 or 56576 i>a i8!
+  21 53272 i>a i8!
+  27 53265 i>a i8!
+  __c64_in_tile 0 <> if
+    __c64_t_sv_c2 53270 i>a i8!
+    __c64_t_sv_bor $D020 i>a i8!
+    __c64_t_sv_bg $D021 i>a i8!
+    0 -> __c64_in_tile
+  else
+    8 53270 i>a i8!
+  then
+  \ Restore shared Color RAM (`$D800-$DBE7`) to current KERNAL text color (`$0286`)
+  $D800 i>a 1000 646 i>a u8@ memfill
+end
+
+fn tilecols ( -> :i ) 40 end
+fn tilerows ( -> :i ) 25 end
+fn tilecount ( -> :i ) 128 end
+
+\ Bakes into `$E400 + id*8` as hires 8x8 if all pixels fit `{bg, fg}` with `fg` in `0..7`,
+\ else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
+fn tiledef ( id :i data :a pal :a ncolors :i -> :i )
+  var px   :bytes 64
+  var cnt  :bytes 16
+  var cmap :bytes 16
+  id 0 < id 128 >= or ncolors 0 <= or if 0 return then
+  cnt 16 0 memfill
+  1 -> var hires_ok :i
+  -1 -> var hires_fg :i
+  0 -> var i :i
+  begin i 64 < while
+    data i a+ u8@ -> var idx :i
+    idx ncolors >= if 0 -> idx then
+    pal idx a+ u8@ 15 and -> var c :i
+    c px i a+ i8!
+    cnt c a+ u8@ 1 + cnt c a+ i8!
+    c __c64_tbg <> if
+      c 8 >= if
+        0 -> hires_ok
+      else
+        hires_fg 0 < if
+          c -> hires_fg
+        else
+          hires_fg c <> if 0 -> hires_ok then
+        then
+      then
+    then
+    1 +-> i
+  repeat
+  $E400 i>a id 3 << a+ -> var dst :a
+  hires_ok 0 <> if
+    hires_fg 0 < if 0 -> hires_fg then
+    0 -> var y :i
+    begin y 8 < while
+      0 -> var byte :i
+      0 -> var x :i
+      begin x 8 < while
+        px y 3 << x + a+ u8@ __c64_tbg <> if 1 else 0 then -> var bit :i
+        byte 1 << bit or -> byte
+        1 +-> x
+      repeat
+      byte dst y a+ i8!
+      1 +-> y
+    repeat
+    hires_fg __c64_tile_attr id a+ i8!
+    1 return
+  then
+  \ Pick most frequent non-shared color in 0..7 as per-cell accent; fallback to nearest low-8 of 8..15
+  0 -> var acc :i
+  0 -> var best_cnt :i
+  0 -> i
+  begin i 8 < while
+    i __c64_tbg <> i __c64_tc1 <> and i __c64_tc2 <> and if
+      cnt i a+ u8@ -> var n :i
+      n best_cnt > if
+        n -> best_cnt
+        i -> acc
+      then
+    then
+    1 +-> i
+  repeat
+  best_cnt 0 = if
+    8 -> i
+    begin i 16 < while
+      i __c64_tbg <> i __c64_tc1 <> and i __c64_tc2 <> and if
+        cnt i a+ u8@ -> n
+        n best_cnt > if
+          n -> best_cnt
+          i __c64_near_low8 -> acc
+        then
+      then
+      1 +-> i
+    repeat
+  then
+  \ Map each used C64 color 0..15 to 2-bit code: 0=bg, 1=c1, 2=c2, 3=acc
+  0 -> i
+  begin i 16 < while
+    cnt i a+ u8@ 0 <> if
+      i __c64_tbg = if
+        0
+      else i __c64_tc1 = if
+        1
+      else i __c64_tc2 = if
+        2
+      else i acc = if
+        3
+      else
+        0 -> var bcode :i
+        i __c64_tbg __c64_rgb_dist -> var bdist :i
+        i __c64_tc1 __c64_rgb_dist -> var d :i
+        d bdist < if d -> bdist  1 -> bcode then
+        i __c64_tc2 __c64_rgb_dist -> d
+        d bdist < if d -> bdist  2 -> bcode then
+        i acc __c64_rgb_dist -> d
+        d bdist < if 3 -> bcode then
+        bcode
+      then then then then cmap i a+ i8!
+    then
+    1 +-> i
+  repeat
+  \ Pack 4 double-wide 2-bit pixels per row, pairing (2p, 2p+1)
+  0 -> y
+  begin y 8 < while
+    0 -> byte
+    0 -> var p :i
+    begin p 4 < while
+      y 3 << p 1 << + -> var pi :i
+      cmap px pi a+ u8@ a+ u8@ -> var k0 :i
+      cmap px pi 1 + a+ u8@ a+ u8@ -> var k1 :i
+      k0 k1 = if
+        k0
+      else k0 0 = if
+        k1
+      else k1 0 = if
+        k0
+      else k1 3 = if
+        3
+      else
+        k0
+      then then then then -> var k :i
+      byte 2 << k or -> byte
+      1 +-> p
+    repeat
+    byte dst y a+ i8!
+    1 +-> y
+  repeat
+  acc 8 or __c64_tile_attr id a+ i8!
+  1
+end
+
+hot fn tiledraw ( col :i row :i id :i )
+  col 0 < col 40 >= or row 0 < or row 25 >= or id 0 < or id 128 >= or if return then
+  row 5 << row 3 << + col + -> var off :i
+  id 128 + $CC00 i>a off a+ i8!
+  __c64_tile_attr id a+ u8@ $D800 i>a off a+ i8!
+end
+
+fn tileclear ( id :i )
+  id 0 < id 128 >= or if return then
+  $CC00 i>a 1000 id 128 + memfill
+  $D800 i>a 1000 __c64_tile_attr id a+ u8@ memfill
+end
+
+\ Renders hires 8x8 ASCII from preloaded slots 32..126; colors 8..15 map to nearest 0..7.
+fn tiletext ( col :i row :i s :a len :i fg :i )
+  row 0 < row 25 >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    s skip a+ -> s
+    len skip - -> len
+    0 -> col
+  then
+  col 40 >= len 0 <= or if return then
+  col len + 40 > if 40 col - -> len then
+  fg __c64_near_low8 -> var attr :i
+  row 5 << row 3 << + col + -> var off :i
+  $CC00 i>a off a+ -> var scr :a
+  $D800 i>a off a+ -> var colr :a
+  begin len 0 > while
+    s u8@ -> var ch :i
+    ch 32 < ch 126 > or if 32 -> ch then
+    ch scr i8!
+    attr colr i8!
+    1 +-> s
+    1 +-> scr
+    1 +-> colr
+    -1 +-> len
+  repeat
+end

@@ -1,0 +1,152 @@
+\ Test lib/tile.ir4 (tileinit, tiledone, tilecols, tilerows, tilecount,
+\ tilecolors, tiledef, tiledraw, tileclear, tiletext, and sprite compatibility)
+
+require "stdio.ir4"
+require "tile.ir4"
+require "sprite.ir4"
+
+data s_hud "TILE TEST 0123" end
+data s_clip "CLIP" end
+
+\ 8x8 solid tile (index 0)
+var tile_blank :bytes 64
+
+\ 8x8 hires 2-color sugar/grid tile (0 = bg, 1 = fg)
+data tile_hires
+  0:i8 1:i8 1:i8 1:i8 1:i8 1:i8 1:i8 0:i8
+  1:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 1:i8
+  1:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 1:i8
+  1:i8 0:i8 1:i8 0:i8 0:i8 1:i8 0:i8 1:i8
+  1:i8 0:i8 1:i8 0:i8 0:i8 1:i8 0:i8 1:i8
+  1:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 1:i8
+  1:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 1:i8
+  0:i8 1:i8 1:i8 1:i8 1:i8 1:i8 1:i8 0:i8
+end
+
+\ 8x8 4-color boulder/lava tile (0 = bg, 1 = grey, 2 = orange, 3 = red)
+data tile_mc
+  0:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 0:i8
+  0:i8 1:i8 2:i8 2:i8 3:i8 3:i8 1:i8 0:i8
+  1:i8 2:i8 2:i8 3:i8 3:i8 2:i8 2:i8 1:i8
+  1:i8 3:i8 3:i8 2:i8 2:i8 3:i8 3:i8 1:i8
+  1:i8 2:i8 2:i8 3:i8 3:i8 2:i8 2:i8 1:i8
+  1:i8 1:i8 2:i8 2:i8 2:i8 2:i8 1:i8 1:i8
+  0:i8 1:i8 1:i8 1:i8 1:i8 1:i8 1:i8 0:i8
+  0:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 0:i8
+end
+
+data spr_px
+  0:i8 1:i8 1:i8 0:i8
+  1:i8 1:i8 1:i8 1:i8
+  1:i8 1:i8 1:i8 1:i8
+  0:i8 1:i8 1:i8 0:i8
+end
+
+var pal4    :bytes 4
+var spr_pal :bytes 2
+
+fn main ( -> :i )
+  tileinit
+
+  tilecols -> var cols :i
+  tilerows -> var rows :i
+  tilecount -> var cnt :i
+
+  cols 32 < if 1 return then
+  rows 24 < if 2 return then
+  cnt 128 < if 3 return then
+
+  target_c64 if
+    cols 40 <> if 4 return then
+    rows 25 <> if 5 return then
+    cnt 128 <> if 6 return then
+  then
+
+  0 0 0 gfxrgb -> var c_bg :i
+  120 120 120 gfxrgb -> var c_grey :i
+  180 104 40 gfxrgb -> var c_orange :i
+  136 24 24 gfxrgb -> var c_red :i
+  255 255 255 gfxrgb -> var c_white :i
+
+  c_bg c_grey c_orange tilecolors
+  c_bg gfxborder
+
+  c_bg pal4 i8!
+  c_white pal4 1 a+ i8!
+  c_orange pal4 2 a+ i8!
+  c_red pal4 3 a+ i8!
+
+  \ Invalid tiledef arguments must return 0
+  -1 tile_hires pal4 2 tiledef 0 <> if 10 return then
+  cnt tile_hires pal4 2 tiledef 0 <> if 11 return then
+  0 tile_hires pal4 0 tiledef 0 <> if 12 return then
+  0 tile_hires pal4 -1 tiledef 0 <> if 13 return then
+
+  \ Valid tile definitions: blank (0), hires 2-color (1), multicolor 4-color (2), max slot (cnt-1)
+  0 tile_blank pal4 1 tiledef 1 <> if 14 return then
+  1 tile_hires pal4 2 tiledef 1 <> if 15 return then
+  c_grey pal4 1 a+ i8!
+  2 tile_mc pal4 4 tiledef 1 <> if 16 return then
+  cnt 1 - tile_mc pal4 4 tiledef 1 <> if 17 return then
+
+  \ Out-of-bounds draws and clears must be safe no-ops
+  -1 0 1 tiledraw
+  cols 0 1 tiledraw
+  0 -1 1 tiledraw
+  0 rows 1 tiledraw
+  0 0 -1 tiledraw
+  0 0 cnt tiledraw
+  -1 tileclear
+  cnt tileclear
+
+  \ Sprite compatibility: bind a sprite before tileclear and verify it stays intact
+  sprcount 0 > if
+    c_white spr_pal i8!
+    0 4 4 spr_px spr_pal 1 sprimg 1 <> if 18 return then
+    0 0 sprset
+    0 64 64 sprpos
+    0 1 sprshow 1 <> if 19 return then
+  then
+
+  0 tileclear
+  1 1 1 tiledraw
+  2 1 2 tiledraw
+  cols 1 - rows 1 - cnt 1 - tiledraw
+
+  \ Text drawing including edge clipping and high-palette fg color
+  0 0 s_hud 14 c_white tiletext
+  -2 2 s_clip 4 c_orange tiletext
+  cols 2 - 2 s_clip 4 c_white tiletext
+  0 -1 s_clip 4 c_white tiletext
+  0 rows s_clip 4 c_white tiletext
+
+  \ C64 hardware sanity checks: screen RAM, Color RAM bit 3 (hires vs multicolor), sprite pointer
+  target_c64 if
+    \ Cell (1,1) = tile 1 (hires 2-color white): screen=129, color bit 3 = 0, color = 1
+    $CC00 i>a 41 a+ u8@ 129 <> if 20 return then
+    $D800 i>a 41 a+ u8@ 15 and 1 <> if 21 return then
+    \ Cell (2,1) = tile 2 (multicolor 4-color red accent): screen=130, color = 8 | 2 = 10
+    $CC00 i>a 42 a+ u8@ 130 <> if 22 return then
+    $D800 i>a 42 a+ u8@ 15 and 10 <> if 23 return then
+    \ Cell (0,0) = 'T' (84) in hires white: screen=84, color = 1
+    $CC00 i>a u8@ 84 <> if 24 return then
+    $D800 i>a u8@ 15 and 1 <> if 25 return then
+    \ Sprite 0 pointer at $CFF8 must still be 0 after tileclear
+    $CFF8 i>a u8@ 0 <> if 26 return then
+  then
+
+  \ Repeated draw loop (50x catches stack leaks)
+  0 -> var i :i
+  begin i 50 < while
+    i 15 and 4 i 1 and + i 3 and tiledraw
+    1 +-> i
+  repeat
+
+  sprcount 0 > if
+    0 0 sprshow drop
+  then
+
+  tiledone
+  cr
+  0
+end

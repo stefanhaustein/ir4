@@ -2338,9 +2338,12 @@
         },
         vm_gfxdone: function () {},
         vm_gfxinit: function (vm) {
-          gfxD = vm.popI32(); gfxH = vm.popI32(); gfxW = vm.popI32();
+          var d = vm.popI32(), gh = vm.popI32(), gw = vm.popI32();
+          gfxD = (d <= 8) ? 8 : 24;
+          gfxW = (gw > 0 && gh > 0) ? gw : 320;
+          gfxH = (gw > 0 && gh > 0) ? gh : 240;
           gfxPal.set(VGA_PAL);
-          if (gfxW > 0 && gfxH > 0) gfxFb = new Int32Array(gfxW * gfxH);
+          gfxFb = new Int32Array(gfxW * gfxH);
         },
         vm_gfxrgb: function (vm) {
           var b = vm.popI32() & 255, g = vm.popI32() & 255, r = vm.popI32() & 255;

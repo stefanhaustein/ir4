@@ -1,0 +1,194 @@
+\ lib/__tilegfx.ir4 - Internal portable lib/graphics.ir4 fallback for lib/tile.ir4
+\ Kept in a separate unit so targets that override the default tile primitives
+\ dead-strip all graphics-fallback code and BSS completely.
+\ Downsamples 8x8 tiles to 1 cell on low-res targets (ANSI 1x2, ZX81 2x2, CP/M 1x1).
+
+require "graphics.ir4"
+require "memory.ir4"
+require "heap.ir4"
+require "i32.ir4"
+
+var __tile_cw     :i
+var __tile_ch     :i
+var __tile_cols   :i
+var __tile_rows   :i
+var __tile_stride :i
+var __tile_bg     :i
+var __tile_buf    :a
+
+fn __tile_gfx_init ( )
+  0 0 0 gfxinit
+  gfxcharw -> var cw :i
+  cw 1 < if 1 -> cw then
+  cw 8 > if 8 -> cw then
+  gfxcharh -> var ch :i
+  ch 1 < if 1 -> ch then
+  ch 8 > if 8 -> ch then
+  cw -> __tile_cw
+  ch -> __tile_ch
+  gfxwidth cw / -> __tile_cols
+  gfxheight ch / -> __tile_rows
+  cw ch * -> __tile_stride
+  __tile_buf 0 i>a a<> if
+    __tile_buf heapfree
+    0 i>a -> __tile_buf
+  then
+  128 __tile_stride * -> var sz :i
+  sz i>i32 heapalloc -> __tile_buf
+  0 0 0 gfxrgb -> __tile_bg
+  __tile_buf 0 i>a a<> if
+    __tile_buf sz __tile_bg memfill
+  then
+  __tile_bg gfxcolor
+  gfxclear
+end
+
+fn __tile_gfx_done ( )
+  __tile_buf 0 i>a a<> if
+    __tile_buf heapfree
+    0 i>a -> __tile_buf
+  then
+  gfxdone
+end
+
+fn __tile_gfx_cols ( -> :i ) __tile_cols end
+fn __tile_gfx_rows ( -> :i ) __tile_rows end
+fn __tile_gfx_count ( -> :i ) 128 end
+
+fn __tile_gfx_colors ( bg :i c1 :i c2 :i )
+  c1 drop
+  c2 drop
+  bg -> __tile_bg
+end
+
+fn __tile_gfx_def ( id :i data :a pal :a ncolors :i -> :i )
+  id 0 < id 128 >= or ncolors 0 <= or __tile_buf 0 i>a a= or if 0 return then
+  __tile_buf id __tile_stride * a+ -> var dst :a
+  __tile_cw 8 = __tile_ch 8 = and if
+    0 -> var i :i
+    begin i 64 < while
+      data i a+ u8@ -> var idx :i
+      idx ncolors >= if 0 -> idx then
+      pal idx a+ u8@ dst i a+ i8!
+      1 +-> i
+    repeat
+    1 return
+  then
+  8 __tile_cw / -> var bw :i
+  8 __tile_ch / -> var bh :i
+  bw bh * -> var area :i
+  0 -> var dy :i
+  begin dy __tile_ch < while
+    0 -> var dx :i
+    begin dx __tile_cw < while
+      0 -> var nonbg :i
+      __tile_bg -> var cand :i
+      0 -> var votes :i
+      dy bh * -> var sy0 :i
+      dx bw * -> var sx0 :i
+      0 -> var ry :i
+      begin ry bh < while
+        0 -> var rx :i
+        begin rx bw < while
+          data sy0 ry + 3 << sx0 rx + + a+ u8@ -> idx
+          idx ncolors >= if 0 -> idx then
+          pal idx a+ u8@ -> var c :i
+          c __tile_bg <> if
+            1 +-> nonbg
+            votes 0 = if
+              c -> cand
+              1 -> votes
+            else
+              c cand = if 1 +-> votes else -1 +-> votes then
+            then
+          then
+          1 +-> rx
+        repeat
+        1 +-> ry
+      repeat
+      nonbg 2 << area >= if cand else __tile_bg then dst i8!
+      1 +-> dst
+      1 +-> dx
+    repeat
+    1 +-> dy
+  repeat
+  1
+end
+
+hot fn __tile_gfx_draw ( col :i row :i id :i )
+  col 0 < col __tile_cols >= or row 0 < or row __tile_rows >= or
+  id 0 < or id 128 >= or __tile_buf 0 i>a a= or if return then
+  col __tile_cw * -> var px0 :i
+  row __tile_ch * -> var py0 :i
+  __tile_buf id __tile_stride * a+ -> var src :a
+  -1 -> var last :i
+  0 -> var dy :i
+  begin dy __tile_ch < while
+    0 -> var dx :i
+    begin dx __tile_cw < while
+      src u8@ -> var c :i
+      1 -> var run :i
+      begin dx run + __tile_cw < if src run a+ u8@ c = else 0 then while
+        1 +-> run
+      repeat
+      c last <> if
+        c gfxcolor
+        c -> last
+      then
+      run 1 = if
+        px0 dx + py0 dy + gfxpx
+      else
+        px0 dx + py0 dy + run 1 gfxfillrect
+      then
+      run +-> dx
+      src run a+ -> src
+    repeat
+    1 +-> dy
+  repeat
+end
+
+fn __tile_gfx_clear ( id :i )
+  id 0 < id 128 >= or __tile_buf 0 i>a a= or if return then
+  __tile_buf id __tile_stride * a+ -> var src :a
+  src u8@ -> var c0 :i
+  1 -> var solid :i
+  1 -> var i :i
+  begin i __tile_stride < while
+    src i a+ u8@ c0 <> if
+      0 -> solid
+      __tile_stride -> i
+    else
+      1 +-> i
+    then
+  repeat
+  solid 0 <> if
+    c0 gfxcolor
+    gfxclear
+    return
+  then
+  0 -> var r :i
+  begin r __tile_rows < while
+    0 -> var c :i
+    begin c __tile_cols < while
+      c r id __tile_gfx_draw
+      1 +-> c
+    repeat
+    1 +-> r
+  repeat
+end
+
+fn __tile_gfx_text ( col :i row :i s :a len :i fg :i )
+  row 0 < row __tile_rows >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    s skip a+ -> s
+    len skip - -> len
+    0 -> col
+  then
+  col __tile_cols >= len 0 <= or if return then
+  col len + __tile_cols > if __tile_cols col - -> len then
+  __tile_bg gfxcolor
+  col __tile_cw * row __tile_ch * len __tile_cw * __tile_ch gfxfillrect
+  fg gfxcolor
+  col __tile_cw * row __tile_ch * s len gfxtext
+end

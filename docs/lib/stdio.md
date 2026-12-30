@@ -128,7 +128,7 @@ Commodore 64 KERNAL console I/O (`$FFD2` / `$FFE4`)
 
 ### cpm
 
-CP/M BDOS console I/O (BDOS 2 / 6 / 11)
+CP/M BDOS 6 direct console I/O & VT52/ANSI key decoder
 
 ### msx2
 

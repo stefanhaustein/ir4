@@ -27,6 +27,7 @@
 - [sysexec](sysexec.md) — Synchronous child process execution
 - [system](system.md) — System, CLI arguments, environment, CWD, and clock API
 - [terminal](terminal.md) — Text screen & cursor control (ANSI defaults)
+- [tile](tile.md) — Non-scrolling 8x8 opaque tilemap (default: lib/graphics.ir4 fallback)
 
 ## Platform-Native APIs
 
