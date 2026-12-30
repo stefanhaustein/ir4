@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage self-hosted IR4th + PASTA/80 toolchain packages for retro targets."""
+"""Stage self-hosted PASTA/80 & IR4(th) toolchain packages for retro targets."""
 
 import argparse
 import os
@@ -181,7 +181,7 @@ EDITOR_SHORTCUTS_TXT = (
 
 TARGET_READMES = {
     "agon": (
-        "IR4(th) & PASTA/80 IDE for Agon Light / Console8\n"
+        "PASTA/80 & IR4(th) IDE for Agon Light / Console8\n"
         "================================================\n\n"
         "Installation (SD Card):\n"
         "  Copy the contents of this directory (mos/, bin/, lib/, pasta84/, examples/)\n"
@@ -204,7 +204,7 @@ TARGET_READMES = {
         + EDITOR_SHORTCUTS_TXT
     ),
     "atari": (
-        "IR4(th) & PASTA/80 IDE for Atari TT / Falcon\n"
+        "PASTA/80 & IR4(th) IDE for Atari TT / Falcon\n"
         "============================================\n\n"
         "Requirements:\n"
         "  Atari TT030 or Falcon030 (68030+, >= 4 MB RAM) for PASTA/80 and the IDE.\n"
@@ -219,7 +219,7 @@ TARGET_READMES = {
         + EDITOR_SHORTCUTS_TXT
     ),
     "msx2": (
-        "IR4(th) & PASTA/80 IDE for MSX2 / MSX turboR\n"
+        "PASTA/80 & IR4(th) IDE for MSX2 / MSX turboR\n"
         "============================================\n\n"
         "Requirements:\n"
         "  MSX2 / MSX2+ / MSX turboR under MSX-DOS 2 with >= 1 MB primary mapper RAM\n"
@@ -235,7 +235,7 @@ TARGET_READMES = {
         + EDITOR_SHORTCUTS_TXT
     ),
     "x16gs": (
-        "IR4(th) & PASTA/80 IDE for Commander X16GS\n"
+        "PASTA/80 & IR4(th) IDE for Commander X16GS\n"
         "==========================================\n\n"
         "Requirements:\n"
         "  Commander X16GS (W65C816 + SuperRAM) or x16emu with -gs:\n"
@@ -250,7 +250,7 @@ TARGET_READMES = {
         + EDITOR_SHORTCUTS_TXT
     ),
     "zxnext": (
-        "IR4(th) & PASTA/80 IDE for ZX Spectrum Next\n"
+        "PASTA/80 & IR4(th) IDE for ZX Spectrum Next\n"
         "===========================================\n\n"
         "Requirements:\n"
         "  2 MB ZX Spectrum Next for the full on-device compile-and-run toolchain\n"
@@ -286,8 +286,8 @@ def add_amiga_workbench(out_dir: str, startup_seq: str):
         f.write(make_amiga_project_info("C:IconX"))
 
     readme = (
-        "PASTA/80 IDE for Amiga / TheA1200\n"
-        "=================================\n\n"
+        "PASTA/80 & IR4(th) IDE for Amiga / TheA1200\n"
+        "===========================================\n\n"
         "Quick Start (Workbench):\n"
         "  Double-click Start_IDE to launch the IDE (opens examples/hello.pas).\n\n"
         "Quick Start (Shell / CLI):\n"
@@ -321,10 +321,10 @@ def add_amiga_workbench(out_dir: str, startup_seq: str):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Stage self-hosted IR4th + PASTA/80 target package")
+    ap = argparse.ArgumentParser(description="Stage self-hosted PASTA/80 & IR4(th) target package")
     ap.add_argument("target", choices=sorted(TARGETS.keys()), help="Target platform to stage")
     ap.add_argument("--out-dir", default="", help="Output directory (default: build/<target>-fs)")
-    ap.add_argument("--zip", default="", help="Output zip path (default: build/pasta80-<target>.zip)")
+    ap.add_argument("--zip", default="", help="Output zip path (default: build/pasta84-<target>.zip)")
     ap.add_argument("--no-zip", action="store_true", help="Skip creating .zip archive")
     ap.add_argument("--skip-make", action="store_true", help="Skip 'make <target>' if already built")
     ap.add_argument(
@@ -339,7 +339,7 @@ def main():
     out_dir = args.out_dir or os.path.join(root, "build", f"{args.target}-fs")
     if not os.path.isabs(out_dir):
         out_dir = os.path.join(root, out_dir)
-    zip_path = args.zip or os.path.join(root, "build", f"pasta80-{args.target}.zip")
+    zip_path = args.zip or os.path.join(root, "build", f"pasta84-{args.target}.zip")
     if not os.path.isabs(zip_path):
         zip_path = os.path.join(root, zip_path)
 

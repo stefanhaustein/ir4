@@ -8,7 +8,7 @@ This guide covers building and running the self-hosted PASTA/80 compiler and tes
 
 Prebuilt Commander X16GS package (DOLCE.PRG/.BIN, .PRG/.BIN toolchain pairs, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
 
-- [pasta80-x16gs.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-x16gs.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+- [pasta84-x16gs.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-x16gs.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of x16gs-fs/ to your SD card or x16emu `-fsroot` directory, then run `LOAD"DOLCE.PRG"` and `RUN`.
 
@@ -30,7 +30,7 @@ From the IR4th repository root:
 make x16gs-pkg
 ```
 
-This builds IR4C.PRG (+ IR4C.BIN), resident Bank `$F0` DOLCE.PRG (+ DOLCE.BIN), PASTA80.PRG, PANO.PRG, and SELFTEST.PRG (with .BIN sidecars), and stages the HostFS / SD directory in build/x16gs-fs/ (plus build/pasta80-x16gs.zip):
+This builds IR4C.PRG (+ IR4C.BIN), resident Bank `$F0` DOLCE.PRG (+ DOLCE.BIN), PASTA80.PRG, PANO.PRG, and SELFTEST.PRG (with .BIN sidecars), and stages the HostFS / SD directory in build/x16gs-fs/ (plus build/pasta84-x16gs.zip):
 
 ```text
 DOLCE.PRG, DOLCE.BIN       <- resident chain-loader at $F0:1000

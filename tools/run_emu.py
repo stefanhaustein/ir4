@@ -412,7 +412,7 @@ def main() -> int:
         if args.ide:
             if args.file:
                 ap.error("msx2 --ide does not accept a file argument (open files inside the IDE)")
-            dsk = BUILD / "msx2" / "pasta80-msx2.dsk"
+            dsk = BUILD / "msx2" / "pasta84-msx2.dsk"
             if not dsk.is_file():
                 sys.exit(f"Missing {dsk}; run `make msx2-pkg` and `python3 tools/run_msx2.py --make-hd {dsk}` first.")
             cmd = [emu, "-machine", "Boosted_MSXturboR_with_IDE", "-hda", str(dsk), *extra]

@@ -6,7 +6,7 @@ This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal com
 
 Prebuilt MSX2 / MSX turboR package (DOLCE.COM, .COM/.BIN toolchain pairs, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
 
-- [pasta80-msx2.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-msx2.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+- [pasta84-msx2.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-msx2.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of msx2-fs/ onto an MSX-DOS 2 hard disk / SD partition (or pack into an IDE disk image with `tools/run_msx2.py --make-hd`), then run `DOLCE` in `MODE 80`.
 
@@ -34,7 +34,7 @@ From the IR4th repository root:
 make msx2-pkg
 ```
 
-This builds build/msx2/ir4c.com (+ IR4C.BIN), build/msx2/dolce.com, PASTA80.COM (+ PASTA80.BIN), PANO.COM (+ PANO.BIN), TELA.COM (+ TELA.BIN), and SELFTEST.COM (+ SELFTEST.BIN), and stages the MSX-DOS 2 directory in build/msx2-fs/ (plus build/pasta80-msx2.zip):
+This builds build/msx2/ir4c.com (+ IR4C.BIN), build/msx2/dolce.com, PASTA80.COM (+ PASTA80.BIN), PANO.COM (+ PANO.BIN), TELA.COM (+ TELA.BIN), and SELFTEST.COM (+ SELFTEST.BIN), and stages the MSX-DOS 2 directory in build/msx2-fs/ (plus build/pasta84-msx2.zip):
 
 ```text
 DOLCE.COM                  <- build/msx2/dolce.com (inline resident chain-loader)
@@ -52,11 +52,11 @@ examples/                  <- curated Pascal and IR4th examples (incl. sphere.tg
 To pack build/msx2-fs/ together with MSX-DOS 2 (`MSXDOS2.SYS` and `COMMAND2.COM`) into a bootable 16 MB Sunrise IDE hard disk image for openMSX:
 
 ```sh
-python3 tools/run_msx2.py --make-hd build/msx2/pasta80-msx2.dsk
-openmsx -machine Boosted_MSXturboR_with_IDE -hda build/msx2/pasta80-msx2.dsk
+python3 tools/run_msx2.py --make-hd build/msx2/pasta84-msx2.dsk
+openmsx -machine Boosted_MSXturboR_with_IDE -hda build/msx2/pasta84-msx2.dsk
 ```
 
-(Or on MSX2 with Sunrise IDE: `openmsx -machine Boosted_MSX2_EN -ext ide -hda build/msx2/pasta80-msx2.dsk`.)
+(Or on MSX2 with Sunrise IDE: `openmsx -machine Boosted_MSX2_EN -ext ide -hda build/msx2/pasta84-msx2.dsk`.)
 
 ## Running the IDE
 

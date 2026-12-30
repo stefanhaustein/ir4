@@ -2,6 +2,12 @@
 
 24-bit SuperRAM platform targeting the W65C816-equipped Commander X16GS (`src/platform/x16gs.c`).
 
+## Download
+
+Prebuilt self-hosted PASTA/80 & IR4(th) package (DOLCE, IR4C, PASTA80, PANO, TELA, libraries, RTL, examples):
+
+- [pasta84-x16gs.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-x16gs.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview) and the [X16GS IDE guide](../../frontend/pasta80/x16gs.md)
+
 ## Compiler Flags
 
 ```sh

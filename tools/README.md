@@ -38,15 +38,15 @@ Regenerate runtime headers and re-verify `.ir4` `code` libraries via `make rt` (
 
 ## `stage_pkg.py` & `publish_pkgs.py` — Unified Self-Hosted Target Packager & Publisher
 
-`stage_pkg.py` builds and stages the self-hosted IR4(th) + PASTA/80 toolchain (`ir4c`, `dolce`, `pasta80`, `pano`, `tela`, `selftest`, `README.txt`, libraries, RTL, test suites, and curated examples) into `build/<target>-fs/` and `build/pasta80-<target>.zip`:
+`stage_pkg.py` builds and stages the self-hosted PASTA/80 & IR4(th) toolchain (`ir4c`, `dolce`, `pasta80`, `pano`, `tela`, `selftest`, `README.txt`, libraries, RTL, test suites, and curated examples) into `build/<target>-fs/` and `build/pasta84-<target>.zip`:
 
 ```sh
-make agon-pkg    # -> build/agon-fs/ + build/pasta80-agon.zip
-make amiga-pkg   # -> build/amiga-fs/ + build/pasta80-amiga.zip
-make atari-pkg   # -> build/atari-fs/ + build/pasta80-atari.zip
-make msx2-pkg    # -> build/msx2-fs/ + build/pasta80-msx2.zip
-make x16gs-pkg   # -> build/x16gs-fs/ + build/pasta80-x16gs.zip
-make zxnext-pkg  # -> build/zxnext-fs/ + build/pasta80-zxnext.zip
+make agon-pkg    # -> build/agon-fs/ + build/pasta84-agon.zip
+make amiga-pkg   # -> build/amiga-fs/ + build/pasta84-amiga.zip
+make atari-pkg   # -> build/atari-fs/ + build/pasta84-atari.zip
+make msx2-pkg    # -> build/msx2-fs/ + build/pasta84-msx2.zip
+make x16gs-pkg   # -> build/x16gs-fs/ + build/pasta84-x16gs.zip
+make zxnext-pkg  # -> build/zxnext-fs/ + build/pasta84-zxnext.zip
 ```
 
 `publish_pkgs.py` rebuilds all 6 packages (or a subset) and publishes them to a single GitHub Release (defaulting to the rolling `preview` prerelease):
@@ -63,7 +63,7 @@ python3 tools/publish_pkgs.py --tag v0.1.0 # cut a versioned release
 Prerequisites: `agondev` (in `PATH` or `~/opt/agondev/bin`), Free Pascal (`fpc`), `lcc` (`./lcc/build/rcc`), and GitHub CLI (`gh auth status` signed in).
 
 1. Ensure both `pasta84/` and `IR4th` have clean working trees and are pushed to `origin` (otherwise release notes record `-dirty` and the rolling `preview` tag will not advance to an unpushed `HEAD`).
-2. Run `make pkgs` to rebuild host `ir4c`, host `pasta84/pasta80`, and all 6 `build/pasta80-<target>.zip` archives and review the dry-run summary.
+2. Run `make pkgs` to rebuild host `ir4c`, host `pasta84/pasta80`, and all 6 `build/pasta84-<target>.zip` archives and review the dry-run summary.
 3. Run `python3 tools/publish_pkgs.py --skip-build` (or `make publish-preview` to build and upload in one step) to create or refresh the `preview` prerelease (`--clobber` updates existing assets and notes in place).
 4. For a milestone snapshot, pass `--tag vX.Y.Z` (`--no-prerelease` is automatic when the tag does not contain `pre`).
 

@@ -6,7 +6,7 @@ This guide covers building and running the self-hosted ir4c and PASTA/80 Pascal 
 
 Prebuilt Amiga package (bin/, C/, S/, lib/, pasta84/rtl/, pasta84/tests/, examples/, Start_IDE, and README.txt):
 
-- [pasta80-amiga.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-amiga.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+- [pasta84-amiga.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-amiga.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Unpack the drawer onto your Amiga drive and double-click Start_IDE from Workbench (or run `Execute Start_IDE` from Shell).
 
@@ -33,7 +33,7 @@ From the IR4th repository root:
 make amiga-pkg
 ```
 
-This builds build/amiga/ir4c, build/amiga/dolce (native Intuition launcher), pasta80, pano, tela, and selftest, and stages a self-contained Workbench drawer / bootable emulator HD directory in build/amiga-fs/ (plus build/pasta80-amiga.zip) containing bin/, C/, S/Startup-Sequence, Start_IDE, lib/, pasta84/rtl/, pasta84/tests/, and examples/.
+This builds build/amiga/ir4c, build/amiga/dolce (native Intuition launcher), pasta80, pano, tela, and selftest, and stages a self-contained Workbench drawer / bootable emulator HD directory in build/amiga-fs/ (plus build/pasta84-amiga.zip) containing bin/, C/, S/Startup-Sequence, Start_IDE, lib/, pasta84/rtl/, pasta84/tests/, and examples/.
 
 You can also run the automated self-host verification target (fs-uae with `--amiga_model=A1200`):
 

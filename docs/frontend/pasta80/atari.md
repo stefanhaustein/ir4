@@ -6,7 +6,7 @@ This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal com
 
 Prebuilt Atari TT / Falcon package (dolce.tos, ir4c.tos, pasta80.tos, pano.tos, tela.tos, selftest.tos, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
 
-- [pasta80-atari.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-atari.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+- [pasta84-atari.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-atari.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of atari-fs/ onto your Atari drive (or pass atari-fs/ to Hatari with `--harddrive`), then launch `dolce.tos`.
 
@@ -33,7 +33,7 @@ From the IR4th repository root:
 make atari-pkg
 ```
 
-This builds build/atari/ir4c.tos, build/atari/dolce.tos, pasta80.tos, pano.tos, and selftest.tos, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in build/atari-fs/ (plus build/pasta80-atari.zip):
+This builds build/atari/ir4c.tos, build/atari/dolce.tos, pasta80.tos, pano.tos, and selftest.tos, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in build/atari-fs/ (plus build/pasta84-atari.zip):
 
 ```text
 dolce.tos         <- build/atari/dolce.tos

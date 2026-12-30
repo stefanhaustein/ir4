@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build, stage, and publish self-hosted IR4(th) + PASTA/80 packages to GitHub Releases.
+"""Build, stage, and publish self-hosted PASTA/80 & IR4(th) packages to GitHub Releases.
 
 By default, builds all 6 retro targets (agon, amiga, atari, msx2, x16gs, zxnext)
-and publishes their build/pasta80-<target>.zip archives to the rolling `preview`
+and publishes their build/pasta84-<target>.zip archives to the rolling `preview`
 prerelease using `gh release`.
 
 Examples:
@@ -95,7 +95,7 @@ def build_release_notes(tag: str, targets: list[str], is_prerelease: bool) -> st
     pasta_rev = git_rev(ROOT / "pasta84")
 
     lines = [
-        "Self-hosted IR4(th) (`ir4c`) + PASTA/80 Pascal (`pasta80`, `dolce`, `pano`, `tela`, `selftest`) toolchains, libraries, RTL, tests, and examples.",
+        "Self-hosted PASTA/80 Pascal (`pasta80`, `dolce`, `pano`, `tela`, `selftest`) & IR4(th) (`ir4c`) toolchains, libraries, RTL, tests, and examples.",
         "",
         f"- **Updated:** {today} (IR4th `{ir4_rev}`, pasta84 `{pasta_rev}`)",
     ]
@@ -111,7 +111,7 @@ def build_release_notes(tag: str, targets: list[str], is_prerelease: bool) -> st
     ]
     for t in ALL_TARGETS:
         label, req, doc = TARGET_META[t]
-        zip_name = f"pasta80-{t}.zip"
+        zip_name = f"pasta84-{t}.zip"
         doc_url = f"https://github.com/stefanhaustein/IR4th/blob/main/{doc}"
         lines.append(f"| {label} | `{zip_name}` | {req} | [{t}.md]({doc_url}) |")
 
@@ -129,7 +129,7 @@ def main() -> int:
     ap.add_argument("--title", default="", help="GitHub release title")
     ap.add_argument("--prerelease", dest="prerelease", action="store_true", default=None, help="Mark as prerelease")
     ap.add_argument("--no-prerelease", dest="prerelease", action="store_false", help="Mark as full release")
-    ap.add_argument("--skip-build", action="store_true", help="Upload existing build/pasta80-<target>.zip files without rebuilding")
+    ap.add_argument("--skip-build", action="store_true", help="Upload existing build/pasta84-<target>.zip files without rebuilding")
     ap.add_argument("--dry-run", action="store_true", help="Build/verify zips and print gh commands without publishing")
     ap.add_argument("--repo", default="", help="GitHub repository override (OWNER/REPO)")
     args = ap.parse_args()
@@ -138,7 +138,7 @@ def main() -> int:
     tag = args.tag
     is_prerelease = (tag == "preview" or "pre" in tag.lower()) if args.prerelease is None else args.prerelease
     title = args.title or (
-        "IR4(th) & PASTA/80 Rolling Preview" if tag == "preview" else f"IR4(th) & PASTA/80 {tag}"
+        "PASTA/80 & IR4(th) Rolling Preview" if tag == "preview" else f"PASTA/80 & IR4(th) {tag}"
     )
 
     if not args.skip_build:
@@ -147,7 +147,7 @@ def main() -> int:
     zips: list[Path] = []
     print("\nPackaged archives:")
     for t in targets:
-        zp = BUILD / f"pasta80-{t}.zip"
+        zp = BUILD / f"pasta84-{t}.zip"
         if not zp.is_file():
             sys.exit(f"Missing package archive: {zp}")
         zips.append(zp)

@@ -6,7 +6,7 @@ This guide covers running the self-hosted Pascal edit-compile-run loop directly 
 
 Prebuilt Agon Light / Console8 package (mos/dolce.bin, bin/, lib/, pasta84/rtl/, pasta84/tests/, examples/, and README.txt):
 
-- [pasta80-agon.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta80-agon.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
+- [pasta84-agon.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-agon.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
 Copy the contents of agon-fs/ to the root of your Agon SD card (or pass agon-fs/ to `fab-agon-emulator --sdcard`), then run `dolce /examples/graphics/boing.pas` from the MOS prompt.
 
@@ -32,7 +32,7 @@ From the IR4th repository root:
 make agon-pkg
 ```
 
-This builds build/agon/ir4c.bin, build/agon/dolce.bin, pasta80.bin, pano.bin, tela.bin, and selftest.bin, and stages a ready-to-copy SD directory in build/agon-fs/ (plus build/pasta80-agon.zip) with the following layout:
+This builds build/agon/ir4c.bin, build/agon/dolce.bin, pasta80.bin, pano.bin, tela.bin, and selftest.bin, and stages a ready-to-copy SD directory in build/agon-fs/ (plus build/pasta84-agon.zip) with the following layout:
 
 ```text
 /README.txt           <- installation, MOS commands, and editor shortcuts
