@@ -66,6 +66,6 @@ python3 tools/publish_pkgs.py --tag v0.1.0 # cut a versioned release
 
 ```sh
 python3 tools/run_emu.py --doctor                         # check all emulators and patches
-python3 tools/run_emu.py zxnext --ide examples/fibo.pas   # boot staged IDE with a file
+python3 tools/run_emu.py zxnext --ide                     # boot staged IDE (or pass a file path)
 python3 tools/run_emu.py amiga examples/spheres.ir4       # compile and boot a single program
 ```

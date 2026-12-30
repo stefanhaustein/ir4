@@ -6,10 +6,10 @@ real hardware speed with the documented per-target flags.
 
 Examples:
   python3 tools/run_emu.py --doctor
-  python3 tools/run_emu.py agon --ide /examples/fibo.pas
+  python3 tools/run_emu.py agon --ide
   python3 tools/run_emu.py agon examples/spheres.ir4
-  python3 tools/run_emu.py zxnext --ide examples/fibo.pas
-  python3 tools/run_emu.py spectrum pasta84/examples/wire3d.pas
+  python3 tools/run_emu.py zxnext --ide
+  python3 tools/run_emu.py spectrum pasta84/examples/graphics/wire3d.pas
   python3 tools/run_emu.py x16gs examples/spheres.ir4
 """
 
@@ -164,10 +164,13 @@ def main() -> int:
             fs_dir = BUILD / "agon-fs"
             if not fs_dir.is_dir():
                 sys.exit(f"Missing {fs_dir}; run `make agon-pkg` first.")
-            ide_file = args.file or "/examples/fibo.pas"
-            if not ide_file.startswith("/"):
-                ide_file = "/" + ide_file
-            (fs_dir / "autoexec.txt").write_text(f"dolce {ide_file}\n", encoding="ascii")
+            if args.file:
+                ide_file = args.file
+                if not ide_file.startswith("/"):
+                    ide_file = "/" + ide_file
+                (fs_dir / "autoexec.txt").write_text(f"dolce {ide_file}\n", encoding="ascii")
+            else:
+                (fs_dir / "autoexec.txt").write_text("dolce\n", encoding="ascii")
             sd_dir = fs_dir
         else:
             if not args.file:
@@ -207,9 +210,12 @@ def main() -> int:
             dolce = fs_dir / "dolce.nex"
             if not dolce.is_file():
                 sys.exit(f"Missing {dolce}; run `make zxnext-pkg` first.")
-            ide_file = (args.file or "examples/fibo.pas").lstrip("/")
-            nex_path = BUILD / "dolce_run.nex"
-            patch_nex_ir4a(dolce, nex_path, ["dolce", ide_file])
+            if args.file:
+                ide_file = args.file.lstrip("/")
+                nex_path = BUILD / "dolce_run.nex"
+                patch_nex_ir4a(dolce, nex_path, ["dolce", ide_file])
+            else:
+                nex_path = dolce
             esx_dir = fs_dir
         else:
             if not args.file:
@@ -357,14 +363,16 @@ def main() -> int:
             hd_dir = BUILD / "amiga-fs"
             if not hd_dir.is_dir():
                 sys.exit(f"Missing {hd_dir}; run `make amiga-pkg` first.")
-            ide_file = (args.file or "examples/boing.pas").lstrip("/")
+            dolce_cmd = "C:dolce >NIL: <NIL:"
+            if args.file:
+                dolce_cmd += " " + args.file.lstrip("/")
             s_dir = hd_dir / "S"
             s_dir.mkdir(parents=True, exist_ok=True)
             (s_dir / "Startup-Sequence").write_text(
                 "FailAt 20\n"
                 "CD DH0:\n"
                 "Assign >NIL: C: bin ADD\n"
-                f"C:dolce >NIL: <NIL: {ide_file}\n"
+                f"{dolce_cmd}\n"
                 "EndCLI >NIL:\n",
                 encoding="ascii",
             )

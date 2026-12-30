@@ -16,8 +16,8 @@
 
 - Launch IDE:
   `C:dolce`
-  `C:dolce examples/boing.pas`
-  `C:dolce --wait examples/boing.pas`
+  `C:dolce examples/graphics/boing.pas`
+  `C:dolce --wait examples/graphics/boing.pas`
 - Run an arbitrary CLI command inside the console window:
   `C:dolce -c "Echo hello"`
 

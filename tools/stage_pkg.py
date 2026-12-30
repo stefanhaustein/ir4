@@ -10,16 +10,7 @@ import sys
 import zipfile
 
 
-EXCLUDED_EXAMPLES_COMMON = {
-    "beepfx.pas",        # ZX Spectrum only
-    "divmod.pas",        # Z80 assembly include
-    "hexdump.pas",       # Agon or CP/M only
-    "knight8.pas",       # ZX Spectrum only
-    "screen.pas",        # Agon only
-    "ulam.pas",          # ZX Spectrum only
-    "zxattrs.pas",       # ZX Spectrum only
-    "zxsum.pas",         # ZX Spectrum only
-}
+EXCLUDED_EXAMPLE_DIRS = {"platform"}
 
 TARGETS = {
     "agon": {
@@ -32,7 +23,6 @@ TARGETS = {
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
-        "excluded_examples": set(),
     },
     "amiga": {
         "make_target": "amiga",
@@ -44,7 +34,6 @@ TARGETS = {
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
-        "excluded_examples": {"wire3d.pas"},
         "amiga_wb": True,
     },
     "atari": {
@@ -57,7 +46,6 @@ TARGETS = {
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
-        "excluded_examples": set(),
     },
     "msx2": {
         "make_target": "msx2",
@@ -69,7 +57,6 @@ TARGETS = {
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": True,
         "sidecar_bin": True,
-        "excluded_examples": set(),
     },
     "x16gs": {
         "make_target": "x16gs",
@@ -81,7 +68,6 @@ TARGETS = {
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": True,
         "sidecar_bin": True,
-        "excluded_examples": set(),
     },
     "zxnext": {
         "make_target": "zxnext",
@@ -93,7 +79,6 @@ TARGETS = {
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": False,
         "sidecar_bin": False,
-        "excluded_examples": set(),
     },
 }
 
@@ -205,10 +190,10 @@ TARGET_READMES = {
         "Installation (fab-agon-emulator):\n"
         "  fab-agon-emulator --scale integer --sdcard agon-fs\n\n"
         "Quick Start (from the MOS prompt):\n"
-        "  dolce /examples/boing.pas       Open Boing demo in the IDE\n"
-        "  dolce /examples/fibo.pas        Open Fibonacci example in the IDE\n"
-        "  dolce /examples/spheres.ir4     Open IR4(th) Spheres demo in the IDE\n"
-        "  dolce --selftest                Run on-device PASTA/80 compiler tests\n\n"
+        "  dolce                               Launch the IDE (opens /examples/hello.pas)\n"
+        "  dolce /examples/graphics/boing.pas  Open Boing demo in the IDE\n"
+        "  dolce /examples/ir4/spheres.ir4     Open IR4(th) Spheres demo in the IDE\n"
+        "  dolce --selftest                    Run on-device PASTA/80 compiler tests\n\n"
         "Standalone CLI Compilation (from the MOS prompt):\n"
         "  load /bin/pasta80.bin\n"
         "  run . /examples/hello.pas\n"
@@ -228,9 +213,9 @@ TARGET_READMES = {
         "  Copy the contents of this directory onto your Atari drive, or launch in Hatari:\n"
         "    hatari --machine tt --memsize 10 --tos-res ttmed --harddrive atari-fs\n\n"
         "Quick Start (from a TOS shell or launcher):\n"
-        "  dolce.tos examples/fibo.pas     Open Fibonacci example in the IDE\n"
-        "  dolce.tos examples/wire3d.pas   Open Wire3D demo in the IDE\n"
-        "  dolce.tos --selftest            Run on-device PASTA/80 compiler tests\n\n"
+        "  dolce.tos                               Launch the IDE (opens examples/hello.pas)\n"
+        "  dolce.tos examples/graphics/wire3d.pas  Open Wire3D demo in the IDE\n"
+        "  dolce.tos --selftest                    Run on-device PASTA/80 compiler tests\n\n"
         + EDITOR_SHORTCUTS_TXT
     ),
     "msx2": (
@@ -244,8 +229,8 @@ TARGET_READMES = {
         "  Copy the contents of this directory (all .COM/.BIN pairs, lib/, pasta84/,\n"
         "  examples/) onto your MSX-DOS 2 hard drive or SD partition.\n\n"
         "Quick Start (from the MSX-DOS 2 prompt, in MODE 80):\n"
-        "  DOLCE examples/fibo.pas         Open Fibonacci example in the IDE\n"
-        "  DOLCE examples/spheres.ir4      Open IR4(th) Spheres demo in the IDE\n"
+        "  DOLCE                           Launch the IDE (opens examples/hello.pas)\n"
+        "  DOLCE examples/ir4/spheres.ir4  Open IR4(th) Spheres demo in the IDE\n"
         "  DOLCE --selftest                Run on-device PASTA/80 compiler tests\n\n"
         + EDITOR_SHORTCUTS_TXT
     ),
@@ -261,8 +246,7 @@ TARGET_READMES = {
         "Quick Start:\n"
         "  LOAD\"DOLCE.PRG\"\n"
         "  RUN\n"
-        "  Inside pano, press Ctrl+L to open any file in examples/ (e.g. examples/fibo.pas,\n"
-        "  examples/boing.pas, examples/spheres.ir4).\n\n"
+        "  Opens examples/hello.pas in pano. Press Ctrl+L to browse examples/.\n\n"
         + EDITOR_SHORTCUTS_TXT
     ),
     "zxnext": (
@@ -276,8 +260,7 @@ TARGET_READMES = {
         "  examples/) to a directory on your Next SD card (or ESXDOS root in ZEsarUX).\n\n"
         "Quick Start:\n"
         "  Launch dolce.nex from NextZXOS / ESXDOS.\n"
-        "  Inside pano, press Ctrl+L to open any file in examples/ (e.g. examples/fibo.pas,\n"
-        "  examples/boing.pas, examples/spheres.ir4).\n\n"
+        "  Opens examples/hello.pas in pano. Press Ctrl+L to browse examples/.\n\n"
         + EDITOR_SHORTCUTS_TXT
     ),
 }
@@ -294,7 +277,7 @@ def add_amiga_workbench(out_dir: str, startup_seq: str):
     start_script = (
         "FailAt 20\n"
         "Assign >NIL: C: bin ADD\n"
-        "C:dolce >NIL: <NIL: examples/boing.pas\n"
+        "C:dolce >NIL: <NIL:\n"
     )
     start_path = os.path.join(out_dir, "Start_IDE")
     with open(start_path, "w", encoding="ascii") as f:
@@ -306,7 +289,7 @@ def add_amiga_workbench(out_dir: str, startup_seq: str):
         "PASTA/80 IDE for Amiga / TheA1200\n"
         "=================================\n\n"
         "Quick Start (Workbench):\n"
-        "  Double-click Start_IDE to launch the IDE with examples/boing.pas.\n\n"
+        "  Double-click Start_IDE to launch the IDE (opens examples/hello.pas).\n\n"
         "Quick Start (Shell / CLI):\n"
         "  CD <this drawer>\n"
         "  Execute Start_IDE\n"
@@ -375,14 +358,18 @@ def main():
         "FailAt 20\n"
         "CD DH0:\n"
         "Assign >NIL: C: bin ADD\n"
-        "C:dolce >NIL: <NIL: examples/boing.pas\n"
+        "C:dolce >NIL: <NIL:\n"
         "EndCLI >NIL:\n"
     )
     if cfg.get("amiga_wb"):
         sp = os.path.join(out_dir, "S", "Startup-Sequence")
         if os.path.isfile(sp):
             with open(sp, "r", encoding="latin1") as f:
-                amiga_startup = f.read()
+                amiga_startup = (
+                    f.read()
+                    .replace("C:dolce >NIL: <NIL: examples/graphics/boing.pas", "C:dolce >NIL: <NIL:")
+                    .replace("C:dolce >NIL: <NIL: examples/boing.pas", "C:dolce >NIL: <NIL:")
+                )
 
     if os.path.exists(out_dir):
         shutil.rmtree(out_dir)
@@ -451,20 +438,20 @@ def main():
     if os.path.isdir(tests_src):
         shutil.copytree(tests_src, dst_tests)
 
-    # 5. Stage curated Pascal examples (including asset/project subdirs like galagish/ and mc/)
-    #    plus IR4th examples & assets (e.g. sphere.tga)
-    excluded = EXCLUDED_EXAMPLES_COMMON | cfg["excluded_examples"]
-    subdir_exts = (".pas", ".inc", ".tga", ".hlp", ".mcs", ".txt", ".ir4")
+    # 5. Stage curated Pascal examples (mirroring pasta84/examples/ category folders)
+    #    plus IR4th examples & assets (e.g. sphere.tga) under examples/ir4/
+    subdir_exts = (".pas", ".inc", ".tga", ".hlp", ".mcs", ".txt", ".md", ".ir4")
     copied_ex = 0
     pas_ex_src = os.path.join(pasta_dir, "examples")
     if os.path.isdir(pas_ex_src):
         for f in sorted(os.listdir(pas_ex_src)):
-            if f in excluded:
+            if f in EXCLUDED_EXAMPLE_DIRS or f.startswith(".") or f == "__pycache__":
                 continue
             p = os.path.join(pas_ex_src, f)
             if os.path.isdir(p):
                 dst_sub = os.path.join(dst_ex, f)
-                for cur, _, files in os.walk(p):
+                for cur, dirs, files in os.walk(p):
+                    dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__")
                     rel_dir = os.path.relpath(cur, p)
                     out_sub = dst_sub if rel_dir == "." else os.path.join(dst_sub, rel_dir)
                     for fn in sorted(files):
@@ -473,15 +460,17 @@ def main():
                         os.makedirs(out_sub, exist_ok=True)
                         shutil.copy2(os.path.join(cur, fn), os.path.join(out_sub, fn))
                         copied_ex += 1
-            elif os.path.isfile(p) and (f.endswith(".pas") or f.endswith(".tga")):
+            elif os.path.isfile(p) and (f.endswith(".pas") or f.endswith(".tga") or f.endswith(".md")):
                 shutil.copy2(p, os.path.join(dst_ex, f))
                 copied_ex += 1
     ir4_ex_src = os.path.join(root, "examples")
     if os.path.isdir(ir4_ex_src):
+        dst_ir4 = os.path.join(dst_ex, "ir4")
+        os.makedirs(dst_ir4, exist_ok=True)
         for f in sorted(os.listdir(ir4_ex_src)):
             p = os.path.join(ir4_ex_src, f)
             if os.path.isfile(p) and (f.endswith(".ir4") or f.endswith(".tga")):
-                shutil.copy2(p, os.path.join(dst_ex, f))
+                shutil.copy2(p, os.path.join(dst_ir4, f))
                 copied_ex += 1
 
     # 6. Optional compiled IR4th unit/library tests (for hardware bring-up; off by default)
