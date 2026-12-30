@@ -29,45 +29,18 @@
 
 ## Running `ir4c` Natively on Agon
 
-You can build a minimal Agon-only `ir4c` binary (~70 KB) using `agondev`:
+You can build the Agon-only `ir4c` binary (~165 KB) and stage the full SD package using `agondev`:
 
 ```sh
 make agon       # builds build/agon/ir4c.bin + build/agon/dolce.bin
 make agon-pkg   # stages full SD tree in build/agon-fs/ + build/pasta80-agon.zip
 ```
 
-- Copy `build/agon/ir4c.bin` to `/bin/ir4c.bin` on the Agon SD card (not `/mos/`, which is reserved for `$B0000` MOSlets) along with `lib/`, or copy `build/agon-fs/` directly (see [../../frontend/pasta80/agon.md](../../frontend/pasta80/agon.md)).
+- Copy the contents of `build/agon-fs/` to the root of the Agon SD card (`/mos/dolce.bin`, `/bin/*.bin`, `/lib/`, `/pasta84/`, `/examples/`), or pass `build/agon-fs/` directly as `--sdcard` in `fab-agon-emulator` (see [../../frontend/pasta80/agon.md](../../frontend/pasta80/agon.md) for IDE setup and self-hosted PASTA/80 benchmark results: 1894/1895 assertions passing in 145.7s at 18.432 MHz).
 - Compile on Agon at the MOS prompt:
   ```sh
-  ir4c -t agon -I lib -o out.bin input.ir4
-  load out.bin
+  load /bin/ir4c.bin
+  run . -t agon -I /lib -o /out.bin /examples/hello.ir4
+  load /out.bin
   run
   ```
-
-### Self-Hosted PASTA/80 Test Results
-
-With `dolce.bin` in `/mos/`, `pasta80.bin` and `ir4c.bin` in `/bin/`, and `pasta84/rtl`, `lib`, and `pasta84/tests` on the SD card, `dolce --selftest` compiles and runs the PASTA/80 suites natively on Agon (`core` and `files` currently hit `ir4c: out of memory` in Agon's ~334 KB compiler heap; `more` matches the 24-bit integer results):
-
-```text
-======================================
-Results of PASTA/80 version 1.00 tests
-======================================
-
-           Agon ---> Agon
-
-   Tests    Passed    Failed     Total
---------  --------  --------  --------
-    core       ???       ???       ???
-    heap        26         0        26
-   files       ???       ???       ???
-    more        45         4        49
-  params         6         0         6
-   sound         4         0         4
-overlays        32         0        32
---------  --------  --------  --------
-   Total       113         4       117
-
-              [  FAIL  ]
-```
-
-Tests finished in 66.18s under `fab-agon-emulator`.

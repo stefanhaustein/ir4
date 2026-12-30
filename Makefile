@@ -684,7 +684,7 @@ AGON_SRCS = src/ir4c.c src/frontend/frontend.c src/frontend/lexer.c src/frontend
 agon: $(BUILD)/agon/ir4c.bin
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/agon/dolce.bin; fi
 
-$(BUILD)/agon/ir4c.bin: $(AGON_SRCS)
+$(BUILD)/agon/ir4c.bin: $(AGON_SRCS) src/ir4.h src/collections.h src/codebuf.h src/path.h src/frontend.h src/frontend/internal.h src/frontend/i4o.h src/backend/ez80.h src/backend/ez80_rt.h
 	@PATH="$(HOME)/opt/agondev/bin:$$PATH"; \
 	if ! command -v agondev-config >/dev/null 2>&1; then \
 		echo "agondev-config not found (install agondev or add its bin/ to PATH)"; exit 1; \

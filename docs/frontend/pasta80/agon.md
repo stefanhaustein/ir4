@@ -26,11 +26,13 @@ From the IR4th repository root:
 make agon-pkg
 ```
 
-This builds build/agon/ir4c.bin, build/agon/dolce.bin, pasta80.bin, pano.bin, and selftest.bin, and stages a ready-to-copy SD directory in build/agon-fs/ (plus build/pasta80-agon.zip) with the following layout:
+This builds build/agon/ir4c.bin, build/agon/dolce.bin, pasta80.bin, pano.bin, tela.bin, and selftest.bin, and stages a ready-to-copy SD directory in build/agon-fs/ (plus build/pasta80-agon.zip) with the following layout:
 
 ```text
+/README.txt           <- installation, MOS commands, and editor shortcuts
 /mos/dolce.bin        <- build/agon/dolce.bin ($B0000 MOSlet)
 /bin/pano.bin         <- build/agon/pano.bin
+/bin/tela.bin         <- build/agon/tela.bin (sprite editor)
 /bin/pasta80.bin      <- build/agon/pasta80.bin
 /bin/selftest.bin     <- build/agon/selftest.bin
 /bin/ir4c.bin         <- build/agon/ir4c.bin
@@ -55,7 +57,7 @@ but please don't expect too much.
 
 ## Test Results
 
-Via `dolce --selftest` (or `dolce --selftest <suite>`) in fab-agon-emulator at 18.432 MHz:
+Benchmarks are cold-started from a freshly staged `make agon-pkg` directory (no pre-existing .i4o caches). Via `dolce --selftest` (or `dolce --selftest <suite>`) in fab-agon-emulator at 18.432 MHz:
 
 ```text
 ======================================
@@ -66,20 +68,22 @@ Results of PASTA/80 version 1.00 tests
 
    Tests    Cases   Passed   Failed PASTA/80     ir4c      Run    Total
 -------- -------- -------- -------- -------- -------- -------- --------
-    core     1572     1551       21   138.8s    29.6s     4.1s   172.5s
-    heap       26       26        0     9.9s     4.0s     2.3s    16.2s
-   files      194      194        0    54.3s    13.5s    20.4s    88.2s
-    more       49       45        4    16.8s     2.8s     0.6s    20.2s
-  params        6        6        0     2.8s     2.0s     0.0s     4.8s
-   sound        4        4        0     2.5s     2.8s     4.5s     9.8s
-overlays       32       32        0    13.4s     3.2s     0.0s    16.6s
+     ops      432      432        0    11.2s    12.9s     0.4s    24.5s
+   types      621      621        0    10.8s     6.9s     0.2s    17.9s
+    ctrl      357      357        0    12.0s     8.2s     3.1s    23.3s
+    text      223      222        1    11.2s     8.6s     0.5s    20.3s
+    heap       26       26        0     3.2s     3.4s     2.2s     8.8s
+   files      194      194        0    12.4s    13.9s     5.7s    32.0s
+  params        6        6        0     1.2s     2.2s     0.0s     3.4s
+   sound        4        4        0     1.1s     2.9s     4.5s     8.5s
+overlays       32       32        0     3.6s     3.4s     0.0s     7.0s
 -------- -------- -------- -------- -------- -------- -------- --------
-   Total     1883     1858       25   238.5s    57.9s    31.9s   328.3s
+   Total     1895     1894        1    66.7s    62.4s    16.6s   145.7s
 
                              [  FAIL  ]
 ```
 
-(heap, files, params, sound, and overlays pass 100%; core and more fail only the 24-bit `Integer` size/overflow assertions, matching host-compiled Agon results.)
+(ops, types, ctrl, heap, files, params, sound, and overlays pass 100%; text has 1 1-ULP float32 rounding mismatch in `Val('2.0E-02')` at line 653.)
 
 ## Performance Progression
 
@@ -90,4 +94,5 @@ overlays       32       32        0    13.4s     3.2s     0.0s    16.6s
 | 2026-11-29 |   264.3s |  67.2s | 33.5s | 365.0s | 32-bit heap.ir4 + `--verbose`/`--errfile` |
 | 2026-12-13 |   237.2s |  57.8s | 31.9s | 326.9s | dolce.ir4 chain-loader (19 KB at `$B0000`) + user-space selftest.bin |
 | 2026-12-13 |   238.5s |  57.9s | 31.9s | 328.3s | Backported PASTA/80 improvements |
+| 2026-12-30 |    66.7s |  62.4s | 16.6s | 145.7s | Cold 9-suite baseline (`ops`/`types`/`ctrl`/`text` split + PASTA/80 & RTL optimizations; 1894/1895 passed) |
 

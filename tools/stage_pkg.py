@@ -33,6 +33,7 @@ TARGETS = {
         "uppercase": False,
         "sidecar_bin": False,
         "excluded_examples": set(),
+        "agon_readme": True,
     },
     "amiga": {
         "make_target": "amiga",
@@ -177,6 +178,45 @@ def copy_with_sidecar(src_dir: str, dst_dir: str, stem: str, ext: str, uppercase
         sc_src = os.path.join(src_dir, sc_name)
         if os.path.isfile(sc_src):
             shutil.copy2(sc_src, os.path.join(dst_dir, sc_name))
+
+
+def add_agon_readme(out_dir: str):
+    readme = (
+        "IR4(th) & PASTA/80 IDE for Agon Light / Console8\n"
+        "================================================\n\n"
+        "Installation (SD Card):\n"
+        "  Copy the contents of this directory (mos/, bin/, lib/, pasta84/, examples/)\n"
+        "  to the root of your Agon SD card. Keep dolce.bin in /mos/ ($B0000 MOSlet)\n"
+        "  and ir4c.bin, pasta80.bin, pano.bin, tela.bin, selftest.bin in /bin/.\n\n"
+        "Installation (fab-agon-emulator):\n"
+        "  fab-agon-emulator --scale integer --sdcard agon-fs\n\n"
+        "Quick Start (from the MOS prompt):\n"
+        "  dolce /examples/boing.pas       Open Boing demo in the IDE\n"
+        "  dolce /examples/fibo.pas        Open Fibonacci example in the IDE\n"
+        "  dolce /examples/spheres.ir4     Open IR4(th) Spheres demo in the IDE\n"
+        "  dolce --selftest                Run on-device PASTA/80 compiler tests\n\n"
+        "Standalone CLI Compilation (from the MOS prompt):\n"
+        "  load /bin/pasta80.bin\n"
+        "  run . /examples/hello.pas\n"
+        "  load /bin/ir4c.bin\n"
+        "  run . -t agon -I /pasta84/rtl -I /lib -o /hello.bin /examples/hello.i4g\n"
+        "  load /hello.bin\n"
+        "  run\n\n"
+        "Editor Shortcuts (pano):\n"
+        "  Esc      Open menu bar (File / Edit / Go / Run / Help)\n"
+        "  Ctrl+B   Build current/main file\n"
+        "  Ctrl+R   Build & Run\n"
+        "  Ctrl+L   Open file (opening a .tga launches the tela sprite editor)\n"
+        "  Ctrl+O   Save file\n"
+        "  Ctrl+W   Find / Replace (Ctrl+N: Find next)\n"
+        "  Ctrl+G   Go to line\n"
+        "  Ctrl+K   Cut line (Ctrl+U: Uncut)\n"
+        "  Ctrl+Y   Page Up\n"
+        "  Ctrl+V   Page Down\n"
+        "  Ctrl+X   Exit editor\n"
+    )
+    with open(os.path.join(out_dir, "README.txt"), "w", encoding="ascii") as f:
+        f.write(readme)
 
 
 def add_amiga_workbench(out_dir: str, startup_seq: str):
@@ -385,7 +425,9 @@ def main():
             if fn.endswith(".i4o"):
                 os.remove(os.path.join(ir4_tests_dir, fn))
 
-    # 7. Platform-specific extras (Amiga Workbench Start_IDE + C/ + S/Startup-Sequence)
+    # 7. Platform-specific extras (Agon README; Amiga Workbench Start_IDE + C/ + S/Startup-Sequence)
+    if cfg.get("agon_readme"):
+        add_agon_readme(out_dir)
     if cfg.get("amiga_wb"):
         add_amiga_workbench(out_dir, amiga_startup)
 
