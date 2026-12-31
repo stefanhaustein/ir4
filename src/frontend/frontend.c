@@ -108,10 +108,26 @@ typedef struct {
 VEC_OF(PendingDataRelocVec, PendingDataReloc);
 static PendingDataRelocVec pending_data_relocs;
 
-static const char *const known_targets[] = {
-    "z80", "z80_24", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc32",
-    "cpm", "zx81", "spectrum", "zxnext", "zxnext_24", "msx2", "msx2_24", "agon", "sim65",
-    "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
+typedef struct {
+    const char *name;
+    const char *be_name;
+} KnownTarget;
+
+static const KnownTarget known_targets[] = {
+    {"z80", "z80"},       {"z80_24", "z80_24"}, {"ez80", "ez80"},
+    {"6502", "6502"},     {"65816", "65816"},   {"arm64", "arm64"},
+    {"rv32", "rv32"},     {"m68k", "m68k"},     {"bc32", "bc32"},
+    {"cpm", "z80"},       {"zx81", "z80"},      {"spectrum", "z80"},
+    {"zxnext", "z80"},    {"zxnext_24", "z80_24"},
+    {"msx2", "z80"},      {"msx2_24", "z80_24"},
+    {"agon", "ez80"},     {"sim65", "6502"},    {"x16gs", "65816"},
+    {"c64", "6502"},      {"x16", "6502"},      {"virt", "rv32"},
+    {"obj", "rv32"},      {"jit", "arm64"},     {"web", "bc32"},
+    {"amiga", "m68k"},    {"atari", "m68k"}};
+
+#define RAW_TARG_EXACT      0
+#define RAW_TARG_ISA_COMPAT 1
+#define RAW_TARG_OVERRIDE   2
 
 static int target_in_platform_chain(const char *tok) {
     int i;
@@ -147,36 +163,41 @@ static void parse_platform_chain(const char *platform) {
         platform_name = platform_chain[0];
 }
 
-static int is_known_raw_target(const char *tok) {
+static const char *raw_target_be(const char *tok) {
     size_t i;
     if (!tok)
-        return 0;
+        return NULL;
     for (i = 0; i < sizeof(known_targets) / sizeof(known_targets[0]); i++) {
-        if (strcmp(known_targets[i], tok) == 0)
-            return 1;
+        if (strcmp(known_targets[i].name, tok) == 0)
+            return known_targets[i].be_name;
     }
-    return 0;
+    return NULL;
 }
 
 static int expect_raw_target(const char *kw, const char **targ_out) {
     const char *targ = next_tok();
+    const char *targ_be;
     int ci;
-    int matches;
-    int isa_compat = 0;
-    int is_z80_24 = (strcmp(be->name, "z80_24") == 0);
+    int same_be;
+    int mode = -1;
     char msg[160];
 
-    if (!targ || !is_known_raw_target(targ)) {
+    targ_be = raw_target_be(targ);
+    if (!targ_be) {
         sprintf(msg, "expected target name after '%s'", kw);
         ir4_die(msg);
     }
     ci = target_in_platform_chain(targ);
-    matches = (strcmp(be->name, targ) == 0) || (ci == 0) || (ci > 0 && !is_z80_24);
-    if (!matches && is_z80_24 && (strcmp(targ, "z80") == 0 || ci > 0)) {
-        matches = 1;
-        isa_compat = 1;
+    same_be = (strcmp(be->name, targ_be) == 0);
+    if (strcmp(be->name, targ) == 0 || (ci >= 0 && same_be)) {
+        mode = RAW_TARG_EXACT;
+    } else if (strcmp(be->name, "z80_24") == 0 && strcmp(targ_be, "z80") == 0 &&
+               (strcmp(targ, "z80") == 0 || ci > 0)) {
+        mode = RAW_TARG_ISA_COMPAT;
+    } else if (ci > 0 && !same_be) {
+        mode = RAW_TARG_OVERRIDE;
     }
-    if (!matches) {
+    if (mode < 0) {
         if (platform_name) {
             sprintf(msg, "'%s' target '%.32s' does not match active target '%s' (%s)",
                     kw, targ, platform_name, be->name);
@@ -188,7 +209,7 @@ static int expect_raw_target(const char *kw, const char **targ_out) {
     }
     if (targ_out)
         *targ_out = intern_str(targ);
-    return isa_compat;
+    return mode;
 }
 
 static const char *type_name(StackType t) {
@@ -1826,7 +1847,7 @@ static int split_typed_lit(const char *tok, char *num_buf, const char **out_suff
 }
 
 static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_reloc_start,
-                                size_t *out_reloc_cnt, int raw_isa_compat,
+                                size_t *out_reloc_cnt, int raw_mode,
                                 const char *raw_targ, const char *fn_name, int discard_body) {
     const char *tok;
     i32 num_val;
@@ -1871,28 +1892,28 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             u16 bunit = 0;
             u8 b;
             u8 raw_ab = (be->flags & BE_FL_CODE16) ? 2 : be->addr_bytes;
-            if (be->addr_bytes != 2 && be->addr_bytes != 3)
+            if (!discard_body && be->addr_bytes != 2 && be->addr_bytes != 3)
                 ir4_die("'&' in raw code is only supported on 16-bit and 24-bit targets");
             tok = next_tok();
             if (!tok)
                 ir4_die("expected identifier after '&' in raw code");
             lex_feed_code_tok(tok);
+            if (discard_body)
+                continue;
             sym = intern_find_n(tok, lex_tok_len());
             bs = find_buffer_sym(sym, &bunit);
             if (bs) {
-                if (!discard_body) {
-                    if (raw_isa_compat) {
-                        char msg[220];
-                        sprintf(msg,
-                                "'code %.24s' word '%.48s' on %.24s (%s) cannot reference 'var' or 'data' with '&' (missing '%.24s' override)",
-                                raw_targ ? raw_targ : "z80", fn_name ? fn_name : "",
-                                platform_name ? platform_name : be->name, be->name,
-                                platform_name ? platform_name : be->name);
-                        ir4_die(msg);
-                    }
-                    if (be->flags & BE_FL_CODE16)
-                        ir4_die("24-bit 'var' or 'data' cannot be addressed with 16-bit '&' in raw code");
+                if (raw_mode == RAW_TARG_ISA_COMPAT) {
+                    char msg[220];
+                    sprintf(msg,
+                            "'code %.24s' word '%.48s' on %.24s (%s) cannot reference 'var' or 'data' with '&' (missing '%.24s' override)",
+                            raw_targ ? raw_targ : "z80", fn_name ? fn_name : "",
+                            platform_name ? platform_name : be->name, be->name,
+                            platform_name ? platform_name : be->name);
+                    ir4_die(msg);
                 }
+                if (be->flags & BE_FL_CODE16)
+                    ir4_die("24-bit 'var' or 'data' cannot be addressed with 16-bit '&' in raw code");
                 rel = VEC_ADD(ir_unit.code_relocs);
                 rel->ir_off = *out_len;
                 rel->addend = bs->offset;
@@ -1940,6 +1961,8 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
                 CodeReloc *rel;
                 if (num_val < 0 || num_val > 0xFFFF)
                     ir4_die("relocation offset out of range");
+                if (discard_body)
+                    continue;
                 rel = VEC_ADD(ir_unit.code_relocs);
                 rel->ir_off = *out_len;
                 rel->addend = (size_t)num_val;
@@ -1971,12 +1994,12 @@ static void compile_code(int is_hot, int is_pinned) {
     int fidx;
 
     int existing;
-    int raw_isa_compat;
+    int raw_mode;
     const char *raw_targ = NULL;
     u16 cur_grp = cur_src.req_group;
     u8 cur_rank = cur_src.req_rank;
 
-    raw_isa_compat = expect_raw_target("code", &raw_targ);
+    raw_mode = expect_raw_target("code", &raw_targ);
     name = next_tok_intern();
     if (!name)
         ir4_die("expected word name after 'code'");
@@ -2044,13 +2067,23 @@ static void compile_code(int is_hot, int is_pinned) {
         size_t saved_raw = ir_unit.raw_code_buf.len;
         int saved_rel = ir_unit.code_relocs.len;
         parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt,
-                            raw_isa_compat, raw_targ, name, 1);
+                            raw_mode, raw_targ, name, 1);
         ir_unit.raw_code_buf.len = saved_raw;
         ir_unit.code_relocs.len = saved_rel;
         return;
     }
 
-    if (raw_isa_compat) {
+    if (raw_mode == RAW_TARG_OVERRIDE) {
+        char msg[220];
+        sprintf(msg,
+                "'code %.24s' word '%.48s' is incompatible with %.24s (%s) (missing '%.24s' override)",
+                raw_targ ? raw_targ : "", name,
+                platform_name ? platform_name : be->name, be->name,
+                platform_name ? platform_name : be->name);
+        ir4_die(msg);
+    }
+
+    if (raw_mode == RAW_TARG_ISA_COMPAT) {
         int i;
         char msg[220];
         for (i = 0; i < sig->in_cnt; i++) {
@@ -2077,7 +2110,7 @@ static void compile_code(int is_hot, int is_pinned) {
 
     w->is_code = 1;
     parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt,
-                        raw_isa_compat, raw_targ, name, 0);
+                        raw_mode, raw_targ, name, 0);
 }
 
 static void compile_lifecycle_fn(const char *prefix, u16 flag, UnitFnRefVec *list) {
@@ -3312,7 +3345,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     {
         size_t ti;
         for (ti = 0; ti < sizeof(known_targets) / sizeof(known_targets[0]); ti++) {
-            const char *t = known_targets[ti];
+            const char *t = known_targets[ti].name;
             char cname[32];
             int active = (strcmp(be->name, t) == 0) || (target_in_platform_chain(t) >= 0);
             strcpy(cname, "target_");

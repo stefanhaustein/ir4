@@ -361,11 +361,18 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "missing 'msx2_24' override" || { echo "FAIL: expected missing msx2_24 override error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
 	printf 'code msx2_24 need_ovr ( p :a -> :i ) $$"E1 D1 E5" end\n' > $(BUILD)/inc_err/msx2_24/m_ovr.ir4 && \
 	./$(TARGET) -t msx2_24 --rebuild -I $(BUILD)/inc_err -o $(BUILD)/inc_err/ok_ovr.com $(BUILD)/inc_err/use_ovr.ir4 >/dev/null && \
+	mkdir -p $(BUILD)/inc_err/x16 $(BUILD)/inc_err/x16gs && \
+	printf 'code x16 x16_only ( x :i -> :i ) $$"BD" 0:as $$"20" & x16_missing_sym end\n' > $(BUILD)/inc_err/x16/x_ovr.ir4 && \
+	printf 'require "x_ovr.ir4"\nfn main ( -> :i ) 1 x16_only end\n' > $(BUILD)/inc_err/use_xovr.ir4 && \
+	msg=$$(./$(TARGET) -t 65816 --platform x16gs,x16 -I $(BUILD)/inc_err -o $(BUILD)/err.bin $(BUILD)/inc_err/use_xovr.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "missing 'x16gs' override" || { echo "FAIL: expected missing x16gs override error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	printf 'fn x16_only ( x :i -> :i ) x 1 + end\n' > $(BUILD)/inc_err/x16gs/x_ovr.ir4 && \
+	./$(TARGET) -t 65816 --platform x16gs,x16 --rebuild -I $(BUILD)/inc_err -o $(BUILD)/inc_err/ok_xovr.bin $(BUILD)/inc_err/use_xovr.ir4 >/dev/null && \
 	printf 'fwd missing_hook_sym ( )\nfn main ( ) missing_hook_sym end\n' > $(BUILD)/inc_err/fwd_miss.ir4 && \
 	msg=$$(./$(TARGET) -t msx2_24 -o $(BUILD)/err.com $(BUILD)/inc_err/fwd_miss.ir4 2>&1 || true) && \
 	echo "$$msg" | grep -q "missing_hook_sym" || { echo "FAIL: expected fwd symbol name in error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
 	rm -rf $(BUILD)/inc_err && \
-	echo "OK (rejected): include ordering/cycle/duplicate and z80/ancestor-override guards"
+	echo "OK (rejected): include ordering/cycle/duplicate and z80/cross-ISA ancestor-override guards"
 
 test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/fib.com      tests/test_fib.ir4
