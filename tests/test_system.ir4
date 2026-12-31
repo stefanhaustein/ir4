@@ -11,6 +11,16 @@ data env_missing0 "IR4TH_NO_SUCH_VAR_999" 0:i8 end
 
 var sysbuf  :bytes 64
 var sysbuf2 :bytes 64
+var poll_a_cnt :i
+var poll_b_cnt :i
+var poll_c_cnt :i
+
+fn __test_poll_a ( ) 1 +-> poll_a_cnt end
+fn __test_poll_b ( )
+  1 +-> poll_b_cnt
+  & __test_poll_b sysrempoll
+end
+fn __test_poll_c ( ) 1 +-> poll_c_cnt end
 
 fn __sys_streq ( a :a alen :i b :a blen :i -> :i )
   alen blen <> if 0 return then
@@ -65,6 +75,29 @@ fn main ( -> :i )
   e1 0 >= if
     t1 t0 i32- 15 i>i32 i32< if 24 return then
   then
+
+  \ Test sysaddpoll / sysrempoll / syspoll compaction & self-removal
+  0 -> poll_a_cnt  0 -> poll_b_cnt  0 -> poll_c_cnt
+  syspoll
+  poll_a_cnt 0 <> poll_b_cnt 0 <> or poll_c_cnt 0 <> or if 25 return then
+  & __test_poll_a sysaddpoll
+  & __test_poll_a sysaddpoll  \ duplicate ignored
+  & __test_poll_b sysaddpoll  \ self-removes on first call
+  & __test_poll_c sysaddpoll
+  syspoll
+  poll_a_cnt 1 <> poll_b_cnt 1 <> or poll_c_cnt 1 <> or if 26 return then
+  \ b removed itself and c compacted into b's slot; a and c both still fire
+  syspoll
+  poll_a_cnt 2 <> poll_b_cnt 1 <> or poll_c_cnt 2 <> or if 27 return then
+  \ remove first entry (a); c compacts into slot 0 and still fires
+  & __test_poll_a sysrempoll
+  syspoll
+  poll_a_cnt 2 <> poll_c_cnt 3 <> or if 28 return then
+  \ remove remaining entry (c); table is empty again
+  & __test_poll_c sysrempoll
+  & __test_poll_c sysrempoll  \ removing absent entry is a no-op
+  syspoll
+  poll_a_cnt 2 <> poll_b_cnt 1 <> or poll_c_cnt 3 <> or if 29 return then
 
   0
 end

@@ -23,6 +23,8 @@ end
 
 fn sfxcount ( -> :i ) 3 end
 
+fwd __c64_sfx_poll ( )
+
 fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   ch 0 < ch 2 > or if return then
   vol 0 < if 0 -> vol then
@@ -43,9 +45,13 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
     dur_ms 4 u>> dup 4 u>> - -> var ticks :i
     ticks 1 < if 1 -> ticks then
     __c64_jiffies ticks + __c64_sfx_tmr ch 1 << a+ i16!
+    __c64_sfx_active 0 = if & __c64_sfx_poll sysaddpoll then
     __c64_sfx_active 1 ch << or -> __c64_sfx_active
   else
-    __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
+    __c64_sfx_active 0 <> if
+      __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
+      __c64_sfx_active 0 = if & __c64_sfx_poll sysrempoll then
+    then
   then
 end
 
@@ -53,15 +59,18 @@ fn sfxstop ( ch :i )
   ch 0 < ch 2 > or if return then
   0 $D404 ch 3 << ch - + i>a i8!
   0 $D406 ch 3 << ch - + i>a i8!
-  __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
+  __c64_sfx_active 0 <> if
+    __c64_sfx_active 1 ch << invert and -> __c64_sfx_active
+    __c64_sfx_active 0 = if & __c64_sfx_poll sysrempoll then
+  then
 end
 
-fn __c64_sfx_poll ( )
+hot fn __c64_sfx_poll ( )
   __c64_sfx_active 0 = if return then
   __c64_jiffies -> var now :i
   0 -> var ch :i
   1 -> var bit :i
-  begin ch 3 < while
+  begin __c64_sfx_active 0 <> ch 3 < and while
     __c64_sfx_active bit and 0 <> if
       now __c64_sfx_tmr ch 1 << a+ i16@ - 0 >= if
         ch sfxstop
@@ -70,8 +79,4 @@ fn __c64_sfx_poll ( )
     bit 1 << -> bit
     1 +-> ch
   repeat
-end
-
-init
-  & __c64_sfx_poll sysaddpoll
 end

@@ -156,7 +156,6 @@ end
 
 fn __gfxvsync ( )
   37 tos_xbios0 drop
-  syspoll
 end
 
 fn gfxhz ( -> :i )

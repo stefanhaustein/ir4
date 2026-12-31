@@ -11,6 +11,8 @@ end
 
 fn sfxcount ( -> :i ) 16 end
 
+fwd __x16_sfx_poll ( )
+
 fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   ch 0 < ch 15 > or if return then
   vol 0 < if 0 -> vol then
@@ -26,9 +28,13 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   __x16_sfx_waves wave 3 and a+ u8@ $9F23 i>a i8!
   dur_ms 0 > if
     sysmillis dur_ms i>i32 i32+ __x16_sfx_tmr ch 2 << a+ i32!
+    __x16_sfx_active 0 = if & __x16_sfx_poll sysaddpoll then
     __x16_sfx_active 1 ch << or -> __x16_sfx_active
   else
-    __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
+    __x16_sfx_active 0 <> if
+      __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
+      __x16_sfx_active 0 = if & __x16_sfx_poll sysrempoll then
+    then
   then
 end
 
@@ -39,15 +45,18 @@ fn sfxstop ( ch :i )
   $F9 $9F21 i>a i8!
   $01 $9F22 i>a i8!
   0 $9F23 i>a i8!
-  __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
+  __x16_sfx_active 0 <> if
+    __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
+    __x16_sfx_active 0 = if & __x16_sfx_poll sysrempoll then
+  then
 end
 
-fn __x16_sfx_poll ( )
+hot fn __x16_sfx_poll ( )
   __x16_sfx_active 0 = if return then
   sysmillis -> var now :i32
   0 -> var ch :i
   1 -> var bit :i
-  begin ch 16 < while
+  begin __x16_sfx_active 0 <> ch 16 < and while
     __x16_sfx_active bit and 0 <> if
       now __x16_sfx_tmr ch 2 << a+ i32@ i32- 0 i>i32 i32>= if
         ch sfxstop
@@ -56,8 +65,4 @@ fn __x16_sfx_poll ( )
     bit 1 << -> bit
     1 +-> ch
   repeat
-end
-
-init
-  & __x16_sfx_poll sysaddpoll
 end

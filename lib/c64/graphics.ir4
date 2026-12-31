@@ -109,10 +109,14 @@ fn gfxdone ( )
   then
 end
 
-hot fn __gfxvsync ( )
-  begin $D011 i>a u8@ 128 and 0 <> while repeat
-  begin $D011 i>a u8@ 128 and 0 = while repeat
-end
+hot code c64 __gfxvsync ( )
+                    \\ wait_hi:
+  $"2C 11 D0"       \\   BIT $D011
+  $"30 FB"          \\   BMI wait_hi
+                    \\ wait_lo:
+  $"2C 11 D0"       \\   BIT $D011
+  $"10 FB"          \\   BPL wait_lo
+end \\ ce0f
 
 fn gfxhz ( -> :i )
   $02A6 i>a u8@ 0 <> if 50 else 60 then

@@ -37,7 +37,7 @@ default fn gfxhz ( -> :i ) 0 end
 default fn __gfxvsync ( ) end
 
 \ Wait for vertical blank / next frame sync and run cooperative poll hooks
-fn gfxvsync ( )
+hot fn gfxvsync ( )
   __gfxvsync
   syspoll
 end
