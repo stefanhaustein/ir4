@@ -18,9 +18,18 @@
 \ - Pixel targets use tiledef (tileglyph is a no-op; undefined slots show a checkerboard placeholder).
 \ - Text terminals (ANSI/CP/M/ZX81) use tileglyph (tiledef is a no-op returning 1; undefined slots
 \   show `[]`).
+\
+\ Redefinition semantics:
+\ - Configure tilepal before tiledef, and tiledef before tiledraw/tileclear. Changing a palette or
+\   redefining a tile slot is only guaranteed to affect subsequent tiledraw/tileclear calls;
+\   already-drawn cells on screen are unspecified until redrawn.
 
 require "graphics.ir4"
 require "__tilegfx.ir4"
+
+\ Tile definition flag: preserve full 8x8 horizontal resolution even at the cost of extra colors
+\ (e.g. forces hires 8x8 instead of multicolor 4x8 on C64 for custom font glyphs and fine icons).
+const tileflag_hires 1:i
 
 \ Enter non-scrolling tile mode, load the default 16-color palette, clear the screen to slot 0
 \ background, preload ASCII text glyphs, and fill custom tile slots with default placeholders.
@@ -47,10 +56,12 @@ default fn tilepal ( pal :a ncolors :i ) pal ncolors __tile_gfx_pal end
 \ Set hardware border/overscan color to tilepal index *ci* (0..15; no-op if unsupported).
 default fn tileborder ( ci :i ) ci __tile_gfx_border end
 
-\ Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15).
+\ Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15) with *flags*
+\ (`0` = default, `tileflag_hires` = prefer full 8x8 resolution over extra colors).
 \ *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately.
-\ Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
-default fn tiledef ( id :i data :a -> :i ) id data __tile_gfx_def end
+\ Only guaranteed to affect subsequent tiledraw/tileclear calls. Returns 1 on success, 0 if *id* is
+\ out of range. No-op returning 1 on text terminals.
+default fn tiledef ( id :i data :a flags :i -> :i ) id data flags __tile_gfx_def end
 
 \ Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*.
 \ Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.

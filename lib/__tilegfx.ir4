@@ -184,7 +184,8 @@ fn __tile_gfx_border ( ci :i )
   __tile_istext 0 = if ci __tile_pal_get gfxborder then
 end
 
-fn __tile_gfx_def ( id :i data :a -> :i )
+fn __tile_gfx_def ( id :i data :a flags :i -> :i )
+  flags drop
   id 0 < id 128 >= or if 0 return then
   __tile_istext 0 <> if 1 return then
   __tile_buf 0 i>a a= if 0 return then

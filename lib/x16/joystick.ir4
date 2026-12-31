@@ -1,4 +1,4 @@
-\ lib/x16/joystick.ir4 - Commander X16 / X16GS KERNAL joystick (ports 0..4) + Bank-0 KEYHDL keyboard-as-joystick (port -1)
+\ lib/x16/joystick.ir4 - Commander X16 / X16GS KERNAL hardware joysticks (ports 0..3 -> KERNAL 1..4) + Bank-0 KEYHDL keyboard-as-joystick (port -1)
 
 require "memory.ir4"
 require "stdio.ir4"
@@ -49,17 +49,29 @@ data __x16_keyhdl_rom
   $60:i8                    \ RTS
 end
 
+var __x16_joy_inst   :i
+var __x16_old_keyvec :i
+
 init
   __X16_BIT_RAM __x16_bit_tbl 8 memcpy
   __X16_KEYS_RAM 16 0 memfill
   __X16_KHDL_RAM __x16_keyhdl_rom 54 memcpy
+  __X16_KEYVEC i16@ -> __x16_old_keyvec
   $0618 __X16_KEYVEC i16!
+  1 -> __x16_joy_inst
+end
+
+cleanup
+  __x16_joy_inst 0 <> if
+    __x16_old_keyvec __X16_KEYVEC i16!
+    0 -> __x16_joy_inst
+  then
 end
 
 \ Overridden on x16gs to briefly enable Bank-0 IRQs so KEYHDL processes pending keys.
 fn __x16_joy_poll ( ) end
 
-fn joycount ( -> :i ) 5 end
+fn joycount ( -> :i ) 4 end
 
 data __x16_dpad_tbl
   0:i8 8:i8 4:i8 12:i8 2:i8 10:i8 6:i8 14:i8
@@ -93,8 +105,8 @@ fn joystate ( port :i -> :i )
     repeat
     out return
   then
-  port 0 < port 4 > or if 0 return then
-  port kernal_joy_get -> var raw :i
+  port 0 < port 3 > or if 0 return then
+  port 1 + kernal_joy_get -> var raw :i
   __x16_dpad_tbl raw 15 and a+ u8@
   __x16_btn_tbl raw 4 u>> 15 and a+ u8@ or
   raw 0 < if 32 or then

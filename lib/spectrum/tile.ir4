@@ -122,10 +122,11 @@ fn tilecols ( -> :i ) 32 end
 fn tilerows ( -> :i ) 24 end
 fn tilecount ( -> :i ) 128 end
 
-fn tiledef ( id :i data :a -> :i )
+fn tiledef ( id :i data :a flags :i -> :i )
   var px   :bytes 64
   var cnt  :bytes 16
   var bmap :bytes 16
+  flags drop
   id 0 < id 128 >= or if 0 return then
   cnt 16 0 memfill
   0 -> var i :i

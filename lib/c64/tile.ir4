@@ -6,11 +6,12 @@
 \ Color mapping:
 \ - tilepal maps each RGB triple (0..15) once to its nearest VIC-II color (0..15) by Manhattan RGB
 \   distance and programs `$D021 = pal[0]` (bg), `$D022 = pal[1]` (c1), `$D023 = pal[2]` (c2).
-\ - tiledef selects hires 8x8 (`$D800` bit 3 = 0) if all 64 pixels fit `{pal[0], fg}` with `fg` in
-\   VIC-II `0..7`; otherwise multicolor 4x8 (`$D800` bit 3 = 1, 2:1 horizontal pairing preferring
-\   non-bg), greedily picking the most frequent non-shared color in VIC-II `0..7` (falling back to
-\   nearest `0..7` of the most frequent `8..15` color) as per-cell accent and quantizing any extra
-\   colors to the nearest of `{bg, c1, c2, accent}`.
+\ - tiledef selects hires 8x8 (`$D800` bit 3 = 0) when `tileflag_hires` is set (picking the dominant
+\   low-8 non-bg color as fg) or when all 64 pixels fit `{pal[0], fg}` with `fg` in VIC-II `0..7`;
+\   otherwise multicolor 4x8 (`$D800` bit 3 = 1, 2:1 horizontal pairing preferring non-bg), greedily
+\   picking the most frequent non-shared color in VIC-II `0..7` (falling back to nearest `0..7` of
+\   the most frequent `8..15` color) as per-cell accent and quantizing any extra colors to the
+\   nearest of `{bg, c1, c2, accent}`.
 \ - tiletext maps `pal[fg]` to nearest VIC-II `0..7` so text always stays hires 8x8.
 \ - tileglyph is a no-op; undefined custom slots display a crisp 8x8 checkerboard.
 
@@ -408,15 +409,54 @@ fn tilecols ( -> :i ) 40 end
 fn tilerows ( -> :i ) 25 end
 fn tilecount ( -> :i ) 128 end
 
-\ Bakes into `$E400 + id*8` using tilepal as hires 8x8 if all pixels fit `{bg, fg}` with `fg` in `0..7`,
-\ else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
-fn tiledef ( id :i data :a -> :i )
+\ Bakes into `$E400 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels
+\ fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with
+\ `{bg, c1, c2, accent 0..7}`.
+fn tiledef ( id :i data :a flags :i -> :i )
   var px   :bytes 64
   var cnt  :bytes 16
   var cmap :bytes 16
   id 0 < id 128 >= or if 0 return then
   cnt 16 0 memfill
   data px cnt __c64_tile_scan
+  $E400 i>a id 3 << a+ -> var dst :a
+  flags 1 and 0 <> if  \ tileflag_hires
+    \ Forced hires 8x8: pick most frequent non-bg low-8 color (fallback: nearest low-8 of 8..15)
+    -1 -> var ffg :i
+    0 -> var fcnt :i
+    0 -> var fi :i
+    begin fi 8 < while
+      fi __c64_tbg <> if
+        cnt fi a+ u8@ -> var fn_ :i
+        fn_ fcnt > if
+          fn_ -> fcnt
+          fi -> ffg
+        then
+      then
+      1 +-> fi
+    repeat
+    ffg 0 < if
+      8 -> fi
+      begin fi 16 < while
+        fi __c64_tbg <> if
+          cnt fi a+ u8@ -> fn_
+          fn_ fcnt > if
+            fn_ -> fcnt
+            fi __c64_near_low8 -> ffg
+          then
+        then
+        1 +-> fi
+      repeat
+    then
+    ffg 0 < if
+      0 -> ffg
+    else ffg __c64_tbg = if
+      __c64_tbg 0 = if 1 else 0 then -> ffg
+    then then
+    px dst __c64_tbg __c64_tile_pack_hires
+    ffg __c64_tile_attr id a+ i8!
+    1 return
+  then
   1 -> var hires_ok :i
   -1 -> var hires_fg :i
   0 -> var i :i
@@ -434,7 +474,6 @@ fn tiledef ( id :i data :a -> :i )
     then
     1 +-> i
   repeat
-  $E400 i>a id 3 << a+ -> var dst :a
   hires_ok 0 <> if
     hires_fg 0 < if 0 -> hires_fg then
     px dst __c64_tbg __c64_tile_pack_hires
