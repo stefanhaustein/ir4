@@ -73,6 +73,11 @@ fn main ( -> :i )
     rows 25 <> if 5 return then
     cnt 128 <> if 6 return then
   then
+  target_spectrum if
+    cols 32 <> if 7 return then
+    rows 24 <> if 8 return then
+    cnt 128 <> if 9 return then
+  then
 
   test_pal 6 tilepal
   0 tileborder
@@ -142,6 +147,21 @@ fn main ( -> :i )
     $D800 i>a u8@ 15 and 1 <> if 25 return then
     \ Sprite 0 pointer at $CFF8 must still be 0 after tileclear
     $CFF8 i>a u8@ 0 <> if 26 return then
+  then
+  target_spectrum if
+    \ Cell (1,1) = tile 1 (bright white on black): attr=$47, row0=$7E, row1=$81
+    $5821 i>a u8@ $47 <> if 30 return then
+    $4021 i>a u8@ $7E <> if 31 return then
+    $4121 i>a u8@ $81 <> if 32 return then
+    \ Cell (2,1) = tile 2 (top-2 hues: white paper 7, yellow ink 6 -> attr=$3E)
+    $5822 i>a u8@ $3E <> if 33 return then
+    \ Cell (3,1) = undefined tile 3 (white-on-black checkerboard): attr=$07, row0=$AA, row1=$55
+    $5823 i>a u8@ $07 <> if 34 return then
+    $4023 i>a u8@ $AA <> if 35 return then
+    $4123 i>a u8@ $55 <> if 36 return then
+    \ Cell (0,0) = 'T' (84) in bright white over black: attr=$47, row1 matches ROM font
+    $5800 i>a u8@ $47 <> if 37 return then
+    $4100 i>a u8@ $3EA1 i>a u8@ <> if 38 return then
   then
 
   \ Repeated draw loop (50x catches stack leaks)

@@ -52,6 +52,7 @@ Pixel vs. text-terminal model:
 
   Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*. Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.
   - *c64:* No-op on C64 pixel tile backend.
+  - *spectrum:* No-op on Spectrum pixel tile backend.
 
 - **tileinit** ( )
 
@@ -87,3 +88,19 @@ Color mapping:
   colors to the nearest of `{bg, c1, c2, accent}`.
 - tiletext maps `pal[fg]` to nearest VIC-II `0..7` so text always stays hires 8x8.
 - tileglyph is a no-op; undefined custom slots display a crisp 8x8 checkerboard.
+
+### spectrum
+
+ZX Spectrum 48K native 32x24 1-bpp + attribute tilemap
+Pre-bakes 128 custom 8x8 tiles into 1 KB of 1-bpp bitmaps (`__spec_tbits`) plus 128 ULA
+attribute bytes (`__spec_tattr`: BRIGHT<<6 | PAPER<<3 | INK) and blits directly into ULA
+screen RAM (`$4000-$57FF`) and attribute RAM (`$5800-$5AFF`). `tiletext` renders directly
+from the Spectrum ROM font (`$3D00`) via `__spec_draw_glyph`.
+
+Color mapping:
+- tilepal maps each RGB triple (0..15) once to its nearest ULA color (0..15) via gfxrgb.
+- tiledef counts the mapped ULA colors in the 8x8 tile, picks the two most frequent distinct
+  3-bit ULA hues as PAPER and INK (preferring pal[0] as PAPER when present, with BRIGHT taken
+  from the non-black or more frequent color), and maps any remaining colors to the nearer of
+  the two in Manhattan RGB distance.
+- tileglyph is a no-op; undefined custom slots display a white-on-black 8x8 checkerboard.
