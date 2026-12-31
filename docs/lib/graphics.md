@@ -60,6 +60,12 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *c64:* Read color index at (*x*, *y*): foreground nibble when bitmap bit is set, cell background nibble when clear; -1 if out of bounds.
   - *spectrum:* Read pixel color index at (*x*, *y*): cell ink+bright when set, screen background when clear, -1 if out of bounds.
 
+- **gfxglyph** ( ch :i dst :a -> :i )
+
+  Read 8x8 1-bpp glyph bitmap for normalized-ASCII character *ch* (32..126) into 8 bytes at *dst* (one byte per scanline, MSB = leftmost pixel). Returns 1 on success, 0 if *ch* is out of range or unavailable. Uses native ROM/OS fonts where CPU-readable and an embedded 8x8 fallback elsewhere.
+  - *x16:* Read 8x8 1-bpp glyph for ASCII *ch* (32..126) from VERA charset at `$1F000` (ISO or PETSCII).
+  - *zx81:* Read 8x8 1-bpp glyph from ZX81 ROM font ($1E00) via `__ascii_to_zx81`.
+
 - **gfxheight** ( -> :i ) — Current graphics screen height in pixels
 - **gfxhz** ( -> :i ) — Vertical refresh rate in Hz (0 if gfxvsync is unsupported / no-op)
 - **gfxinit** ( w :i h :i depth :i )

@@ -106,6 +106,18 @@ end
 fn gfxcharw ( -> :i ) 2 end
 fn gfxcharh ( -> :i ) 2 end
 
+\ Read 8x8 1-bpp glyph from ZX81 ROM font ($1E00) via `__ascii_to_zx81`.
+fn gfxglyph ( ch :i dst :a -> :i )
+  ch 32 < ch 126 > or if 0 return then
+  $1E00 ch __ascii_to_zx81 3 << + i>a -> var rom :a
+  0 -> var r :i
+  begin r 8 < while
+    rom r a+ u8@ dst r a+ i8!
+    1 +-> r
+  repeat
+  1
+end
+
 \ Snaps (*x*, *y*) to the nearest 2x2 cell (`x/2, y/2`) in `D_FILE` via `type`.
 fn gfxtext ( x :i y :i s :a len :i )
   x 1 u>> y 1 u>> termgoto

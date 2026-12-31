@@ -896,6 +896,20 @@ fn __c64_ascii_to_sc ( c :i -> :i )
   p 31 and
 end
 
+fn gfxglyph ( ch :i dst :a -> :i )
+  ch 32 < ch 126 > or if 0 return then
+  ch __c64_ascii_to_sc -> var sc :i
+  $D800 sc 3 << + -> var rom :i
+  __c64_char_on
+  0 -> var r :i
+  begin r 8 < while
+    rom r + i>a u8@ dst r a+ i8!
+    1 +-> r
+  repeat
+  __c64_ram_off
+  1
+end
+
 \ Pixel-positioned 8x8 text from C64 Char ROM ($D800) using `emit` ASCII mapping.
 fn gfxtext ( x :i y :i s :a len :i )
   var buf :bytes 8

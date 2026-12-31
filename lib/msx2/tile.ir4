@@ -1,0 +1,329 @@
+\ lib/msx2/tile.ir4 - MSX2 V9938 SCREEN 5 (Graphic 4) native 32x26 4-bpp hardware-blitted tilemap
+\ Display Page 0 (`$00000-$069FF`, 256x212, 128 bytes/scanline): visible 32x26 tile grid (256x208)
+\ plus 4-pixel bottom margin. Offscreen Page 1 (`$08000-$09FFF`, y = 256..319, Bank 2 `$0000-$1FFF`)
+\ holds 256 custom 8x8 4-bpp tiles (32 across x 8 rows) blitted to Page 0 via V9938 hardware `HMMM`
+\ (`tiledraw`) and `HMMV` (`tileclear` for solid tiles). Leaves `$0F000-$0FA7F` Sprite Mode 2 tables
+\ untouched so lib/msx2/sprite.ir4 works natively against the active 16-color V9938 RGB333 palette.
+\
+\ Palette & transparency:
+\ - `R#8 = $28` (`TP = 1`) keeps palette index 0 opaque so `tileborder` (`R#7`) only affects the
+\   overscan border and sprites can also use palette entry 0.
+\ - `tilepal` programs V9938 hardware palette entries 0..15 (`R#16` / port `$9A`, 9-bit RGB333) and
+\   mirrors RGB triples into `__msx_pal_rgb` for sprite color matching. `tiledone` restores the
+\   standard MSX2 16-color default palette before returning to SCREEN 0 WIDTH 80.
+\ - `tileglyph` is a no-op; undefined custom slots display a 4-bpp color 0/15 checkerboard.
+
+require "graphics.ir4"
+require "memory.ir4"
+
+\ Standard MSX2 V9938 default 16-color palette (16 x 2 bytes: (R3<<4)|B3, G3)
+data __msx_def_pal
+  $00:i8 $00:i8  $00:i8 $00:i8  $11:i8 $06:i8  $33:i8 $07:i8
+  $17:i8 $01:i8  $27:i8 $03:i8  $51:i8 $01:i8  $27:i8 $06:i8
+  $71:i8 $01:i8  $73:i8 $03:i8  $61:i8 $06:i8  $64:i8 $06:i8
+  $11:i8 $04:i8  $65:i8 $02:i8  $55:i8 $05:i8  $77:i8 $07:i8
+end
+
+var __msx_tile_solid :bytes 256
+var __msx_tbuf       :bytes 32
+
+\ Write V9938 palette entry *idx* (0..15) with *rb* = (R3<<4)|B3 and *g* = G3 (DI/EI protected).
+code msx2 __msx_vdp_pal_set ( idx :i rb :i g :i )
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E1"             \\   POP HL
+  $"F3"             \\   DI
+  $"7D"             \\   LD A, L
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 90"          \\   LD A, 0x90
+  $"D3 99"          \\   OUT (0x99), A
+  $"7B"             \\   LD A, E
+  $"D3 9A"          \\   OUT (0x9A), A
+  $"79"             \\   LD A, C
+  $"D3 9A"          \\   OUT (0x9A), A
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ b4e0
+
+\ V9938 HMMM hardware VRAM-to-VRAM copy in SCREEN 5: (sx, sy, dx, dy, nx, ny).
+\ Waits for CE == 0 before starting, then returns asynchronously so Z80 overlaps VDP execution.
+code msx2 __msx_hmmm ( sx :i sy :i dx :i dy :i nx :i ny :i )
+  $"FD E1"          \\   POP IY
+                    \\ hmmm_wait:
+  $"F3"             \\   DI
+  $"3E 02"          \\   LD A, 2
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"DB 99"          \\   IN A, (0x99)
+  $"5F"             \\   LD E, A
+  $"AF"             \\   XOR A
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8F"          \\   LD A, 0x8F
+  $"D3 99"          \\   OUT (0x99), A
+  $"CB 43"          \\   BIT 0, E
+  $"28 03"          \\   JR Z, hmmm_go
+  $"FB"             \\   EI
+  $"18 E6"          \\   JR hmmm_wait
+                    \\ hmmm_go:
+  $"3E 20"          \\   LD A, 32
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 91"          \\   LD A, 0x91
+  $"D3 99"          \\   OUT (0x99), A
+  $"21 0A 00"       \\   LD HL, 10
+  $"39"             \\   ADD HL, SP
+  $"06 06"          \\   LD B, 6
+                    \\ hmmm_lp:
+  $"7E"             \\   LD A, (HL)
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"23"             \\   INC HL
+  $"7E"             \\   LD A, (HL)
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"2B"             \\   DEC HL
+  $"2B"             \\   DEC HL
+  $"2B"             \\   DEC HL
+  $"10 F4"          \\   DJNZ hmmm_lp
+  $"AF"             \\   XOR A
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"3E D0"          \\   LD A, 0xD0
+  $"D3 9B"          \\   OUT (0x9B), A
+  $"FB"             \\   EI
+  $"21 0C 00"       \\   LD HL, 12
+  $"39"             \\   ADD HL, SP
+  $"F9"             \\   LD SP, HL
+  $"FD E9"          \\   JP (IY)
+end \\ 6e71
+
+\ Write 8 rows x 4 bytes (32 bytes at *src32*) into VRAM *bank* (0..2) at *off16*, stride 128 bytes.
+code msx2 __msx_vram_wr8x4 ( bank :i off16 :i src32 :a )
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"F3"             \\   DI
+  $"79"             \\   LD A, C
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"06 08"          \\   LD B, 8
+                    \\ wr8_row:
+  $"7B"             \\   LD A, E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7A"             \\   LD A, D
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"D3 99"          \\   OUT (0x99), A
+  $"0E 04"          \\   LD C, 4
+                    \\ wr8_col:
+  $"7E"             \\   LD A, (HL)
+  $"D3 98"          \\   OUT (0x98), A
+  $"23"             \\   INC HL
+  $"00"             \\   NOP
+  $"00"             \\   NOP
+  $"0D"             \\   DEC C
+  $"20 F7"          \\   JR NZ, wr8_col
+  $"7B"             \\   LD A, E
+  $"C6 80"          \\   ADD A, 0x80
+  $"5F"             \\   LD E, A
+  $"30 01"          \\   JR NC, wr8_nc
+  $"14"             \\   INC D
+                    \\ wr8_nc:
+  $"10 E2"          \\   DJNZ wr8_row
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+end \\ 58a0
+
+\ Programs V9938 hardware palette entries 0..15 (9-bit RGB333) and mirrors RGB for sprite matching.
+fn tilepal ( pal :a ncolors :i )
+  ncolors 0 <= if return then
+  ncolors 16 > if 16 -> ncolors then
+  0 -> var i :i
+  __msx_pal_rgb -> var dst :a
+  begin i ncolors < while
+    pal u8@ -> var r :i
+    pal 1 a+ u8@ -> var g :i
+    pal 2 a+ u8@ -> var b :i
+    r dst i8!
+    g dst 1 a+ i8!
+    b dst 2 a+ i8!
+    i r 5 u>> 4 << b 5 u>> or g 5 u>> __msx_vdp_pal_set
+    3 +-> pal
+    3 +-> dst
+    1 +-> i
+  repeat
+end
+
+fn tileborder ( ci :i )
+  7 ci 15 and __msx_vdp_reg
+end
+
+fn tileinit ( )
+  __msx_vdp_wait
+  5 $FCAF i>a i8!
+  1 -> __msx_pal_active
+  0 $06 __msx_vdp_reg
+  1 $62 __msx_vdp_reg
+  2 $1F __msx_vdp_reg
+  5 $F7 __msx_vdp_reg
+  6 $1E __msx_vdp_reg
+  7 $00 __msx_vdp_reg
+  8 $28 __msx_vdp_reg
+  9 $FFE8 i>a u8@ 2 and $80 or __msx_vdp_reg
+  11 $01 __msx_vdp_reg
+  23 $00 __msx_vdp_reg
+  \ Hide all 32 hardware sprites (Y = 217 at SAT `$0FA00-$0FA7F`)
+  0 -> var si :i
+  begin si 32 < while
+    $FA00 si 2 << + 217 __msx_s8_px_raw
+    1 +-> si
+  repeat
+  \ Load default 16-color ANSI/CGA palette, set border to slot 0, and clear display Page 0
+  __gfx_cga16_rgb 16 tilepal
+  0 tileborder
+  0 0 256 212 0 __msx_hmmv
+  \ Fill custom tile slots 0..255 in Page 1 (`$08000-$09FFF`) with color 0/15 checkerboard
+  __msx_tile_solid 256 $FF memfill
+  __msx_tbuf -> var p :a
+  0 -> var r :i
+  begin r 8 < while
+    r 1 and 0 = if $0F else $F0 then -> var pat :i
+    pat p i8!  pat p 1 a+ i8!  pat p 2 a+ i8!  pat p 3 a+ i8!
+    4 +-> p
+    1 +-> r
+  repeat
+  2 0 __msx_tbuf __msx_vram_wr8x4
+  0 256   8 256   8  8 __msx_hmmm
+  0 256  16 256  16  8 __msx_hmmm
+  0 256  32 256  32  8 __msx_hmmm
+  0 256  64 256  64  8 __msx_hmmm
+  0 256 128 256 128  8 __msx_hmmm
+  0 256   0 264 256  8 __msx_hmmm
+  0 256   0 272 256 16 __msx_hmmm
+  0 256   0 288 256 32 __msx_hmmm
+  __msx_vdp_wait
+  __msx_load_font
+end
+
+fn tiledone ( )
+  __msx_vdp_wait
+  0 -> __msx_pal_active
+  __msx_def_pal -> var p :a
+  0 -> var i :i
+  begin i 16 < while
+    i p u8@ p 1 a+ u8@ __msx_vdp_pal_set
+    2 +-> p
+    1 +-> i
+  repeat
+  8 $08 __msx_vdp_reg
+  gfxdone
+end
+
+fn tilecols ( -> :i ) 32 end
+fn tilerows ( -> :i ) 26 end
+fn tilecount ( -> :i ) 256 end
+
+\ Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
+hot fn tiledef ( id :i data :a flags :i -> :i )
+  flags drop
+  id 0 < id 256 >= or if 0 return then
+  data u8@ 15 and -> var c0 :i
+  c0 4 << c0 or -> var solid_b :i
+  1 -> var is_solid :i
+  __msx_tbuf -> var dst :a
+  32 -> var n :i
+  begin n 0 > while
+    data u8@ 15 and 4 << data 1 a+ u8@ 15 and or -> var b :i
+    b dst i8!
+    b solid_b <> if 0 -> is_solid then
+    2 +-> data
+    1 +-> dst
+    -1 +-> n
+  repeat
+  is_solid 0 <> if c0 else $FF then __msx_tile_solid id a+ i8!
+  __msx_vdp_wait
+  2 id $E0 and 5 << id 31 and 2 << or __msx_tbuf __msx_vram_wr8x4
+  1
+end
+
+\ No-op on MSX2 pixel tile backend.
+fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
+  id drop c0 drop c1 drop fg drop bg drop
+end
+
+\ Hardware-blits tile *id* from offscreen VRAM Page 1 to display cell (*col*, *row*) via HMMM.
+hot fn tiledraw ( col :i row :i id :i )
+  col 0 < col 32 >= or row 0 < or row 26 >= or id 0 < or id 256 >= or if return then
+  id 31 and 3 <<  id 5 u>> 3 << 256 +  col 3 <<  row 3 <<  8  8  __msx_hmmm
+end
+
+fn tileclear ( id :i )
+  id 0 < id 256 >= or if return then
+  __msx_tile_solid id a+ u8@ -> var sc :i
+  sc $FF <> if
+    0 0 256 212 sc 4 << sc or __msx_hmmv
+    return
+  then
+  id 31 and 3 <<  id 5 u>> 3 << 256 +  0 0 8 8 __msx_hmmm
+  0 0   8 0   8  8 __msx_hmmm
+  0 0  16 0  16  8 __msx_hmmm
+  0 0  32 0  32  8 __msx_hmmm
+  0 0  64 0  64  8 __msx_hmmm
+  0 0 128 0 128  8 __msx_hmmm
+  0 0   0 8 256  8 __msx_hmmm
+  0 0   0 16 256 16 __msx_hmmm
+  0 0   0 32 256 32 __msx_hmmm
+  0 0   0 64 256 64 __msx_hmmm
+  0 0   0 128 256 80 __msx_hmmm
+  0 208 256 4 0 __msx_hmmv
+end
+
+\ Renders 8x8 MSX ROM glyphs directly into SCREEN 5 VRAM in *fg* over palette index 0.
+hot fn tiletext ( col :i row :i s :a len :i fg :i )
+  var ntab :bytes 4
+  row 0 < row 26 >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    s skip a+ -> s
+    len skip - -> len
+    0 -> col
+  then
+  col 32 >= len 0 <= or if return then
+  col len + 32 > if 32 col - -> len then
+  __msx_load_font
+  fg 15 and -> fg
+  0 ntab i8!
+  fg ntab 1 a+ i8!
+  fg 4 << ntab 2 a+ i8!
+  fg 4 << fg or ntab 3 a+ i8!
+  row 16 < if
+    0 -> var bank :i
+    row 10 << col 2 << or -> var off :i
+  else
+    1 -> bank
+    row 16 - 10 << col 2 << or -> off
+  then
+  __msx_vdp_wait
+  begin len 0 > while
+    s u8@ -> var ch :i
+    ch 32 < ch 126 > or if 32 -> ch then
+    __msx_font_buf ch 32 - 3 << a+ -> var fp :a
+    __msx_tbuf -> var dst :a
+    8 -> var r :i
+    begin r 0 > while
+      fp u8@ -> var bits :i
+      ntab bits 6 u>> a+ u8@ dst i8!
+      ntab bits 4 u>> 3 and a+ u8@ dst 1 a+ i8!
+      ntab bits 2 u>> 3 and a+ u8@ dst 2 a+ i8!
+      ntab bits 3 and a+ u8@ dst 3 a+ i8!
+      1 +-> fp
+      4 +-> dst
+      -1 +-> r
+    repeat
+    bank off __msx_tbuf __msx_vram_wr8x4
+    4 +-> off
+    1 +-> s
+    -1 +-> len
+  repeat
+end

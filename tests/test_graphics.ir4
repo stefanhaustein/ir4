@@ -116,6 +116,35 @@ fn main ( -> :i )
   pg 0 < pg 255 > or if 20 return then
   pb 0 < pb 255 > or if 21 return then
 
+  \ 8x8 glyph readback check (out-of-range, space, 'A', '0')
+  var gbuf0 :bytes 8
+  var gbuf1 :bytes 8
+  31 gbuf0 gfxglyph 0 <> if 25 return then
+  127 gbuf0 gfxglyph 0 <> if 26 return then
+  -1 gbuf0 gfxglyph 0 <> if 27 return then
+  32 gbuf0 gfxglyph 1 <> if 28 return then
+  0 -> var gi :i
+  0 -> var gsum :i
+  begin gi 8 < while
+    gbuf0 gi a+ u8@ gsum or -> gsum
+    1 +-> gi
+  repeat
+  gsum 0 <> if 29 return then
+  65 gbuf0 gfxglyph 1 <> if 30 return then
+  48 gbuf1 gfxglyph 1 <> if 31 return then
+  0 -> gi
+  0 -> gsum
+  0 -> var gdiff :i
+  begin gi 8 < while
+    gbuf0 gi a+ u8@ -> var ga :i
+    gbuf1 gi a+ u8@ -> var g0 :i
+    ga gsum or -> gsum
+    ga g0 <> if 1 -> gdiff then
+    1 +-> gi
+  repeat
+  gsum 0 = if 32 return then
+  gdiff 0 = if 33 return then
+
   gfxhz -> var hz :i
   hz 0 < hz 240 > or if 24 return then
 

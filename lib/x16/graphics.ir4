@@ -404,6 +404,40 @@ end
 fn gfxcharw ( -> :i ) 8 end
 fn gfxcharh ( -> :i ) 8 end
 
+\ Read 8x8 1-bpp glyph for ASCII *ch* (32..126) from VERA charset at `$1F000` (ISO or PETSCII).
+fn gfxglyph ( ch :i dst :a -> :i )
+  ch 32 < ch 126 > or if 0 return then
+  0 __VERA_CTRL i8!
+  $08 __VERA_ADDR_L i8!
+  $F0 __VERA_ADDR_M i8!
+  $11 __VERA_ADDR_H i8!
+  __VERA_DATA0 u8@ -> var t1r0 :i
+  __VERA_DATA0 u8@ drop
+  __VERA_DATA0 u8@ -> var t1r2 :i
+  ch -> var sc :i
+  t1r0 t1r2 or 0 <> if
+    \ Active VERA font at `$1F000` is PETSCII (t1r0 <> 0 = upper/gfx, t1r0 = 0 = upper/lower)
+    ch 64 = if
+      0 -> sc
+    else ch 65 >= ch 90 <= and if
+      t1r0 0 <> if ch 64 - -> sc then
+    else ch 91 >= ch 95 <= and if
+      ch 64 - -> sc
+    else ch 97 >= ch 122 <= and if
+      ch 96 - -> sc
+    then then then then
+  then
+  sc 3 << 255 and __VERA_ADDR_L i8!
+  $F0 sc 5 u>> + __VERA_ADDR_M i8!
+  $11 __VERA_ADDR_H i8!
+  0 -> var r :i
+  begin r 8 < while
+    __VERA_DATA0 u8@ dst r a+ i8!
+    1 +-> r
+  repeat
+  1
+end
+
 \ Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
 fn gfxtext ( x :i y :i s :a len :i )
   var buf :bytes 8

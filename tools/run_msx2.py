@@ -34,6 +34,7 @@ DEFAULT_TESTS = [
     ("terminal", ""),
     ("graphics", ""),
     ("sprite", ""),
+    ("tile", ""),
 ]
 
 

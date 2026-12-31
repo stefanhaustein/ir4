@@ -12,10 +12,13 @@ end
 var __msx_gcol       :i
 var __msx_font_ready :i
 var __msx_font_buf   :bytes 768
+var __msx_pal_active :i
+var __msx_pal_rgb    :bytes 48
 
 init
   $FF -> __msx_gcol
   0 -> __msx_font_ready
+  0 -> __msx_pal_active
 end
 
 \ Wait for V9938 command engine CE bit (S#2 bit 0) to clear (DI/EI protected).
@@ -238,6 +241,7 @@ end
 
 fn gfxmode ( mode :i )
   mode drop
+  0 -> __msx_pal_active
   8 $FCAF i>a i8!
   0 $0E __msx_vdp_reg
   1 $62 __msx_vdp_reg
@@ -261,6 +265,7 @@ end
 
 fn gfxdone ( )
   __msx_vdp_wait
+  0 -> __msx_pal_active
   9 $FFE8 i>a u8@ 2 and __msx_vdp_reg
   80 $F3AE i>a i8!
   __msx_bios_initxt
@@ -329,6 +334,18 @@ end
 
 fn gfxcharw ( -> :i ) 8 end
 fn gfxcharh ( -> :i ) 8 end
+
+fn gfxglyph ( ch :i dst :a -> :i )
+  ch 32 < ch 126 > or if 0 return then
+  __msx_load_font
+  __msx_font_buf ch 32 - 3 << a+ -> var src :a
+  0 -> var r :i
+  begin r 8 < while
+    src r a+ u8@ dst r a+ i8!
+    1 +-> r
+  repeat
+  1
+end
 
 fn gfxtext ( x :i y :i s :a len :i )
   __msx_load_font

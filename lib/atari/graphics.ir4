@@ -848,6 +848,31 @@ end
 fn gfxcharw ( -> :i ) 8 end
 fn gfxcharh ( -> :i ) 8 end
 
+fn gfxglyph ( ch :i dst :a -> :i )
+  var lo :i
+  var hi :i
+  var cdata :a
+  var fmod :i
+  var r :i
+  ch 32 < ch 126 > or if 0 return then
+  __tos_font8 0 i>a a= if
+    38 __tos_linea_f8 a>i tos_xbios1l i>a -> __tos_font8
+  then
+  __tos_font8 0 i>a a= if 0 return then
+  __tos_font8 36 a+ u16@ -> lo
+  __tos_font8 38 a+ u16@ -> hi
+  ch lo < ch hi > or if 0 return then
+  __tos_font8 76 a+ a@ -> cdata
+  __tos_font8 80 a+ u16@ -> fmod
+  cdata 0 i>a a= if 0 return then
+  0 -> r
+  begin r 8 < while
+    cdata r fmod * ch lo - + a+ u8@ dst r a+ i8!
+    1 +-> r
+  repeat
+  1
+end
+
 fn gfxtext ( x :i y :i s :a len :i )
   var lo :i
   var hi :i

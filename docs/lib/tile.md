@@ -47,6 +47,7 @@ Redefinition semantics:
 
   Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15) with *flags* (`0` = default, `tileflag_hires` = prefer full 8x8 resolution over extra colors). *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately. Only guaranteed to affect subsequent tiledraw/tileclear calls. Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
   - *c64:* Bakes into `$E400 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
+  - *msx2:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *x16:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
 
 - **tiledone** ( ) — Leave tile mode, release tile resources, and restore text mode.
@@ -54,6 +55,7 @@ Redefinition semantics:
 
   Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
   - *c64:* Fast 40x25 tile draw using row-offset table (writes Screen RAM `$CC00` and Color RAM `$D800`). Preserves X; uses ZP $02..$03.
+  - *msx2:* Hardware-blits tile *id* from offscreen VRAM Page 1 to display cell (*col*, *row*) via HMMM.
   - *x16:* Writes tile *id* to Layer 0 map (`$00000`) and clears Layer 1 text cell (`$04000`) to space.
 
 - **tileflag_hires** ( -> :i )
@@ -64,6 +66,7 @@ Redefinition semantics:
 
   Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*. Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.
   - *c64:* No-op on C64 pixel tile backend.
+  - *msx2:* No-op on MSX2 pixel tile backend.
   - *spectrum:* No-op on Spectrum pixel tile backend.
   - *x16:* No-op on X16 / X16GS VERA pixel tile backend.
 
@@ -75,6 +78,7 @@ Redefinition semantics:
 
   Set up to 16 tile palette entries from *pal* (3 * *ncolors* unsigned RGB bytes: R, G, B in 0..255). Slot 0 is global background; slots 1 and 2 are C64 shared multicolor registers (`$D022`/`$D023`). Fixed-palette targets greedily map each RGB entry to its nearest hardware color once here. *pal* is copied/mapped on call and not retained; caller buffers may be reused or freed immediately.
   - *c64:* Maps up to 16 RGB triples to nearest VIC-II colors and updates `$D021/$D022/$D023` from slots 0..2.
+  - *msx2:* Programs V9938 hardware palette entries 0..15 (9-bit RGB333) and mirrors RGB for sprite matching.
   - *x16:* Programs VERA hardware palette entries 0..15 (`$1FA00-$1FA1F`, 12-bit RGB444) from *pal*.
 
 - **tilerows** ( -> :i ) — Number of tile rows on screen (at least 24).
@@ -82,6 +86,7 @@ Redefinition semantics:
 
   Draw *len* normalized-ASCII bytes from *s* starting at cell (*col*, *row*) in tilepal index *fg* over pal[0].
   - *c64:* Renders hires 8x8 ASCII from preloaded slots 32..126; tilepal colors in 8..15 map to nearest 0..7.
+  - *msx2:* Renders 8x8 MSX ROM glyphs directly into SCREEN 5 VRAM in *fg* over palette index 0.
   - *x16:* Renders 1-bpp ISO ASCII glyphs on Layer 1 (`fg` over transparent bg) and clears Layer 0 to slot 256.
 
 ## Platform Specifics
@@ -104,6 +109,27 @@ Color mapping:
   nearest of `{bg, c1, c2, accent}`.
 - tiletext maps `pal[fg]` to nearest VIC-II `0..7` so text always stays hires 8x8.
 - tileglyph is a no-op; undefined custom slots display a crisp 8x8 checkerboard.
+
+### msx2
+
+MSX2 V9938 SCREEN 5 (Graphic 4) native 32x26 4-bpp hardware-blitted tilemap
+Display Page 0 (`$00000-$069FF`, 256x212, 128 bytes/scanline): visible 32x26 tile grid (256x208)
+plus 4-pixel bottom margin. Offscreen Page 1 (`$08000-$09FFF`, y = 256..319, Bank 2 `$0000-$1FFF`)
+holds 256 custom 8x8 4-bpp tiles (32 across x 8 rows) blitted to Page 0 via V9938 hardware `HMMM`
+(`tiledraw`) and `HMMV` (`tileclear` for solid tiles). Leaves `$0F000-$0FA7F` Sprite Mode 2 tables
+untouched so lib/msx2/sprite.ir4 works natively against the active 16-color V9938 RGB333 palette.
+
+Palette & transparency:
+- `R#8 = $28` (`TP = 1`) keeps palette index 0 opaque so `tileborder` (`R#7`) only affects the
+  overscan border and sprites can also use palette entry 0.
+- `tilepal` programs V9938 hardware palette entries 0..15 (`R#16` / port `$9A`, 9-bit RGB333) and
+  mirrors RGB triples into `__msx_pal_rgb` for sprite color matching. `tiledone` restores the
+  standard MSX2 16-color default palette before returning to SCREEN 0 WIDTH 80.
+- `tileglyph` is a no-op; undefined custom slots display a 4-bpp color 0/15 checkerboard.
+
+### msx2_24
+
+MSX2 24-bit VRAM 8x4 tile block upload override
 
 ### spectrum
 

@@ -448,6 +448,17 @@ end
 fn gfxcharw ( -> :i ) 8 end
 fn gfxcharh ( -> :i ) 8 end
 
+fn gfxglyph ( ch :i dst :a -> :i )
+  ch 32 < ch 126 > or if 0 return then
+  $3D00 ch 32 - 3 << + -> var rom16 :i
+  0 -> var r :i
+  begin r 8 < while
+    rom16 r + __zxn_rom_u8 dst r a+ i8!
+    1 +-> r
+  repeat
+  1
+end
+
 \ Pixel-positioned 8x8 text from pinned Spectrum ROM font ($3D00) on Layer 2
 fn gfxtext ( x :i y :i s :a len :i )
   begin len 0 > while

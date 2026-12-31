@@ -87,9 +87,29 @@ code msx2 __msx_vram3_b ( off16 :i val :i )
   $"FD E9"          \\   JP (IY)
 end \\ cf95
 
-\ Map 8-bit RGB triple to closest MSX2 SCREEN 8 4-bit sprite color (1..15).
-\ SCREEN 8 sprite table is IGRB: bit3=bright, bit2=G(3/7), bit1=R(3/7), bit0=B(2/3).
+\ Map 8-bit RGB triple to closest MSX2 4-bit sprite color:
+\ - In SCREEN 5 tile mode (__msx_pal_active <> 0), matches active 16-color V9938 palette (0..15).
+\ - In SCREEN 8 (__msx_pal_active = 0), maps to fixed SCREEN 8 IGRB sprite table (1..15).
 fn __msx_rgb_to_spr4 ( r :i g :i b :i -> :i )
+  __msx_pal_active 0 <> if
+    0 -> var best :i
+    32767 -> var bdist :i
+    0 -> var i :i
+    __msx_pal_rgb -> var p :a
+    begin i 16 < while
+      p u8@ r - -> var d :i  d 0 < if 0 d - -> d then  d -> var dist :i
+      p 1 a+ u8@ g - -> d  d 0 < if 0 d - -> d then  d +-> dist
+      p 2 a+ u8@ b - -> d  d 0 < if 0 d - -> d then  d +-> dist
+      dist bdist < if
+        dist 0 = if i return then
+        dist -> bdist
+        i -> best
+      then
+      3 +-> p
+      1 +-> i
+    repeat
+    best return
+  then
   r 5 u>> -> r
   g 5 u>> -> g
   b 6 u>> -> b

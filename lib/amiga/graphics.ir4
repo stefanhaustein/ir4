@@ -445,6 +445,30 @@ end
 fn gfxcharw ( -> :i ) 8 end
 fn gfxcharh ( -> :i ) 8 end
 
+fn gfxglyph ( ch :i dst :a -> :i )
+  ch 32 < ch 126 > or if 0 return then
+  0 i>a -> var font :a
+  __ami_rp 0 i>a a<> if
+    __ami_rp 52 a+ a@ -> font
+  then
+  font 0 i>a a= gfx_base 0 i>a a<> and if
+    gfx_base 158 a+ a@ -> font
+  then
+  font 0 i>a a= if 0 return then
+  font 32 a+ u8@ -> var lo :i
+  font 33 a+ u8@ -> var hi :i
+  ch lo < ch hi > or if 0 return then
+  font 34 a+ a@ -> var cdata :a
+  font 38 a+ u16@ -> var tfmod :i
+  cdata 0 i>a a= if 0 return then
+  0 -> var r :i
+  begin r 8 < while
+    cdata r tfmod * ch lo - + a+ u8@ dst r a+ i8!
+    1 +-> r
+  repeat
+  1
+end
+
 fn gfxtext ( x :i y :i s :a len :i )
   __ami_rp 0 i>a a= if return then
   len 0 <= if return then

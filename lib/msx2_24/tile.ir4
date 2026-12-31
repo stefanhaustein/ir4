@@ -1,0 +1,44 @@
+\ lib/msx2_24/tile.ir4 - MSX2 24-bit VRAM 8x4 tile block upload override
+
+fwd __rt_materialize ( )
+
+\ Write 8 rows x 4 bytes (32 bytes at 24-bit *src32*) into VRAM *bank* (0..2) at *off16*, stride 128.
+code msx2_24 __msx_vram_wr8x4 ( bank :i off16 :i src32 :a )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"D1"                     \\   POP DE
+  $"C1"                     \\   POP BC
+  $"F3"                     \\   DI
+  $"79"                     \\   LD A, C
+  $"D3 99"                  \\   OUT (0x99), A
+  $"3E 8E"                  \\   LD A, 0x8E
+  $"D3 99"                  \\   OUT (0x99), A
+  $"06 08"                  \\   LD B, 8
+                            \\ wr8_row:
+  $"7B"                     \\   LD A, E
+  $"D3 99"                  \\   OUT (0x99), A
+  $"7A"                     \\   LD A, D
+  $"E6 3F"                  \\   AND 0x3F
+  $"F6 40"                  \\   OR 0x40
+  $"D3 99"                  \\   OUT (0x99), A
+  $"0E 04"                  \\   LD C, 4
+                            \\ wr8_col:
+  $"7E"                     \\   LD A, (HL)
+  $"D3 98"                  \\   OUT (0x98), A
+  $"23"                     \\   INC HL
+  $"00"                     \\   NOP
+  $"00"                     \\   NOP
+  $"0D"                     \\   DEC C
+  $"20 F7"                  \\   JR NZ, wr8_col
+  $"7B"                     \\   LD A, E
+  $"C6 80"                  \\   ADD A, 0x80
+  $"5F"                     \\   LD E, A
+  $"30 01"                  \\   JR NC, wr8_nc
+  $"14"                     \\   INC D
+                            \\ wr8_nc:
+  $"10 E2"                  \\   DJNZ wr8_row
+  $"FB"                     \\   EI
+  $"FD E9"                  \\   JP (IY)
+end \\ e387

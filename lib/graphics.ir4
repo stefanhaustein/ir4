@@ -14,6 +14,7 @@ require "memory.ir4"
 require "heap.ir4"
 require "i32.ir4"
 require "__gfxans.ir4"
+require "__font8.ir4"
 
 \ Returns (addr, count) of :i16 4-tuples: (mode, width, height, depth_bpp)
 default fn gfxmodes ( -> :a :i ) __gfx_ansi_modes end
@@ -447,3 +448,8 @@ default fn gfxcharh ( -> :i ) 2 end
 \ Draw *len* normalized-ASCII bytes starting at *s* with top-left at pixel (*x*, *y*) in the current drawing color.
 \ Text-cell targets snap (*x*, *y*) to the nearest character cell (default: ANSI `x, y/2`).
 default fn gfxtext ( x :i y :i s :a len :i ) x y s len __gfx_ansi_text end
+
+\ Read 8x8 1-bpp glyph bitmap for normalized-ASCII character *ch* (32..126) into 8 bytes at *dst*
+\ (one byte per scanline, MSB = leftmost pixel). Returns 1 on success, 0 if *ch* is out of range
+\ or unavailable. Uses native ROM/OS fonts where CPU-readable and an embedded 8x8 fallback elsewhere.
+default fn gfxglyph ( ch :i dst :a -> :i ) ch dst __gfx_font8_glyph end
