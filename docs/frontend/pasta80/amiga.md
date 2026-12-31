@@ -2,20 +2,52 @@
 
 This guide covers building and running the self-hosted ir4c and PASTA/80 Pascal compilers on AmigaOS (or in fs-uae).
 
-## Download
+## Download and Install
 
 - [pasta84-amiga.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-amiga.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
-Unpack the drawer onto your Amiga drive and double-click Start_IDE from Workbench (or run `Execute Start_IDE` from Shell).
-
-## CPU Requirement (A1200 / 68EC020)
+### CPU Requirement (A1200 / 68EC020)
 
 - **PASTA/80 and Pascal programs require an A1200 (68EC020 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (A500), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (Guru Meditation). The 68EC020 in the Amiga 1200 supports unaligned accesses natively.
 - C/IR4 programs compiled with `ir4c -t amiga` (including build/amiga/ir4c itself) follow C alignment and run on both A500 (68000) and A1200.
 
-## Basic Setup
+### Installing the Downloaded Package
 
-Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for Amiga with hello.pas:
+Unzip pasta84-amiga.zip to extract the amiga-fs/ drawer, then install or boot it directly:
+
+- **Amiga hardware / Workbench:** Copy the amiga-fs/ drawer onto your Amiga drive, open it in Workbench, and double-click Start_IDE (or run `Execute Start_IDE` from Shell after `CD`ing into the drawer).
+- **fs-uae emulator:** Mount amiga-fs/ directly as DH0: (the package includes S/Startup-Sequence and C/, so it boots straight into the IDE):
+
+```sh
+fs-uae --amiga_model=A1200 --hard_drive_0=amiga-fs \
+  --joystick_port_1=none --floppy_drive_volume=0 --floppy_drive_volume_empty=0
+```
+
+## Running the IDE
+
+Start_IDE launches C:dolce in a native Intuition window with pull-down menus (right mouse button) and a 64 KB child CLI stack, opening examples/hello.pas in pano. From Shell (with C: assigned to bin/):
+
+```text
+C:dolce                               (opens examples/hello.pas)
+C:dolce DH0:examples/basics/fibo.pas  (open a specific file)
+C:dolce --selftest                    (run on-device PASTA/80 compiler tests)
+```
+
+Inside pano, press `^R` to save, compile, and run, `^B` to compile only, `^L` to browse examples/ (opening a .tga file launches the tela sprite editor), or use the Intuition menus. See [ide.md](ide.md) for the full list of editor shortcuts, `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+
+### AmigaOS Runtime and Path Notes
+
+- **CLI stack size:** AmigaOS defaults to a 4 KB shell stack, which is too small for ir4c and pasta80. Set `Stack 32768` (or `Stack 65536`) before invoking them manually (for example in S:Startup-Sequence).
+- **Volume and device paths:** Use Amiga `:` prefixes such as DH0: or RAM: (e.g. `C:pasta80 DH0:fibo.pas` and `C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:fibo.ir4`).
+- **Parent directory and temporary files (T:):** On AmigaOS, a leading `/` refers to the parent directory rather than the filesystem root, and AROS in fs-uae does not assign T: by default (use RAM: for temporary files).
+
+## Building from Source
+
+The steps below are only needed if you want to build or modify the Amiga toolchain from a Git checkout instead of using the prebuilt zip above.
+
+### Prerequisites and Cross-Compilation
+
+Follow [README.md](README.md) to build the host tools and verify cross-compilation for Amiga with hello.pas:
 
 ```sh
 ./pasta84/pasta84.sh -t amiga pasta84/examples/hello.pas
@@ -23,7 +55,7 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting hello executable in fs-uae (`--amiga_model=A1200`) or on Amiga hardware to confirm your Amiga target setup works.
 
-## Build and Stage the On-Amiga Toolchain
+### Build and Stage
 
 From the IR4th repository root:
 
@@ -38,22 +70,6 @@ You can also run the automated self-host verification target (fs-uae with `--ami
 ```sh
 make test-amiga-selfhost
 ```
-
-## Running the IDE
-
-With C:ir4c, C:pasta80, C:dolce, and C:pano installed along with DH0:lib/ and DH0:pasta84/rtl/ (C:dolce opens its own native Intuition window with pull-down menus and a 64 KB child CLI stack):
-
-```text
-C:dolce DH0:fibo.pas
-```
-
-See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
-
-## AmigaOS Runtime & Path Notes
-
-- **CLI stack size:** AmigaOS defaults to a 4 KB shell stack, which is too small for ir4c and pasta80. Set `Stack 32768` (or `Stack 65536`) before invoking them (for example in S:Startup-Sequence).
-- **Volume and device paths:** Use Amiga `:` prefixes such as DH0: or RAM: (e.g. `C:pasta80 DH0:fibo.pas` and `C:ir4c -t amiga -I DH0:lib -I DH0:pasta84/rtl -o DH0:fibo DH0:fibo.ir4`).
-- **Parent directory and temporary files (T:):** On AmigaOS, a leading `/` refers to the parent directory rather than the filesystem root, and AROS in fs-uae does not assign T: by default (use RAM: for temporary files).
 
 ## Test Results
 

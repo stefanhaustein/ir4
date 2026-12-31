@@ -2,20 +2,45 @@
 
 This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal compiler, and dolce / pano IDE on Atari TOS (`-t atari`) on Atari TT / Falcon hardware or in Hatari.
 
-## Download
+## Download and Install
 
 - [pasta84-atari.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-atari.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
-Copy the contents of atari-fs/ onto your Atari drive (or pass atari-fs/ to Hatari with `--harddrive`), then launch `dolce.tos`.
-
-## CPU Requirement (Atari TT030 / Falcon030)
+### CPU Requirement (Atari TT030 / Falcon030)
 
 - **PASTA/80 and Pascal programs require an Atari TT or Falcon (68030 or higher):** PASTA/80 packs Pascal `record` fields without padding between byte-sized fields (`Boolean`, `Char`, `Byte`, enums) and multi-byte fields (`Integer`, `Pointer`, `Real`). On a 68000 (Atari ST / STE / Mega ST), unaligned 16-bit/32-bit accesses trigger a hardware Address Error (2 bombs). The 68030 in the Atari TT030 and Atari Falcon030 supports unaligned accesses natively in hardware and provides sufficient RAM (>= 4 MB) for self-hosted ir4c and pasta80.
 - C/IR4 programs compiled with `ir4c -t atari` follow C alignment and run on a standard 68000 Atari ST/STE as well.
 
-## Basic Setup
+### Installing the Downloaded Package
 
-Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for Atari with hello.pas:
+Unzip pasta84-atari.zip to extract the atari-fs/ directory, then install or launch it directly:
+
+- **Atari TT / Falcon hardware:** Copy the contents of atari-fs/ (all .tos binaries, lib/, pasta84/, examples/) onto your Atari drive and launch dolce.tos.
+- **Hatari emulator:** Mount atari-fs/ directly as a GEMDOS hard drive:
+
+```sh
+hatari --machine tt --memsize 10 --tos-res ttmed --harddrive atari-fs
+```
+
+## Running the IDE
+
+From a TOS shell or desktop launcher:
+
+```text
+dolce.tos                               (opens examples/hello.pas)
+dolce.tos examples/graphics/wire3d.pas  (open a specific file)
+dolce.tos --selftest                    (run on-device PASTA/80 compiler tests)
+```
+
+Inside pano, press `^R` to save, compile, and run, `^B` to compile only, `^L` to browse examples/ (opening a .tga file launches the tela sprite editor), and `Esc` for the menu bar. See [ide.md](ide.md) for the full list of editor shortcuts, `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+
+## Building from Source
+
+The steps below are only needed if you want to build or modify the Atari toolchain from a Git checkout instead of using the prebuilt zip above.
+
+### Prerequisites and Cross-Compilation
+
+Follow [README.md](README.md) to build the host tools and verify cross-compilation for Atari with hello.pas:
 
 ```sh
 ./pasta84/pasta84.sh -t atari pasta84/examples/hello.pas
@@ -23,7 +48,7 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting hello.tos in Hatari (`--machine tt` or `--machine falcon`) or on Atari hardware to confirm your Atari target setup works.
 
-## Build and Stage the On-Atari Toolchain
+### Build and Stage
 
 From the IR4th repository root:
 
@@ -31,11 +56,13 @@ From the IR4th repository root:
 make atari-pkg
 ```
 
-This builds build/atari/ir4c.tos, build/atari/dolce.tos, pasta80.tos, pano.tos, and selftest.tos, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in build/atari-fs/ (plus build/pasta84-atari.zip):
+This builds build/atari/ir4c.tos, build/atari/dolce.tos, pasta80.tos, pano.tos, tela.tos, and selftest.tos, and stages a ready-to-use Atari drive / Hatari GEMDOS directory in build/atari-fs/ (plus build/pasta84-atari.zip):
 
 ```text
+README.txt        <- installation, TOS commands, and editor shortcuts
 dolce.tos         <- build/atari/dolce.tos
 pano.tos          <- build/atari/pano.tos
+tela.tos          <- build/atari/tela.tos (sprite editor)
 pasta80.tos       <- build/atari/pasta80.tos
 selftest.tos      <- build/atari/selftest.tos
 ir4c.tos          <- build/atari/ir4c.tos
@@ -44,17 +71,6 @@ pasta84/tests/    <- pasta84/tests/   (for dolce.tos --selftest)
 lib/              <- lib/*.ir4, lib/atari/*.ir4
 examples/         <- curated Pascal and IR4th examples
 ```
-
-## Running the IDE
-
-From a TOS shell or launcher:
-
-```text
-dolce.tos                           (opens examples/hello.pas)
-dolce.tos examples/basics/fibo.pas  (or pass a specific file)
-```
-
-See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
 
 ## Test Results
 

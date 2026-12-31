@@ -4,15 +4,39 @@ This guide covers building and running the self-hosted PASTA/80 compiler and tes
 
 "Preview" Video: https://www.youtube.com/watch?v=Yt0tk5EAf2k&list=PLQKhMXcXxjVY
 
-## Download
+## Download and Install
 
 - [pasta84-x16gs.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-x16gs.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
-Copy the contents of x16gs-fs/ to your SD card or x16emu `-fsroot` directory, then run `LOAD"DOLCE.PRG"` and `RUN`.
+Unzip pasta84-x16gs.zip to extract the x16gs-fs/ directory, then install or launch it directly:
 
-## Basic Setup
+- **Commander X16GS hardware (W65C816 + SuperRAM):** Copy the contents of x16gs-fs/ (all .PRG/.BIN sidecar pairs, lib/, pasta84/, examples/) to your SD card root directory. Keep each .PRG loader alongside its matching .BIN SuperRAM payload.
+- **x16emu emulator (`-gs` build):** Point `-fsroot` at the extracted directory and auto-run DOLCE.PRG (requires x16emu built with `-gs` support and an X16 rom.bin; see [../../target/x16gs/README.md](../../target/x16gs/README.md)):
 
-Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for X16GS with hello.pas:
+```sh
+x16emu -gs -mhz 12 -rom /path/to/rom.bin -fsroot x16gs-fs -prg x16gs-fs/DOLCE.PRG -run
+```
+
+## Running the IDE
+
+From the X16 BASIC prompt:
+
+```text
+LOAD"DOLCE.PRG"
+RUN
+```
+
+This launches pano with examples/hello.pas open. Inside pano, press `^R` to save, compile, and run, `^B` to compile only, `^L` to browse examples/ (opening a .tga file launches the tela sprite editor), and `Esc` for the menu bar. See [ide.md](ide.md) for the full list of editor shortcuts, `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+
+DOLCE stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child .PRG binaries in Banks `$01+` (`$01:1000+`). Optional command-line arguments (such as `DOLCE fibo.pas`, `DOLCE --selftest`, or `DOLCE --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
+
+## Building from Source
+
+The steps below are only needed if you want to build or modify the X16GS toolchain from a Git checkout instead of using the prebuilt zip above.
+
+### Prerequisites and Cross-Compilation
+
+Follow [README.md](README.md) to build the host tools and verify cross-compilation for X16GS with hello.pas:
 
 ```sh
 ./pasta84/pasta84.sh -t x16gs pasta84/examples/hello.pas
@@ -20,7 +44,7 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting hello.prg (alongside its HELLO.BIN SuperRAM payload) in x16emu with `-gs` to confirm your X16GS setup works.
 
-## Build and Stage the On-X16GS Toolchain
+### Build and Stage
 
 From the IR4th repository root:
 
@@ -28,11 +52,13 @@ From the IR4th repository root:
 make x16gs-pkg
 ```
 
-This builds IR4C.PRG (+ IR4C.BIN), resident Bank `$F0` DOLCE.PRG (+ DOLCE.BIN), PASTA80.PRG, PANO.PRG, and SELFTEST.PRG (with .BIN sidecars), and stages the HostFS / SD directory in build/x16gs-fs/ (plus build/pasta84-x16gs.zip):
+This builds IR4C.PRG (+ IR4C.BIN), resident Bank `$F0` DOLCE.PRG (+ DOLCE.BIN), PASTA80.PRG, PANO.PRG, TELA.PRG, and SELFTEST.PRG (with .BIN sidecars), and stages the HostFS / SD directory in build/x16gs-fs/ (plus build/pasta84-x16gs.zip):
 
 ```text
+README.txt                 <- installation, BASIC commands, and editor shortcuts
 DOLCE.PRG, DOLCE.BIN       <- resident chain-loader at $F0:1000
 PANO.PRG, PANO.BIN         <- IDE editor at $01:1000
+TELA.PRG, TELA.BIN         <- sprite editor at $01:1000
 PASTA80.PRG, PASTA80.BIN   <- on-device Pascal compiler at $01:1000
 SELFTEST.PRG, SELFTEST.BIN <- selftest runner at $01:1000
 IR4C.PRG, IR4C.BIN         <- on-device IR4(th) compiler
@@ -42,15 +68,9 @@ lib/                       <- lib/*.ir4, lib/65816/*.ir4, lib/x16/*.ir4, lib/x16
 examples/                  <- curated Pascal and IR4th examples
 ```
 
-## Running the IDE
+### Automated Emulator Self-Test
 
-`DOLCE fibo.pas` (with arguments passed via the `"IR4A"` mailbox described below) loads the pano editor. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
-
-## Running the Self-Test
-
-DOLCE stays resident in Bank `$F0` (`$F0:1000+`, using `$00:0620..$00:06FF` in Golden RAM for its hardware return stack) while loading and running child .PRG binaries in Banks `$01+` (`$01:1000+`). Command-line arguments (`DOLCE --selftest` or `DOLCE --selftest <suite>`) are passed via the `"IR4A"` mailbox at `$00:0500`.
-
-To run `DOLCE --selftest` in x16emu from the command line, write `"IR4A"` + argc + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
+To run `DOLCE --selftest` headless in x16emu from the command line, write `"IR4A"` + argc + NUL-terminated args to `$00:0500` via short BASIC `POKE` lines (keeping each BASIC line under ~80 characters):
 
 ```sh
 python3 -c '

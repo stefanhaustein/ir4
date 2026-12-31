@@ -2,15 +2,43 @@
 
 This guide covers running the self-hosted Pascal edit-compile-run loop directly on Agon Light / Console8 or in fab-agon-emulator.
 
-## Download
+## Download and Install
 
 - [pasta84-agon.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-agon.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
-Copy the contents of agon-fs/ to the root of your Agon SD card (or pass agon-fs/ to `fab-agon-emulator --sdcard`), then run `dolce` from the MOS prompt.
+Unzip pasta84-agon.zip to extract the agon-fs/ directory, then install or launch it directly:
 
-## Basic Setup
+- **Agon hardware (SD card):** Copy the contents of agon-fs/ (mos/, bin/, lib/, pasta84/, examples/) to the root of your Agon SD card. Keep dolce.bin in /mos/ and ir4c.bin, pasta80.bin, pano.bin, tela.bin, and selftest.bin in /bin/.
+- **fab-agon-emulator:** Point the emulator directly at the extracted folder:
 
-Before setting up the on-device IDE, follow [README.md](README.md) to build the host tools and verify cross-compilation for Agon with hello.pas:
+```sh
+fab-agon-emulator --scale integer --sdcard agon-fs
+```
+
+## Running the IDE
+
+From the MOS prompt:
+
+```text
+dolce                               (opens /examples/hello.pas)
+dolce /examples/graphics/boing.pas  (open a specific Pascal file)
+dolce /examples/ir4/spheres.ir4     (open an IR4th example)
+dolce --selftest                    (run on-device PASTA/80 compiler tests)
+```
+
+Inside pano, press `^R` to save, compile, and run, `^B` to compile only, `^L` to browse examples/ (opening a .tga file launches the tela sprite editor), and `Esc` for the menu bar. See [ide.md](ide.md) for the full list of editor shortcuts, `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+
+dolce stays resident in `$B0000` MOSlet space and launches pano and compiled binaries at `$40000`. Note that on-device compilation is still fairly slow at the moment -- we might be able to squeeze a few seconds, but please don't expect too much.
+
+## Building from Source
+
+The steps below are only needed if you want to build or modify the Agon toolchain from a Git checkout instead of using the prebuilt zip above.
+
+### Prerequisites and Cross-Compilation
+
+Follow [README.md](README.md) to build the host tools, and install [agondev](https://github.com/pcawte/agondev) (with agondev-config in PATH or ~/opt/agondev/bin) to cross-compile ir4c for Agon.
+
+Verify cross-compilation for Agon with hello.pas:
 
 ```sh
 ./pasta84/pasta84.sh -t agon pasta84/examples/hello.pas
@@ -18,11 +46,7 @@ Before setting up the on-device IDE, follow [README.md](README.md) to build the 
 
 Run the resulting hello.bin in fab-agon-emulator or on Agon hardware to confirm your Agon target setup works.
 
-## Additional Prerequisite
-
-- [agondev](https://github.com/pcawte/agondev) (with agondev-config in PATH or ~/opt/agondev/bin) — needed to cross-compile ir4c for Agon.
-
-## Build and Stage the On-Agon Toolchain
+### Build and Stage
 
 From the IR4th repository root:
 
@@ -45,19 +69,6 @@ This builds build/agon/ir4c.bin, build/agon/dolce.bin, pasta80.bin, pano.bin, te
 /lib/                 <- lib/*.ir4, lib/agon/*.ir4
 /examples/            <- curated Pascal and IR4th examples
 ```
-
-## Running the IDE
-
-From the MOS prompt:
-
-```text
-dolce hello.pas
-```
-
-dolce stays resident in `$B0000` MOSlet space and launches pano and compiled binaries at `$40000`. See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
-
-Note that this is still pretty slow at the moment -- we might be able to squeeze a few seconds,
-but please don't expect too much.
 
 ## Test Results
 

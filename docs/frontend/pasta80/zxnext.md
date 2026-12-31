@@ -2,20 +2,42 @@
 
 This guide covers building and running the self-hosted ir4c, PASTA/80 Pascal compiler, and dolce / pano IDE on ZX Spectrum Next (`-t zxnext`, 24-bit banked Z80N at 28 MHz) on real hardware or in ZEsarUX.
 
-## Download
+## Download and Install
 
 - [pasta84-zxnext.zip (rolling preview)](https://github.com/stefanhaustein/IR4th/releases/download/preview/pasta84-zxnext.zip) — see [preview release notes](https://github.com/stefanhaustein/IR4th/releases/tag/preview)
 
-Copy the contents of zxnext-fs/ to your Next SD card (or ZEsarUX `--esxdos-root-dir`) and launch `dolce.nex`.
-
-## RAM Requirement (2 MB Next)
+### RAM Requirement (2 MB Next)
 
 - The full on-device edit-compile-run toolchain (dolce.nex -> pano.nex -> pasta80.nex -> ir4c.nex) requires a 2 MB ZX Spectrum Next (1,792 KB usable RAM, requested via `hdr[8] = 1` in the .nex v1.2 header) so dolce.nex can snapshot its low-RAM pages into high physical RAM while ir4c.nex runs with compiler heap.
 - Editing with dolce.nex + pano.nex and running compiled user .nex programs also work on 1 MB (768 KB) Next configurations.
 
-## Basic Setup
+### Installing the Downloaded Package
 
-Before setting up the on-device toolchain, follow [README.md](README.md) to build the host tools and verify cross-compilation for ZX Spectrum Next with hello.pas:
+Unzip pasta84-zxnext.zip to extract the zxnext-fs/ directory, then install or launch it directly:
+
+- **ZX Spectrum Next hardware (SD card):** Copy the contents of zxnext-fs/ (all .nex binaries, lib/, pasta84/, examples/) into a directory on your Next SD card, then browse to that directory in NextZXOS and launch dolce.nex.
+- **ZEsarUX emulator:** Point `--esxdos-root-dir` at the extracted directory and load dolce.nex (requires the patched ZEsarUX build for extended keys and ESXDOS I/O; see [../../target/zxnext/README.md](../../target/zxnext/README.md)):
+
+```sh
+zesarux --noconfigfile --machine tbblue --allowturbotbbluerom \
+  --tbblue-autoconfigure-sd-already-asked --enable-divmmc-paging \
+  --enable-esxdos-handler --nex-no-automount-esxdos \
+  --esxdos-root-dir zxnext-fs zxnext-fs/dolce.nex
+```
+
+## Running the IDE
+
+Launching dolce.nex opens examples/hello.pas in pano. Inside pano, press `^R` to save, compile, and run, `^B` to compile only, `^L` to browse examples/ (opening a .tga file launches the tela sprite editor), and `Esc` for the menu bar. See [ide.md](ide.md) for the full list of editor shortcuts, `--errfile PANO.ERR`, `--wait`, and `--selftest`.
+
+dolce.nex stays resident by snapshotting its 16 low-RAM pages into high physical RAM during in-RAM `sysexec` calls (lib/zxnext/sysexec.ir4) and restoring itself when each child .nex exits. Optional command-line arguments (such as `dolce --wait examples/basics/fibo.pas` or `dolce --selftest`) are passed through the 230-byte `"IR4A"` mailbox at `$7E1A`.
+
+## Building from Source
+
+The steps below are only needed if you want to build or modify the ZX Spectrum Next toolchain from a Git checkout instead of using the prebuilt zip above.
+
+### Prerequisites and Cross-Compilation
+
+Follow [README.md](README.md) to build the host tools and verify cross-compilation for ZX Spectrum Next with hello.pas:
 
 ```sh
 ./pasta84/pasta84.sh -t zxnext pasta84/examples/hello.pas
@@ -23,7 +45,7 @@ Before setting up the on-device toolchain, follow [README.md](README.md) to buil
 
 Run the resulting hello.nex in ZEsarUX (see [../../target/zxnext/README.md](../../target/zxnext/README.md)) or on Next hardware to confirm your setup works.
 
-## Build and Stage the On-Next Toolchain
+### Build and Stage
 
 From the IR4th repository root:
 
@@ -34,6 +56,7 @@ make zxnext-pkg
 This builds build/zxnext/ir4c.nex, build/zxnext/dolce.nex, pasta80.nex, pano.nex, tela.nex, and selftest.nex, and stages the SD / ZEsarUX ESXDOS directory in build/zxnext-fs/ (plus build/pasta84-zxnext.zip):
 
 ```text
+README.txt        <- installation, NextZXOS usage, and editor shortcuts
 dolce.nex         <- build/zxnext/dolce.nex
 pano.nex          <- build/zxnext/pano.nex
 tela.nex          <- build/zxnext/tela.nex
@@ -46,13 +69,7 @@ lib/              <- lib/*.ir4, lib/z80_24/*.ir4, lib/zxnext/*.ir4
 examples/         <- curated Pascal and IR4th examples (incl. sphere.tga)
 ```
 
-## Running the IDE
-
-Launch dolce.nex (with optional arguments such as `dolce --wait examples/basics/fibo.pas` via the `"IR4A"` mailbox described below) to open the pano editor. dolce.nex stays resident by snapshotting its 16 low-RAM pages into high physical RAM during in-RAM `sysexec` calls (lib/zxnext/sysexec.ir4) and restoring itself when each child .nex exits.
-
-See [ide.md](ide.md) for editor keybindings (`^B`, `^R`, `^O`, `^K`/`^U`, `^X`), `--errfile PANO.ERR`, `--wait`, and `--selftest`.
-
-## Running the Self-Test
+### Automated Emulator Self-Test
 
 Command-line arguments (`dolce --selftest` or `dolce --selftest <suite>`) are passed to .nex binaries through the 230-byte `"IR4A"` mailbox at `$7E1A` (`"IR4A"`, argc byte, followed by NUL-terminated arguments). Inside a .nex file, Bank 5 starts at file offset 512 (`$4000`), so `$7E1A` sits at file offset `512 + $2000 + ($7E1A - $6000) = $431A`.
 
