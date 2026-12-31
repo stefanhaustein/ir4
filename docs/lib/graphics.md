@@ -89,7 +89,6 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   Map 8-bit RGB (*r*, *g*, *b* in 0..255) to the platform's native color value for gfxcolor. On attribute-cell targets (gfxdepth = 1), non-zero colors may still set per-cell attributes.
   - *c64:* Map 8-bit RGB (*r*, *g*, *b*) to nearest native VIC-II color index (0..15).
   - *x16:* Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
-  - *x16gs:* Map 8-bit RGB to X16 default 6x6x6 palette cube (indices 16..231)
 
 - **gfxsetpal** ( idx :i r :i g :i b :i )
 
@@ -103,7 +102,6 @@ gfxgetpx round-tripping exact, and lets target-specific code use hardware color 
   - *cpm:* Snaps (*x*, *y*) to VT52 character cell (`x, y`) via `type`.
   - *spectrum:* Pixel-positioned 8x8 text from Spectrum ROM font ($3D00) in the current drawing color.
   - *x16:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
-  - *x16gs:* Pixel-positioned 8x8 text from VERA VRAM ($1F000) using ISO ASCII font loaded by `gfxmode`.
   - *zx81:* Snaps (*x*, *y*) to the nearest 2x2 cell (`x/2, y/2`) in `D_FILE` via `type`.
   - *zxnext:* Pixel-positioned 8x8 text from pinned Spectrum ROM font ($3D00) on Layer 2
 
@@ -171,11 +169,11 @@ gfxcolor, gfxborder, gfxgetpal, and gfxrgb use native ULA color indices 0..15
 
 ### x16
 
-Commander X16 VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
+Commander X16 / X16GS VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
 
 ### x16gs
 
-Commander X16GS VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
+Commander X16GS W65C816 VERA line-drawer overrides
 
 ### zx81
 

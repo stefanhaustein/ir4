@@ -46,11 +46,7 @@ ZX Spectrum 48K 1-bit beeper sound (port $FE bit 4)
 
 ### x16
 
-Commander X16 VERA PSG sound effects (16 channels at VRAM $1F9C0)
-
-### x16gs
-
-Commander X16GS VERA PSG sound effects (16 channels at VRAM $1F9C0)
+Commander X16 / X16GS VERA PSG sound effects (16 channels at VRAM $1F9C0)
 
 ### zxnext
 

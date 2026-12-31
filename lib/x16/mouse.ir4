@@ -1,30 +1,7 @@
-\ lib/x16/mouse.ir4 - Commander X16 KERNAL PS/2 mouse support ($FF68 / $FF6B)
+\ lib/x16/mouse.ir4 - Commander X16 / X16GS KERNAL PS/2 mouse support ($FF68 / $FF6B)
 
 require "stdio.ir4"
-
-\ Call KERNAL MOUSE_CONFIG ($FF68: A = mode, X = width_chars, Y = height_chars).
-pinned code x16 __x16_mouse_cfg ( mode :i cols :i rows :i )
-  $"BD" 0:as        \\   LDA STACK+0,X
-  $"85 04"          \\   STA $04
-  $"BD" 2:as        \\   LDA STACK+2,X
-  $"85 02"          \\   STA $02
-  $"BD" 4:as        \\   LDA STACK+4,X
-  $"85 03"          \\   STA $03
-  $"E8"             \\   INX
-  $"E8"             \\   INX
-  $"E8"             \\   INX
-  $"E8"             \\   INX
-  $"E8"             \\   INX
-  $"E8"             \\   INX
-  $"8A"             \\   TXA
-  $"48"             \\   PHA
-  $"A5 03"          \\   LDA $03
-  $"A6 02"          \\   LDX $02
-  $"A4 04"          \\   LDY $04
-  $"20 68 FF"       \\   JSR $FF68
-  $"68"             \\   PLA
-  $"AA"             \\   TAX
-end \\ 05dc
+require "kernal.ir4"
 
 fn mousecount ( -> :i ) 1 end
 
@@ -37,20 +14,21 @@ fn mouseenable ( on :i )
     60 vs * 7 >> -> var rows :i
     cols 1 < if 80 -> cols then
     rows 1 < if 60 -> rows then
-    1 cols rows __x16_mouse_cfg
+    1 cols rows kernal_mouse_cfg
     1 -> __x16_m_on
     0 -> __x16_m_key
-    __x16_mouse_get -> __x16_m_prev_btn drop drop
+    kernal_mouse_get -> __x16_m_prev_btn drop drop
     __x16_m_prev_btn -> __x16_m_btn
   else
     0 -> __x16_m_on
     0 -> __x16_m_key
-    0 0 0 __x16_mouse_cfg
+    0 0 0 kernal_mouse_cfg
   then
 end
 
 fn __x16_refresh_mouse ( )
-  __x16_mouse_get -> __x16_m_btn -> __x16_m_y -> __x16_m_x
+  kernal_mouse_scan
+  kernal_mouse_get -> __x16_m_btn -> __x16_m_y -> __x16_m_x
 end
 
 fn mousex ( -> :i )

@@ -1,7 +1,17 @@
-\ x16/graphics.ir4 - Commander X16 VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
+\ x16/graphics.ir4 - Commander X16 / X16GS VERA 8bpp bitmap modes (320x240 and 160x120 via Mode $80)
 
 require "stdio.ir4"
-require "x16/kernal.ir4"
+require "kernal.ir4"
+
+const __VERA_ADDR_L $9F20:a
+const __VERA_ADDR_M $9F21:a
+const __VERA_ADDR_H $9F22:a
+const __VERA_DATA0  $9F23:a
+const __VERA_CTRL   $9F25:a
+const __VERA_VIDEO  $9F29:a
+const __VERA_HSCALE $9F2A:a
+const __VERA_VSCALE $9F2B:a
+const __VERA_BORDER $9F2C:a
 
 data __x16_modes
   128:i16 320:i16 240:i16 8:i16
@@ -17,22 +27,6 @@ init
   15 -> __x16_col
 end
 
-pinned code x16 __x16_mode_gfx ( )
-  $"DA"             \\   PHX
-  $"A9 80"          \\   LDA #$80
-  $"18"             \\   CLC
-  $"20 5F FF"       \\   JSR $FF5F           ; SCREEN_MODE
-  $"FA"             \\   PLX
-end \\ 0f87
-
-pinned code x16 __x16_mode_txt ( )
-  $"DA"             \\   PHX
-  $"A9 00"          \\   LDA #$00
-  $"18"             \\   CLC
-  $"20 5F FF"       \\   JSR $FF5F           ; SCREEN_MODE
-  $"FA"             \\   PLX
-end \\ 74e2
-
 fn gfxmodes ( -> :a :i )
   __x16_modes 2
 end
@@ -45,18 +39,18 @@ fn gfxhz ( -> :i ) 60 end
 
 fn __x16_init_pal ( )
   \ VERA palette indices 16..231 at VRAM $1FA20 (auto-inc +1 => ADDR_H = $11)
-  0 $9F25 i>a i8!
-  $20 $9F20 i>a i8!
-  $FA $9F21 i>a i8!
-  $11 $9F22 i>a i8!
+  0 __VERA_CTRL i8!
+  $20 __VERA_ADDR_L i8!
+  $FA __VERA_ADDR_M i8!
+  $11 __VERA_ADDR_H i8!
   0 -> var r :i
   begin r 6 < while
     0 -> var g :i
     begin g 6 < while
       0 -> var b :i
       begin b 6 < while
-        g 3 * 4 << b 3 * or $9F23 i>a i8!
-        r 3 * $9F23 i>a i8!
+        g 3 * 4 << b 3 * or __VERA_DATA0 i8!
+        r 3 * __VERA_DATA0 i8!
         1 +-> b
       repeat
       1 +-> g
@@ -67,16 +61,16 @@ end
 
 fn gfxmode ( mode :i )
   15 -> __x16_col
-  __x16_mode_gfx
+  $80 kernal_screen_mode
   1 kernal_set_charset
   __x16_init_pal
   0 -> __x16_pal_mod
   mode 1 = if
     160 -> __x16_w
     120 -> __x16_h
-    0 $9F25 i>a i8!
-    32 $9F2A i>a i8!
-    32 $9F2B i>a i8!
+    0 __VERA_CTRL i8!
+    32 __VERA_HSCALE i8!
+    32 __VERA_VSCALE i8!
   else
     320 -> __x16_w
     240 -> __x16_h
@@ -84,9 +78,9 @@ fn gfxmode ( mode :i )
 end
 
 fn gfxdone ( )
-  0 $9F25 i>a i8!
-  $9F29 i>a u8@ $BF and $9F29 i>a i8!
-  __x16_mode_txt
+  0 __VERA_CTRL i8!
+  __VERA_VIDEO u8@ $BF and __VERA_VIDEO i8!
+  $00 kernal_screen_mode
   getcharset charset_text = if 1 else 2 then kernal_set_charset
 end
 
@@ -102,17 +96,17 @@ end
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
 
 fn __x16_pal_addr ( idx :i )
-  0 $9F25 i>a i8!
+  0 __VERA_CTRL i8!
   idx 255 and -> idx
-  idx 1 << 255 and $9F20 i>a i8!
-  $FA idx 7 u>> + $9F21 i>a i8!
-  $11 $9F22 i>a i8!
+  idx 1 << 255 and __VERA_ADDR_L i8!
+  $FA idx 7 u>> + __VERA_ADDR_M i8!
+  $11 __VERA_ADDR_H i8!
 end
 
 fn gfxgetpal ( idx :i -> :i :i :i )
   idx __x16_pal_addr
-  $9F23 i>a u8@ -> var gb :i
-  $9F23 i>a u8@ 15 and -> var r4 :i
+  __VERA_DATA0 u8@ -> var gb :i
+  __VERA_DATA0 u8@ 15 and -> var r4 :i
   r4 17 *
   gb 4 u>> 15 and 17 *
   gb 15 and 17 *
@@ -121,8 +115,8 @@ end
 fn gfxsetpal ( idx :i r :i g :i b :i )
   idx 255 and -> idx
   idx __x16_pal_addr
-  g $F0 and b 4 u>> 15 and or $9F23 i>a i8!
-  r 4 u>> 15 and $9F23 i>a i8!
+  g $F0 and b 4 u>> 15 and or __VERA_DATA0 i8!
+  r 4 u>> 15 and __VERA_DATA0 i8!
   1 -> __x16_pal_mod
 end
 
@@ -138,8 +132,8 @@ fn gfxrgb ( r :i g :i b :i -> :i )
 end
 
 fn gfxborder ( c :i )
-  0 $9F25 i>a i8!
-  c $9F2C i>a i8!
+  0 __VERA_CTRL i8!
+  c __VERA_BORDER i8!
 end
 
 hot fn gfxcolor ( c :i )
@@ -147,35 +141,35 @@ hot fn gfxcolor ( c :i )
 end
 
 hot fn __x16_set_addr ( x :i y :i inc :i )
-  0 $9F25 i>a i8!
+  0 __VERA_CTRL i8!
   x 255 and y 3 and 6 << + -> var lo :i
   x 8 u>> y + y 2 u>> + -> var mid :i
   lo 255 > if
     lo 255 and -> lo
     1 +-> mid
   then
-  lo $9F20 i>a i8!
-  mid 255 and $9F21 i>a i8!
-  mid 8 u>> inc or $9F22 i>a i8!
+  lo __VERA_ADDR_L i8!
+  mid 255 and __VERA_ADDR_M i8!
+  mid 8 u>> inc or __VERA_ADDR_H i8!
 end
 
 hot fn gfxpx ( x :i y :i )
   x 0 < x __x16_w >= or y 0 < y __x16_h >= or or if return then
   x y 0 __x16_set_addr
-  __x16_col $9F23 i>a i8!
+  __x16_col __VERA_DATA0 i8!
 end
 
 hot fn gfxgetpx ( x :i y :i -> :i )
   x 0 < x __x16_w >= or y 0 < y __x16_h >= or or if -1 return then
   x y 0 __x16_set_addr
-  $9F23 i>a u8@
+  __VERA_DATA0 u8@
 end
 
 hot fn __gfxfillrect ( x :i y :i w :i h :i )
   w 1 = if
     x y $E0 __x16_set_addr
     begin h 0 > while
-      __x16_col $9F23 i>a i8!
+      __x16_col __VERA_DATA0 i8!
       -1 +-> h
     repeat
     return
@@ -184,7 +178,7 @@ hot fn __gfxfillrect ( x :i y :i w :i h :i )
     x y $10 __x16_set_addr
     w -> var n :i
     begin n 0 > while
-      __x16_col $9F23 i>a i8!
+      __x16_col __VERA_DATA0 i8!
       -1 +-> n
     repeat
     1 +-> y
@@ -393,7 +387,7 @@ end
 
 hot fn gfxclear ( )
   0 0 $10 __x16_set_addr
-  $9F23 i>a -> var d0 :a
+  __VERA_DATA0 -> var d0 :a
   __x16_col -> var c :i
   __x16_h -> var row :i
   begin row 0 > while
@@ -417,13 +411,13 @@ fn gfxtext ( x :i y :i s :a len :i )
     len 0 >
   while
     s u8@ -> var sc :i
-    0 $9F25 i>a i8!
-    sc 3 << 255 and $9F20 i>a i8!
-    $F0 sc 5 u>> + $9F21 i>a i8!
-    $11 $9F22 i>a i8!
+    0 __VERA_CTRL i8!
+    sc 3 << 255 and __VERA_ADDR_L i8!
+    $F0 sc 5 u>> + __VERA_ADDR_M i8!
+    $11 __VERA_ADDR_H i8!
     0 -> var r :i
     begin r 8 < while
-      $9F23 i>a u8@ buf r a+ i8!
+      __VERA_DATA0 u8@ buf r a+ i8!
       1 +-> r
     repeat
     0 -> r

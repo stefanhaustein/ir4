@@ -1,8 +1,8 @@
-\ lib/x16/system.ir4 - Commander X16 KERNAL system clock and sleep
+\ lib/x16/system.ir4 - Commander X16 / X16GS KERNAL system clock, sleep, and runtime info
 
 require "i32.ir4"
 require "memory.ir4"
-require "x16/kernal.ir4"
+require "kernal.ir4"
 
 fn sysmillis ( -> :i32 )
   kernal_rdtim32 50 i>i32 i32* 3 i>i32 i32/
@@ -19,7 +19,7 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
-\ Golden RAM argument mailbox at $0500..$05FF:
+\ Bank-0 Golden RAM argument mailbox at $00:0500..$00:05FF:
 \   $0500..$0503 = "IR4A" (0x49, 0x52, 0x34, 0x41)
 \   $0504        = argc (u8, 0..31)
 \   $0505..$05FF = NUL-terminated argument strings
@@ -64,23 +64,27 @@ fn sysargv ( idx :i buf :a max :i -> :i )
   n
 end
 
-\ Jump to resident Low RAM sysexit trampoline ($04FC) so bank $00 and BASIC SP are restored safely.
-code x16 __x16_sysexit ( )
+\ Store exit code at $04FA and jump to resident Low RAM sysexit trampoline ($04FC)
+\ so bank $00 and BASIC SP are restored safely.
+code x16 __x16_sysexit ( code :i )
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"8D FA 04"       \\   STA $04FA
+  $"BD" 1:as        \\   LDA STACK+1,X
+  $"8D FB 04"       \\   STA $04FB
   $"6C FC 04"       \\   JMP ($04FC)
-end \\ 0652
+end \\ f64a
 
-\ Run `cleanup` blocks, store exit code at $04FA, and return cleanly to BASIC.
+\ Run `cleanup` blocks, then terminate with exit status code.
 fn sysexit ( code :i )
-  code $04FA i>a !
   __cleanup
-  __x16_sysexit
+  code __x16_sysexit
 end
 
 fn __heap_end ( -> :a )
   $9F00 i>a
 end
 
-data __x16_bin_ext ".prg" end
+data __x16_bin_ext ".PRG" end
 fn sysbinext ( buf :a max :i -> :i )
   max 0 <= if 0 return then
   4 max > if max else 4 then -> var n :i

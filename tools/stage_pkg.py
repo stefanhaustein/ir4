@@ -64,7 +64,7 @@ TARGETS = {
         "ext": ".prg",
         "dolce_subdir": "",
         "tool_subdir": "",
-        "lib_subdirs": ["65816", "x16gs"],
+        "lib_subdirs": ["65816", "x16", "x16gs"],
         "tools": ["pasta80", "pano", "selftest", "tela"],
         "uppercase": True,
         "sidecar_bin": True,

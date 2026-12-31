@@ -38,7 +38,7 @@ SELFTEST.PRG, SELFTEST.BIN <- selftest runner at $01:1000
 IR4C.PRG, IR4C.BIN         <- on-device IR4(th) compiler
 pasta84/rtl/               <- pasta84/rtl/
 pasta84/tests/             <- pasta84/tests/
-lib/                       <- lib/*.ir4, lib/65816/*.ir4, lib/x16gs/*.ir4
+lib/                       <- lib/*.ir4, lib/65816/*.ir4, lib/x16/*.ir4, lib/x16gs/*.ir4
 examples/                  <- curated Pascal and IR4th examples
 ```
 

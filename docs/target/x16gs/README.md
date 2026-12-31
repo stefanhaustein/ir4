@@ -8,9 +8,9 @@
 ./build/ir4c -t x16gs -o out.prg input.ir4
 ```
 
-- **Target / Platform:** `-t x16gs` (implies `-t 65816`, platform name `"x16gs"`)
+- **Target / Platform:** `-t x16gs` (implies `-t 65816`, platform chain `"x16gs,x16"`)
 - **Output files:** Emits a small Bank 0 BASIC/KERNAL loader `out.prg` alongside the contiguous SuperRAM payload `OUT.BIN` (loaded into `$01:1000+` via KERNAL `LOAD` + `MACPTR` / bank-crossing transfers).
-- **Fallback chain:** `lib/x16gs/` → `lib/65816/` → `lib/`
+- **Fallback chain:** `lib/x16gs/` → `lib/x16/` → `lib/65816/` → `lib/`
 
 ## Memory Layout
 
@@ -26,11 +26,9 @@
   - `$01:0200..$01:0FFF`: IR4(th) data stack (`DBR = $01`, indexed by `X`, initial `X = $0E00`)
   - `$01:1000+`: Contiguous program code, `data`, static `var` BSS, recursive frame stack, and heap (`__heap_start` upward across SuperRAM banks)
 
-## Companion Libraries (`lib/x16gs/`)
+## Companion Libraries (`lib/x16/` + `lib/x16gs/` overrides)
 
-- **Console & Terminal (`stdio.ir4`, `terminal.ir4`):** ISO/PETSCII character mapping via `CHROUT` (`$FFD2`) with automatic PETSCII restoration on exit, cursor positioning via `PLOT` (`$FFF0`), and best-match ANSI `0..15` → PETSCII color mapping.
-- **File I/O (`file.ir4`):** Supports up to 8 concurrent open files (LFNs `2..9`) with buffered `MACPTR` / `MCIOUT` block transfers and lazy directory-based `fssize` lookup.
-- **Graphics, Sprites, Sound & Joystick (`graphics.ir4`, `sprite.ir4`, `sound.ir4`, `joystick.ir4`):** VERA 320x240 / 160x120 8bpp bitmap graphics, hardware sprites, PSG sound channels, and SNES/keyboard controller polling via `joystick_get` (`$FF56`).
+Shared Commander X16 hardware libraries (`file.ir4`, `graphics.ir4`, `joystick.ir4`, `mouse.ir4`, `sound.ir4`, `sprite.ir4`, `stdio.ir4`, `system.ir4`, `terminal.ir4`) live in `lib/x16/`, with `lib/x16gs/` providing only W65C816-specific overrides (`kernal.ir4`, `sysexec.ir4`, Bresenham line drawers in `graphics.ir4`, Bank-0 `WAI`/IRQ hooks in `stdio.ir4` and `joystick.ir4`, and cycle-counter clock / exit / heap limit in `system.ir4`).
 
 ## Native APIs
 

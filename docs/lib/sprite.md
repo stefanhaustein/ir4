@@ -72,11 +72,7 @@ MSX2 24-bit VRAM sprite buffer upload override
 
 ### x16
 
-Commander X16 VERA 8-bpp hardware sprites
-
-### x16gs
-
-Commander X16GS VERA 8-bpp hardware sprites
+Commander X16 / X16GS VERA 8-bpp hardware sprites
 
 ### zxnext
 

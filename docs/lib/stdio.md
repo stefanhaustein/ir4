@@ -33,8 +33,7 @@ charset translation, or output buffering).
   Blocking read of next key: 1..255 for ASCII/Ctrl, or (scancode << 8) for extended keys
   - *agon:* Blocking read of next key mapped to normalized ASCII or key_*.
   - *c64:* Maps PETSCII input (in Lowercase/Uppercase mode) to normalized ASCII (unshifted a-z, shifted A-Z) or key_*.
-  - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*.
-  - *x16gs:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*, blinking the text cursor while waiting when enabled by termcursor.
+  - *x16:* Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*, blinking the text cursor while waiting when enabled by termcursor.
   - *zx81:* Blocking read decoded via ROM `$07BD` to normalized ASCII.
 
 - **key_del** ( -> :i )
@@ -84,7 +83,6 @@ charset translation, or output buffering).
   Select text character set (`charset_native` or `charset_text`; no-op where fixed)
   - *c64:* Switch between `charset_native` (`0`, `142 emit`) and `charset_text` (`1`, `14 emit`).
   - *x16:* Switch between `charset_native` (`0`, `143 emit 142 emit`) and `charset_text` (`1`, `15 emit` ISO-8859-15).
-  - *x16gs:* Switch between `charset_native` (`0`, `143 emit 142 emit`) and `charset_text` (`1`, `15 emit` ISO-8859-15).
 
 - **type** ( s :a len :i ) — Print *len* bytes starting at *s*
 - **type0** ( s :a ) — Print NUL-terminated string at *s*
@@ -144,11 +142,11 @@ ZX Spectrum 48K direct 32x24 ROM-font text, software cursor & matrix keyboard I/
 
 ### x16
 
-Commander X16 KERNAL console I/O (`$FFD2` / `$FFE4` / `$FFF0`)
+Commander X16 / X16GS KERNAL console I/O ($FFD2 / $FFE4)
 
 ### x16gs
 
-Commander X16GS KERNAL console I/O ($FFD2 / $FFE4)
+Commander X16GS Bank-0 WAI override for console polling
 
 ### zx81
 

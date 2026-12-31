@@ -751,7 +751,7 @@ X16GS_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/fron
 x16gs: $(BUILD)/x16gs/ir4c.prg
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/x16gs/DOLCE.PRG; fi
 
-$(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/reg_lower.h src/backend/65816.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16gs/*.ir4
+$(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/reg_lower.h src/backend/65816.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16/*.ir4 lib/x16gs/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc BUILDDIR=build rcc; \
@@ -775,7 +775,7 @@ $(BUILD)/x16gs/ir4c.prg: $(BUILD)/.asm_sync $(TARGET) $(X16GS_SRCS) src/ir4.h sr
 	./$(TARGET) -t x16gs -I lcc/lib -I $(BUILD)/x16gs-build -o $(BUILD)/x16gs/ir4c.prg $(BUILD)/x16gs-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/x16gs/ir4c.prg + $(BUILD)/x16gs/IR4C.BIN"
 
-$(BUILD)/x16gs/DOLCE.PRG: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16gs/*.ir4
+$(BUILD)/x16gs/DOLCE.PRG: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/65816/*.ir4 lib/x16/*.ir4 lib/x16gs/*.ir4
 	@mkdir -p $(BUILD)/x16gs
 	./$(TARGET) -t x16gs -b 0xF01000 -I lib -o $(BUILD)/x16gs/DOLCE.PRG pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/x16gs/DOLCE.PRG + $(BUILD)/x16gs/DOLCE.BIN"

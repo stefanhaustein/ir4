@@ -46,11 +46,11 @@ ZX Spectrum Kempston joystick ($1F) and keyboard-as-joystick
 
 ### x16
 
-Commander X16 KERNAL joystick (ports 0..4) + KEYHDL keyboard-as-joystick (port -1)
+Commander X16 / X16GS KERNAL joystick (ports 0..4) + Bank-0 KEYHDL keyboard-as-joystick (port -1)
 
 ### x16gs
 
-Commander X16GS KERNAL joystick (ports 0..4) + Bank-0 KEYHDL keyboard-as-joystick (port -1)
+Commander X16GS Bank-0 IRQ pump override for KEYHDL polling
 
 ### zxnext
 

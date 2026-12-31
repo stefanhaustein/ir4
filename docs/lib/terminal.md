@@ -44,8 +44,7 @@ or writing ULA attributes directly on Spectrum).
   - *amiga:* AmigaOS console.device cursor visibility (CSI 0 p = hide, CSI p = show)
   - *c64:* Set cursor flash flag via BLNSW ($00CC: 0 = enabled, 1 = disabled).
   - *cpm:* Hide/show cursor using tnylpo VT52 extension (`ESC a` invisible, `ESC b` visible).
-  - *x16:* No-op on X16 (no single KERNAL cursor visibility toggle)
-  - *x16gs:* Enable (*visible* <> 0) or disable (*visible* = 0) text cursor display & blinking.
+  - *x16:* Enable (*visible* <> 0) or disable (*visible* = 0) text cursor display & blinking.
 
 - **termfg** ( c :i )
 
@@ -108,13 +107,7 @@ ZX Spectrum 48K 32x24 text screen & attribute control
 
 ### x16
 
-Commander X16 KERNAL text screen & cursor control
-
-Color mapping: termfg/termbg map ANSI 0..15 to the closest visual PETSCII/C64 color.
-
-### x16gs
-
-Commander X16GS KERNAL text screen & cursor control
+Commander X16 / X16GS KERNAL text screen & cursor control
 
 Color mapping: termfg/termbg map ANSI 0..15 to the closest visual PETSCII/C64 color.
 

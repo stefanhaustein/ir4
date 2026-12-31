@@ -1,78 +1,63 @@
-\ lib/x16/joystick.ir4 - Commander X16 KERNAL joystick (ports 0..4) + KEYHDL keyboard-as-joystick (port -1)
+\ lib/x16/joystick.ir4 - Commander X16 / X16GS KERNAL joystick (ports 0..4) + Bank-0 KEYHDL keyboard-as-joystick (port -1)
+
+require "memory.ir4"
+require "stdio.ir4"
+require "kernal.ir4"
+
+\ Bank-0 Golden RAM layout ($00:0600..$00:064D) for 65C02 KEYHDL ($032E):
+\   $00:0600..$00:0607 : 8-byte bit mask table (1..128)
+\   $00:0608..$00:0617 : 16-byte active-high key state bitmap (keycodes 0..127)
+\   $00:0618..$00:064D : 54-byte 65C02 KEYHDL ISR (preserves A/X/Y, returns via RTS)
+const __X16_KEYVEC   $032E:a
+const __X16_BIT_RAM  $0600:a
+const __X16_KEYS_RAM $0608:a
+const __X16_KHDL_RAM $0618:a
 
 data __x16_bit_tbl
   1:i8 2:i8 4:i8 8:i8 16:i8 32:i8 64:i8 128:i8
 end
 
-var __x16_keys :bytes 16
-
-\ Interrupt-safe KEYHDL ($032E) handler updating __x16_keys bitmap.
-pinned code x16 __x16_keyhdl ( )
-  $"48"                  \\   PHA                 ; orig A
-  $"8A"                  \\   TXA
-  $"48"                  \\   PHA
-  $"98"                  \\   TYA
-  $"48"                  \\   PHA
-  $"BA"                  \\   TSX
-  $"BD 03 01"            \\   LDA $0103,X         ; orig A
-  $"29 7F"               \\   AND #$7F
-  $"4A"                  \\   LSR A
-  $"4A"                  \\   LSR A
-  $"4A"                  \\   LSR A               ; byte idx 0..15
-  $"A8"                  \\   TAY
-  $"BD 03 01"            \\   LDA $0103,X         ; orig A
-  $"30 0E"               \\   BMI key_up
-                         \\ key_down:
-  $"29 07"               \\   AND #$07
-  $"AA"                  \\   TAX
-  $"BD" & __x16_bit_tbl  \\   LDA __x16_bit_tbl,X
-  $"19" & __x16_keys     \\   ORA __x16_keys,Y
-  $"99" & __x16_keys     \\   STA __x16_keys,Y
-  $"80 0E"               \\   BRA done
-                         \\ key_up:
-  $"29 07"               \\   AND #$07
-  $"AA"                  \\   TAX
-  $"BD" & __x16_bit_tbl  \\   LDA __x16_bit_tbl,X
-  $"49 FF"               \\   EOR #$FF
-  $"39" & __x16_keys     \\   AND __x16_keys,Y
-  $"99" & __x16_keys     \\   STA __x16_keys,Y
-                         \\ done:
-  $"68"                  \\   PLA
-  $"A8"                  \\   TAY
-  $"68"                  \\   PLA
-  $"AA"                  \\   TAX
-  $"68"                  \\   PLA
-end \\ e535
-
-init
-  & __x16_keyhdl $032E i>a a!
+data __x16_keyhdl_rom
+  $48:i8                    \ PHA (orig A)
+  $8A:i8 $48:i8             \ TXA; PHA
+  $98:i8 $48:i8             \ TYA; PHA
+  $BA:i8                    \ TSX
+  $BD:i8 $03:i8 $01:i8      \ LDA $0103,X (orig A)
+  $29:i8 $7F:i8             \ AND #$7F
+  $4A:i8 $4A:i8 $4A:i8      \ LSR A x3 (byte idx 0..15)
+  $A8:i8                    \ TAY
+  $BD:i8 $03:i8 $01:i8      \ LDA $0103,X (orig A)
+  $30:i8 $0E:i8             \ BMI key_up (+14)
+  \ key_down:
+  $29:i8 $07:i8             \ AND #$07
+  $AA:i8                    \ TAX
+  $BD:i8 $00:i8 $06:i8      \ LDA $0600,X (__X16_BIT_RAM,X)
+  $19:i8 $08:i8 $06:i8      \ ORA $0608,Y (__X16_KEYS_RAM,Y)
+  $99:i8 $08:i8 $06:i8      \ STA $0608,Y
+  $80:i8 $0E:i8             \ BRA done (+14)
+  \ key_up:
+  $29:i8 $07:i8             \ AND #$07
+  $AA:i8                    \ TAX
+  $BD:i8 $00:i8 $06:i8      \ LDA $0600,X
+  $49:i8 $FF:i8             \ EOR #$FF
+  $39:i8 $08:i8 $06:i8      \ AND $0608,Y
+  $99:i8 $08:i8 $06:i8      \ STA $0608,Y
+  \ done:
+  $68:i8 $A8:i8             \ PLA; TAY
+  $68:i8 $AA:i8             \ PLA; TAX
+  $68:i8                    \ PLA
+  $60:i8                    \ RTS
 end
 
-\ Calls KERNAL JOYSTICK_GET ($FF56).
-\ Returns active-high (byte1 << 8) | byte0, or 0 if not present.
-pinned code x16 __x16_joy_get ( port :i -> :i )
-  $"8A"             \\   TXA
-  $"48"             \\   PHA                 ; save data stack pointer on HW stack
-  $"BD" 0:as        \\   LDA STACK+0,X       ; port
-  $"20 56 FF"       \\   JSR $FF56           ; JOYSTICK_GET
-  $"85 02"          \\   STA $02             ; save byte0
-  $"86 03"          \\   STX $03             ; save byte1
-  $"68"             \\   PLA
-  $"AA"             \\   TAX                 ; restore data stack pointer
-  $"C0 FF"          \\   CPY #$FF            ; absent?
-  $"D0 09"          \\   BNE present
-  $"A9 00"          \\   LDA #$00
-  $"9D" 0:as        \\   STA STACK+0,X
-  $"9D" 1:as        \\   STA STACK+1,X
-  $"60"             \\   RTS
-                    \\ present:
-  $"A5 02"          \\   LDA $02             ; byte0
-  $"49 FF"          \\   EOR #$FF            ; invert byte0
-  $"9D" 0:as        \\   STA STACK+0,X
-  $"A5 03"          \\   LDA $03             ; byte1
-  $"49 FF"          \\   EOR #$FF            ; invert byte1
-  $"9D" 1:as        \\   STA STACK+1,X
-end \\ e438
+init
+  __X16_BIT_RAM __x16_bit_tbl 8 memcpy
+  __X16_KEYS_RAM 16 0 memfill
+  __X16_KHDL_RAM __x16_keyhdl_rom 54 memcpy
+  $0618 __X16_KEYVEC i16!
+end
+
+\ Overridden on x16gs to briefly enable Bank-0 IRQs so KEYHDL processes pending keys.
+fn __x16_joy_poll ( ) end
 
 fn joycount ( -> :i ) 5 end
 
@@ -96,11 +81,12 @@ end
 
 fn joystate ( port :i -> :i )
   port -1 = if
+    __x16_joy_poll
     0 -> var out :i
     0 -> var i :i
     begin i 18 < while
       __x16_joy_keys i a+ u8@ -> var k :i
-      __x16_keys k 3 u>> a+ u8@ __x16_bit_tbl k 7 and a+ u8@ and if
+      __X16_KEYS_RAM k 3 u>> a+ u8@ __x16_bit_tbl k 7 and a+ u8@ and if
         out __x16_joy_keys i 1 + a+ u8@ or -> out
       then
       2 +-> i
@@ -108,7 +94,7 @@ fn joystate ( port :i -> :i )
     out return
   then
   port 0 < port 4 > or if 0 return then
-  port __x16_joy_get -> var raw :i
+  port kernal_joy_get -> var raw :i
   __x16_dpad_tbl raw 15 and a+ u8@
   __x16_btn_tbl raw 4 u>> 15 and a+ u8@ or
   raw 0 < if 32 or then

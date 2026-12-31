@@ -60,8 +60,4 @@ Web terminal mouse support
 
 ### x16
 
-Commander X16 KERNAL PS/2 mouse support ($FF68 / $FF6B)
-
-### x16gs
-
-Commander X16GS KERNAL PS/2 mouse support ($FF68 / $FF6B)
+Commander X16 / X16GS KERNAL PS/2 mouse support ($FF68 / $FF6B)

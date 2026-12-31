@@ -2,7 +2,7 @@
 
 require "memory.ir4"
 require "i32.ir4"
-require "x16/kernal.ir4"
+require "kernal.ir4"
 
 \ CMDR-DOS $=L provides exact 1-byte file sizes
 const fsgranularity 1:i

@@ -1,7 +1,7 @@
 \ lib/x16gs/sysexec.ir4 - Commander X16GS resident Bank $F0 child execution
 
 require "system.ir4"
-require "x16gs/kernal.ir4"
+require "kernal.ir4"
 
 code x16gs __x16gs_pbr ( -> :i )
   $"E2 20"          \\   SEP #$20

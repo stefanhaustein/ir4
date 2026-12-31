@@ -423,5 +423,5 @@ static int x16gs_write(FILE *fp, size_t base) {
     return ferror(fp) ? 0 : 1;
 }
 
-const Platform plat_65816_x16gs = {"--x16gs", &be_65816, 0x011000UL, "x16gs", 1,
+const Platform plat_65816_x16gs = {"--x16gs", &be_65816, 0x011000UL, "x16gs,x16", 1,
                                    x16gs_begin, x16gs_end, x16gs_write, "prg"};

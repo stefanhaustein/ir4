@@ -37,8 +37,7 @@ System, CLI arguments, environment, CWD, and clock API
   - *agon:* Run `cleanup` blocks, then terminate with exit status code
   - *c64:* Run `cleanup` blocks, store exit code at $02A8, and return cleanly to BASIC.
   - *spectrum:* Run `cleanup` blocks, then terminate with exit status code in BC.
-  - *x16:* Run `cleanup` blocks, store exit code at $04FA, and return cleanly to BASIC.
-  - *x16gs:* Run `cleanup` blocks, then terminate with exit status code
+  - *x16:* Run `cleanup` blocks, then terminate with exit status code.
   - *zx81:* Run `cleanup` blocks, then terminate with exit status code in BC.
 
 - **sysmillis** ( -> :i32 )
@@ -111,11 +110,11 @@ RISC-V virt system hooks
 
 ### x16
 
-Commander X16 KERNAL system clock and sleep
+Commander X16 / X16GS KERNAL system clock, sleep, and runtime info
 
 ### x16gs
 
-Commander X16GS KERNAL system clock and sleep
+Commander X16GS clock, exit trampoline, and heap limit overrides
 
 ### z80
 

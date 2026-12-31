@@ -1,10 +1,17 @@
-\ lib/x16/stdio.ir4 - Commander X16 KERNAL console I/O (`$FFD2` / `$FFE4` / `$FFF0`)
+\ lib/x16/stdio.ir4 - Commander X16 / X16GS KERNAL console I/O ($FFD2 / $FFE4)
 
-require "x16/kernal.ir4"
+require "kernal.ir4"
 
-extern rawemit $FFD2 ( A :i )
+fn rawemit ( c :i )
+  c kernal_chrout
+end
 
 var __x16_keybuf :i
+var __x16_charset :i
+var __x16_charset_init :i
+var __x16_cur_vis :i
+var __x16_cur_tick :i
+var __x16_cur_hook :a
 var __x16_m_on :i
 var __x16_m_prev_btn :i
 var __x16_m_key :i
@@ -12,39 +19,11 @@ var __x16_m_x :i
 var __x16_m_y :i
 var __x16_m_btn :i
 
-\ Call KERNAL MOUSE_GET ($FF6B, X = $02 -> ZP $02..$05 = x,y; A = buttons).
-pinned code x16 __x16_mouse_get ( -> :i :i :i )
-  $"8A"             \\   TXA
-  $"48"             \\   PHA
-  $"A2 02"          \\   LDX #$02
-  $"20 6B FF"       \\   JSR $FF6B
-  $"85 06"          \\   STA $06
-  $"68"             \\   PLA
-  $"AA"             \\   TAX
-  $"CA"             \\   DEX
-  $"CA"             \\   DEX
-  $"CA"             \\   DEX
-  $"CA"             \\   DEX
-  $"CA"             \\   DEX
-  $"CA"             \\   DEX
-  $"A5 02"          \\   LDA $02
-  $"9D" 4:as        \\   STA STACK+4,X
-  $"A5 03"          \\   LDA $03
-  $"9D" 5:as        \\   STA STACK+5,X
-  $"A5 04"          \\   LDA $04
-  $"9D" 2:as        \\   STA STACK+2,X
-  $"A5 05"          \\   LDA $05
-  $"9D" 3:as        \\   STA STACK+3,X
-  $"A5 06"          \\   LDA $06
-  $"9D" 0:as        \\   STA STACK+0,X
-  $"A9 00"          \\   LDA #$00
-  $"9D" 1:as        \\   STA STACK+1,X
-end \\ 1c4e
-
 fn __x16_poll_mouse ( -> :i )
   __x16_m_key 0 <> if 1 return then
   __x16_m_on 0 = if 0 return then
-  __x16_mouse_get -> var btn :i -> var y :i -> var x :i
+  kernal_mouse_scan
+  kernal_mouse_get -> var btn :i -> var y :i -> var x :i
   x -> __x16_m_x
   y -> __x16_m_y
   btn -> __x16_m_btn
@@ -66,8 +45,18 @@ fn keyavail ( -> :i )
   __x16_m_key 0 <> if 1 return then
   kernal_getin -> __x16_keybuf
   __x16_keybuf 0 <> if 1 return then
-  __x16_poll_mouse
+  __x16_poll_mouse 0 <> if 1 return then
+  __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
+    __x16_cur_tick 15 and 0 = if
+      1 __x16_cur_hook ( :i )
+    then
+    1 +-> __x16_cur_tick
+  then
+  0
 end
+
+\ Overridden on x16gs to sleep on Bank-0 WAI while waiting for key/mouse IRQs.
+fn __x16_wai ( ) end
 
 fn rawkey ( -> :i )
   0 -> var c :i
@@ -79,16 +68,48 @@ fn rawkey ( -> :i )
   begin
     kernal_getin -> c
     c 0 =
-  while repeat
+  while
+    __x16_wai
+  repeat
   c
 end
 
-var __x16_charset :i
+\ Detect active VERA text charset (`0` = PETSCII, `1` = ISO) by inspecting tiles $41 ('A') and $61 ('a') in L1_TILEBASE.
+fn __x16_detect_charset ( -> :i )
+  $9F34 i>a u8@ 4 and 0 <> if 0 return then
+  $9F36 i>a u8@ -> var tb :i
+  0 $9F25 i>a i8!
+  tb 7 >> 1 and $9F22 i>a i8!
+  tb 1 << $F8 and -> var base_m :i
+  base_m 2 + $9F21 i>a i8!
+  8 $9F20 i>a i8!
+  $9F23 i>a u8@ $18 <> if 0 return then
+  base_m 3 + $9F21 i>a i8!
+  8 $9F20 i>a i8!
+  $9F23 i>a u8@ 0 <> if 0 return then
+  1
+end
 
-\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*.
+fn getcharset ( -> :i )
+  __x16_charset_init 0 = if
+    __x16_detect_charset -> __x16_charset
+    1 -> __x16_charset_init
+  then
+  __x16_charset
+end
+
+\ Maps key input to normalized ASCII (direct pass-through in ISO `charset_text`; PETSCII case swap in `charset_native`) or key_*,
+\ blinking the text cursor while waiting when enabled by termcursor.
 fn key ( -> :i )
   0 -> var c :i
-  begin keyavail 0 = while repeat
+  begin
+    keyavail 0 =
+  while
+    __x16_wai
+  repeat
+  __x16_cur_vis 0 <> __x16_cur_hook 0 i>a a<> and if
+    0 __x16_cur_hook ( :i )
+  then
   __x16_m_key 0 <> if
     __x16_m_key -> c
     0 -> __x16_m_key
@@ -101,7 +122,7 @@ fn key ( -> :i )
   c 157 = if $4B00 return then  \ key_left
   c 29 = if $4D00 return then   \ key_right
   c 19 = if $4700 return then   \ key_home
-  __x16_charset 1 = if c return then
+  getcharset 1 = if c return then
   c 65 >= c 90 <= and if c 32 + return then
   c 193 >= c 218 <= and if c 128 - return then
   c
@@ -109,6 +130,7 @@ end
 
 \ Switch between `charset_native` (`0`, `143 emit 142 emit`) and `charset_text` (`1`, `15 emit` ISO-8859-15).
 fn setcharset ( mode :i )
+  1 -> __x16_charset_init
   mode 1 = if
     1 -> __x16_charset
     15 rawemit
@@ -116,10 +138,6 @@ fn setcharset ( mode :i )
     0 -> __x16_charset
     143 rawemit 142 rawemit
   then
-end
-
-fn getcharset ( -> :i )
-  __x16_charset
 end
 
 \ Map normalized ASCII to PETSCII (Lowercase/Uppercase mode: A-Z, a-z, _, |).
@@ -133,11 +151,12 @@ end
 
 \ Maps ASCII to ISO (`charset_text`) or uppercase PETSCII (`charset_native`); uses `$80` verbatim mode for `"` so quote mode never triggers.
 fn __emit ( c :i )
-  c 10 = c 13 = or if 13 rawemit return then
+  c 10 = if 13 rawemit return then
+  c 13 = if 13 rawemit 145 rawemit return then
   c 8 = if 20 rawemit return then
   c 34 = if 128 rawemit 34 rawemit return then
   c 32 < c 126 > or if return then
-  __x16_charset 1 = if
+  getcharset 1 = if
     c rawemit
     return
   then

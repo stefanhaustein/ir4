@@ -1,6 +1,12 @@
-\ lib/x16/sound.ir4 - Commander X16 VERA PSG sound effects (16 channels at VRAM $1F9C0)
+\ lib/x16/sound.ir4 - Commander X16 / X16GS VERA PSG sound effects (16 channels at VRAM $1F9C0)
 
 require "system.ir4"
+
+const __SFX_VERA_ADDR_L $9F20:a
+const __SFX_VERA_ADDR_M $9F21:a
+const __SFX_VERA_ADDR_H $9F22:a
+const __SFX_VERA_DATA0  $9F23:a
+const __SFX_VERA_CTRL   $9F25:a
 
 var __x16_sfx_tmr :bytes 64
 var __x16_sfx_active :i
@@ -18,14 +24,14 @@ fn sfxplay ( ch :i freq :i vol :i wave :i dur_ms :i )
   vol 0 < if 0 -> vol then
   vol 15 > if 15 -> vol then
   freq 1 << dup 3 / + -> var vf :i
-  0 $9F25 i>a i8!
-  $C0 ch 2 << + $9F20 i>a i8!
-  $F9 $9F21 i>a i8!
-  $11 $9F22 i>a i8!
-  vf 255 and $9F23 i>a i8!
-  vf 8 u>> 255 and $9F23 i>a i8!
-  vol 0 = if 0 else $C0 vol 2 << or vol 2 u>> or then $9F23 i>a i8!
-  __x16_sfx_waves wave 3 and a+ u8@ $9F23 i>a i8!
+  0 __SFX_VERA_CTRL i8!
+  $C0 ch 2 << + __SFX_VERA_ADDR_L i8!
+  $F9 __SFX_VERA_ADDR_M i8!
+  $11 __SFX_VERA_ADDR_H i8!
+  vf 255 and __SFX_VERA_DATA0 i8!
+  vf 8 u>> 255 and __SFX_VERA_DATA0 i8!
+  vol 0 = if 0 else $C0 vol 2 << or vol 2 u>> or then __SFX_VERA_DATA0 i8!
+  __x16_sfx_waves wave 3 and a+ u8@ __SFX_VERA_DATA0 i8!
   dur_ms 0 > if
     sysmillis dur_ms i>i32 i32+ __x16_sfx_tmr ch 2 << a+ i32!
     __x16_sfx_active 0 = if & __x16_sfx_poll sysaddpoll then
@@ -40,11 +46,11 @@ end
 
 fn sfxstop ( ch :i )
   ch 0 < ch 15 > or if return then
-  0 $9F25 i>a i8!
-  $C2 ch 2 << + $9F20 i>a i8!
-  $F9 $9F21 i>a i8!
-  $01 $9F22 i>a i8!
-  0 $9F23 i>a i8!
+  0 __SFX_VERA_CTRL i8!
+  $C2 ch 2 << + __SFX_VERA_ADDR_L i8!
+  $F9 __SFX_VERA_ADDR_M i8!
+  $01 __SFX_VERA_ADDR_H i8!
+  0 __SFX_VERA_DATA0 i8!
   __x16_sfx_active 0 <> if
     __x16_sfx_active 1 ch << invert and -> __x16_sfx_active
     __x16_sfx_active 0 = if & __x16_sfx_poll sysrempoll then
