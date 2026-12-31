@@ -1,0 +1,315 @@
+\ lib/atari/tile.ir4 - Atari ST/STE/TT/Falcon native bitplane tilemap
+\ Uses lib/atari/graphics.ir4 Mode 0: 320x200 4-bpp (40x25 tiles) on ST/STE/TT color and
+\ Falcon RGB, 320x240 4-bpp (40x30 tiles) on Falcon VGA, and 640x400/1280x960 1-bpp
+\ (80x50/160x120 tiles) on monochrome monitors.
+\
+\ Memory & hardware layout:
+\ - 256 uniform 8x8 tile slots cached in row-major planar layout (8 rows x 4 plane bytes =
+\   32 bytes/tile, 8 KB BSS) matching Atari word-interleaved bitplanes.
+\ - `tiledraw` and `tilewrite` write 32 planar bytes directly into `__tos_fb` using 68000-safe
+\   byte stores (even columns at offsets +0/+2/+4/+6, odd columns at +1/+3/+5/+7, stride 160 B).
+\ - `tileclear` fills each scanline via 32-bit longword stores (20 16-pixel groups = 40 longwords).
+\ - `tilepal` delegates to `gfxsetpal` (ST/STE 9-bit RGB333, TT 12-bit RGB444, Falcon 18-bit
+\   RGB666; no-op on 1-bpp monochrome monitors).
+\ - `tileborder` is a no-op because Atari overscan shares palette entry 0 (global background).
+
+require "graphics.ir4"
+require "memory.ir4"
+
+var __tos_tcols :i
+var __tos_trows :i
+var __tos_tbuf  :bytes 8192
+
+fn tilecols  ( -> :i ) __tos_tcols end
+fn tilerows  ( -> :i ) __tos_trows end
+fn tilecount ( -> :i ) 256 end
+
+\ No-op: Atari overscan shares hardware palette entry 0 (tilepal[0] global background).
+fn tileborder ( ci :i ) ci drop end
+
+\ No-op on Atari pixel tile backend.
+fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
+  id drop c0 drop c1 drop fg drop bg drop
+end
+
+\ Program hardware palette entries 0..15 via gfxsetpal (ST 9-bit, TT 12-bit, Falcon 18-bit;
+\ no-op on 1-bpp monochrome monitors).
+fn tilepal ( pal :a ncolors :i )
+  __tos_gd 1 = ncolors 0 <= or if return then
+  ncolors 16 > if 16 -> ncolors then
+  0 -> var i :i
+  pal -> var p :a
+  begin i ncolors < while
+    i p u8@ p 1 a+ u8@ p 2 a+ u8@ gfxsetpal
+    3 +-> p
+    1 +-> i
+  repeat
+end
+
+\ Copy 8 rows x 4 interleaved bitplane bytes into 320-wide 4-bpp framebuffer at *dst*.
+hot fn __tos_tblit4 ( src :a dst :a )
+  src u8@ dst i8!          src 1 a+ u8@ dst 2 a+ i8!     src 2 a+ u8@ dst 4 a+ i8!     src 3 a+ u8@ dst 6 a+ i8!
+  src 4 a+ u8@ dst 160 a+ i8!  src 5 a+ u8@ dst 162 a+ i8!  src 6 a+ u8@ dst 164 a+ i8!  src 7 a+ u8@ dst 166 a+ i8!
+  src 8 a+ u8@ dst 320 a+ i8!  src 9 a+ u8@ dst 322 a+ i8!  src 10 a+ u8@ dst 324 a+ i8! src 11 a+ u8@ dst 326 a+ i8!
+  src 12 a+ u8@ dst 480 a+ i8! src 13 a+ u8@ dst 482 a+ i8! src 14 a+ u8@ dst 484 a+ i8! src 15 a+ u8@ dst 486 a+ i8!
+  src 16 a+ u8@ dst 640 a+ i8! src 17 a+ u8@ dst 642 a+ i8! src 18 a+ u8@ dst 644 a+ i8! src 19 a+ u8@ dst 646 a+ i8!
+  src 20 a+ u8@ dst 800 a+ i8! src 21 a+ u8@ dst 802 a+ i8! src 22 a+ u8@ dst 804 a+ i8! src 23 a+ u8@ dst 806 a+ i8!
+  src 24 a+ u8@ dst 960 a+ i8! src 25 a+ u8@ dst 962 a+ i8! src 26 a+ u8@ dst 964 a+ i8! src 27 a+ u8@ dst 966 a+ i8!
+  src 28 a+ u8@ dst 1120 a+ i8! src 29 a+ u8@ dst 1122 a+ i8! src 30 a+ u8@ dst 1124 a+ i8! src 31 a+ u8@ dst 1126 a+ i8!
+end
+
+\ Fill one 160-byte (320-pixel, 20-group) 4-bpp scanline with repeated interleaved longwords.
+fn __tos_tfill160 ( dst :a lw01 :i lw23 :i )
+  5 -> var n :i
+  begin n 0 > while
+    lw01 dst !        lw23 dst 4 a+ !
+    lw01 dst 8 a+ !   lw23 dst 12 a+ !
+    lw01 dst 16 a+ !  lw23 dst 20 a+ !
+    lw01 dst 24 a+ !  lw23 dst 28 a+ !
+    32 +-> dst
+    -1 +-> n
+  repeat
+end
+
+fn tileinit ( )
+  0 gfxmode
+  __tos_gw 3 u>> -> __tos_tcols
+  __tos_gh 3 u>> -> __tos_trows
+  \ Slot 0: blank (all zeros = pal[0])
+  __tos_tbuf 32 0 memfill
+  \ Slot 1: checkerboard placeholder (pal[0] at even x+y, pal[15] at odd x+y)
+  __tos_tbuf 32 a+ -> var tpl :a
+  0 -> var r :i
+  begin r 8 < while
+    r 1 and 0 = if $55 else $AA then -> var b :i
+    b tpl i8!
+    b tpl 1 a+ i8!
+    b tpl 2 a+ i8!
+    b tpl 3 a+ i8!
+    4 +-> tpl
+    1 +-> r
+  repeat
+  \ Copy checkerboard template into slots 2..255
+  __tos_tbuf 32 a+ -> var src :a
+  __tos_tbuf 64 a+ -> var dst :a
+  2 -> var id :i
+  begin id 256 < while
+    dst src 32 memcpy
+    32 +-> dst
+    1 +-> id
+  repeat
+end
+
+fn tiledone ( )
+  0 -> __tos_tcols
+  0 -> __tos_trows
+  gfxdone
+end
+
+\ Bake 64 palette-index bytes into 32 row-major planar bytes (8 rows x 4 bitplane bytes).
+fn tiledef ( id :i data :a flags :i -> :i )
+  var r :i
+  var c :i
+  var p0 :i
+  flags drop
+  id 0 < id 256 >= or if 0 return then
+  __tos_tbuf id 5 << a+ -> var dst :a
+  data -> var src :a
+  __tos_gd 1 = if
+    0 -> r
+    begin r 8 < while
+      0 -> p0
+      0 -> c
+      begin c 8 < while
+        p0 1 << src u8@ 15 and 0 <> if 1 or then -> p0
+        1 +-> src
+        1 +-> c
+      repeat
+      p0 dst i8!
+      4 +-> dst
+      1 +-> r
+    repeat
+    1 return
+  then
+  0 -> r
+  begin r 8 < while
+    0 -> p0
+    0 -> var p1 :i
+    0 -> var p2 :i
+    0 -> var p3 :i
+    0 -> c
+    begin c 8 < while
+      src u8@ -> var px :i
+      p0 1 << px 1 and or -> p0
+      p1 1 << px 1 >> 1 and or -> p1
+      p2 1 << px 2 >> 1 and or -> p2
+      p3 1 << px 3 >> 1 and or -> p3
+      1 +-> src
+      1 +-> c
+    repeat
+    p0 dst i8!
+    p1 dst 1 a+ i8!
+    p2 dst 2 a+ i8!
+    p3 dst 3 a+ i8!
+    4 +-> dst
+    1 +-> r
+  repeat
+  1
+end
+
+\ Expand 8-byte 1-bpp MSB-first glyph directly into row-major bitplanes (fg over pal[0]).
+fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  var r :i
+  var m0 :i
+  id 0 < id 256 >= or if 0 return then
+  fg 15 and -> fg
+  __tos_tbuf id 5 << a+ -> var dst :a
+  __tos_gd 1 = if
+    fg 0 <> if 255 else 0 then -> m0
+    0 -> r
+    begin r 8 < while
+      bits8 r a+ u8@ m0 and dst i8!
+      4 +-> dst
+      1 +-> r
+    repeat
+    1 return
+  then
+  fg 1 and 0 <> if 255 else 0 then -> m0
+  fg 2 and 0 <> if 255 else 0 then -> var m1 :i
+  fg 4 and 0 <> if 255 else 0 then -> var m2 :i
+  fg 8 and 0 <> if 255 else 0 then -> var m3 :i
+  0 -> r
+  begin r 8 < while
+    bits8 r a+ u8@ -> var b :i
+    b m0 and dst i8!
+    b m1 and dst 1 a+ i8!
+    b m2 and dst 2 a+ i8!
+    b m3 and dst 3 a+ i8!
+    4 +-> dst
+    1 +-> r
+  repeat
+  1
+end
+
+\ Copy 32 planar bytes of tile *id* directly into interleaved Atari framebuffer at (*col*, *row*).
+hot fn tiledraw ( col :i row :i id :i )
+  var dst :a
+  __tos_fb 0 i>a a= if return then
+  col 0 < col __tos_tcols >= or row 0 < or row __tos_trows >= or id 0 < or id 256 >= or if return then
+  __tos_mouse_hide
+  __tos_tbuf id 5 << a+ -> var src :a
+  __tos_gd 4 = if
+    __tos_fb row 10 << row 8 << + col -2 and 2 << + col 1 and + a+ -> dst
+    src dst __tos_tblit4
+    return
+  then
+  __tos_rowb -> var rb :i
+  __tos_fb row 3 << rb * col + a+ -> dst
+  0 -> var r :i
+  begin r 8 < while
+    src u8@ dst i8!
+    4 +-> src
+    rb +-> dst
+    1 +-> r
+  repeat
+end
+
+\ Copy a horizontal run of *len* tiles directly into Atari framebuffer, clipping at screen edges.
+fn tilewrite ( col :i row :i data :a len :i )
+  var base :a
+  __tos_fb 0 i>a a= if return then
+  row 0 < row __tos_trows >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    data skip a+ -> data
+    len skip - -> len
+    0 -> col
+  then
+  col __tos_tcols >= len 0 <= or if return then
+  col len + __tos_tcols > if __tos_tcols col - -> len then
+  __tos_mouse_hide
+  __tos_gd 4 = if
+    __tos_fb row 10 << row 8 << + col -2 and 2 << + col 1 and + a+ -> base
+    col 1 and 0 = if 1 else 7 then -> var step :i
+    begin len 0 > while
+      __tos_tbuf data u8@ 5 << a+ base __tos_tblit4
+      step +-> base
+      8 step - -> step
+      1 +-> data
+      -1 +-> len
+    repeat
+    return
+  then
+  __tos_rowb -> var rb :i
+  __tos_fb row 3 << rb * col + a+ -> base
+  begin len 0 > while
+    __tos_tbuf data u8@ 5 << a+ -> var src :a
+    base -> var dst :a
+    0 -> var r :i
+    begin r 8 < while
+      src u8@ dst i8!
+      4 +-> src
+      rb +-> dst
+      1 +-> r
+    repeat
+    1 +-> base
+    1 +-> data
+    -1 +-> len
+  repeat
+end
+
+\ Fill the entire Atari framebuffer with repeated tile *id* using 32-bit scanline stores.
+fn tileclear ( id :i )
+  var r :i
+  var row :i
+  var dst :a
+  __tos_fb 0 i>a a= if return then
+  id 0 < id 256 >= or if return then
+  __tos_mouse_hide
+  __tos_tbuf id 5 << a+ -> var src :a
+  __tos_gd 4 = if
+    0 -> r
+    begin r 8 < while
+      src u8@ -> var b0 :i
+      src 1 a+ u8@ -> var b1 :i
+      src 2 a+ u8@ -> var b2 :i
+      src 3 a+ u8@ -> var b3 :i
+      b0 24 << b0 16 << or b1 8 << or b1 or -> var lw01 :i
+      b2 24 << b2 16 << or b3 8 << or b3 or -> var lw23 :i
+      __tos_fb r 160 * a+ -> dst
+      0 -> row
+      begin row __tos_trows < while
+        dst lw01 lw23 __tos_tfill160
+        1280 +-> dst
+        1 +-> row
+      repeat
+      4 +-> src
+      1 +-> r
+    repeat
+    return
+  then
+  __tos_rowb -> var rb :i
+  rb 3 << -> var stride :i
+  rb 2 >> -> var nlw :i
+  0 -> r
+  begin r 8 < while
+    src u8@ -> var b :i
+    b 8 << b or -> var w :i
+    w 16 << w or -> var lw :i
+    __tos_fb r rb * a+ -> dst
+    0 -> row
+    begin row __tos_trows < while
+      dst -> var p :a
+      nlw -> var n :i
+      begin n 0 > while
+        lw p !
+        4 +-> p
+        -1 +-> n
+      repeat
+      stride +-> dst
+      1 +-> row
+    repeat
+    4 +-> src
+    1 +-> r
+  repeat
+end

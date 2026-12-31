@@ -39,12 +39,14 @@ Redefinition semantics:
 
   Set hardware border/overscan color to tilepal index *ci* (0..15; no-op if unsupported).
   - *amiga:* No-op: Amiga overscan shares COLOR00 (tilepal[0] global background).
+  - *atari:* No-op: Atari overscan shares hardware palette entry 0 (tilepal[0] global background).
   - *zxnext:* No-op: 320x256 tilemap already extends into the border region and `$4A` provides pal[0].
 
 - **tileclear** ( id :i )
 
   Fill the entire tile grid with tile *id* (no-op if *id* is out of range).
   - *amiga:* Fill all 4 bitplanes with repeated tile *id* using 32-bit scanline stores.
+  - *atari:* Fill the entire Atari framebuffer with repeated tile *id* using 32-bit scanline stores.
 
 - **tilecols** ( -> :i ) — Number of tile columns on screen (at least 32).
 - **tilecount** ( -> :i )
@@ -55,6 +57,7 @@ Redefinition semantics:
 
   Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15) with *flags* (`0` = default, `tileflag_hires` = prefer full 8x8 resolution over extra colors). *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately. Only guaranteed to affect subsequent tiledraw/tilewrite/tileclear calls. Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
   - *amiga:* Bake 64 palette-index bytes into 32 planar bytes (4 planes x 8 MSB-first row bytes).
+  - *atari:* Bake 64 palette-index bytes into 32 row-major planar bytes (8 rows x 4 bitplane bytes).
   - *c64:* Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
   - *msx2:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *x16:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
@@ -64,6 +67,7 @@ Redefinition semantics:
 
   Define opaque 8x8 1-bpp tile *id* from 8 MSB-first row bytes at *bits8* (bit 7 = leftmost pixel): set bits use tilepal index *fg* (0..15), clear bits use pal[0]. Always preserves full 8x8 horizontal resolution (hires 8x8 on C64). *bits8* is copied on call and not retained. Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
   - *amiga:* Expand 8-byte 1-bpp MSB-first glyph directly into 4 bitplanes (fg over pal[0]).
+  - *atari:* Expand 8-byte 1-bpp MSB-first glyph directly into row-major bitplanes (fg over pal[0]).
   - *c64:* Copies 8-byte 1-bpp glyph directly into `$E000 + id*8` as hires 8x8 (`pal[fg]` mapped to `0..7`).
   - *msx2:* Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *spectrum:* Copies 8-byte 1-bpp glyph directly into `__spec_tbits` with INK = `pal[fg]` over PAPER = `pal[0]`.
@@ -75,6 +79,7 @@ Redefinition semantics:
 
   Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
   - *amiga:* Copy 32 planar bytes of tile *id* directly into Chip RAM bitplanes at (*col*, *row*).
+  - *atari:* Copy 32 planar bytes of tile *id* directly into interleaved Atari framebuffer at (*col*, *row*).
   - *c64:* Fast 40x25 tile draw using row-offset table (writes Screen RAM `$CC00` and Color RAM `$D800`). Preserves X; uses ZP $02..$03.
   - *msx2:* Hardware-blits tile *id* from offscreen VRAM Page 1 to display cell (*col*, *row*) via HMMM.
   - *x16:* Writes tile *id* directly to Layer 0 map (`$00000`).
@@ -92,6 +97,7 @@ Redefinition semantics:
 
   Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*. Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.
   - *amiga:* No-op on Amiga pixel tile backend.
+  - *atari:* No-op on Atari pixel tile backend.
   - *c64:* No-op on C64 pixel tile backend.
   - *msx2:* No-op on MSX2 pixel tile backend.
   - *spectrum:* No-op on Spectrum pixel tile backend.
@@ -106,6 +112,7 @@ Redefinition semantics:
 
   Set up to 16 tile palette entries from *pal* (3 * *ncolors* unsigned RGB bytes: R, G, B in 0..255). Slot 0 is global background; slots 1 and 2 are C64 shared multicolor registers (`$D022`/`$D023`). Fixed-palette targets greedily map each RGB entry to its nearest hardware color once here. *pal* is copied/mapped on call and not retained; caller buffers may be reused or freed immediately.
   - *amiga:* Program hardware palette entries 0..15 (12-bit RGB444) via Copper + COLOR00..15.
+  - *atari:* Program hardware palette entries 0..15 via gfxsetpal (ST 9-bit, TT 12-bit, Falcon 18-bit; no-op on 1-bpp monochrome monitors).
   - *c64:* Maps up to 16 RGB triples to nearest VIC-II colors and updates `$D021/$D022/$D023` from slots 0..2.
   - *msx2:* Programs V9938 hardware palette entries 0..15 (9-bit RGB333) and mirrors RGB for sprite matching.
   - *x16:* Programs VERA hardware palette entries 0..15 (`$1FA00-$1FA1F`, 12-bit RGB444) from *pal*.
@@ -116,6 +123,7 @@ Redefinition semantics:
 
   Draw *len* unsigned-byte tile IDs from *data* horizontally starting at cell (*col*, *row*), clipping against screen edges.
   - *amiga:* Copy a horizontal run of *len* tiles directly into Chip RAM bitplanes, clipping at screen edges.
+  - *atari:* Copy a horizontal run of *len* tiles directly into Atari framebuffer, clipping at screen edges.
   - *msx2:* Hardware-blits *len* tile IDs horizontally to display cells via HMMM.
   - *x16:* Burst-writes *len* tile IDs horizontally to Layer 0 map (`$00000`) with a single VERA address setup.
 
@@ -151,6 +159,23 @@ Memory & hardware layout:
 - `tilepal` programs hardware `COLOR00..COLOR15` (12-bit RGB444) via `gfxsetpal`; hardware
   sprites (`lib/amiga/sprite.ir4`) use disjoint `COLOR17..COLOR31` with zero palette contention.
 - `tileborder` is a no-op because OCS/ECS/AGA overscan shares `COLOR00` (global background).
+
+### atari
+
+Atari ST/STE/TT/Falcon native bitplane tilemap
+Uses lib/atari/graphics.ir4 Mode 0: 320x200 4-bpp (40x25 tiles) on ST/STE/TT color and
+Falcon RGB, 320x240 4-bpp (40x30 tiles) on Falcon VGA, and 640x400/1280x960 1-bpp
+(80x50/160x120 tiles) on monochrome monitors.
+
+Memory & hardware layout:
+- 256 uniform 8x8 tile slots cached in row-major planar layout (8 rows x 4 plane bytes =
+  32 bytes/tile, 8 KB BSS) matching Atari word-interleaved bitplanes.
+- `tiledraw` and `tilewrite` write 32 planar bytes directly into `__tos_fb` using 68000-safe
+  byte stores (even columns at offsets +0/+2/+4/+6, odd columns at +1/+3/+5/+7, stride 160 B).
+- `tileclear` fills each scanline via 32-bit longword stores (20 16-pixel groups = 40 longwords).
+- `tilepal` delegates to `gfxsetpal` (ST/STE 9-bit RGB333, TT 12-bit RGB444, Falcon 18-bit
+  RGB666; no-op on 1-bpp monochrome monitors).
+- `tileborder` is a no-op because Atari overscan shares palette entry 0 (global background).
 
 ### c64
 

@@ -105,6 +105,16 @@ fn main ( -> :i )
     gfxhz 55 < if 32 else 25 then rows <> if 121 return then
     cnt 256 <> if 122 return then
   then
+  target_atari if
+    gfxdepth 4 = if
+      cols 40 <> if 140 return then
+      rows gfxheight 3 >> <> if 141 return then
+    else
+      cols gfxwidth 3 >> <> if 140 return then
+      rows gfxheight 3 >> <> if 141 return then
+    then
+    cnt 256 <> if 142 return then
+  then
 
   test_pal 6 tilepal
   0 tileborder
@@ -349,6 +359,54 @@ fn main ( -> :i )
     rows 1 - 3 << -> var by :i
     312 by gfxgetpx 0 <> if 136 return then
     313 by gfxgetpx 3 <> if 137 return then
+  then
+  target_atari if
+    var at_by :i
+    gfxdepth 4 = if
+      \ Verify hardware palette entry 2 = orange (180, 104, 40) across ST 9-bit / TT 12-bit / Falcon 18-bit
+      2 gfxgetpal -> var at_b :i -> var at_g :i -> var at_r :i
+      at_r 170 < at_r 195 > or at_g 95 < or at_g 115 > or at_b 30 < or at_b 48 > or if 143 return then
+      \ Cell (0,1) = blank slot 0; Cell (1,1) = tile 1 (row 0: 0,3..; row 1: 3,0..)
+      0 8 gfxgetpx 0 <> if 144 return then
+      8 8 gfxgetpx 0 <> if 145 return then
+      9 8 gfxgetpx 3 <> if 146 return then
+      8 9 gfxgetpx 3 <> if 147 return then
+      \ Cell (2,1) = tile 2: pixel (2,1) = 2 (orange), (4,1) = 4 (red)
+      18 9 gfxgetpx 2 <> if 148 return then
+      20 9 gfxgetpx 4 <> if 149 return then
+      \ Cell (3,1) = undefined checkerboard (0, 15 / 15, 0)
+      24 8 gfxgetpx 0 <> if 150 return then
+      25 8 gfxgetpx 15 <> if 151 return then
+      24 9 gfxgetpx 15 <> if 152 return then
+      \ Cell (5,1) = tile 5 (tiledef1 $FF/$81 in color 3 over 0)
+      40 8 gfxgetpx 3 <> if 153 return then
+      41 9 gfxgetpx 0 <> if 154 return then
+      \ Cell (0,0) = 'T' from tilefont + tilewrite in color 3 over 0
+      3 0 gfxgetpx 3 1 gfxgetpx or 3 2 gfxgetpx or 3 <> if 155 return then
+      \ Patterned tileclear (tile 1) reaches bottom-right cell (39, rows-1)
+      1 tileclear
+      rows 1 - 3 << -> at_by
+      312 at_by gfxgetpx 0 <> if 156 return then
+      313 at_by gfxgetpx 3 <> if 157 return then
+    else
+      \ 1-bpp monochrome monitor (640x400 or 1280x960)
+      0 8 gfxgetpx 0 <> if 144 return then
+      8 8 gfxgetpx 0 <> if 145 return then
+      9 8 gfxgetpx 1 <> if 146 return then
+      8 9 gfxgetpx 1 <> if 147 return then
+      18 9 gfxgetpx 1 <> if 148 return then
+      24 8 gfxgetpx 0 <> if 150 return then
+      25 8 gfxgetpx 1 <> if 151 return then
+      24 9 gfxgetpx 1 <> if 152 return then
+      40 8 gfxgetpx 1 <> if 153 return then
+      41 9 gfxgetpx 0 <> if 154 return then
+      3 0 gfxgetpx 3 1 gfxgetpx or 3 2 gfxgetpx or 1 <> if 155 return then
+      1 tileclear
+      cols 1 - 3 << -> var at_bx :i
+      rows 1 - 3 << -> at_by
+      at_bx at_by gfxgetpx 0 <> if 156 return then
+      at_bx 1 + at_by gfxgetpx 1 <> if 157 return then
+    then
   then
 
   \ Repeated draw loop (50x catches stack leaks)

@@ -600,7 +600,7 @@ test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.i
 	./$(TARGET) -t amiga -o $(BUILD)/sound_amiga tests/test_sound.ir4
 	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga $(BUILD)/graphics_amiga $(BUILD)/sprite_amiga $(BUILD)/tile_amiga $(BUILD)/sound_amiga
 
-test-atari: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_sound.ir4 tests/test_joystick.ir4
+test-atari: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_tile.ir4 tests/test_sound.ir4 tests/test_joystick.ir4
 	./$(TARGET) -t atari -o $(BUILD)/hello_atari.tos examples/hello.ir4
 	./$(TARGET) -t atari -o $(BUILD)/fnptr_atari.tos tests/test_fnptr.ir4
 	./$(TARGET) -t atari -o $(BUILD)/float_atari.tos tests/test_float.ir4
@@ -608,9 +608,10 @@ test-atari: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.i
 	./$(TARGET) -t atari -o $(BUILD)/terminal_atari.tos tests/test_terminal.ir4
 	./$(TARGET) -t atari -o $(BUILD)/system_atari.tos tests/test_system.ir4
 	./$(TARGET) -t atari -o $(BUILD)/file_atari.tos tests/test_file.ir4
+	./$(TARGET) -t atari -o $(BUILD)/tile_atari.tos tests/test_tile.ir4
 	./$(TARGET) -t atari -o $(BUILD)/sound_atari.tos tests/test_sound.ir4
 	./$(TARGET) -t atari -o $(BUILD)/joystick_atari.tos tests/test_joystick.ir4
-	@python3 tools/m68k/check_tos.py $(BUILD)/hello_atari.tos $(BUILD)/fnptr_atari.tos $(BUILD)/float_atari.tos $(BUILD)/stdio_atari.tos $(BUILD)/terminal_atari.tos $(BUILD)/system_atari.tos $(BUILD)/file_atari.tos $(BUILD)/sound_atari.tos $(BUILD)/joystick_atari.tos
+	@python3 tools/m68k/check_tos.py $(BUILD)/hello_atari.tos $(BUILD)/fnptr_atari.tos $(BUILD)/float_atari.tos $(BUILD)/stdio_atari.tos $(BUILD)/terminal_atari.tos $(BUILD)/system_atari.tos $(BUILD)/file_atari.tos $(BUILD)/tile_atari.tos $(BUILD)/sound_atari.tos $(BUILD)/joystick_atari.tos
 
 test-amiga-emu: test-amiga
 	@if command -v fs-uae >/dev/null 2>&1; then \
