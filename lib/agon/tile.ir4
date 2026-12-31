@@ -1,0 +1,277 @@
+\ lib/agon/tile.ir4 - Agon VDP native 40x30 RGBA2222 buffered-bitmap tilemap
+\ Mode 8 (320x240, 64-color RGB222, 40x30 cells of 8x8 pixels) with VDP 16-bit buffer bitmaps
+\ at buffer IDs `$E000-$E0FF` (disjoint from lib/agon/sprite.ir4 legacy 8-bit IDs `$FA00-$FAFF`).
+\
+\ Performance & resource model:
+\ - Only slot 0 (`$E000`, blank) and a single shared checkerboard buffer (`$E100`) are uploaded
+\   at `tileinit`; custom slots are uploaded once on `tiledef`/`tiledef1` as 8x8 RGBA2222 bitmaps
+\   (64 B pixel payload, 91 B single `mos_puts` packet).
+\ - `tiledraw` selects + blits in one 12-byte `mos_puts` call; `tilewrite` batches runs with
+\   duplicate-ID elision into 1-2 `mos_puts` calls; solid `tileclear` (including slot 0) uses a
+\   single `gfxclear` VDU fill rectangle.
+\ - Mode 8 provides all 64 RGB222 hardware colors simultaneously so `tilepal` and VDP sprites
+\   (`lib/agon/sprite.ir4`) share the display without palette contention.
+\ - `tiledone` frees all allocated VDP tile buffers before restoring text mode.
+
+require "graphics.ir4"
+require "agon/mos.ir4"
+require "memory.ir4"
+
+const __agon_tbuf_base $E000:i
+const __agon_tbuf_cb   $E100:i
+
+var __agon_tpal   :bytes 16
+var __agon_tcol   :bytes 16
+var __agon_tdef   :bytes 256
+var __agon_tsolid :bytes 256
+var __agon_tpkt   :bytes 288
+
+\ Upload 64 RGBA2222 pixels already stored at `__agon_tpkt + 14` as an 8x8 bitmap in buffer *bid*.
+fn __agon_tile_upload ( bid :i )
+  bid 255 and -> var blo :i
+  bid 8 u>> 255 and -> var bhi :i
+  __agon_tpkt -> var p :a
+  \ Clear buffer *bid*: VDU 23, 0, $A0, bid; 2
+  23 p i8!  0 p 1 a+ i8!  $A0 p 2 a+ i8!  blo p 3 a+ i8!  bhi p 4 a+ i8!  2 p 5 a+ i8!
+  \ Write 64-byte block: VDU 23, 0, $A0, bid; 0, 64;
+  23 p 6 a+ i8!  0 p 7 a+ i8!  $A0 p 8 a+ i8!  blo p 9 a+ i8!  bhi p 10 a+ i8!
+  0 p 11 a+ i8!  64 p 12 a+ i8!  0 p 13 a+ i8!
+  \ Select bitmap *bid*: VDU 23, 27, $20, bid;
+  23 p 78 a+ i8!  27 p 79 a+ i8!  $20 p 80 a+ i8!  blo p 81 a+ i8!  bhi p 82 a+ i8!
+  \ Create 8x8 RGBA2222 bitmap from buffer: VDU 23, 27, $21, 8; 8; 1
+  23 p 83 a+ i8!  27 p 84 a+ i8!  $21 p 85 a+ i8!
+  8 p 86 a+ i8!  0 p 87 a+ i8!  8 p 88 a+ i8!  0 p 89 a+ i8!  1 p 90 a+ i8!
+  p 91 mos_puts
+end
+
+\ Clear a single VDP buffer *bid*.
+fn __agon_tile_clear_buf ( bid :i )
+  __agon_tpkt -> var p :a
+  23 p i8!  0 p 1 a+ i8!  $A0 p 2 a+ i8!
+  bid 255 and p 3 a+ i8!  bid 8 u>> 255 and p 4 a+ i8!  2 p 5 a+ i8!
+  p 6 mos_puts
+end
+
+\ Refresh default blank slot 0 (if not custom-defined) and shared checkerboard buffer.
+fn __agon_tile_sync_defaults ( )
+  __agon_tpal u8@ -> var bg :i
+  __agon_tpal 15 a+ u8@ -> var fg :i
+  __agon_tdef u8@ 0 = if
+    __agon_tpkt 14 a+ 64 bg memfill
+    __agon_tbuf_base __agon_tile_upload
+    __agon_tcol u8@ 1 + __agon_tsolid i8!
+  then
+  __agon_tpkt 14 a+ -> var dst :a
+  0 -> var y :i
+  begin y 8 < while
+    0 -> var x :i
+    begin x 8 < while
+      x y + 1 and 0 = if bg else fg then dst i8!
+      1 +-> dst
+      1 +-> x
+    repeat
+    1 +-> y
+  repeat
+  __agon_tbuf_cb __agon_tile_upload
+end
+
+fn __agon_tile_bid ( id :i -> :i )
+  id 0 = if __agon_tbuf_base return then
+  __agon_tdef id a+ u8@ 0 <> if __agon_tbuf_base id + return then
+  __agon_tbuf_cb
+end
+
+fn tilecols  ( -> :i ) 40 end
+fn tilerows  ( -> :i ) 30 end
+fn tilecount ( -> :i ) 256 end
+
+fn tileborder ( ci :i ) ci drop end
+
+fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
+  id drop c0 drop c1 drop fg drop bg drop
+end
+
+fn tilepal ( pal :a ncolors :i )
+  ncolors 0 <= if return then
+  ncolors 16 > if 16 -> ncolors then
+  0 -> var i :i
+  pal -> var p :a
+  begin i ncolors < while
+    p u8@ 42 + 85 / 3 and -> var r2 :i
+    p 1 a+ u8@ 42 + 85 / 3 and -> var g2 :i
+    p 2 a+ u8@ 42 + 85 / 3 and -> var b2 :i
+    $C0 b2 4 << or g2 2 << or r2 or __agon_tpal i a+ i8!
+    __agon_rgb64_lut r2 4 << g2 2 << or b2 or a+ u8@ __agon_tcol i a+ i8!
+    3 +-> p
+    1 +-> i
+  repeat
+  __agon_tile_sync_defaults
+end
+
+fn tileclear ( id :i )
+  id 0 < id 256 >= or if return then
+  __agon_tsolid id a+ u8@ -> var sc :i
+  sc 0 <> if
+    sc 1 - gfxcolor
+    gfxclear
+    return
+  then
+  id __agon_tile_bid -> var bid :i
+  __agon_tpkt -> var p :a
+  23 p i8!  27 p 1 a+ i8!  $20 p 2 a+ i8!
+  bid 255 and p 3 a+ i8!  bid 8 u>> 255 and p 4 a+ i8!
+  p 5 mos_puts
+  0 -> var row :i
+  begin row 30 < while
+    row 3 << -> var y :i
+    y 255 and -> var ylo :i
+    y 8 u>> 255 and -> var yhi :i
+    __agon_tpkt -> var q :a
+    0 -> var col :i
+    begin col 40 < while
+      col 3 << -> var x :i
+      23 q i8!  27 q 1 a+ i8!  3 q 2 a+ i8!
+      x 255 and q 3 a+ i8!  x 8 u>> 255 and q 4 a+ i8!
+      ylo q 5 a+ i8!  yhi q 6 a+ i8!
+      7 +-> q
+      1 +-> col
+    repeat
+    __agon_tpkt 280 mos_puts
+    1 +-> row
+  repeat
+end
+
+fn tileinit ( )
+  8 gfxmode
+  __agon_tdef 256 0 memfill
+  __agon_tsolid 256 0 memfill
+  __gfx_cga16_rgb 16 tilepal
+  0 tileclear
+end
+
+fn tiledone ( )
+  __agon_tbuf_base __agon_tile_clear_buf
+  __agon_tbuf_cb __agon_tile_clear_buf
+  1 -> var id :i
+  begin id 256 < while
+    __agon_tdef id a+ u8@ 0 <> if
+      __agon_tbuf_base id + __agon_tile_clear_buf
+      0 __agon_tdef id a+ i8!
+    then
+    1 +-> id
+  repeat
+  0 __agon_tdef i8!
+  gfxdone
+end
+
+fn tiledef ( id :i data :a flags :i -> :i )
+  flags drop
+  id 0 < id 256 >= or if 0 return then
+  data u8@ 15 and -> var c0 :i
+  1 -> var solid :i
+  __agon_tpkt 14 a+ -> var dst :a
+  data -> var src :a
+  0 -> var i :i
+  begin i 64 < while
+    src u8@ 15 and -> var ci :i
+    ci c0 <> if 0 -> solid then
+    __agon_tpal ci a+ u8@ dst i8!
+    1 +-> src
+    1 +-> dst
+    1 +-> i
+  repeat
+  1 __agon_tdef id a+ i8!
+  solid 0 <> if __agon_tcol c0 a+ u8@ 1 + else 0 then __agon_tsolid id a+ i8!
+  __agon_tbuf_base id + __agon_tile_upload
+  1
+end
+
+fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  id 0 < id 256 >= or if 0 return then
+  fg 15 and -> fg
+  __agon_tpal u8@ -> var bgpx :i
+  __agon_tpal fg a+ u8@ -> var fgpx :i
+  0 -> var all0 :i
+  255 -> var all1 :i
+  __agon_tpkt 14 a+ -> var dst :a
+  bits8 -> var src :a
+  0 -> var r :i
+  begin r 8 < while
+    src u8@ -> var b :i
+    all0 b or -> all0
+    all1 b and -> all1
+    $80 -> var mask :i
+    begin mask 0 <> while
+      b mask and 0 <> if fgpx else bgpx then dst i8!
+      1 +-> dst
+      mask 1 u>> -> mask
+    repeat
+    1 +-> src
+    1 +-> r
+  repeat
+  1 __agon_tdef id a+ i8!
+  all0 0 = if
+    __agon_tcol u8@ 1 +
+  else all1 255 = if
+    __agon_tcol fg a+ u8@ 1 +
+  else
+    0
+  then then __agon_tsolid id a+ i8!
+  __agon_tbuf_base id + __agon_tile_upload
+  1
+end
+
+hot fn tiledraw ( col :i row :i id :i )
+  col 0 < col 40 >= or row 0 < or row 30 >= or id 0 < or id 256 >= or if return then
+  id __agon_tile_bid -> var bid :i
+  col 3 << -> var x :i
+  row 3 << -> var y :i
+  __agon_tpkt -> var p :a
+  23 p i8!  27 p 1 a+ i8!  $20 p 2 a+ i8!
+  bid 255 and p 3 a+ i8!  bid 8 u>> 255 and p 4 a+ i8!
+  23 p 5 a+ i8!  27 p 6 a+ i8!  3 p 7 a+ i8!
+  x 255 and p 8 a+ i8!  x 8 u>> 255 and p 9 a+ i8!
+  y 255 and p 10 a+ i8!  y 8 u>> 255 and p 11 a+ i8!
+  p 12 mos_puts
+end
+
+fn tilewrite ( col :i row :i data :a len :i )
+  row 0 < row 30 >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    data skip a+ -> data
+    len skip - -> len
+    0 -> col
+  then
+  col 40 >= len 0 <= or if return then
+  col len + 40 > if 40 col - -> len then
+  row 3 << -> var y :i
+  y 255 and -> var ylo :i
+  y 8 u>> 255 and -> var yhi :i
+  -1 -> var last_bid :i
+  0 -> var pos :i
+  begin len 0 > while
+    pos 276 > if
+      __agon_tpkt pos mos_puts
+      0 -> pos
+    then
+    data u8@ __agon_tile_bid -> var bid :i
+    __agon_tpkt pos a+ -> var q :a
+    bid last_bid <> if
+      23 q i8!  27 q 1 a+ i8!  $20 q 2 a+ i8!
+      bid 255 and q 3 a+ i8!  bid 8 u>> 255 and q 4 a+ i8!
+      5 +-> q
+      5 +-> pos
+      bid -> last_bid
+    then
+    col 3 << -> var x :i
+    23 q i8!  27 q 1 a+ i8!  3 q 2 a+ i8!
+    x 255 and q 3 a+ i8!  x 8 u>> 255 and q 4 a+ i8!
+    ylo q 5 a+ i8!  yhi q 6 a+ i8!
+    7 +-> pos
+    1 +-> col
+    1 +-> data
+    -1 +-> len
+  repeat
+  pos 0 > if __agon_tpkt pos mos_puts then
+end

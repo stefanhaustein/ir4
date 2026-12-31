@@ -20,7 +20,8 @@ For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [
 
 ## Assumptions & Notes
 
-- **Graphics (`lib/agon/graphics.ir4`):** Uses VDP VDU `22` (mode), `18` (color), `25` (`PLOT` pixel/line/fillrect).
+- **Graphics (lib/agon/graphics.ir4):** Uses VDP VDU `22` (mode), `18` (color), `25` (`PLOT` pixel/line/fillrect).
+- **Tiles (lib/agon/tile.ir4):** Native 40×30 tilemap in Mode 8 (320×240, 64-color RGB222) using VDP 16-bit buffer bitmaps (`$E000–$E0FF` for defined slots, `$E100` shared checkerboard; disjoint from lib/agon/sprite.ir4 legacy 8-bit IDs `$FA00–$FAFF`) uploaded once in RGBA2222 format and blitted via batched `mos_puts` VDU commands.
 - **Modes:** Supports Agon VDP modes `8` (`320×240×6`), `9–11` (`320×240` 4/2/1-bpp), `1–2` (`512×384`), `0`/`4` (`640×480`), `12` (`320×200×6`), `16` (`640×240×6`).
 - **`gfxrgb`:** Maps `0..255` RGB to Agon's default 16-color VGA palette (`0..15`, where `15` = bright white and `8` = dark gray) for 4/6-bpp modes, plus 1-bpp and 2-bpp handling.
 - **Running in fab-agon-emulator:** Use `python3 tools/run_emu.py agon examples/spheres.ir4` or `python3 tools/run_emu.py agon --ide` (defaults to `--scale integer` and resolves `firmware/mos_platform.bin` + `firmware/vdp_platform.so`). Manually, place `out.bin` on the emulated SD card alongside `autoexec.txt`, then run `fab-agon-emulator --scale integer --mos <fw>/mos_platform.bin --vdp <fw>/vdp_platform.so --sdcard <dir>` (or `SDL_AUDIODRIVER=dummy` for silent headless runs).

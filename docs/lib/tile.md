@@ -113,6 +113,23 @@ Redefinition semantics:
 
 ## Platform Specifics
 
+### agon
+
+Agon VDP native 40x30 RGBA2222 buffered-bitmap tilemap
+Mode 8 (320x240, 64-color RGB222, 40x30 cells of 8x8 pixels) with VDP 16-bit buffer bitmaps
+at buffer IDs `$E000-$E0FF` (disjoint from lib/agon/sprite.ir4 legacy 8-bit IDs `$FA00-$FAFF`).
+
+Performance & resource model:
+- Only slot 0 (`$E000`, blank) and a single shared checkerboard buffer (`$E100`) are uploaded
+  at `tileinit`; custom slots are uploaded once on `tiledef`/`tiledef1` as 8x8 RGBA2222 bitmaps
+  (64 B pixel payload, 91 B single `mos_puts` packet).
+- `tiledraw` selects + blits in one 12-byte `mos_puts` call; `tilewrite` batches runs with
+  duplicate-ID elision into 1-2 `mos_puts` calls; solid `tileclear` (including slot 0) uses a
+  single `gfxclear` VDU fill rectangle.
+- Mode 8 provides all 64 RGB222 hardware colors simultaneously so `tilepal` and VDP sprites
+  (`lib/agon/sprite.ir4`) share the display without palette contention.
+- `tiledone` frees all allocated VDP tile buffers before restoring text mode.
+
 ### c64
 
 Commodore 64 VIC Bank 3 hardware Multicolor Character Mode (40x25)

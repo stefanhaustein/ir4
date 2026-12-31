@@ -95,6 +95,11 @@ fn main ( -> :i )
     rows 32 <> if 88 return then
     cnt 256 <> if 89 return then
   then
+  target_agon if
+    cols 40 <> if 100 return then
+    rows 30 <> if 101 return then
+    cnt 256 <> if 102 return then
+  then
 
   test_pal 6 tilepal
   0 tileborder
@@ -289,6 +294,29 @@ fn main ( -> :i )
     \ tileclear fills all 1,280 cells through bottom-right (39,31) at `$44FF`
     1 tileclear
     $44FF i>a u8@ 1 <> if 98 return then
+  then
+  target_agon if
+    \ Cell (0,1) = blank slot 0 (black = 0); Cell (1,1) = tile 1 (row 0: 0,15..; row 1: 15,0..)
+    0 8 gfxgetpx 0 <> if 103 return then
+    8 8 gfxgetpx 0 <> if 104 return then
+    9 8 gfxgetpx 15 <> if 105 return then
+    8 9 gfxgetpx 15 <> if 106 return then
+    \ Cell (2,1) = tile 2: pixel (2,1)=orange (180,104,40 -> Mode 8 color 42), (4,1)=red (136,24,24 -> 1)
+    18 9 gfxgetpx 42 <> if 107 return then
+    20 9 gfxgetpx 1 <> if 108 return then
+    \ Cell (3,1) = undefined checkerboard (0, 15 / 15, 0)
+    24 8 gfxgetpx 0 <> if 109 return then
+    25 8 gfxgetpx 15 <> if 110 return then
+    24 9 gfxgetpx 15 <> if 111 return then
+    \ Cell (5,1) = tile 5 (tiledef1 $FF/$81 in white 15 over black 0)
+    40 8 gfxgetpx 15 <> if 112 return then
+    41 9 gfxgetpx 0 <> if 113 return then
+    \ Cell (0,0) = 'T' from tilefont + tilewrite (white bar in top half)
+    3 1 gfxgetpx 3 2 gfxgetpx or 15 <> if 114 return then
+    \ Patterned tileclear (tile 1) reaches bottom-right cell (39,29) = pixels (312..319, 232..239)
+    1 tileclear
+    312 232 gfxgetpx 0 <> if 115 return then
+    313 232 gfxgetpx 15 <> if 116 return then
   then
 
   \ Repeated draw loop (50x catches stack leaks)

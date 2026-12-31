@@ -458,11 +458,12 @@ test-ez80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t agon -o $(BUILD)/joystick_agon.bin tests/test_joystick.ir4
 	./$(TARGET) -t agon -o $(BUILD)/sound_agon.bin    tests/test_sound.ir4
 	./$(TARGET) -t agon -o $(BUILD)/sprite_agon.bin   tests/test_sprite.ir4
+	./$(TARGET) -t agon -o $(BUILD)/tile_agon.bin     tests/test_tile.ir4
 	@emu=$$(command -v "$(AGON_EMU)" 2>/dev/null || true); \
 	if [ -n "$$emu" ] && [ -x "$$emu" ]; then \
 		sd="$$(pwd)/$(BUILD)/agon-sd"; \
 		mkdir -p "$$sd"; \
-		for pair in "fib_agon.bin:000000" "core_agon.bin:000000" "muldiv_agon.bin:000000" "mem_agon.bin:000000" "float_agon.bin:000000" "req_agon.bin:000000" "data_agon.bin:000000" "ext_agon.bin:000000" "math_agon.bin:000000" "fnptr_agon.bin:000000" "i32_agon.bin:000000" "peephole_agon.bin:000000" "file_agon.bin:000000" "system_agon.bin:000000" "rtl_agon.bin:000000" "stdio_agon.bin:000000" "terminal_agon.bin:000000" "graphics_agon.bin:000000" "joystick_agon.bin:000000" "sound_agon.bin:000000" "sprite_agon.bin:000000"; do \
+		for pair in "fib_agon.bin:000000" "core_agon.bin:000000" "muldiv_agon.bin:000000" "mem_agon.bin:000000" "float_agon.bin:000000" "req_agon.bin:000000" "data_agon.bin:000000" "ext_agon.bin:000000" "math_agon.bin:000000" "fnptr_agon.bin:000000" "i32_agon.bin:000000" "peephole_agon.bin:000000" "file_agon.bin:000000" "system_agon.bin:000000" "rtl_agon.bin:000000" "stdio_agon.bin:000000" "terminal_agon.bin:000000" "graphics_agon.bin:000000" "joystick_agon.bin:000000" "sound_agon.bin:000000" "sprite_agon.bin:000000" "tile_agon.bin:000000"; do \
 			f=$${pair%%:*}; exp=$${pair#*:}; \
 			cp $(BUILD)/$$f "$$sd/test.bin"; \
 			printf "load test.bin\nrun\n" > "$$sd/autoexec.txt"; \
