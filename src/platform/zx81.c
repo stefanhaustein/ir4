@@ -3,11 +3,13 @@
 #include "frontend.h"
 #include "backend/z80.h"
 
-#define ZX81_BASE 0x4091 /* 16529: $407D + 15-byte Line 1 + 5-byte Line 2 REM header */
+#define ZX81_BASE     0x4091 /* 16529: $407D + 15-byte Line 1 + 5-byte Line 2 REM header */
+#define ZX81_SAVED_SP 0x4094 /* 2-byte saved BASIC SP right after initial JP */
 
 static void zx81_begin(size_t base) {
     (void)base;
     cb_emit8_16(Z80_JP, 0x0000);
+    cb_emit16(0x0000); /* ZX81_SAVED_SP */
 }
 
 static void zx81_end(int main_idx) {
@@ -20,6 +22,10 @@ static void zx81_end(int main_idx) {
     }
 
     cb_patch_globally16(1, entry_addr);
+    /* LD (ZX81_SAVED_SP), SP */
+    cb_emit8(0xED);
+    cb_emit8(0x73);
+    cb_emit16(ZX81_SAVED_SP);
     be_z80_emit_zero_bss();
     cb_emit8_16(Z80_CALL, sig->addr);
     if (sig->out_cnt == 1) {

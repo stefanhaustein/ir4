@@ -2,6 +2,29 @@
 
 require "i32.ir4"
 
+\ Terminate immediately with exit status code in BC, restoring BASIC IM1/registers/SP.
+code spectrum __spec_sysexit ( code :i )
+  $"E1"             \\   POP HL              ; discard return address
+  $"C1"             \\   POP BC              ; BC = exit code for RANDOMIZE USR
+  $"F3"             \\   DI
+  $"D9"             \\   EXX
+  $"21 58 27"       \\   LD HL, 0x2758
+  $"D9"             \\   EXX
+  $"3E 3F"          \\   LD A, 0x3F
+  $"ED 47"          \\   LD I, A
+  $"ED 56"          \\   IM 1
+  $"FD 21 3A 5C"    \\   LD IY, 0x5C3A
+  $"ED 7B 02 FF"    \\   LD SP, (0xFF02)
+  $"FB"             \\   EI
+  $"C9"             \\   RET
+end \\ d1c1
+
+\ Run `cleanup` blocks, then terminate with exit status code in BC.
+fn sysexit ( code :i )
+  __cleanup
+  code __spec_sysexit
+end
+
 \ Halt CPU until next 50 Hz IM2 frame interrupt
 code spectrum __spec_halt ( )
   $"FD E1"          \\   POP IY

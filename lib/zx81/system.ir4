@@ -49,6 +49,20 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
+\ Terminate immediately with exit status code in BC, restoring BASIC SP ($4094).
+code zx81 __zx81_sysexit ( code :i )
+  $"E1"             \\   POP HL              ; discard return address
+  $"C1"             \\   POP BC              ; BC = exit code for RAND USR
+  $"ED 7B 94 40"    \\   LD SP, (0x4094)
+  $"C9"             \\   RET
+end \\ a8fc
+
+\ Run `cleanup` blocks, then terminate with exit status code in BC.
+fn sysexit ( code :i )
+  __cleanup
+  code __zx81_sysexit
+end
+
 \ Leave 1 KB headroom below RAMTOP ($4004) for the Z80 hardware stack
 fn __heap_end ( -> :a )
   $4004 i>a u16@ 1024 - i>a

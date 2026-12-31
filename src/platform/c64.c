@@ -3,9 +3,10 @@
 #include "frontend.h"
 #include "backend/6502.h"
 
-#define C64_CHROUT 0xFFD2
-#define C64_TMP_LO 0xFB
-#define C64_TMP_HI 0xFC
+#define C64_CHROUT   0xFFD2
+#define C64_TMP_LO   0xFB
+#define C64_TMP_HI   0xFC
+#define C64_SAVED_SP 0x02A7 /* saved BASIC hardware SP for sysexit */
 
 static u16 c64_jmp_pc = 0;
 #define C64_RAM_TOP 0xCC00U
@@ -89,8 +90,10 @@ static void c64_end(int main_idx) {
 
     cb_patch_globally16(c64_jmp_pc, entry_addr);
 
-    /* CLD; zero BSS; LDX #init_x (initialize IR4th data stack without clobbering hardware SP) */
+    /* CLD; save BASIC SP; zero BSS; LDX #init_x (IR4th data stack without clobbering SP) */
     cb_emit8(M6502_CLD);
+    cb_emit8(M6502_TSX);
+    cb_emit8_16(M6502_STX_ABS, C64_SAVED_SP);
     if (sig->out_cnt == 1 && be_6502_stack_zp_base() == 0) {
         (void)be_6502_stack_data_off();
     }

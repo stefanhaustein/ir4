@@ -64,6 +64,18 @@ fn sysargv ( idx :i buf :a max :i -> :i )
   n
 end
 
+\ Jump to resident Low RAM sysexit trampoline ($04FC) so bank $00 and BASIC SP are restored safely.
+code x16 __x16_sysexit ( )
+  $"6C FC 04"       \\   JMP ($04FC)
+end \\ 0652
+
+\ Run `cleanup` blocks, store exit code at $04FA, and return cleanly to BASIC.
+fn sysexit ( code :i )
+  code $04FA i>a !
+  __cleanup
+  __x16_sysexit
+end
+
 fn __heap_end ( -> :a )
   $9F00 i>a
 end

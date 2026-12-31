@@ -19,6 +19,23 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
+\ Restore BASIC hardware stack pointer ($02A7), remap BASIC ROM ($01), and return to BASIC.
+code c64 __c64_sysexit ( )
+  $"AE A7 02"       \\   LDX $02A7
+  $"9A"             \\   TXS
+  $"A5 01"          \\   LDA $01
+  $"09 01"          \\   ORA #$01
+  $"85 01"          \\   STA $01
+  $"60"             \\   RTS
+end \\ a29b
+
+\ Run `cleanup` blocks, store exit code at $02A8, and return cleanly to BASIC.
+fn sysexit ( code :i )
+  code $02A8 i>a !
+  __cleanup
+  __c64_sysexit
+end
+
 fn __heap_end ( -> :a )
   $CC00 i>a
 end

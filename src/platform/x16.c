@@ -12,6 +12,8 @@
 #define X16_BANK_SIZE 8192U
 #define X16_GOLDEN_LOADER 0x0600U
 #define X16_GOLDEN_LENBUF 0x07FEU
+#define X16_EXIT_VEC      0x04FCU /* u16: resident Low RAM sysexit trampoline */
+#define X16_SAVED_SP      0x04FEU /* u8: saved BASIC hardware SP for sysexit */
 
 #define X16_MACPTR 0xFF44U
 #define X16_SETLFS 0xFFBAU
@@ -134,6 +136,7 @@ static void x16_begin(size_t base) {
     u16 bc_patch_lo, bc_patch_hi, bc_jsr_addr;
     u16 p_skip_pg, p_skip_rem, loop_pc;
     u16 p_print1, p_print2, print_u16_addr, p_pos_br;
+    u16 sysexit_lo_pc, sysexit_hi_pc, sysexit_addr;
     u8 zp_stk;
 
     cb_set_bank_config(X16_BANK_BASE, X16_BANK_SIZE);
@@ -188,6 +191,16 @@ static void x16_begin(size_t base) {
     x16_entry_addr = (u16)cb_cur_addr();
     cb_patch_globally16(x16_entry_jmp_pc, x16_entry_addr);
     cb_emit8(M6502_CLD);
+    cb_emit8(M6502_TSX);
+    cb_emit8_16(M6502_STX_ABS, X16_SAVED_SP);
+    cb_emit8(M6502_LDA_IMM);
+    sysexit_lo_pc = (u16)cb_pc();
+    cb_emit8(0x00);
+    cb_emit8_16(M6502_STA_ABS, X16_EXIT_VEC);
+    cb_emit8(M6502_LDA_IMM);
+    sysexit_hi_pc = (u16)cb_pc();
+    cb_emit8(0x00);
+    cb_emit8_16(M6502_STA_ABS, (u16)(X16_EXIT_VEC + 1));
 
     /* Zero BSS (address and length patched in x16_write) */
     cb_emit8(M6502_LDA_IMM);
@@ -292,6 +305,16 @@ static void x16_begin(size_t base) {
     cb_emit8_16(M6502_JSR, X16_CHROUT);
     cb_emit8_8(M6502_LDA_IMM, 0x8E);
     cb_emit8_16(M6502_JMP, X16_CHROUT);
+
+    /* Resident sysexit trampoline (called via JMP ($04FC) from any RAM bank) */
+    sysexit_addr = (u16)cb_cur_addr();
+    cb_patch_globally8(sysexit_lo_pc, (u8)(sysexit_addr & 0xFFU));
+    cb_patch_globally8(sysexit_hi_pc, (u8)((sysexit_addr >> 8) & 0xFFU));
+    cb_emit8_8(M6502_LDA_IMM, 0x00);
+    cb_emit8_8(M6502_STA_ZP, 0x00);
+    cb_emit8_16(M6502_LDX_ABS, X16_SAVED_SP);
+    cb_emit8(M6502_TXS);
+    cb_emit8_16(M6502_JMP, x16_no_out_exit_addr);
 
     /* print_u16: unsigned 16-bit ($02/$03) -> decimal via CHROUT */
     print_u16_addr = (u16)cb_cur_addr();

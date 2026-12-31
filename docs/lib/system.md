@@ -35,7 +35,11 @@ System, CLI arguments, environment, CWD, and clock API
 
   Terminate program immediately with exit status code (default: no-op)
   - *agon:* Run `cleanup` blocks, then terminate with exit status code
+  - *c64:* Run `cleanup` blocks, store exit code at $02A8, and return cleanly to BASIC.
+  - *spectrum:* Run `cleanup` blocks, then terminate with exit status code in BC.
+  - *x16:* Run `cleanup` blocks, store exit code at $04FA, and return cleanly to BASIC.
   - *x16gs:* Run `cleanup` blocks, then terminate with exit status code
+  - *zx81:* Run `cleanup` blocks, then terminate with exit status code in BC.
 
 - **sysmillis** ( -> :i32 )
 
