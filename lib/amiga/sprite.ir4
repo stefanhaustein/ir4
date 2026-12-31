@@ -44,12 +44,13 @@ end
 fn __ami_apply_spr_pal ( id :i img :i )
   17 id 1 >> 4 * + -> var base_reg :i
   __ami_img_pal img 9 * a+ -> var p :a
-  __ami_img_ncol img 2 << a+ @ 1 = id 1 and 0 <> and if
+  __ami_img_ncol img 2 << a+ @ -> var ncol :i
+  ncol 1 = id 1 and 0 <> and if
     base_reg 1 + p u8@ p 1 a+ u8@ p 2 a+ u8@ __ami_set_pal
     return
   then
   0 -> var k :i
-  begin k 3 < while
+  begin k ncol < while
     base_reg k + p u8@ p 1 a+ u8@ p 2 a+ u8@ __ami_set_pal
     3 +-> p
     1 +-> k
@@ -168,11 +169,11 @@ fn sprset ( id :i img :i )
   img 0 < img sprimgcount >= or if return then
   __ami_img_ptr img 2 << a+ a@ 0 i>a a= if return then
   img __ami_spr_img id 2 << a+ !
-  id __ami_ensure_spr_buf -> var buf :a
-  buf 0 i>a a= if return then
-  id buf img __ami_spr_copy_img
-  id img __ami_apply_spr_pal
   __ami_spr_vis id 2 << a+ @ 0 <> if
+    id __ami_ensure_spr_buf -> var buf :a
+    buf 0 i>a a= if return then
+    id buf img __ami_spr_copy_img
+    id img __ami_apply_spr_pal
     buf __ami_spr_x id 2 << a+ @ __ami_spr_y id 2 << a+ @ __ami_img_h img 2 << a+ @ __ami_spr_write_pos
     id buf __ami_cop_set_spr
   then
