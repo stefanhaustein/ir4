@@ -125,7 +125,7 @@ end
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
 
 \ Return VIC-II RGB (*r*, *g*, *b* in 0..255) for native C64 color index *idx* (0..15).
-fn gfxgetpal ( idx :i -> :i :i :i )
+hot fn gfxgetpal ( idx :i -> :i :i :i )
   idx 15 and -> var i :i
   i 1 << i + -> var off :i
   __c64_pal_rgb off a+ u8@

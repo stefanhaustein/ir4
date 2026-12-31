@@ -122,7 +122,7 @@ fn __gfx_cube6 ( v :i -> :i )
   v 35 - 40 /
 end
 
-fn __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+hot fn __gfx_match_pal ( r :i g :i b :i n :i -> :i )
   0 -> var best :i
   32767 -> var bdist :i
   0 -> var i :i

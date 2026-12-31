@@ -1,6 +1,7 @@
 \ lib/c64/sprite.ir4 - Commodore 64 VIC-II hardware sprites (hires 24x21 or multicolor 12x21, 1x scale)
 
 require "graphics.ir4"
+require "memory.ir4"
 
 var __c64_spr_vis :i
 var __c64_img_mc  :bytes 48
@@ -20,11 +21,153 @@ const sprdepth    2:i
 const sprmaxw     24:i
 const sprmaxh     21:i
 
-fn __c64_spr_bit ( reg :i bit :i on :i )
-  reg i>a -> var r :a
-  r u8@ -> var v :i
-  on 0 <> if v bit or else v bit 255 xor and then r i8!
-end
+\ Pack w x h indexed pixels at *data* into zeroed 64-byte VIC-II hires sprite at *dst*.
+\ Preserves X; uses ZP $02..$0B.
+code c64 __c64_spr_pack_hires ( data :a dst :a w :i h :i )
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 07"          \\   STA $07
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 06"          \\   STA $06
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 04"          \\   STA $04
+  $"BD" 5:as        \\   LDA STACK+5,X
+  $"85 05"          \\   STA $05
+  $"BD" 6:as        \\   LDA STACK+6,X
+  $"85 02"          \\   STA $02
+  $"BD" 7:as        \\   LDA STACK+7,X
+  $"85 03"          \\   STA $03
+  $"8A"             \\   TXA
+  $"18"             \\   CLC
+  $"69 08"          \\   ADC #8
+  $"AA"             \\   TAX
+                    \\ row_loop:
+  $"A9 00"          \\   LDA #0
+  $"85 08"          \\   STA $08
+  $"85 09"          \\   STA $09
+                    \\ byte_loop:
+  $"A9 00"          \\   LDA #0
+  $"85 0A"          \\   STA $0A
+  $"A9 08"          \\   LDA #8
+  $"85 0B"          \\   STA $0B
+                    \\ bit_loop:
+  $"A4 08"          \\   LDY $08
+  $"C4 06"          \\   CPY $06
+  $"B0 07"          \\   BCS pad_zero
+  $"B1 02"          \\   LDA ($02),Y
+  $"F0 03"          \\   BEQ pad_zero
+  $"38"             \\   SEC
+  $"B0 01"          \\   BCS shift_in
+                    \\ pad_zero:
+  $"18"             \\   CLC
+                    \\ shift_in:
+  $"26 0A"          \\   ROL $0A
+  $"E6 08"          \\   INC $08
+  $"C6 0B"          \\   DEC $0B
+  $"D0 EA"          \\   BNE bit_loop
+  $"A4 09"          \\   LDY $09
+  $"A5 0A"          \\   LDA $0A
+  $"91 04"          \\   STA ($04),Y
+  $"E6 09"          \\   INC $09
+  $"A5 08"          \\   LDA $08
+  $"C5 06"          \\   CMP $06
+  $"90 D4"          \\   BCC byte_loop
+  $"A5 02"          \\   LDA $02
+  $"18"             \\   CLC
+  $"65 06"          \\   ADC $06
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC row_nc
+  $"E6 03"          \\   INC $03
+                    \\ row_nc:
+  $"A5 04"          \\   LDA $04
+  $"18"             \\   CLC
+  $"69 03"          \\   ADC #3
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC dst_nc
+  $"E6 05"          \\   INC $05
+                    \\ dst_nc:
+  $"C6 07"          \\   DEC $07
+  $"D0 B4"          \\   BNE row_loop
+end \\ f702
+
+\ Pack w x h indexed pixels at *data* into zeroed 64-byte VIC-II multicolor sprite at *dst*
+\ (2:1 horizontal pairing preferring non-zero pixel, clamped to 0..3). Preserves X; uses ZP $02..$0B.
+code c64 __c64_spr_pack_mc ( data :a dst :a w :i h :i )
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 07"          \\   STA $07
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 06"          \\   STA $06
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 04"          \\   STA $04
+  $"BD" 5:as        \\   LDA STACK+5,X
+  $"85 05"          \\   STA $05
+  $"BD" 6:as        \\   LDA STACK+6,X
+  $"85 02"          \\   STA $02
+  $"BD" 7:as        \\   LDA STACK+7,X
+  $"85 03"          \\   STA $03
+  $"8A"             \\   TXA
+  $"18"             \\   CLC
+  $"69 08"          \\   ADC #8
+  $"AA"             \\   TAX
+                    \\ row_loop:
+  $"A9 00"          \\   LDA #0
+  $"85 08"          \\   STA $08
+  $"85 09"          \\   STA $09
+                    \\ byte_loop:
+  $"A9 00"          \\   LDA #0
+  $"85 0A"          \\   STA $0A
+  $"A9 04"          \\   LDA #4
+  $"85 0B"          \\   STA $0B
+                    \\ pair_loop:
+  $"A4 08"          \\   LDY $08
+  $"C4 06"          \\   CPY $06
+  $"B0 15"          \\   BCS zero_code
+  $"B1 02"          \\   LDA ($02),Y
+  $"D0 09"          \\   BNE have_c
+  $"C8"             \\   INY
+  $"C4 06"          \\   CPY $06
+  $"B0 0C"          \\   BCS zero_code
+  $"B1 02"          \\   LDA ($02),Y
+  $"F0 08"          \\   BEQ zero_code
+                    \\ have_c:
+  $"C9 03"          \\   CMP #3
+  $"90 06"          \\   BCC code_ok
+  $"A9 03"          \\   LDA #3
+  $"D0 02"          \\   BNE code_ok
+                    \\ zero_code:
+  $"A9 00"          \\   LDA #0
+                    \\ code_ok:
+  $"06 0A"          \\   ASL $0A
+  $"06 0A"          \\   ASL $0A
+  $"05 0A"          \\   ORA $0A
+  $"85 0A"          \\   STA $0A
+  $"E6 08"          \\   INC $08
+  $"E6 08"          \\   INC $08
+  $"C6 0B"          \\   DEC $0B
+  $"D0 D3"          \\   BNE pair_loop
+  $"A4 09"          \\   LDY $09
+  $"A5 0A"          \\   LDA $0A
+  $"91 04"          \\   STA ($04),Y
+  $"E6 09"          \\   INC $09
+  $"A5 08"          \\   LDA $08
+  $"C5 06"          \\   CMP $06
+  $"90 BD"          \\   BCC byte_loop
+  $"A5 02"          \\   LDA $02
+  $"18"             \\   CLC
+  $"65 06"          \\   ADC $06
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC row_nc
+  $"E6 03"          \\   INC $03
+                    \\ row_nc:
+  $"A5 04"          \\   LDA $04
+  $"18"             \\   CLC
+  $"69 03"          \\   ADC #3
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC dst_nc
+  $"E6 05"          \\   INC $05
+                    \\ dst_nc:
+  $"C6 07"          \\   DEC $07
+  $"D0 9D"          \\   BNE row_loop
+end \\ 0fc1
 
 \ Define sprite image img (0..47) in VIC Bank 3 (`$C000 + img*64`).
 \ ncolors = 1 uses hires (24x21); ncolors >= 2 uses multicolor (12x21, 1->`$D025`, 2->`$D027`+hw, 3->`$D026`).
@@ -32,74 +175,65 @@ end
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   img 0 < img 47 > or w 0 <= or h 0 <= or w 24 > or h 21 > or ncolors 0 <= or if 0 return then
   $C000 img 6 << + i>a -> var dst :a
+  dst 64 0 memfill
   ncolors 1 = if
     0 __c64_img_mc img a+ i8!
     pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb __c64_img_col img a+ i8!
-    0 -> var sy :i
-    begin sy 21 < while
-      0 -> var b :i
-      begin b 3 < while
-        0 -> var byte :i
-        0 -> var p :i
-        begin p 8 < while
-          b 3 << p + -> var x :i
-          0 -> var pix :i
-          x w < sy h < and if
-            data sy w * x + a+ u8@ 0 <> if 1 -> pix then
-          then
-          byte 1 << pix or -> byte
-          1 +-> p
-        repeat
-        byte dst i8!
-        1 +-> dst
-        1 +-> b
-      repeat
-      1 +-> sy
-    repeat
+    data dst w h __c64_spr_pack_hires
   else
     1 __c64_img_mc img a+ i8!
     pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb $D025 i>a i8!
     pal 3 a+ u8@ pal 4 a+ u8@ pal 5 a+ u8@ gfxrgb __c64_img_col img a+ i8!
     ncolors 3 >= if pal 6 a+ u8@ pal 7 a+ u8@ pal 8 a+ u8@ gfxrgb $D026 i>a i8! then
-    0 -> sy
-    begin sy 21 < while
-      0 -> b
-      begin b 3 < while
-        0 -> byte
-        0 -> p
-        begin p 4 < while
-          b 2 << p + 1 << -> x
-          0 -> var code :i
-          x w < sy h < and if
-            data sy w * x + a+ u8@ -> var c :i
-            c 0 = x 1 + w < and if
-              data sy w * x + 1 + a+ u8@ -> c
-            then
-            c 3 > if 3 -> c then
-            c -> code
-          then
-          byte 2 << code or -> byte
-          1 +-> p
-        repeat
-        byte dst i8!
-        1 +-> dst
-        1 +-> b
-      repeat
-      1 +-> sy
-    repeat
+    data dst w h __c64_spr_pack_mc
   then
   1
 end
 
-fn sprset ( id :i img :i )
-  id 0 < id 7 > or img 0 < or img 47 > or if return then
-  __c64_spr_bit_tbl id a+ u8@ -> var bit :i
-  $D01D bit 0 __c64_spr_bit
-  $D017 bit 0 __c64_spr_bit
-  $D01C bit __c64_img_mc img a+ u8@ __c64_spr_bit
-  __c64_img_col img a+ u8@ $D027 id + i>a i8!
-  img $CFF8 id + i>a i8!
-end
+\ Bind image *img* (0..47) to hardware sprite *id* (0..7). Preserves X; uses ZP $02.
+code c64 sprset ( id :i img :i )
+  $"BD" 3:as                 \\   LDA STACK+3,X
+  $"1D" 1:as                 \\   ORA STACK+1,X
+  $"D0 53"                   \\   BNE done
+  $"BD" 2:as                 \\   LDA STACK+2,X
+  $"C9 08"                   \\   CMP #8
+  $"B0 4C"                   \\   BCS done
+  $"BD" 0:as                 \\   LDA STACK+0,X
+  $"C9 30"                   \\   CMP #48
+  $"B0 45"                   \\   BCS done
+  $"BC" 2:as                 \\   LDY STACK+2,X
+  $"B9" & __c64_spr_inv_tbl  \\   LDA __c64_spr_inv_tbl,Y
+  $"85 02"                   \\   STA $02
+  $"AD 1D D0"                \\   LDA $D01D
+  $"25 02"                   \\   AND $02
+  $"8D 1D D0"                \\   STA $D01D
+  $"AD 17 D0"                \\   LDA $D017
+  $"25 02"                   \\   AND $02
+  $"8D 17 D0"                \\   STA $D017
+  $"BC" 0:as                 \\   LDY STACK+0,X
+  $"B9" & __c64_img_mc       \\   LDA __c64_img_mc,Y
+  $"F0 0B"                   \\   BEQ clr_mc
+  $"BC" 2:as                 \\   LDY STACK+2,X
+  $"AD 1C D0"                \\   LDA $D01C
+  $"19" & __c64_spr_bit_tbl  \\   ORA __c64_spr_bit_tbl,Y
+  $"D0 05"                   \\   BNE st_mc
+                             \\ clr_mc:
+  $"AD 1C D0"                \\   LDA $D01C
+  $"25 02"                   \\   AND $02
+                             \\ st_mc:
+  $"8D 1C D0"                \\   STA $D01C
+  $"BC" 0:as                 \\   LDY STACK+0,X
+  $"B9" & __c64_img_col      \\   LDA __c64_img_col,Y
+  $"BC" 2:as                 \\   LDY STACK+2,X
+  $"99 27 D0"                \\   STA $D027,Y
+  $"BD" 0:as                 \\   LDA STACK+0,X
+  $"99 F8 CF"                \\   STA $CFF8,Y
+                             \\ done:
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+end \\ f5fb
 
 code c64 sprpos ( id :i x :i y :i )
   $"BD" 5:as                 \\   LDA STACK+5,X
@@ -140,13 +274,34 @@ code c64 sprpos ( id :i x :i y :i )
   $"E8"                      \\   INX
 end \\ 8345
 
-fn sprshow ( id :i on :i -> :i )
-  id 0 < id 7 > or if 0 return then
-  on 0 <> if
-    __c64_spr_vis __c64_spr_bit_tbl id a+ u8@ or -> __c64_spr_vis
-  else
-    __c64_spr_vis __c64_spr_inv_tbl id a+ u8@ and -> __c64_spr_vis
-  then
-  __c64_spr_vis $D015 i>a i8!
-  1
-end
+\ Show (*on* <> 0) or hide (*on* = 0) hardware sprite *id* (0..7); returns 1 on success, 0 if out of range.
+code c64 sprshow ( id :i on :i -> :i )
+  $"BD" 3:as                 \\   LDA STACK+3,X
+  $"D0 28"                   \\   BNE fail
+  $"BD" 2:as                 \\   LDA STACK+2,X
+  $"C9 08"                   \\   CMP #8
+  $"B0 21"                   \\   BCS fail
+  $"A8"                      \\   TAY
+  $"BD" 0:as                 \\   LDA STACK+0,X
+  $"1D" 1:as                 \\   ORA STACK+1,X
+  $"F0 08"                   \\   BEQ hide
+  $"AD" & __c64_spr_vis      \\   LDA __c64_spr_vis
+  $"19" & __c64_spr_bit_tbl  \\   ORA __c64_spr_bit_tbl,Y
+  $"D0 06"                   \\   BNE apply
+                             \\ hide:
+  $"AD" & __c64_spr_vis      \\   LDA __c64_spr_vis
+  $"39" & __c64_spr_inv_tbl  \\   AND __c64_spr_inv_tbl,Y
+                             \\ apply:
+  $"8D" & __c64_spr_vis      \\   STA __c64_spr_vis
+  $"8D 15 D0"                \\   STA $D015
+  $"A9 01"                   \\   LDA #1
+  $"D0 02"                   \\   BNE ret
+                             \\ fail:
+  $"A9 00"                   \\   LDA #0
+                             \\ ret:
+  $"E8"                      \\   INX
+  $"E8"                      \\   INX
+  $"9D" 0:as                 \\   STA STACK+0,X
+  $"A9 00"                   \\   LDA #0
+  $"9D" 1:as                 \\   STA STACK+1,X
+end \\ 4f9b

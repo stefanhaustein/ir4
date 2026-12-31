@@ -27,6 +27,285 @@ var __c64_t_sv_bor  :i
 var __c64_t_sv_bg   :i
 var __c64_t_sv_c2   :i
 
+\ 40-column screen row offset table (rows 0..24)
+data __c64_trow_lo
+  $00:i8 $28:i8 $50:i8 $78:i8 $A0:i8 $C8:i8 $F0:i8 $18:i8
+  $40:i8 $68:i8 $90:i8 $B8:i8 $E0:i8 $08:i8 $30:i8 $58:i8
+  $80:i8 $A8:i8 $D0:i8 $F8:i8 $20:i8 $48:i8 $70:i8 $98:i8
+  $C0:i8
+end
+
+data __c64_trow_hi
+  0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 0:i8 1:i8
+  1:i8 1:i8 1:i8 1:i8 1:i8 2:i8 2:i8 2:i8
+  2:i8 2:i8 2:i8 2:i8 3:i8 3:i8 3:i8 3:i8
+  3:i8
+end
+
+\ Fill custom charset `$E400-$E7FF` with $AA/$55 checkerboard and copy ASCII 32..126 from
+\ Character ROM (`$D800`) into `$E000 + ch*8`. Preserves X; uses ZP $02..$07.
+code c64 __c64_tile_init_chr ( )
+  $"A9 00"          \\   LDA #$00
+  $"85 02"          \\   STA $02
+  $"A9 E4"          \\   LDA #$E4
+  $"85 03"          \\   STA $03
+  $"A0 00"          \\   LDY #$00
+                    \\ cb_loop:
+  $"A9 AA"          \\   LDA #$AA
+  $"91 02"          \\   STA ($02),Y
+  $"C8"             \\   INY
+  $"A9 55"          \\   LDA #$55
+  $"91 02"          \\   STA ($02),Y
+  $"C8"             \\   INY
+  $"D0 F4"          \\   BNE cb_loop
+  $"E6 03"          \\   INC $03
+  $"A5 03"          \\   LDA $03
+  $"C9 E8"          \\   CMP #$E8
+  $"D0 EC"          \\   BNE cb_loop
+  $"78"             \\   SEI
+  $"A9 32"          \\   LDA #$32
+  $"85 01"          \\   STA $01
+  $"A9 00"          \\   LDA #$00
+  $"85 04"          \\   STA $04
+  $"A9 E1"          \\   LDA #$E1
+  $"85 05"          \\   STA $05
+  $"A9 20"          \\   LDA #32
+  $"85 06"          \\   STA $06
+                    \\ ch_loop:
+  $"A5 06"          \\   LDA $06
+  $"C9 40"          \\   CMP #64
+  $"90 30"          \\   BCC sc_ready
+  $"F0 1A"          \\   BEQ sc_zero
+  $"C9 5B"          \\   CMP #91
+  $"90 2A"          \\   BCC sc_ready
+  $"C9 5F"          \\   CMP #95
+  $"90 16"          \\   BCC sc_sub64
+  $"F0 19"          \\   BEQ sc_under
+  $"C9 60"          \\   CMP #96
+  $"F0 0C"          \\   BEQ sc_zero
+  $"C9 7B"          \\   CMP #123
+  $"90 15"          \\   BCC sc_sub96
+  $"C9 7C"          \\   CMP #124
+  $"F0 16"          \\   BEQ sc_pipe
+  $"29 1F"          \\   AND #$1F
+  $"10 14"          \\   BPL sc_ready
+                    \\ sc_zero:
+  $"A9 00"          \\   LDA #0
+  $"F0 10"          \\   BEQ sc_ready
+                    \\ sc_sub64:
+  $"38"             \\   SEC
+  $"E9 40"          \\   SBC #64
+  $"10 0B"          \\   BPL sc_ready
+                    \\ sc_under:
+  $"A9 64"          \\   LDA #100
+  $"D0 07"          \\   BNE sc_ready
+                    \\ sc_sub96:
+  $"38"             \\   SEC
+  $"E9 60"          \\   SBC #96
+  $"10 02"          \\   BPL sc_ready
+                    \\ sc_pipe:
+  $"A9 5D"          \\   LDA #93
+                    \\ sc_ready:
+  $"85 02"          \\   STA $02
+  $"A9 00"          \\   LDA #$00
+  $"85 03"          \\   STA $03
+  $"06 02"          \\   ASL $02
+  $"26 03"          \\   ROL $03
+  $"06 02"          \\   ASL $02
+  $"26 03"          \\   ROL $03
+  $"06 02"          \\   ASL $02
+  $"26 03"          \\   ROL $03
+  $"A5 03"          \\   LDA $03
+  $"18"             \\   CLC
+  $"69 D8"          \\   ADC #$D8
+  $"85 03"          \\   STA $03
+  $"A0 07"          \\   LDY #7
+                    \\ cp_loop:
+  $"B1 02"          \\   LDA ($02),Y
+  $"91 04"          \\   STA ($04),Y
+  $"88"             \\   DEY
+  $"10 F9"          \\   BPL cp_loop
+  $"A5 04"          \\   LDA $04
+  $"18"             \\   CLC
+  $"69 08"          \\   ADC #8
+  $"85 04"          \\   STA $04
+  $"90 02"          \\   BCC ch_nc
+  $"E6 05"          \\   INC $05
+                    \\ ch_nc:
+  $"E6 06"          \\   INC $06
+  $"A5 06"          \\   LDA $06
+  $"C9 7F"          \\   CMP #127
+  $"D0 95"          \\   BNE ch_loop
+  $"A9 36"          \\   LDA #$36
+  $"85 01"          \\   STA $01
+  $"58"             \\   CLI
+end \\ f7f9
+
+\ Translate 64 palette indices at *data* via __c64_tpal into *px* and accumulate histogram *cnt*.
+\ Preserves X; uses ZP $02..$08.
+code c64 __c64_tile_scan ( data :a px :a cnt :a )
+  $"BD" 0:as          \\   LDA STACK+0,X
+  $"85 06"            \\   STA $06
+  $"BD" 1:as          \\   LDA STACK+1,X
+  $"85 07"            \\   STA $07
+  $"BD" 2:as          \\   LDA STACK+2,X
+  $"85 04"            \\   STA $04
+  $"BD" 3:as          \\   LDA STACK+3,X
+  $"85 05"            \\   STA $05
+  $"BD" 4:as          \\   LDA STACK+4,X
+  $"85 02"            \\   STA $02
+  $"BD" 5:as          \\   LDA STACK+5,X
+  $"85 03"            \\   STA $03
+  $"E8"               \\   INX
+  $"E8"               \\   INX
+  $"E8"               \\   INX
+  $"E8"               \\   INX
+  $"E8"               \\   INX
+  $"E8"               \\   INX
+  $"A0 3F"            \\   LDY #63
+                      \\ scan_loop:
+  $"B1 02"            \\   LDA ($02),Y
+  $"29 0F"            \\   AND #$0F
+  $"84 08"            \\   STY $08
+  $"A8"               \\   TAY
+  $"B9" & __c64_tpal  \\   LDA __c64_tpal,Y
+  $"A4 08"            \\   LDY $08
+  $"91 04"            \\   STA ($04),Y
+  $"A8"               \\   TAY
+  $"B1 06"            \\   LDA ($06),Y
+  $"18"               \\   CLC
+  $"69 01"            \\   ADC #1
+  $"91 06"            \\   STA ($06),Y
+  $"A4 08"            \\   LDY $08
+  $"88"               \\   DEY
+  $"10 E5"            \\   BPL scan_loop
+end \\ 70ae
+
+\ Pack 64-byte C64 color buffer *px* into 8-byte hires 1-bpp glyph at *dst* (pixel <> *bg* -> 1).
+\ Preserves X; uses ZP $02..$08.
+code c64 __c64_tile_pack_hires ( px :a dst :a bg :i )
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 06"          \\   STA $06
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 04"          \\   STA $04
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"85 05"          \\   STA $05
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 02"          \\   STA $02
+  $"BD" 5:as        \\   LDA STACK+5,X
+  $"85 03"          \\   STA $03
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"A9 00"          \\   LDA #0
+  $"85 08"          \\   STA $08
+                    \\ row_loop:
+  $"A9 00"          \\   LDA #0
+  $"85 07"          \\   STA $07
+  $"A8"             \\   TAY
+                    \\ bit_loop:
+  $"B1 02"          \\   LDA ($02),Y
+  $"C5 06"          \\   CMP $06
+  $"18"             \\   CLC
+  $"F0 01"          \\   BEQ is_bg
+  $"38"             \\   SEC
+                    \\ is_bg:
+  $"26 07"          \\   ROL $07
+  $"C8"             \\   INY
+  $"C0 08"          \\   CPY #8
+  $"D0 F1"          \\   BNE bit_loop
+  $"A4 08"          \\   LDY $08
+  $"A5 07"          \\   LDA $07
+  $"91 04"          \\   STA ($04),Y
+  $"A5 02"          \\   LDA $02
+  $"18"             \\   CLC
+  $"69 08"          \\   ADC #8
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC row_nc
+  $"E6 03"          \\   INC $03
+                    \\ row_nc:
+  $"E6 08"          \\   INC $08
+  $"A5 08"          \\   LDA $08
+  $"C9 08"          \\   CMP #8
+  $"D0 D3"          \\   BNE row_loop
+end \\ 943c
+
+\ Pack 64-byte C64 color buffer *px* via 16-byte 2-bit table *cmap* into 8-byte multicolor glyph at *dst*.
+\ Preserves X; uses ZP $02..$0A.
+code c64 __c64_tile_pack_mc ( px :a cmap :a dst :a )
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"85 06"          \\   STA $06
+  $"BD" 1:as        \\   LDA STACK+1,X
+  $"85 07"          \\   STA $07
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 04"          \\   STA $04
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"85 05"          \\   STA $05
+  $"BD" 4:as        \\   LDA STACK+4,X
+  $"85 02"          \\   STA $02
+  $"BD" 5:as        \\   LDA STACK+5,X
+  $"85 03"          \\   STA $03
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"A9 00"          \\   LDA #0
+  $"85 08"          \\   STA $08
+                    \\ row_loop:
+  $"A9 00"          \\   LDA #0
+  $"85 09"          \\   STA $09
+  $"85 0A"          \\   STA $0A
+                    \\ pair_loop:
+  $"A4 0A"          \\   LDY $0A
+  $"B1 02"          \\   LDA ($02),Y
+  $"A8"             \\   TAY
+  $"B1 04"          \\   LDA ($04),Y
+  $"48"             \\   PHA
+  $"A4 0A"          \\   LDY $0A
+  $"C8"             \\   INY
+  $"B1 02"          \\   LDA ($02),Y
+  $"A8"             \\   TAY
+  $"B1 04"          \\   LDA ($04),Y
+  $"85 0B"          \\   STA $0B
+  $"68"             \\   PLA
+  $"F0 08"          \\   BEQ use_k1
+  $"A4 0B"          \\   LDY $0B
+  $"F0 06"          \\   BEQ use_k0
+  $"C0 03"          \\   CPY #3
+  $"D0 02"          \\   BNE use_k0
+                    \\ use_k1:
+  $"A5 0B"          \\   LDA $0B
+                    \\ use_k0:
+  $"06 09"          \\   ASL $09
+  $"06 09"          \\   ASL $09
+  $"05 09"          \\   ORA $09
+  $"85 09"          \\   STA $09
+  $"E6 0A"          \\   INC $0A
+  $"E6 0A"          \\   INC $0A
+  $"A5 0A"          \\   LDA $0A
+  $"C9 08"          \\   CMP #8
+  $"D0 CF"          \\   BNE pair_loop
+  $"A4 08"          \\   LDY $08
+  $"A5 09"          \\   LDA $09
+  $"91 06"          \\   STA ($06),Y
+  $"A5 02"          \\   LDA $02
+  $"18"             \\   CLC
+  $"69 08"          \\   ADC #8
+  $"85 02"          \\   STA $02
+  $"90 02"          \\   BCC row_nc
+  $"E6 03"          \\   INC $03
+                    \\ row_nc:
+  $"E6 08"          \\   INC $08
+  $"A5 08"          \\   LDA $08
+  $"C9 08"          \\   CMP #8
+  $"D0 B0"          \\   BNE row_loop
+end \\ c06a
+
 fn __c64_rgb_dist ( c1 :i c2 :i -> :i )
   c1 gfxgetpal -> var b1 :i -> var g1 :i -> var r1 :i
   c2 gfxgetpal -> var b2 :i -> var g2 :i -> var r2 :i
@@ -82,48 +361,17 @@ fn tileborder ( ci :i )
 end
 
 fn tileinit ( )
-  var buf :bytes 8
   __c64_in_tile 0 = if
     $D020 i>a u8@ 15 and -> __c64_t_sv_bor
     $D021 i>a u8@ 15 and -> __c64_t_sv_bg
     $D016 i>a u8@ -> __c64_t_sv_c2
     1 -> __c64_in_tile
   then
-  \ Clear control chars (0..31, 127)
+  \ Clear control chars (0..31, 127), preload ASCII 32..126 and custom checkerboard placeholders
   $E000 i>a 256 0 memfill
   $E3F8 i>a 8 0 memfill
-  \ Fill custom tile slots 0..127 (`$E400-$E7FF`) with hires white 8x8 checkerboard placeholder
-  $E400 i>a -> var dst :a
-  0 -> var id :i
-  begin id 128 < while
-    0 -> var r :i
-    begin r 8 < while
-      r 1 and 0 = if $AA else $55 then dst i8!
-      1 +-> dst
-      1 +-> r
-    repeat
-    1 __c64_tile_attr id a+ i8!
-    1 +-> id
-  repeat
-  \ Copy printable ASCII 32..126 from Character ROM (`$D800`) into `$E000 + ch*8`
-  32 -> var ch :i
-  begin ch 127 < while
-    $D800 i>a ch __c64_ascii_to_sc 3 << a+ -> var rom :a
-    __c64_char_on
-    0 -> r
-    begin r 8 < while
-      rom r a+ u8@ buf r a+ i8!
-      1 +-> r
-    repeat
-    __c64_ram_off
-    $E000 i>a ch 3 << a+ -> dst
-    0 -> r
-    begin r 8 < while
-      buf r a+ u8@ dst r a+ i8!
-      1 +-> r
-    repeat
-    1 +-> ch
-  repeat
+  __c64_tile_attr 128 1 memfill
+  __c64_tile_init_chr
   \ Load default 16-color palette and set border to pal[0]
   __gfx_cga16_rgb 16 tilepal
   0 tileborder
@@ -168,21 +416,19 @@ fn tiledef ( id :i data :a -> :i )
   var cmap :bytes 16
   id 0 < id 128 >= or if 0 return then
   cnt 16 0 memfill
+  data px cnt __c64_tile_scan
   1 -> var hires_ok :i
   -1 -> var hires_fg :i
   0 -> var i :i
-  begin i 64 < while
-    __c64_tpal data i a+ u8@ 15 and a+ u8@ -> var c :i
-    c px i a+ i8!
-    cnt c a+ u8@ 1 + cnt c a+ i8!
-    c __c64_tbg <> if
-      c 8 >= if
+  begin i 16 < while
+    cnt i a+ u8@ 0 <> i __c64_tbg <> and if
+      i 8 >= if
         0 -> hires_ok
       else
         hires_fg 0 < if
-          c -> hires_fg
+          i -> hires_fg
         else
-          hires_fg c <> if 0 -> hires_ok then
+          0 -> hires_ok
         then
       then
     then
@@ -191,18 +437,7 @@ fn tiledef ( id :i data :a -> :i )
   $E400 i>a id 3 << a+ -> var dst :a
   hires_ok 0 <> if
     hires_fg 0 < if 0 -> hires_fg then
-    0 -> var y :i
-    begin y 8 < while
-      0 -> var byte :i
-      0 -> var x :i
-      begin x 8 < while
-        px y 3 << x + a+ u8@ __c64_tbg <> if 1 else 0 then -> var bit :i
-        byte 1 << bit or -> byte
-        1 +-> x
-      repeat
-      byte dst y a+ i8!
-      1 +-> y
-    repeat
+    px dst __c64_tbg __c64_tile_pack_hires
     hires_fg __c64_tile_attr id a+ i8!
     1 return
   then
@@ -259,32 +494,7 @@ fn tiledef ( id :i data :a -> :i )
     then
     1 +-> i
   repeat
-  \ Pack 4 double-wide 2-bit pixels per row, pairing (2p, 2p+1)
-  0 -> y
-  begin y 8 < while
-    0 -> byte
-    0 -> var p :i
-    begin p 4 < while
-      y 3 << p 1 << + -> var pi :i
-      cmap px pi a+ u8@ a+ u8@ -> var k0 :i
-      cmap px pi 1 + a+ u8@ a+ u8@ -> var k1 :i
-      k0 k1 = if
-        k0
-      else k0 0 = if
-        k1
-      else k1 0 = if
-        k0
-      else k1 3 = if
-        3
-      else
-        k0
-      then then then then -> var k :i
-      byte 2 << k or -> byte
-      1 +-> p
-    repeat
-    byte dst y a+ i8!
-    1 +-> y
-  repeat
+  px cmap dst __c64_tile_pack_mc
   acc 8 or __c64_tile_attr id a+ i8!
   1
 end
@@ -294,12 +504,49 @@ fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
   id drop c0 drop c1 drop fg drop bg drop
 end
 
-hot fn tiledraw ( col :i row :i id :i )
-  col 0 < col 40 >= or row 0 < or row 25 >= or id 0 < or id 128 >= or if return then
-  row 5 << row 3 << + col + -> var off :i
-  id 128 + $CC00 i>a off a+ i8!
-  __c64_tile_attr id a+ u8@ $D800 i>a off a+ i8!
-end
+\ Fast 40x25 tile draw using row-offset table (writes Screen RAM `$CC00` and Color RAM `$D800`).
+\ Preserves X; uses ZP $02..$03.
+code c64 tiledraw ( col :i row :i id :i )
+  $"BD" 5:as               \\   LDA STACK+5,X
+  $"1D" 3:as               \\   ORA STACK+3,X
+  $"1D" 1:as               \\   ORA STACK+1,X
+  $"D0 3F"                 \\   BNE done
+  $"BD" 4:as               \\   LDA STACK+4,X
+  $"C9 28"                 \\   CMP #40
+  $"B0 38"                 \\   BCS done
+  $"BD" 2:as               \\   LDA STACK+2,X
+  $"C9 19"                 \\   CMP #25
+  $"B0 31"                 \\   BCS done
+  $"A8"                    \\   TAY
+  $"BD" 0:as               \\   LDA STACK+0,X
+  $"C9 80"                 \\   CMP #128
+  $"B0 29"                 \\   BCS done
+  $"B9" & __c64_trow_lo    \\   LDA __c64_trow_lo,Y
+  $"85 02"                 \\   STA $02
+  $"B9" & __c64_trow_hi    \\   LDA __c64_trow_hi,Y
+  $"18"                    \\   CLC
+  $"69 CC"                 \\   ADC #$CC
+  $"85 03"                 \\   STA $03
+  $"BC" 4:as               \\   LDY STACK+4,X
+  $"BD" 0:as               \\   LDA STACK+0,X
+  $"09 80"                 \\   ORA #$80
+  $"91 02"                 \\   STA ($02),Y
+  $"A5 03"                 \\   LDA $03
+  $"18"                    \\   CLC
+  $"69 0C"                 \\   ADC #$0C
+  $"85 03"                 \\   STA $03
+  $"BC" 0:as               \\   LDY STACK+0,X
+  $"B9" & __c64_tile_attr  \\   LDA __c64_tile_attr,Y
+  $"BC" 4:as               \\   LDY STACK+4,X
+  $"91 02"                 \\   STA ($02),Y
+                           \\ done:
+  $"E8"                    \\   INX
+  $"E8"                    \\   INX
+  $"E8"                    \\   INX
+  $"E8"                    \\   INX
+  $"E8"                    \\   INX
+  $"E8"                    \\   INX
+end \\ 7523
 
 fn tileclear ( id :i )
   id 0 < id 128 >= or if return then
