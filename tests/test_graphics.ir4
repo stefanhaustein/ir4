@@ -144,6 +144,8 @@ fn main ( -> :i )
   repeat
   gsum 0 = if 32 return then
   gdiff 0 = if 33 return then
+  \ Top-left and top-right corners of 'A' must be clear (catches inverted/wrong charset mapping)
+  gbuf0 u8@ $81 and 0 <> if 34 return then
 
   gfxhz -> var hz :i
   hz 0 < hz 240 > or if 24 return then

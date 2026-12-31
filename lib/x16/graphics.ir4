@@ -408,15 +408,17 @@ fn gfxcharh ( -> :i ) 8 end
 fn gfxglyph ( ch :i dst :a -> :i )
   ch 32 < ch 126 > or if 0 return then
   0 __VERA_CTRL i8!
+  \ Inspect tile `$61` row 0 (`$1F308`): 0 in ISO ('a'), $F0 in both PETSCII charsets.
   $08 __VERA_ADDR_L i8!
-  $F0 __VERA_ADDR_M i8!
-  $11 __VERA_ADDR_H i8!
-  __VERA_DATA0 u8@ -> var t1r0 :i
-  __VERA_DATA0 u8@ drop
-  __VERA_DATA0 u8@ -> var t1r2 :i
+  $F3 __VERA_ADDR_M i8!
+  $01 __VERA_ADDR_H i8!
+  __VERA_DATA0 u8@ -> var t61r0 :i
   ch -> var sc :i
-  t1r0 t1r2 or 0 <> if
-    \ Active VERA font at `$1F000` is PETSCII (t1r0 <> 0 = upper/gfx, t1r0 = 0 = upper/lower)
+  t61r0 0 <> if
+    \ Active VERA font at `$1F000` is PETSCII: check tile `$01` row 0 (`$1F008`):
+    \ non-zero = upper/gfx ('A' at 1), zero = upper/lower ('a' at 1, 'A' at $41).
+    $F0 __VERA_ADDR_M i8!
+    __VERA_DATA0 u8@ -> var t1r0 :i
     ch 64 = if
       0 -> sc
     else ch 65 >= ch 90 <= and if
