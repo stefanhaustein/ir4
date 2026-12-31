@@ -415,7 +415,9 @@ def process_file(path: Path, check_only: bool, force: bool) -> bool:
         nm = None
         m = VAR_DATA_RE.match(ln)
         if m:
-            nm = m.group(1)
+            cand = m.group(1)
+            if ASM_IDENT_RE.match(cand) and cand.lower() not in ASM_RESERVED:
+                nm = cand
         else:
             mc = CODE_HDR_RE.match(ln)
             if mc:

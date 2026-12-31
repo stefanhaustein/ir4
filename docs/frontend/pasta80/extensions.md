@@ -36,6 +36,7 @@ Standard Turbo/Free Pascal BGI-style routines alongside the built-in PASTA/80 Pl
 - **Bar**(X1, Y1, X2, Y2: Integer) [TP4] — Draw a filled rectangle with inclusive corners (*X1*, *Y1*)..(*X2*, *Y2*) using the fill style and color set by SetFillStyle (default: SolidFill, GetMaxColor), backed by gfxfillrect, without modifying SetColor or the graphics cursor.
 - **CloseGraph** [TP4] — Exit graphics mode and restore text mode (equivalent to `SetGraphMode(0)`).
 - **GetColor**: Integer [TP4] — Return the active foreground color index set by SetColor.
+- **GetGlyph**(Ch: Char; var Buf): Boolean — Read the 8×8 1-bpp MSB-first system font glyph for ASCII *Ch* (`32..126`) into 8 bytes at *Buf* via gfxglyph; returns True on success, False if out of range (works without calling OpenGraph).
 - **GetMaxColor**: Integer [TP4] — Return the highest color index in the active mode (`(1 shl gfxdepth) - 1`).
 - **GetMaxX**: Integer [TP4] — Return the maximum horizontal pixel coordinate (`gfxwidth - 1`).
 - **GetMaxY**: Integer [TP4] — Return the maximum vertical pixel coordinate (`gfxheight - 1`).
@@ -124,22 +125,24 @@ Source: pasta84/rtl/sysutils.pas · Backed by sysutils_p.ir4 and [lib/system.ir4
 
 ## tiles.pas
 
-Source: pasta84/rtl/tiles.pas · Backed by tiles_p.ir4 and [lib/tile.ir4](../../lib/tile.md)
+Source: pasta84/rtl/tiles.pas · Backed by [lib/tile.ir4](../../lib/tile.md)
 
 Non-scrolling 8×8 opaque tilemap API with its own 16-entry RGB palette, compatible with sprites.pas and WaitVSync across all targets (hardware tile/character mode where available, bitmap fallback on pixel targets, and glyph mode on text terminals).
 
 - **ClearTiles**(Id: Integer) — Fill the entire tile grid with tile *Id*.
-- **DefineTile**(Id: Integer; const Data; Flags: Integer): Boolean — Define opaque 8×8 pixel tile *Id* from 64 bytes at *Data* indexing the active tile palette (`0..15`) with *Flags* (`0` = default, `TileFlagHiRes` = preserve full 8×8 horizontal resolution over extra colors, e.g. forcing hires 8×8 on C64 for custom fonts); copied on call and not retained, and only guaranteed to affect subsequent `DrawTile`/`ClearTiles` calls (no-op returning True on text terminals).
+- **DefineTile**(Id: Integer; const Data; Flags: Integer): Boolean — Define opaque 8×8 pixel tile *Id* from 64 bytes at *Data* indexing the active tile palette (`0..15`) with *Flags* (`0` = default, `TileFlagHiRes` = preserve full 8×8 horizontal resolution over extra colors, e.g. forcing hires 8×8 on C64 for custom fonts); copied on call and not retained, and only guaranteed to affect subsequent `DrawTile`/`WriteTiles`/`ClearTiles` calls (no-op returning True on text terminals).
+- **DefineTile1**(Id: Integer; const Bits; Fg: Integer): Boolean — Define opaque 8×8 1-bpp tile *Id* from 8 MSB-first row bytes at *Bits* (set bits use tile palette index *Fg*, clear bits use palette slot 0; always hires 8×8 on C64; no-op returning True on text terminals).
 - **DefineTileGlyph**(Id: Integer; C0, C1: Char; Fg, Bg: Integer) — Define text-terminal fallback glyph pair (*C0*, *C1*) for tile *Id* using tile palette indices *Fg* and *Bg* (uses *C0* on 1-column/ZX81 screens; no-op on pixel targets).
 - **DoneTiles** — Leave tile mode, release tile resources, and restore text mode.
 - **DrawTile**(Col, Row, Id: Integer) — Draw tile *Id* at cell (*Col*, *Row*).
 - **GetRefreshRate**: Integer — Return the vertical refresh rate in Hz via gfxhz (`0` if WaitVSync is unsupported / no-op).
-- **InitTiles** — Enter tile mode, load the default 16-color palette, clear the screen to background, and preload ASCII text glyphs.
+- **InitTiles** — Enter tile mode, load the default 16-color palette, clear slot 0 to solid palette slot 0, fill slots `1..TileCount - 1` with default placeholders, and clear the screen to slot 0.
+- **LoadTileFont**(Dst, First, Count, Fg: Integer) — Load *Count* 8×8 system font glyphs for ASCII *First*..*First + Count - 1* via gfxglyph into tile slots *Dst*..*Dst + Count - 1* in tile palette index *Fg* over palette slot 0 (and register matching text-terminal fallback glyphs).
 - **SetTileBorder**(ColorIdx: Integer) — Set hardware border/overscan color to tile palette index *ColorIdx* (`0..15`; no-op if unsupported).
-- **SetTilePalette**(const Pal; NColors: Integer) — Set up to 16 tile palette entries from *Pal* (3 × *NColors* unsigned RGB bytes: R, G, B in 0..255; slot 0 is global background, slots 1..2 are C64 shared multicolor registers; copied on call and not retained; configure before `DefineTile` and redraw to apply changes portably).
+- **SetTilePalette**(const Pal; NColors: Integer) — Set up to 16 tile palette entries from *Pal* (3 × *NColors* unsigned RGB bytes: R, G, B in 0..255; slot 0 is global background, slots 1..2 are C64 shared multicolor registers; copied on call and not retained; configure before `DefineTile`/`DefineTile1`/`LoadTileFont` and redraw to apply changes portably).
 - **TileCols**: Integer — Number of tile columns on screen (at least 32).
-- **TileCount**: Integer — Number of custom tile slots available (at least 128; valid IDs are `0..TileCount - 1`).
+- **TileCount**: Integer — Number of uniform tile slots available (at least 256; valid IDs are `0..TileCount - 1`).
 - **TileFlagHiRes** — Constant (`1`) for `DefineTile` *Flags* requesting full 8×8 horizontal resolution over extra colors.
 - **TileRows**: Integer — Number of tile rows on screen (at least 24).
-- **TileText**(Col, Row: Integer; const Text: String; Fg: Integer) — Draw *Text* starting at cell (*Col*, *Row*) in tile palette index *Fg* over palette slot 0.
 - **WaitVSync** — Wait for the next vertical blanking interval (no-op if unsupported).
+- **WriteTiles**(Col, Row: Integer; const Data; Len: Integer) — Draw *Len* unsigned-byte tile IDs from *Data* horizontally starting at cell (*Col*, *Row*), clipping against screen edges.

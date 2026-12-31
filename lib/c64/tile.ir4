@@ -1,6 +1,6 @@
 \ lib/c64/tile.ir4 - Commodore 64 VIC Bank 3 hardware Multicolor Character Mode (40x25)
 \ Screen RAM at `$CC00-$CFE7`, Color RAM at `$D800-$DBE7`, 2 KB charset at `$E000-$E7FF`
-\ (underneath KERNAL ROM: slots 0..127 preloaded with ASCII, slots 128..255 for custom tiles 0..127).
+\ (underneath KERNAL ROM: 256 uniform slots 0..255; slot 0 blank, slots 1..255 checkerboard).
 \ Leaves `$C000-$CBFF` sprite images and `$CFF8-$CFFF` sprite pointers untouched.
 \
 \ Color mapping:
@@ -12,14 +12,15 @@
 \   picking the most frequent non-shared color in VIC-II `0..7` (falling back to nearest `0..7` of
 \   the most frequent `8..15` color) as per-cell accent and quantizing any extra colors to the
 \   nearest of `{bg, c1, c2, accent}`.
-\ - tiletext maps `pal[fg]` to nearest VIC-II `0..7` so text always stays hires 8x8.
-\ - tileglyph is a no-op; undefined custom slots display a crisp 8x8 checkerboard.
+\ - tiledef1 writes 8-byte 1-bpp glyphs directly to `$E000 + id*8` and maps `pal[fg]` to nearest
+\   VIC-II `0..7` so 1-bpp tiles and loaded fonts always render in crisp hires 8x8.
+\ - tileglyph is a no-op; undefined slots 1..255 display a crisp 8x8 checkerboard.
 
 require "graphics.ir4"
 require "memory.ir4"
 
 var __c64_tpal      :bytes 16
-var __c64_tile_attr :bytes 128
+var __c64_tile_attr :bytes 256
 var __c64_tbg       :i
 var __c64_tc1       :i
 var __c64_tc2       :i
@@ -43,12 +44,12 @@ data __c64_trow_hi
   3:i8
 end
 
-\ Fill custom charset `$E400-$E7FF` with $AA/$55 checkerboard and copy ASCII 32..126 from
-\ Character ROM (`$D800`) into `$E000 + ch*8`. Preserves X; uses ZP $02..$07.
-code c64 __c64_tile_init_chr ( )
+\ Fill charset `$E000-$E7FF` with $AA/$55 checkerboard (writes through KERNAL ROM to RAM).
+\ Preserves X; uses ZP $02..$03.
+code c64 __c64_tile_init_cb ( )
   $"A9 00"          \\   LDA #$00
   $"85 02"          \\   STA $02
-  $"A9 E4"          \\   LDA #$E4
+  $"A9 E0"          \\   LDA #$E0
   $"85 03"          \\   STA $03
   $"A0 00"          \\   LDY #$00
                     \\ cb_loop:
@@ -63,84 +64,7 @@ code c64 __c64_tile_init_chr ( )
   $"A5 03"          \\   LDA $03
   $"C9 E8"          \\   CMP #$E8
   $"D0 EC"          \\   BNE cb_loop
-  $"78"             \\   SEI
-  $"A9 32"          \\   LDA #$32
-  $"85 01"          \\   STA $01
-  $"A9 00"          \\   LDA #$00
-  $"85 04"          \\   STA $04
-  $"A9 E1"          \\   LDA #$E1
-  $"85 05"          \\   STA $05
-  $"A9 20"          \\   LDA #32
-  $"85 06"          \\   STA $06
-                    \\ ch_loop:
-  $"A5 06"          \\   LDA $06
-  $"C9 40"          \\   CMP #64
-  $"90 30"          \\   BCC sc_ready
-  $"F0 1A"          \\   BEQ sc_zero
-  $"C9 5B"          \\   CMP #91
-  $"90 2A"          \\   BCC sc_ready
-  $"C9 5F"          \\   CMP #95
-  $"90 16"          \\   BCC sc_sub64
-  $"F0 19"          \\   BEQ sc_under
-  $"C9 60"          \\   CMP #96
-  $"F0 0C"          \\   BEQ sc_zero
-  $"C9 7B"          \\   CMP #123
-  $"90 15"          \\   BCC sc_sub96
-  $"C9 7C"          \\   CMP #124
-  $"F0 16"          \\   BEQ sc_pipe
-  $"29 1F"          \\   AND #$1F
-  $"10 14"          \\   BPL sc_ready
-                    \\ sc_zero:
-  $"A9 00"          \\   LDA #0
-  $"F0 10"          \\   BEQ sc_ready
-                    \\ sc_sub64:
-  $"38"             \\   SEC
-  $"E9 40"          \\   SBC #64
-  $"10 0B"          \\   BPL sc_ready
-                    \\ sc_under:
-  $"A9 64"          \\   LDA #100
-  $"D0 07"          \\   BNE sc_ready
-                    \\ sc_sub96:
-  $"38"             \\   SEC
-  $"E9 60"          \\   SBC #96
-  $"10 02"          \\   BPL sc_ready
-                    \\ sc_pipe:
-  $"A9 5D"          \\   LDA #93
-                    \\ sc_ready:
-  $"85 02"          \\   STA $02
-  $"A9 00"          \\   LDA #$00
-  $"85 03"          \\   STA $03
-  $"06 02"          \\   ASL $02
-  $"26 03"          \\   ROL $03
-  $"06 02"          \\   ASL $02
-  $"26 03"          \\   ROL $03
-  $"06 02"          \\   ASL $02
-  $"26 03"          \\   ROL $03
-  $"A5 03"          \\   LDA $03
-  $"18"             \\   CLC
-  $"69 D8"          \\   ADC #$D8
-  $"85 03"          \\   STA $03
-  $"A0 07"          \\   LDY #7
-                    \\ cp_loop:
-  $"B1 02"          \\   LDA ($02),Y
-  $"91 04"          \\   STA ($04),Y
-  $"88"             \\   DEY
-  $"10 F9"          \\   BPL cp_loop
-  $"A5 04"          \\   LDA $04
-  $"18"             \\   CLC
-  $"69 08"          \\   ADC #8
-  $"85 04"          \\   STA $04
-  $"90 02"          \\   BCC ch_nc
-  $"E6 05"          \\   INC $05
-                    \\ ch_nc:
-  $"E6 06"          \\   INC $06
-  $"A5 06"          \\   LDA $06
-  $"C9 7F"          \\   CMP #127
-  $"D0 95"          \\   BNE ch_loop
-  $"A9 36"          \\   LDA #$36
-  $"85 01"          \\   STA $01
-  $"58"             \\   CLI
-end \\ f7f9
+end \\ a611
 
 \ Translate 64 palette indices at *data* via __c64_tpal into *px* and accumulate histogram *cnt*.
 \ Preserves X; uses ZP $02..$08.
@@ -368,17 +292,17 @@ fn tileinit ( )
     $D016 i>a u8@ -> __c64_t_sv_c2
     1 -> __c64_in_tile
   then
-  \ Clear control chars (0..31, 127), preload ASCII 32..126 and custom checkerboard placeholders
-  $E000 i>a 256 0 memfill
-  $E3F8 i>a 8 0 memfill
-  __c64_tile_attr 128 1 memfill
-  __c64_tile_init_chr
+  \ Fill slots 1..255 with checkerboard and clear slot 0 (`$E000`) to blank pal[0]
+  __c64_tile_init_cb
+  $E000 i>a 8 0 memfill
+  __c64_tile_attr 256 1 memfill
+  0 __c64_tile_attr i8!
   \ Load default 16-color palette and set border to pal[0]
   __gfx_cga16_rgb 16 tilepal
   0 tileborder
   \ Clear 40x25 Screen RAM (`$CC00-$CFE7`, preserving `$CFF8-$CFFF` sprite pointers) and Color RAM
-  $CC00 i>a 1000 32 memfill
-  $D800 i>a 1000 1 memfill
+  $CC00 i>a 1000 0 memfill
+  $D800 i>a 1000 0 memfill
   \ Select VIC Bank 3 (`$C000-$FFFF`): CIA2 `$DD00` bits 0..1 = 0
   56576 i>a u8@ 252 and 56576 i>a i8!
   \ Screen RAM at `$CC00`, Charset at `$E000`: `$D018 = $38`
@@ -407,19 +331,19 @@ end
 
 fn tilecols ( -> :i ) 40 end
 fn tilerows ( -> :i ) 25 end
-fn tilecount ( -> :i ) 128 end
+fn tilecount ( -> :i ) 256 end
 
-\ Bakes into `$E400 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels
+\ Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels
 \ fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with
 \ `{bg, c1, c2, accent 0..7}`.
 fn tiledef ( id :i data :a flags :i -> :i )
   var px   :bytes 64
   var cnt  :bytes 16
   var cmap :bytes 16
-  id 0 < id 128 >= or if 0 return then
+  id 0 < id 256 >= or if 0 return then
   cnt 16 0 memfill
   data px cnt __c64_tile_scan
-  $E400 i>a id 3 << a+ -> var dst :a
+  $E000 i>a id 3 << a+ -> var dst :a
   flags 1 and 0 <> if  \ tileflag_hires
     \ Forced hires 8x8: pick most frequent non-bg low-8 color (fallback: nearest low-8 of 8..15)
     -1 -> var ffg :i
@@ -538,6 +462,14 @@ fn tiledef ( id :i data :a flags :i -> :i )
   1
 end
 
+\ Copies 8-byte 1-bpp glyph directly into `$E000 + id*8` as hires 8x8 (`pal[fg]` mapped to `0..7`).
+fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  id 0 < id 256 >= or if 0 return then
+  $E000 i>a id 3 << a+ bits8 8 memcpy
+  __c64_tpal fg 15 and a+ u8@ __c64_near_low8 __c64_tile_attr id a+ i8!
+  1
+end
+
 \ No-op on C64 pixel tile backend.
 fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
   id drop c0 drop c1 drop fg drop bg drop
@@ -549,17 +481,14 @@ code c64 tiledraw ( col :i row :i id :i )
   $"BD" 5:as               \\   LDA STACK+5,X
   $"1D" 3:as               \\   ORA STACK+3,X
   $"1D" 1:as               \\   ORA STACK+1,X
-  $"D0 3F"                 \\   BNE done
+  $"D0 36"                 \\   BNE done
   $"BD" 4:as               \\   LDA STACK+4,X
   $"C9 28"                 \\   CMP #40
-  $"B0 38"                 \\   BCS done
+  $"B0 2F"                 \\   BCS done
   $"BD" 2:as               \\   LDA STACK+2,X
   $"C9 19"                 \\   CMP #25
-  $"B0 31"                 \\   BCS done
+  $"B0 28"                 \\   BCS done
   $"A8"                    \\   TAY
-  $"BD" 0:as               \\   LDA STACK+0,X
-  $"C9 80"                 \\   CMP #128
-  $"B0 29"                 \\   BCS done
   $"B9" & __c64_trow_lo    \\   LDA __c64_trow_lo,Y
   $"85 02"                 \\   STA $02
   $"B9" & __c64_trow_hi    \\   LDA __c64_trow_hi,Y
@@ -568,7 +497,6 @@ code c64 tiledraw ( col :i row :i id :i )
   $"85 03"                 \\   STA $03
   $"BC" 4:as               \\   LDY STACK+4,X
   $"BD" 0:as               \\   LDA STACK+0,X
-  $"09 80"                 \\   ORA #$80
   $"91 02"                 \\   STA ($02),Y
   $"A5 03"                 \\   LDA $03
   $"18"                    \\   CLC
@@ -585,37 +513,34 @@ code c64 tiledraw ( col :i row :i id :i )
   $"E8"                    \\   INX
   $"E8"                    \\   INX
   $"E8"                    \\   INX
-end \\ 7523
+end \\ aeba
 
-fn tileclear ( id :i )
-  id 0 < id 128 >= or if return then
-  $CC00 i>a 1000 id 128 + memfill
-  $D800 i>a 1000 __c64_tile_attr id a+ u8@ memfill
-end
-
-\ Renders hires 8x8 ASCII from preloaded slots 32..126; tilepal colors in 8..15 map to nearest 0..7.
-fn tiletext ( col :i row :i s :a len :i fg :i )
+fn tilewrite ( col :i row :i data :a len :i )
   row 0 < row 25 >= or len 0 <= or if return then
   col 0 < if
     0 col - -> var skip :i
-    s skip a+ -> s
+    data skip a+ -> data
     len skip - -> len
     0 -> col
   then
   col 40 >= len 0 <= or if return then
   col len + 40 > if 40 col - -> len then
-  __c64_tpal fg 15 and a+ u8@ __c64_near_low8 -> var attr :i
   row 5 << row 3 << + col + -> var off :i
   $CC00 i>a off a+ -> var scr :a
   $D800 i>a off a+ -> var colr :a
   begin len 0 > while
-    s u8@ -> var ch :i
-    ch 32 < ch 126 > or if 32 -> ch then
-    ch scr i8!
-    attr colr i8!
-    1 +-> s
+    data u8@ -> var id :i
+    id scr i8!
+    __c64_tile_attr id a+ u8@ colr i8!
+    1 +-> data
     1 +-> scr
     1 +-> colr
     -1 +-> len
   repeat
+end
+
+fn tileclear ( id :i )
+  id 0 < id 256 >= or if return then
+  $CC00 i>a 1000 id memfill
+  $D800 i>a 1000 __c64_tile_attr id a+ u8@ memfill
 end

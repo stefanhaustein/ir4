@@ -1,5 +1,5 @@
-\ Test lib/tile.ir4 (tileinit, tiledone, tilecols, tilerows, tilecount,
-\ tilepal, tileborder, tiledef, tileglyph, tiledraw, tileclear, tiletext, and sprite compatibility)
+\ Test lib/tile.ir4 (tileinit, tiledone, tilecols, tilerows, tilecount, tilepal, tileborder,
+\ tiledef, tiledef1, tilefont, tileglyph, tiledraw, tilewrite, tileclear, and sprite compatibility)
 
 require "stdio.ir4"
 require "tile.ir4"
@@ -18,9 +18,6 @@ data test_pal
   136:i8  24:i8  24:i8
    80:i8 210:i8 204:i8
 end
-
-\ 8x8 solid tile (palette index 0 = bg)
-var tile_blank :bytes 64
 
 \ 8x8 hires 2-color sugar/grid tile (0 = bg, 3 = white)
 data tile_hires
@@ -46,6 +43,11 @@ data tile_mc
   0:i8 0:i8 1:i8 1:i8 1:i8 1:i8 0:i8 0:i8
 end
 
+\ 8-byte 1-bpp framed box glyph for tiledef1
+data tile_bits
+  $FF:i8 $81:i8 $81:i8 $99:i8 $99:i8 $81:i8 $81:i8 $FF:i8
+end
+
 data spr_px
   0:i8 1:i8 1:i8 0:i8
   1:i8 1:i8 1:i8 1:i8
@@ -66,17 +68,17 @@ fn main ( -> :i )
 
   cols 32 < if 1 return then
   rows 24 < if 2 return then
-  cnt 128 < if 3 return then
+  cnt 256 < if 3 return then
 
   target_c64 if
     cols 40 <> if 4 return then
     rows 25 <> if 5 return then
-    cnt 128 <> if 6 return then
+    cnt 256 <> if 6 return then
   then
   target_spectrum if
     cols 32 <> if 7 return then
     rows 24 <> if 8 return then
-    cnt 128 <> if 9 return then
+    cnt 256 <> if 9 return then
   then
   target_x16 target_x16gs or if
     cols 40 <> if 12 return then
@@ -92,20 +94,26 @@ fn main ( -> :i )
   test_pal 6 tilepal
   0 tileborder
 
-  \ Invalid tiledef arguments must return 0
+  \ Invalid tiledef / tiledef1 arguments must return 0
   -1 tile_hires 0 tiledef 0 <> if 10 return then
   cnt tile_hires 0 tiledef 0 <> if 11 return then
+  -1 tile_bits 3 tiledef1 0 <> if 64 return then
+  cnt tile_bits 3 tiledef1 0 <> if 65 return then
 
-  \ Valid tile definitions: blank (0), hires 2-color (1), multicolor 4-color (2),
-  \ forced hires on multicolor data (4), max slot (cnt-1)
-  0 tile_blank 0 tiledef 1 <> if 14 return then
+  \ Valid tile definitions (slot 0 intentionally left as default blank, slot 3 as default checkerboard):
+  \ hires 2-color (1), multicolor 4-color (2), forced hires on multicolor (4),
+  \ 1-bpp tiledef1 white (5), 1-bpp tiledef1 orange (6), max slot (cnt-1)
   1 tile_hires 0 tiledef 1 <> if 15 return then
   2 tile_mc 0 tiledef 1 <> if 16 return then
   4 tile_mc tileflag_hires tiledef 1 <> if 61 return then
+  5 tile_bits 3 tiledef1 1 <> if 66 return then
+  6 tile_bits 2 tiledef1 1 <> if 67 return then
   cnt 1 - tile_mc 0 tiledef 1 <> if 17 return then
 
+  \ Load system ASCII 32..126 into slots 32..126 in white (pal[3]) over pal[0]
+  32 32 95 3 tilefont
+
   \ Text-terminal glyph definitions (safe no-ops on pixel targets)
-  0 32 32 3 0 tileglyph
   1 91 93 3 0 tileglyph
   2 40 41 4 2 tileglyph
   -1 63 63 3 0 tileglyph
@@ -134,37 +142,49 @@ fn main ( -> :i )
   2 1 2 tiledraw
   3 1 3 tiledraw
   4 1 4 tiledraw
+  5 1 5 tiledraw
   cols 1 - rows 1 - cnt 1 - tiledraw
 
-  \ Text drawing including edge clipping and high-palette fg color (index 2 = orange -> low-8 on C64)
-  0 0 s_hud 14 3 tiletext
-  -2 2 s_clip 4 2 tiletext
-  cols 2 - 2 s_clip 4 3 tiletext
-  0 -1 s_clip 4 3 tiletext
-  0 rows s_clip 4 3 tiletext
+  \ Horizontal tilewrite using loaded ASCII slots, including edge clipping
+  0 0 s_hud 14 tilewrite
+  -2 2 s_clip 4 tilewrite
+  cols 2 - 2 s_clip 4 tilewrite
+  0 -1 s_clip 4 tilewrite
+  0 rows s_clip 4 tilewrite
 
-  \ C64 hardware sanity checks: screen RAM, Color RAM bit 3 (hires vs multicolor),
-  \ default checkerboard placeholder (slot 3), and sprite pointer preservation
+  \ C64 hardware sanity checks: uniform slots 0..255 (no +128 offset), blank slot 0,
+  \ Color RAM bit 3 (hires vs multicolor), tiledef1, tilefont+tilewrite, and sprite preservation
   target_c64 if
-    \ Cell (1,1) = tile 1 (hires 2-color white): screen=129, color bit 3 = 0, color = 1
-    $CC00 i>a 41 a+ u8@ 129 <> if 20 return then
+    \ Cell (0,1) = default blank slot 0: screen=0, color=0
+    $CC00 i>a 40 a+ u8@ 0 <> if 14 return then
+    \ Cell (1,1) = tile 1 (hires 2-color white): screen=1, color bit 3 = 0, color = 1
+    $CC00 i>a 41 a+ u8@ 1 <> if 20 return then
     $D800 i>a 41 a+ u8@ 15 and 1 <> if 21 return then
-    \ Cell (2,1) = tile 2 (multicolor 4-color red accent): screen=130, color = 8 | 2 = 10
-    $CC00 i>a 42 a+ u8@ 130 <> if 22 return then
+    \ Cell (2,1) = tile 2 (multicolor 4-color red accent): screen=2, color = 8 | 2 = 10
+    $CC00 i>a 42 a+ u8@ 2 <> if 22 return then
     $D800 i>a 42 a+ u8@ 15 and 10 <> if 23 return then
-    \ Cell (3,1) = undefined tile 3 (hires white checkerboard): screen=131, color = 1
-    $CC00 i>a 43 a+ u8@ 131 <> if 27 return then
+    \ Cell (3,1) = undefined tile 3 (hires white checkerboard): screen=3, color = 1
+    $CC00 i>a 43 a+ u8@ 3 <> if 27 return then
     $D800 i>a 43 a+ u8@ 15 and 1 <> if 28 return then
     \ Cell (4,1) = tile 4 (tile_mc with tileflag_hires): forced hires 8x8 -> bit 3 = 0, red (2)
-    $CC00 i>a 44 a+ u8@ 132 <> if 62 return then
+    $CC00 i>a 44 a+ u8@ 4 <> if 62 return then
     $D800 i>a 44 a+ u8@ 15 and 2 <> if 63 return then
-    \ Cell (0,0) = 'T' (84) in hires white: screen=84, color = 1
+    \ Cell (5,1) = tile 5 (tiledef1 white): screen=5, color = 1 (hires)
+    $CC00 i>a 45 a+ u8@ 5 <> if 68 return then
+    $D800 i>a 45 a+ u8@ 15 and 1 <> if 69 return then
+    \ Cell (0,0) = 'T' (84) from tilefont + tilewrite in hires white: screen=84, color = 1
     $CC00 i>a u8@ 84 <> if 24 return then
     $D800 i>a u8@ 15 and 1 <> if 25 return then
+    \ Left-clipped "CLIP" at (-2,2) writes 'I' (73) at (0,2) and 'P' (80) at (1,2)
+    $CC00 i>a 80 a+ u8@ 73 <> if 29 return then
+    $CC00 i>a 81 a+ u8@ 80 <> if 39 return then
     \ Sprite 0 pointer at $CFF8 must still be 0 after tileclear
     $CFF8 i>a u8@ 0 <> if 26 return then
   then
   target_spectrum if
+    \ Cell (0,1) = default blank slot 0: attr=$00, row0=$00
+    $5820 i>a u8@ 0 <> if 14 return then
+    $4020 i>a u8@ 0 <> if 29 return then
     \ Cell (1,1) = tile 1 (bright white on black): attr=$47, row0=$7E, row1=$81
     $5821 i>a u8@ $47 <> if 30 return then
     $4021 i>a u8@ $7E <> if 31 return then
@@ -175,28 +195,33 @@ fn main ( -> :i )
     $5823 i>a u8@ $07 <> if 34 return then
     $4023 i>a u8@ $AA <> if 35 return then
     $4123 i>a u8@ $55 <> if 36 return then
-    \ Cell (0,0) = 'T' (84) in bright white over black: attr=$47, row1 matches ROM font
+    \ Cell (5,1) = tile 5 (tiledef1 white): attr=$47, row0=$FF, row1=$81
+    $5825 i>a u8@ $47 <> if 68 return then
+    $4025 i>a u8@ $FF <> if 69 return then
+    $4125 i>a u8@ $81 <> if 39 return then
+    \ Cell (0,0) = 'T' (84) from tilefont + tilewrite in bright white over black: attr=$47, row1 matches ROM
     $5800 i>a u8@ $47 <> if 37 return then
     $4100 i>a u8@ $3EA1 i>a u8@ <> if 38 return then
   then
   target_x16 target_x16gs or if
-    \ Verify VERA 320x240 scale, Layer 0 4-bpp tiles, Layer 1 1-bpp text, sprites still enabled
+    \ Verify VERA 320x240 scale, Layer 0 4-bpp tiles only (Layer 1 off, sprites still enabled)
     0 $9F25:a i8!
     $9F2A:a u8@ 64 <> if 40 return then
     $9F2B:a u8@ 64 <> if 41 return then
     $9F2D:a u8@ $12 <> if 42 return then
-    $9F34:a u8@ $10 <> if 43 return then
-    $9F29:a u8@ $70 and $70 <> if 44 return then
+    $9F29:a u8@ $70 and $50 <> if 44 return then
     \ Palette entry 2 (`$1FA04`) = orange (180, 104, 40) -> RGB444 ($B, $6, $2) -> bytes $62, $0B
     $04 $9F20:a i8!  $FA $9F21:a i8!  $11 $9F22:a i8!
     $9F23:a u8@ $62 <> if 45 return then
     $9F23:a u8@ $0B <> if 46 return then
-    \ Cell (1,1) = tile 1 on Layer 0 (`$00082`: 1, 0), transparent space on Layer 1 (`$04082`: 32, 0)
-    $82 $9F20:a i8!  $00 $9F21:a i8!  $10 $9F22:a i8!
+    \ Cell (0,1) = default blank slot 0 (`$00080`: 0, 0), Cell (1,1) = tile 1 (`$00082`: 1, 0)
+    $80 $9F20:a i8!  $00 $9F21:a i8!  $10 $9F22:a i8!
+    $9F23:a u8@ 0 <> if 43 return then
+    $9F23:a u8@ 0 <> if 49 return then
     $9F23:a u8@ 1 <> if 47 return then
     $9F23:a u8@ 0 <> if 48 return then
-    $82 $9F20:a i8!  $40 $9F21:a i8!
-    $9F23:a u8@ 32 <> if 49 return then
+    \ Slot 0 (`$01000`) blank zeros
+    $00 $9F20:a i8!  $10 $9F21:a i8!
     $9F23:a u8@ 0 <> if 50 return then
     \ Tile 1 (`$01020`) 4-bpp packed bytes: row 0 = 0,3,3,3... -> $03, $33
     $20 $9F20:a i8!  $10 $9F21:a i8!
@@ -207,21 +232,25 @@ fn main ( -> :i )
     $9F23:a u8@ $0F <> if 53 return then
     $64 $9F20:a i8!  $10 $9F21:a i8!
     $9F23:a u8@ $F0 <> if 54 return then
-    \ Text cell (0,0) = 'T' (84) fg 3 on Layer 1 (`$04000`), blank tile 256 on Layer 0 (`$00000`: 0, 1)
+    \ Tile 5 (`$010A0`, tiledef1 $FF/$81 in color 3): row 0 = $33, row 1 = $30, $00
+    $A0 $9F20:a i8!  $10 $9F21:a i8!
+    $9F23:a u8@ $33 <> if 55 return then
+    $A4 $9F20:a i8!  $10 $9F21:a i8!
+    $9F23:a u8@ $30 <> if 56 return then
+    $9F23:a u8@ $00 <> if 68 return then
+    \ Cell (0,0) = 'T' (84) from tilefont + tilewrite on Layer 0 (`$00000`: 84, 0)
     $00 $9F20:a i8!  $00 $9F21:a i8!
-    $9F23:a u8@ 0 <> if 55 return then
-    $9F23:a u8@ 1 <> if 56 return then
-    $00 $9F20:a i8!  $40 $9F21:a i8!
     $9F23:a u8@ 84 <> if 57 return then
-    $9F23:a u8@ 3 <> if 58 return then
+    $9F23:a u8@ 0 <> if 58 return then
     \ Sprite 0 attribute byte 6 (`$1FC06`) must still be visible ($0C) after tileclear
     $06 $9F20:a i8!  $FC $9F21:a i8!  $01 $9F22:a i8!
     $9F23:a u8@ $0C <> if 59 return then
   then
   target_msx2 target_msx2_24 or if
-    \ Verify SCRMOD = 5 (SCREEN 5); prior tiletext already waited for VDP CE == 0
+    \ Verify SCRMOD = 5 (SCREEN 5); gfxgetpx waits for VDP CE == 0
     $FCAF i>a u8@ 5 <> if 73 return then
-    \ Offscreen atlas slot 1 (`$08004`, y=$80=128) row 0 = $03, $33
+    \ Offscreen atlas slot 0 (`$08000`) blank = 0, slot 1 (`$08004`) row 0 = $03, $33
+    $00 $80 gfxgetpx 0 <> if 82 return then
     $04 $80 gfxgetpx $03 <> if 74 return then
     $05 $80 gfxgetpx $33 <> if 75 return then
     \ Cell (1,1) on Display Page 0 (`$0404` row 0, `$0484` row 1) = tile 1
@@ -231,8 +260,11 @@ fn main ( -> :i )
     \ Cell (3,1) on Display Page 0 (`$040C` row 0, `$048C` row 1) = undefined checkerboard
     $0C $04 gfxgetpx $0F <> if 79 return then
     $8C $04 gfxgetpx $F0 <> if 80 return then
-    \ Cell (0,0) = 'T' in color 3 over 0 (row 0 must be non-zero)
-    $00 $00 gfxgetpx 0 = if 81 return then
+    \ Cell (5,1) on Display Page 0 (`$0414` row 0, `$0494` row 1) = tiledef1 $FF/$81 in color 3
+    $14 $04 gfxgetpx $33 <> if 83 return then
+    $94 $04 gfxgetpx $30 <> if 84 return then
+    \ Cell (0,0) = 'T' from tilefont + tilewrite in color 3 over 0 (row 0 or row 1 non-zero)
+    $00 $00 gfxgetpx $80 $00 gfxgetpx or 0 = if 81 return then
     \ Patterned tileclear (tile 1) via HMMM doubling must reach bottom-right cell (31,25) `$647C`
     1 tileclear
     $7C $64 gfxgetpx $03 <> if 85 return then

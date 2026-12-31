@@ -3,11 +3,13 @@
 \ 16-entry RGB palette (tilepal) completely independent of graphics.ir4 bitmap modes and gfxrgb.
 \
 \ Grid & slots:
-\ - Provides at least 32x24 tile cells and 128 custom tile slots (0..tilecount-1), separate from
-\   preloaded ASCII text rendered by tiletext.
+\ - Provides at least 32x24 tile cells and at least 256 uniform tile slots (0..tilecount-1).
+\ - tileinit clears slot 0 to solid pal[0] (blank), fills slots 1..tilecount-1 with a checkerboard
+\   placeholder (or `[]` on text terminals), and clears the screen to slot 0. No font is preloaded;
+\   call tilefont (or tiledef1/tiledef with gfxglyph) to load glyphs into any chosen slot range.
 \
 \ Palette semantics (tilepal, indices 0..15):
-\ - 0: global background (used behind tiletext and as C64 `$D021`).
+\ - 0: global background (bit-0 color of tiledef1, blank slot 0, and C64 `$D021`).
 \ - 1, 2: global shared multicolor slots (C64 `$D022`, `$D023`; regular colors on 4/8-bpp targets).
 \   On C64, place colors that map to VIC-II 8..15 (greys, brown, orange, light tints) in 0..2
 \   because per-cell accents are limited to VIC-II 0..7.
@@ -15,14 +17,17 @@
 \ - tileinit preloads the standard 16-color ANSI/CGA palette (0 = black, 7 = light grey, 15 = white).
 \
 \ Pixel vs. text-terminal model:
-\ - Pixel targets use tiledef (tileglyph is a no-op; undefined slots show a checkerboard placeholder).
-\ - Text terminals (ANSI/CP/M/ZX81) use tileglyph (tiledef is a no-op returning 1; undefined slots
-\   show `[]`).
+\ - Pixel targets use tiledef/tiledef1 (tileglyph is a no-op; undefined slots 1..tilecount-1 show a
+\   checkerboard placeholder).
+\ - Text terminals (ANSI/CP/M/ZX81) use tileglyph (tiledef/tiledef1 are no-ops returning 1; slot 0
+\   is blank space and undefined slots 1..tilecount-1 show `[]`). tilefont populates both tiledef1
+\   and tileglyph so tilewrite prints readable text on text terminals as well.
 \
 \ Redefinition semantics:
-\ - Configure tilepal before tiledef, and tiledef before tiledraw/tileclear. Changing a palette or
-\   redefining a tile slot is only guaranteed to affect subsequent tiledraw/tileclear calls;
-\   already-drawn cells on screen are unspecified until redrawn.
+\ - Configure tilepal before tiledef/tiledef1/tilefont, and define tiles before
+\   tiledraw/tilewrite/tileclear. Changing a palette or redefining a tile slot is only guaranteed to
+\   affect subsequent tiledraw/tilewrite/tileclear calls; already-drawn cells on screen are
+\   unspecified until redrawn.
 
 require "graphics.ir4"
 require "__tilegfx.ir4"
@@ -31,8 +36,8 @@ require "__tilegfx.ir4"
 \ (e.g. forces hires 8x8 instead of multicolor 4x8 on C64 for custom font glyphs and fine icons).
 const tileflag_hires 1:i
 
-\ Enter non-scrolling tile mode, load the default 16-color palette, clear the screen to slot 0
-\ background, preload ASCII text glyphs, and fill custom tile slots with default placeholders.
+\ Enter non-scrolling tile mode, load the default 16-color palette, clear slot 0 to solid pal[0],
+\ fill slots 1..tilecount-1 with default placeholders, and clear the screen to slot 0.
 default fn tileinit ( ) __tile_gfx_init end
 
 \ Leave tile mode, release tile resources, and restore text mode.
@@ -44,7 +49,7 @@ default fn tilecols ( -> :i ) __tile_gfx_cols end
 \ Number of tile rows on screen (at least 24).
 default fn tilerows ( -> :i ) __tile_gfx_rows end
 
-\ Number of custom tile slots available (at least 128; valid IDs are 0..tilecount-1).
+\ Number of tile slots available (at least 256; valid IDs are 0..tilecount-1).
 default fn tilecount ( -> :i ) __tile_gfx_count end
 
 \ Set up to 16 tile palette entries from *pal* (3 * *ncolors* unsigned RGB bytes: R, G, B in 0..255).
@@ -59,9 +64,15 @@ default fn tileborder ( ci :i ) ci __tile_gfx_border end
 \ Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15) with *flags*
 \ (`0` = default, `tileflag_hires` = prefer full 8x8 resolution over extra colors).
 \ *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately.
-\ Only guaranteed to affect subsequent tiledraw/tileclear calls. Returns 1 on success, 0 if *id* is
-\ out of range. No-op returning 1 on text terminals.
+\ Only guaranteed to affect subsequent tiledraw/tilewrite/tileclear calls. Returns 1 on success,
+\ 0 if *id* is out of range. No-op returning 1 on text terminals.
 default fn tiledef ( id :i data :a flags :i -> :i ) id data flags __tile_gfx_def end
+
+\ Define opaque 8x8 1-bpp tile *id* from 8 MSB-first row bytes at *bits8* (bit 7 = leftmost pixel):
+\ set bits use tilepal index *fg* (0..15), clear bits use pal[0]. Always preserves full 8x8
+\ horizontal resolution (hires 8x8 on C64). *bits8* is copied on call and not retained.
+\ Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
+default fn tiledef1 ( id :i bits8 :a fg :i -> :i ) id bits8 fg __tile_gfx_def1 end
 
 \ Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*.
 \ Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.
@@ -70,8 +81,25 @@ default fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i ) id c0 c1 fg bg __tile_gfx
 \ Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
 default fn tiledraw ( col :i row :i id :i ) col row id __tile_gfx_draw end
 
+\ Draw *len* unsigned-byte tile IDs from *data* horizontally starting at cell (*col*, *row*),
+\ clipping against screen edges.
+default fn tilewrite ( col :i row :i data :a len :i ) col row data len __tile_gfx_write end
+
 \ Fill the entire tile grid with tile *id* (no-op if *id* is out of range).
 default fn tileclear ( id :i ) id __tile_gfx_clear end
 
-\ Draw *len* normalized-ASCII bytes from *s* starting at cell (*col*, *row*) in tilepal index *fg* over pal[0].
-default fn tiletext ( col :i row :i s :a len :i fg :i ) col row s len fg __tile_gfx_text end
+\ Load *count* 8x8 system font glyphs for ASCII *first*..*first+count-1* via gfxglyph into
+\ tile slots *dst*..*dst+count-1* in tilepal index *fg* over pal[0] (and register matching
+\ text-terminal fallback glyphs via tileglyph).
+fn tilefont ( dst :i first :i count :i fg :i )
+  var bits :bytes 8
+  0 -> var i :i
+  begin i count < while
+    first i + -> var ch :i
+    ch bits gfxglyph 0 <> if
+      dst i + bits fg tiledef1 drop
+      dst i + ch 32 fg 0 tileglyph
+    then
+    1 +-> i
+  repeat
+end

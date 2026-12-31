@@ -1,8 +1,7 @@
 \ lib/spectrum/tile.ir4 - ZX Spectrum 48K native 32x24 1-bpp + attribute tilemap
-\ Pre-bakes 128 custom 8x8 tiles into 1 KB of 1-bpp bitmaps (`__spec_tbits`) plus 128 ULA
-\ attribute bytes (`__spec_tattr`: BRIGHT<<6 | PAPER<<3 | INK) and blits directly into ULA
-\ screen RAM (`$4000-$57FF`) and attribute RAM (`$5800-$5AFF`). `tiletext` renders directly
-\ from the Spectrum ROM font (`$3D00`) via `__spec_draw_glyph`.
+\ Pre-bakes 256 8x8 tiles into 2 KB of 1-bpp bitmaps (`__spec_tbits`) plus 256 ULA attribute bytes
+\ (`__spec_tattr`: BRIGHT<<6 | PAPER<<3 | INK) and blits directly into ULA screen RAM
+\ (`$4000-$57FF`) and attribute RAM (`$5800-$5AFF`).
 \
 \ Color mapping:
 \ - tilepal maps each RGB triple (0..15) once to its nearest ULA color (0..15) via gfxrgb.
@@ -10,15 +9,18 @@
 \   3-bit ULA hues as PAPER and INK (preferring pal[0] as PAPER when present, with BRIGHT taken
 \   from the non-black or more frequent color), and maps any remaining colors to the nearer of
 \   the two in Manhattan RGB distance.
-\ - tileglyph is a no-op; undefined custom slots display a white-on-black 8x8 checkerboard.
+\ - tiledef1 copies 8-byte 1-bpp glyphs directly into `__spec_tbits` with INK = `pal[fg]` over
+\   PAPER = `pal[0]`.
+\ - tileglyph is a no-op; slot 0 is blank pal[0], slots 1..255 default to white-on-black checkerboard.
 
 require "graphics.ir4"
 require "memory.ir4"
 require "stdio.ir4"
 
-var __spec_tpal  :bytes 16
-var __spec_tbits :bytes 1024
-var __spec_tattr :bytes 128
+var __spec_tpal      :bytes 16
+var __spec_tbits     :bytes 2048
+var __spec_tattr     :bytes 256
+var __spec_t0_custom :i
 
 \ Blit 8-byte 1-bpp tile bitmap at *bmp* to cell (*col*, *row*) with ULA attribute byte *attr*.
 code spectrum __spec_tile_blit ( col :i row :i bmp :a attr :i )
@@ -68,6 +70,11 @@ fn __spec_rgb_dist ( c1 :i c2 :i -> :i )
   sum
 end
 
+fn __spec_bg_attr ( -> :i )
+  __spec_tpal u8@ -> var bg :i
+  bg 8 >= if $40 else 0 then bg 7 and 3 << or bg 7 and or
+end
+
 fn tilepal ( pal :a ncolors :i )
   ncolors 0 <= if return then
   ncolors 16 > if 16 -> ncolors then
@@ -78,6 +85,9 @@ fn tilepal ( pal :a ncolors :i )
     3 +-> p
     1 +-> i
   repeat
+  __spec_t0_custom 0 = if
+    __spec_bg_attr __spec_tattr i8!
+  then
 end
 
 fn tileborder ( ci :i )
@@ -85,10 +95,12 @@ fn tileborder ( ci :i )
 end
 
 fn tileinit ( )
-  \ Fill custom tile slots 0..127 with white-on-black 8x8 checkerboard placeholder
-  __spec_tbits -> var dst :a
-  0 -> var id :i
-  begin id 128 < while
+  0 -> __spec_t0_custom
+  \ Clear slot 0 to blank pal[0] and fill slots 1..255 with white-on-black 8x8 checkerboard
+  __spec_tbits 8 0 memfill
+  __spec_tbits 8 a+ -> var dst :a
+  1 -> var id :i
+  begin id 256 < while
     0 -> var r :i
     begin r 8 < while
       r 1 and 0 = if $AA else $55 then dst i8!
@@ -97,14 +109,12 @@ fn tileinit ( )
     repeat
     1 +-> id
   repeat
-  __spec_tattr 128 7 memfill
-  \ Load default 16-color palette, set border and clear screen to slot 0 background
+  __spec_tattr 1 a+ 255 7 memfill
+  \ Load default 16-color palette (also sets slot 0 attr), set border, clear screen to slot 0
   __gfx_cga16_rgb 16 tilepal
   0 tileborder
-  __spec_tpal u8@ -> var bg :i
-  bg 8 >= if $40 else 0 then bg 7 and 3 << or bg 7 and or -> var attr :i
   $4000 i>a 6144 0 memfill
-  $5800 i>a 768 attr memfill
+  $5800 i>a 768 __spec_tattr u8@ memfill
   0 -> __spec_cur_drawn
 end
 
@@ -120,14 +130,15 @@ end
 
 fn tilecols ( -> :i ) 32 end
 fn tilerows ( -> :i ) 24 end
-fn tilecount ( -> :i ) 128 end
+fn tilecount ( -> :i ) 256 end
 
 fn tiledef ( id :i data :a flags :i -> :i )
   var px   :bytes 64
   var cnt  :bytes 16
   var bmap :bytes 16
   flags drop
-  id 0 < id 128 >= or if 0 return then
+  id 0 < id 256 >= or if 0 return then
+  id 0 = if 1 -> __spec_t0_custom then
   cnt 16 0 memfill
   0 -> var i :i
   begin i 64 < while
@@ -214,18 +225,49 @@ fn tiledef ( id :i data :a flags :i -> :i )
   1
 end
 
+\ Copies 8-byte 1-bpp glyph directly into `__spec_tbits` with INK = `pal[fg]` over PAPER = `pal[0]`.
+fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  id 0 < id 256 >= or if 0 return then
+  id 0 = if 1 -> __spec_t0_custom then
+  __spec_tbits id 3 << a+ bits8 8 memcpy
+  __spec_tpal u8@ -> var bg :i
+  __spec_tpal fg 15 and a+ u8@ -> var fgc :i
+  fgc 7 and 0 <> if fgc 8 >= else bg 8 >= then if $40 else 0 then
+  bg 7 and 3 << or fgc 7 and or __spec_tattr id a+ i8!
+  1
+end
+
 \ No-op on Spectrum pixel tile backend.
 fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
   id drop c0 drop c1 drop fg drop bg drop
 end
 
 hot fn tiledraw ( col :i row :i id :i )
-  col 0 < col 32 >= or row 0 < or row 24 >= or id 0 < or id 128 >= or if return then
+  col 0 < col 32 >= or row 0 < or row 24 >= or id 0 < or id 256 >= or if return then
   col row __spec_tbits id 3 << a+ __spec_tattr id a+ u8@ __spec_tile_blit
 end
 
+fn tilewrite ( col :i row :i data :a len :i )
+  row 0 < row 24 >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    data skip a+ -> data
+    len skip - -> len
+    0 -> col
+  then
+  col 32 >= len 0 <= or if return then
+  col len + 32 > if 32 col - -> len then
+  begin len 0 > while
+    data u8@ -> var id :i
+    col row __spec_tbits id 3 << a+ __spec_tattr id a+ u8@ __spec_tile_blit
+    1 +-> col
+    1 +-> data
+    -1 +-> len
+  repeat
+end
+
 fn tileclear ( id :i )
-  id 0 < id 128 >= or if return then
+  id 0 < id 256 >= or if return then
   __spec_tbits id 3 << a+ -> var src :a
   __spec_tattr id a+ u8@ -> var attr :i
   src u8@ -> var b0 :i
@@ -250,28 +292,4 @@ fn tileclear ( id :i )
     repeat
   then
   $5800 i>a 768 attr memfill
-end
-
-fn tiletext ( col :i row :i s :a len :i fg :i )
-  row 0 < row 24 >= or len 0 <= or if return then
-  col 0 < if
-    0 col - -> var skip :i
-    s skip a+ -> s
-    len skip - -> len
-    0 -> col
-  then
-  col 32 >= len 0 <= or if return then
-  col len + 32 > if 32 col - -> len then
-  __spec_tpal u8@ -> var bg :i
-  __spec_tpal fg 15 and a+ u8@ -> var fgc :i
-  fgc 7 and 0 <> if fgc 8 >= else bg 8 >= then if $40 else 0 then
-  bg 7 and 3 << or fgc 7 and or -> var attr :i
-  begin len 0 > while
-    s u8@ -> var ch :i
-    ch 32 < ch 126 > or if 32 -> ch then
-    col row ch attr __spec_draw_glyph
-    1 +-> col
-    1 +-> s
-    -1 +-> len
-  repeat
 end

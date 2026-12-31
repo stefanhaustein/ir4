@@ -1,16 +1,13 @@
-\ lib/x16/tile.ir4 - Commander X16 / X16GS VERA hardware 40x30 4-bpp tilemap + 1-bpp text layer
+\ lib/x16/tile.ir4 - Commander X16 / X16GS VERA hardware 40x30 4-bpp single-layer tilemap
 \ Layer 0: 64x32 4-bpp tilemap at VRAM `$00000-$00FFF` (visible 40x30 = 320x240), tile data at
-\ `$01000-$0301F` (slots 0..255 for custom 8x8 4-bpp tiles, slot 256 for solid background tile).
-\ Layer 1: 64x32 1-bpp 16-color ISO text overlay at VRAM `$04000-$04FFF` using the KERNAL ISO
-\ font at `$1F000-$1F7FF` (bg nibble 0 is transparent so Layer 0 shows through; `tiledraw` clears
-\ Layer 1 to transparent space and `tiletext` clears Layer 0 to slot 256 for exact single-plane
-\ overwrite semantics). Leaves `$12C00-$1EFFF` sprites and `$1FA20-$1FBDF` 6x6x6 sprite palette
-\ untouched.
+\ `$01000-$02FFF` (256 uniform 8x8 4-bpp tile slots 0..255; slot 0 blank, slots 1..255
+\ checkerboard). Leaves Layer 1 KERNAL text mode (`$1B000-$1FFFF`), `$12C00-$1EFFF` sprites, and
+\ `$1FA20-$1FBDF` 6x6x6 sprite palette completely untouched.
 \
 \ Palette mapping:
 \ - tilepal programs VERA hardware palette entries 0..15 (`$1FA00-$1FA1F`, 12-bit RGB444) directly
 \   without modifying `__x16_pal_mod` or entries 16..231 used by lib/x16/sprite.ir4.
-\ - tileglyph is a no-op; undefined custom slots display a 4-bpp color 0/15 checkerboard.
+\ - tileglyph is a no-op; undefined slots 1..255 display a 4-bpp color 0/15 checkerboard.
 
 require "graphics.ir4"
 
@@ -21,22 +18,12 @@ const __VERA_L0_HSCROLLL $9F30:a
 const __VERA_L0_HSCROLLH $9F31:a
 const __VERA_L0_VSCROLLL $9F32:a
 const __VERA_L0_VSCROLLH $9F33:a
-const __VERA_L1_CFG      $9F34:a
-const __VERA_L1_MAPBASE  $9F35:a
-const __VERA_L1_TILEBASE $9F36:a
-const __VERA_L1_HSCROLLL $9F37:a
-const __VERA_L1_HSCROLLH $9F38:a
-const __VERA_L1_VSCROLLL $9F39:a
-const __VERA_L1_VSCROLLH $9F3A:a
 
 var __x16_in_tile  :i
 var __x16_t_sv_vid :i
 var __x16_t_sv_hs  :i
 var __x16_t_sv_vs  :i
 var __x16_t_sv_bor :i
-var __x16_t_sv_l1c :i
-var __x16_t_sv_l1m :i
-var __x16_t_sv_l1t :i
 var __x16_t_sv_pal :bytes 32
 
 \ Fill 64x32 tilemap (2048 cells = 4096 bytes) at VRAM `$00000 + (map_hi << 8)` with (lo, hi).
@@ -79,17 +66,13 @@ fn tileborder ( ci :i )
 end
 
 fn tileinit ( )
-  \ Capture active text charset and VERA text/palette state before switching to tile mode
-  getcharset drop
+  \ Capture VERA text/palette state before switching to Layer 0 tile mode
   __x16_in_tile 0 = if
     0 __VERA_CTRL i8!
     __VERA_VIDEO u8@ $BF and -> __x16_t_sv_vid
     __VERA_HSCALE u8@ -> __x16_t_sv_hs
     __VERA_VSCALE u8@ -> __x16_t_sv_vs
     __VERA_BORDER u8@ -> __x16_t_sv_bor
-    __VERA_L1_CFG u8@ -> __x16_t_sv_l1c
-    __VERA_L1_MAPBASE u8@ -> __x16_t_sv_l1m
-    __VERA_L1_TILEBASE u8@ -> __x16_t_sv_l1t
     0 __VERA_ADDR_L i8!
     $FA __VERA_ADDR_M i8!
     $11 __VERA_ADDR_H i8!
@@ -100,7 +83,6 @@ fn tileinit ( )
     repeat
     1 -> __x16_in_tile
   then
-  1 kernal_set_charset
   \ Initialize sprite 6x6x6 palette (`16..231`) so lib/x16/sprite.ir4 works without gfxmode
   __x16_init_pal
   0 -> __x16_pal_mod
@@ -108,14 +90,19 @@ fn tileinit ( )
   __gfx_cga16_rgb 16 tilepal
   0 tileborder
 
-  \ Fill custom tile slots 0..255 (`$01000-$02FFF`) with color 0/15 checkerboard
-  \ and blank background tile 256 (`$03000-$0301F`) with zeros
+  \ Clear slot 0 (`$01000-$0101F`) to blank pal[0] and fill slots 1..255 (`$01020-$02FFF`)
+  \ with color 0/15 checkerboard
   0 __VERA_CTRL i8!
   0 __VERA_ADDR_L i8!
   $10 __VERA_ADDR_M i8!
   $10 __VERA_ADDR_H i8!
   __VERA_DATA0 -> var d0 :a
-  256 -> var id :i
+  32 -> var z :i
+  begin z 0 > while
+    0 d0 i8!
+    -1 +-> z
+  repeat
+  255 -> var id :i
   begin id 0 > while
     4 -> var pr :i
     begin pr 0 > while
@@ -125,15 +112,9 @@ fn tileinit ( )
     repeat
     -1 +-> id
   repeat
-  32 -> var z :i
-  begin z 0 > while
-    0 d0 i8!
-    -1 +-> z
-  repeat
 
-  \ Clear Layer 0 map (`$00000`) to blank tile 256 and Layer 1 map (`$04000`) to transparent space
-  $00 0 1 __x16_tile_fill_map
-  $40 32 0 __x16_tile_fill_map
+  \ Clear Layer 0 map (`$00000`) to blank slot 0
+  $00 0 0 __x16_tile_fill_map
 
   \ Full 640x480 display window (`DCSEL = 1`: HSTART=0, HSTOP=160, VSTART=0, VSTOP=240)
   2 __VERA_CTRL i8!
@@ -142,7 +123,7 @@ fn tileinit ( )
   0 __VERA_VSCALE i8!
   240 __VERA_BORDER i8!
 
-  \ 320x240 scale (`DCSEL = 0`), Layer 0 = 4-bpp tiles, Layer 1 = 1-bpp ISO text
+  \ 320x240 scale (`DCSEL = 0`), Layer 0 = 4-bpp tiles (Layer 1 left untouched for tiledone)
   0 __VERA_CTRL i8!
   64 __VERA_HSCALE i8!
   64 __VERA_VSCALE i8!
@@ -155,21 +136,13 @@ fn tileinit ( )
   0 __VERA_L0_VSCROLLL i8!
   0 __VERA_L0_VSCROLLH i8!
 
-  $10 __VERA_L1_CFG i8!
-  $20 __VERA_L1_MAPBASE i8!
-  $F8 __VERA_L1_TILEBASE i8!
-  0 __VERA_L1_HSCROLLL i8!
-  0 __VERA_L1_HSCROLLH i8!
-  0 __VERA_L1_VSCROLLL i8!
-  0 __VERA_L1_VSCROLLH i8!
-
-  \ Preserve output mode and sprite enable bit (`$40`), enable Layer 0 (`$10`) + Layer 1 (`$20`)
-  __VERA_VIDEO u8@ $4F and $30 or __VERA_VIDEO i8!
+  \ Preserve output mode and sprite enable bit (`$40`), enable Layer 0 (`$10`) only
+  __VERA_VIDEO u8@ $4F and $10 or __VERA_VIDEO i8!
 end
 
 fn tiledone ( )
   0 __VERA_CTRL i8!
-  __VERA_VIDEO u8@ $AF and __VERA_VIDEO i8!
+  __VERA_VIDEO u8@ $8F and __VERA_VIDEO i8!
   __x16_in_tile 0 <> if
     0 __VERA_ADDR_L i8!
     $FA __VERA_ADDR_M i8!
@@ -179,25 +152,14 @@ fn tiledone ( )
       __x16_t_sv_pal pi a+ u8@ __VERA_DATA0 i8!
       1 +-> pi
     repeat
-    __x16_t_sv_l1c __VERA_L1_CFG i8!
-    __x16_t_sv_l1m __VERA_L1_MAPBASE i8!
-    __x16_t_sv_l1t __VERA_L1_TILEBASE i8!
-    0 __VERA_L1_HSCROLLL i8!
-    0 __VERA_L1_HSCROLLH i8!
-    0 __VERA_L1_VSCROLLL i8!
-    0 __VERA_L1_VSCROLLH i8!
     __x16_t_sv_hs __VERA_HSCALE i8!
     __x16_t_sv_vs __VERA_VSCALE i8!
     __x16_t_sv_bor __VERA_BORDER i8!
     __x16_t_sv_vid __VERA_VIDEO i8!
     0 -> __x16_in_tile
   else
-    $60 __VERA_L1_CFG i8!
-    $D8 __VERA_L1_MAPBASE i8!
-    $F8 __VERA_L1_TILEBASE i8!
     $00 kernal_screen_mode
   then
-  getcharset charset_text = if 1 else 2 then kernal_set_charset
 end
 
 fn tilecols ( -> :i ) 40 end
@@ -222,67 +184,74 @@ hot fn tiledef ( id :i data :a flags :i -> :i )
   1
 end
 
+\ Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
+hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  var ntab :bytes 4
+  id 0 < id 256 >= or if 0 return then
+  fg 15 and -> fg
+  0 ntab i8!
+  fg ntab 1 a+ i8!
+  fg 4 << ntab 2 a+ i8!
+  fg 4 << fg or ntab 3 a+ i8!
+  0 __VERA_CTRL i8!
+  id 7 and 5 << __VERA_ADDR_L i8!
+  id 3 u>> $10 + __VERA_ADDR_M i8!
+  $10 __VERA_ADDR_H i8!
+  __VERA_DATA0 -> var d0 :a
+  8 -> var r :i
+  begin r 0 > while
+    bits8 u8@ -> var b :i
+    ntab b 6 u>> a+ u8@ d0 i8!
+    ntab b 4 u>> 3 and a+ u8@ d0 i8!
+    ntab b 2 u>> 3 and a+ u8@ d0 i8!
+    ntab b 3 and a+ u8@ d0 i8!
+    1 +-> bits8
+    -1 +-> r
+  repeat
+  1
+end
+
 \ No-op on X16 / X16GS VERA pixel tile backend.
 fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
   id drop c0 drop c1 drop fg drop bg drop
 end
 
-\ Writes tile *id* to Layer 0 map (`$00000`) and clears Layer 1 text cell (`$04000`) to space.
+\ Writes tile *id* directly to Layer 0 map (`$00000`).
 hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 40 >= or row 0 < or row 30 >= or id 0 < or id 256 >= or if return then
   0 __VERA_CTRL i8!
-  row 1 and 7 << col 1 << or -> var lo :i
-  row 1 u>> -> var mid :i
-  lo __VERA_ADDR_L i8!
-  mid __VERA_ADDR_M i8!
+  row 1 and 7 << col 1 << or __VERA_ADDR_L i8!
+  row 1 u>> __VERA_ADDR_M i8!
   $10 __VERA_ADDR_H i8!
   id __VERA_DATA0 i8!
   0 __VERA_DATA0 i8!
-  lo __VERA_ADDR_L i8!
-  mid $40 or __VERA_ADDR_M i8!
-  32 __VERA_DATA0 i8!
-  0 __VERA_DATA0 i8!
 end
 
-hot fn tileclear ( id :i )
-  id 0 < id 256 >= or if return then
-  $00 id 0 __x16_tile_fill_map
-  $40 32 0 __x16_tile_fill_map
-end
-
-\ Renders 1-bpp ISO ASCII glyphs on Layer 1 (`fg` over transparent bg) and clears Layer 0 to slot 256.
-hot fn tiletext ( col :i row :i s :a len :i fg :i )
+\ Burst-writes *len* tile IDs horizontally to Layer 0 map (`$00000`) with a single VERA address setup.
+hot fn tilewrite ( col :i row :i data :a len :i )
   row 0 < row 30 >= or len 0 <= or if return then
   col 0 < if
     0 col - -> var skip :i
-    s skip a+ -> s
+    data skip a+ -> data
     len skip - -> len
     0 -> col
   then
   col 40 >= len 0 <= or if return then
   col len + 40 > if 40 col - -> len then
   0 __VERA_CTRL i8!
-  row 1 and 7 << col 1 << or -> var lo :i
-  row 1 u>> -> var mid :i
-  __VERA_DATA0 -> var d0 :a
-  lo __VERA_ADDR_L i8!
-  mid __VERA_ADDR_M i8!
+  row 1 and 7 << col 1 << or __VERA_ADDR_L i8!
+  row 1 u>> __VERA_ADDR_M i8!
   $10 __VERA_ADDR_H i8!
-  len -> var n :i
-  begin n 0 > while
-    0 d0 i8!
-    1 d0 i8!
-    -1 +-> n
-  repeat
-  fg 15 and -> var attr :i
-  lo __VERA_ADDR_L i8!
-  mid $40 or __VERA_ADDR_M i8!
+  __VERA_DATA0 -> var d0 :a
   begin len 0 > while
-    s u8@ -> var ch :i
-    ch 32 < ch 126 > or if 32 -> ch then
-    ch d0 i8!
-    attr d0 i8!
-    1 +-> s
+    data u8@ d0 i8!
+    0 d0 i8!
+    1 +-> data
     -1 +-> len
   repeat
+end
+
+hot fn tileclear ( id :i )
+  id 0 < id 256 >= or if return then
+  $00 id 0 __x16_tile_fill_map
 end

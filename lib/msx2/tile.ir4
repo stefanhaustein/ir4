@@ -1,9 +1,10 @@
 \ lib/msx2/tile.ir4 - MSX2 V9938 SCREEN 5 (Graphic 4) native 32x26 4-bpp hardware-blitted tilemap
 \ Display Page 0 (`$00000-$069FF`, 256x212, 128 bytes/scanline): visible 32x26 tile grid (256x208)
 \ plus 4-pixel bottom margin. Offscreen Page 1 (`$08000-$09FFF`, y = 256..319, Bank 2 `$0000-$1FFF`)
-\ holds 256 custom 8x8 4-bpp tiles (32 across x 8 rows) blitted to Page 0 via V9938 hardware `HMMM`
-\ (`tiledraw`) and `HMMV` (`tileclear` for solid tiles). Leaves `$0F000-$0FA7F` Sprite Mode 2 tables
-\ untouched so lib/msx2/sprite.ir4 works natively against the active 16-color V9938 RGB333 palette.
+\ holds 256 uniform 8x8 4-bpp tiles (32 across x 8 rows; slot 0 blank, slots 1..255 checkerboard)
+\ blitted to Page 0 via V9938 hardware `HMMM` (`tiledraw`/`tilewrite`) and `HMMV` (`tileclear` for
+\ solid tiles). Leaves `$0F000-$0FA7F` Sprite Mode 2 tables untouched so lib/msx2/sprite.ir4 works
+\ natively against the active 16-color V9938 RGB333 palette.
 \
 \ Palette & transparency:
 \ - `R#8 = $28` (`TP = 1`) keeps palette index 0 opaque so `tileborder` (`R#7`) only affects the
@@ -11,7 +12,7 @@
 \ - `tilepal` programs V9938 hardware palette entries 0..15 (`R#16` / port `$9A`, 9-bit RGB333) and
 \   mirrors RGB triples into `__msx_pal_rgb` for sprite color matching. `tiledone` restores the
 \   standard MSX2 16-color default palette before returning to SCREEN 0 WIDTH 80.
-\ - `tileglyph` is a no-op; undefined custom slots display a 4-bpp color 0/15 checkerboard.
+\ - `tileglyph` is a no-op; undefined slots 1..255 display a 4-bpp color 0/15 checkerboard.
 
 require "graphics.ir4"
 require "memory.ir4"
@@ -183,8 +184,9 @@ fn tileinit ( )
   __gfx_cga16_rgb 16 tilepal
   0 tileborder
   0 0 256 212 0 __msx_hmmv
-  \ Fill custom tile slots 0..255 in Page 1 (`$08000-$09FFF`) with color 0/15 checkerboard
+  \ Fill slots 1..255 in Page 1 (`$08000-$09FFF`) with color 0/15 checkerboard and clear slot 0
   __msx_tile_solid 256 $FF memfill
+  0 __msx_tile_solid i8!
   __msx_tbuf -> var p :a
   0 -> var r :i
   begin r 8 < while
@@ -202,8 +204,8 @@ fn tileinit ( )
   0 256   0 264 256  8 __msx_hmmm
   0 256   0 272 256 16 __msx_hmmm
   0 256   0 288 256 32 __msx_hmmm
+  0 256   8   8   0    __msx_hmmv
   __msx_vdp_wait
-  __msx_load_font
 end
 
 fn tiledone ( )
@@ -247,6 +249,37 @@ hot fn tiledef ( id :i data :a flags :i -> :i )
   1
 end
 
+\ Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
+hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  var ntab :bytes 4
+  id 0 < id 256 >= or if 0 return then
+  fg 15 and -> fg
+  0 ntab i8!
+  fg ntab 1 a+ i8!
+  fg 4 << ntab 2 a+ i8!
+  fg 4 << fg or ntab 3 a+ i8!
+  1 -> var all0 :i
+  1 -> var all1 :i
+  __msx_tbuf -> var dst :a
+  8 -> var r :i
+  begin r 0 > while
+    bits8 u8@ -> var b :i
+    b 0 <> if 0 -> all0 then
+    b $FF <> if 0 -> all1 then
+    ntab b 6 u>> a+ u8@ dst i8!
+    ntab b 4 u>> 3 and a+ u8@ dst 1 a+ i8!
+    ntab b 2 u>> 3 and a+ u8@ dst 2 a+ i8!
+    ntab b 3 and a+ u8@ dst 3 a+ i8!
+    1 +-> bits8
+    4 +-> dst
+    -1 +-> r
+  repeat
+  all0 0 <> if 0 else all1 0 <> if fg else $FF then then __msx_tile_solid id a+ i8!
+  __msx_vdp_wait
+  2 id $E0 and 5 << id 31 and 2 << or __msx_tbuf __msx_vram_wr8x4
+  1
+end
+
 \ No-op on MSX2 pixel tile backend.
 fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
   id drop c0 drop c1 drop fg drop bg drop
@@ -256,6 +289,26 @@ end
 hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 32 >= or row 0 < or row 26 >= or id 0 < or id 256 >= or if return then
   id 31 and 3 <<  id 5 u>> 3 << 256 +  col 3 <<  row 3 <<  8  8  __msx_hmmm
+end
+
+\ Hardware-blits *len* tile IDs horizontally to display cells via HMMM.
+hot fn tilewrite ( col :i row :i data :a len :i )
+  row 0 < row 26 >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    data skip a+ -> data
+    len skip - -> len
+    0 -> col
+  then
+  col 32 >= len 0 <= or if return then
+  col len + 32 > if 32 col - -> len then
+  begin len 0 > while
+    data u8@ -> var id :i
+    id 31 and 3 <<  id 5 u>> 3 << 256 +  col 3 <<  row 3 <<  8  8  __msx_hmmm
+    1 +-> col
+    1 +-> data
+    -1 +-> len
+  repeat
 end
 
 fn tileclear ( id :i )
@@ -277,53 +330,4 @@ fn tileclear ( id :i )
   0 0   0 64 256 64 __msx_hmmm
   0 0   0 128 256 80 __msx_hmmm
   0 208 256 4 0 __msx_hmmv
-end
-
-\ Renders 8x8 MSX ROM glyphs directly into SCREEN 5 VRAM in *fg* over palette index 0.
-hot fn tiletext ( col :i row :i s :a len :i fg :i )
-  var ntab :bytes 4
-  row 0 < row 26 >= or len 0 <= or if return then
-  col 0 < if
-    0 col - -> var skip :i
-    s skip a+ -> s
-    len skip - -> len
-    0 -> col
-  then
-  col 32 >= len 0 <= or if return then
-  col len + 32 > if 32 col - -> len then
-  __msx_load_font
-  fg 15 and -> fg
-  0 ntab i8!
-  fg ntab 1 a+ i8!
-  fg 4 << ntab 2 a+ i8!
-  fg 4 << fg or ntab 3 a+ i8!
-  row 16 < if
-    0 -> var bank :i
-    row 10 << col 2 << or -> var off :i
-  else
-    1 -> bank
-    row 16 - 10 << col 2 << or -> off
-  then
-  __msx_vdp_wait
-  begin len 0 > while
-    s u8@ -> var ch :i
-    ch 32 < ch 126 > or if 32 -> ch then
-    __msx_font_buf ch 32 - 3 << a+ -> var fp :a
-    __msx_tbuf -> var dst :a
-    8 -> var r :i
-    begin r 0 > while
-      fp u8@ -> var bits :i
-      ntab bits 6 u>> a+ u8@ dst i8!
-      ntab bits 4 u>> 3 and a+ u8@ dst 1 a+ i8!
-      ntab bits 2 u>> 3 and a+ u8@ dst 2 a+ i8!
-      ntab bits 3 and a+ u8@ dst 3 a+ i8!
-      1 +-> fp
-      4 +-> dst
-      -1 +-> r
-    repeat
-    bank off __msx_tbuf __msx_vram_wr8x4
-    4 +-> off
-    1 +-> s
-    -1 +-> len
-  repeat
 end
