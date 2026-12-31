@@ -35,10 +35,12 @@ fn gfxmode ( mode :i )
   termheight -> __cpm_h
   __cpm_fb 2048 0 memfill
   7 -> __cpm_col
+  0 termcursor
   termclear
 end
 
 fn gfxdone ( )
+  1 termcursor
   0 __cpm_h 1 - termgoto
   cr
 end

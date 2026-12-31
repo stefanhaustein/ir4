@@ -7,7 +7,7 @@ This page documents only the Pascal RTL includes and cross-target extensions add
 ## Built-in Differences
 
 - **Target-neutral compilation**: pasta80 emits target-independent .i4g IR4(th) output rather than target-specific Z80/eZ80 assembly; SYS_* compile-time conditionals are not used for portable code (use HasSystemTarget in sysutils.pas when runtime target checks are needed).
-- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, SetFillStyle, PutPixel, GetPixel, Border) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode. DefineSprite takes portable 3-byte RGB triples.
+- **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, SetFillStyle, PutPixel, GetPixel, Border) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode. DefineSprite and SetTilePalette take portable 3-byte RGB triples.
 - **SetGraphMode(Mode: Integer)**: On all targets, 0 exits graphics back to text mode (gfxdone), 2 requests `(320, 240, 6 bpp)`, and any other non-zero value (or lazy auto-init on Plot/Draw/Circle/SetColor) requests `(256, 176, 4 bpp)` via gfxinit.
 - **Border(Color: Integer)**: Sets overscan/border color where supported (e.g. ZX Spectrum, C64); no-op on targets without a border.
 
@@ -121,3 +121,24 @@ Source: pasta84/rtl/sysutils.pas · Backed by sysutils_p.ir4 and [lib/system.ir4
 - **GetTickCount**: Real [D1] — Return monotonic milliseconds since start as Real (Delphi/FPC return DWORD/Cardinal; stored in Real to avoid 16-bit Integer wraparound).
 - **HasSystemTarget**(T: TSystemTarget): Boolean — Return True when compiled/running on target *T*.
 - **IncludeTrailingPathDelimiter**(Path: String): String [D6] — Append `'/'` to *Path* unless it already ends with `'/'`, `'\'`, or `':'`.
+
+## tiles.pas
+
+Source: pasta84/rtl/tiles.pas · Backed by tiles_p.ir4 and [lib/tile.ir4](../../lib/tile.md)
+
+Non-scrolling 8×8 opaque tilemap API with its own 16-entry RGB palette, compatible with sprites.pas and WaitVSync across all targets (hardware tile/character mode where available, bitmap fallback on pixel targets, and glyph mode on text terminals).
+
+- **ClearTiles**(Id: Integer) — Fill the entire tile grid with tile *Id*.
+- **DefineTile**(Id: Integer; const Data): Boolean — Define opaque 8×8 pixel tile *Id* from 64 bytes at *Data* indexing the active tile palette (`0..15`); copied on call and not retained (no-op returning True on text terminals).
+- **DefineTileGlyph**(Id: Integer; C0, C1: Char; Fg, Bg: Integer) — Define text-terminal fallback glyph pair (*C0*, *C1*) for tile *Id* using tile palette indices *Fg* and *Bg* (uses *C0* on 1-column/ZX81 screens; no-op on pixel targets).
+- **DoneTiles** — Leave tile mode, release tile resources, and restore text mode.
+- **DrawTile**(Col, Row, Id: Integer) — Draw tile *Id* at cell (*Col*, *Row*).
+- **GetRefreshRate**: Integer — Return the vertical refresh rate in Hz via gfxhz (`0` if WaitVSync is unsupported / no-op).
+- **InitTiles** — Enter tile mode, load the default 16-color palette, clear the screen to background, and preload ASCII text glyphs.
+- **SetTileBorder**(ColorIdx: Integer) — Set hardware border/overscan color to tile palette index *ColorIdx* (`0..15`; no-op if unsupported).
+- **SetTilePalette**(const Pal; NColors: Integer) — Set up to 16 tile palette entries from *Pal* (3 × *NColors* unsigned RGB bytes: R, G, B in 0..255; slot 0 is global background, slots 1..2 are C64 shared multicolor registers; copied on call and not retained).
+- **TileCols**: Integer — Number of tile columns on screen (at least 32).
+- **TileCount**: Integer — Number of custom tile slots available (at least 128; valid IDs are `0..TileCount - 1`).
+- **TileRows**: Integer — Number of tile rows on screen (at least 24).
+- **TileText**(Col, Row: Integer; const Text: String; Fg: Integer) — Draw *Text* starting at cell (*Col*, *Row*) in tile palette index *Fg* over palette slot 0.
+- **WaitVSync** — Wait for the next vertical blanking interval (no-op if unsupported).

@@ -18,8 +18,9 @@ fn termgoto ( x :i y :i )
   27 rawemit 89 rawemit y 32 + rawemit x 32 + rawemit
 end
 
+\ Hide/show cursor using tnylpo VT52 extension (`ESC a` invisible, `ESC b` visible).
 fn termcursor ( visible :i )
-  27 rawemit visible 0 <> if 101 else 102 then rawemit
+  27 rawemit visible 0 <> if 98 else 97 then rawemit
 end
 
 fn termfg ( c :i ) c drop end
