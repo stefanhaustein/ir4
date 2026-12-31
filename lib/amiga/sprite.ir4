@@ -61,7 +61,9 @@ fn __ami_spr_write_pos ( buf :a x :i y :i h :i )
   44 y + -> var vstart :i
   vstart h + -> var vstop :i
   __ami_gw 640 = if x 1 >> 128 + else x 128 + then -> var hpos :i
-  vstop 0 <= vstart 312 >= or hpos 0 < or hpos 455 >= or vstart 0 < or if
+  \ PAL sprite DMA fetches SPRxPOS/CTL at line 25; vstart < 25 misses VSTART
+  \ and triggers VSTOP early, mis-fetching row 0 pixel data as POS/CTL (e.g. ATTACH).
+  vstop 44 <= vstart 25 < or vstart 312 >= or hpos 0 < or hpos 455 >= or if
     0 buf i16!
     0 buf 2 a+ i16!
     return

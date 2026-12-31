@@ -157,7 +157,9 @@ fn add_ball ( )
   0 bsquash i a+ i8!
   x8 4 >> -> var sx :i
   -672 5 >> -> var sy :i
-  i i 7 and sprset
+  \ Amiga OCS/ECS pairs hardware sprites (0/1, 2/3, 4/5, 6/7) onto 4 shared
+  \ 3-color palettes, so pair mates use the same color image to avoid flips.
+  i target_amiga if i 1 >> else i 7 and then sprset
   i sx sy sprpos
   i 1 sprshow 0 = if return then
   1 +-> active
@@ -172,7 +174,7 @@ hot fn step_squash ( )
       t 1 - -> t
       t ps i8!
       t 0 = if
-        i i 7 and sprset
+        i target_amiga if i 1 >> else i 7 and then sprset
         i 1 << -> var off :i
         bbounce off a+ i16@ bvy off a+ i16!
         -1 +-> squash_cnt
@@ -207,7 +209,7 @@ hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
       bsquash i a+ -> var ps :a
       ps u8@ 0 = if
         1 +-> squash_cnt
-        i i 7 and 8 + sprset
+        i target_amiga if i 1 >> else i 7 and then 8 + sprset
         3 ps i8!
         0 110 i 7 and 12 * + 10 2 65 sfxplay
       then
