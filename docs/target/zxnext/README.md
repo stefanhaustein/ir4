@@ -50,7 +50,7 @@ All standard companion modules are implemented in lib/zxnext/ (with `i32` and IE
 - Console and Terminal (stdio.ir4, terminal.ir4): 80x32 hardware tilemap text (`NEXTREG $6B = $C9`, 640x256, 8x8 48K ROM font in `$5400..$57FF`) with 16 foreground x 8 background ANSI RGB332 palette pairs, attribute-inversion software cursor (preserved across `sysexec`), and Next keyboard scanning (`$FE` matrix + extended NextREGs `$B0`/`$B1`)
 - File I/O (file.ir4): ESXDOS / NextZXOS `RST $08` file and directory I/O via pinned bounce buffer
 - Memory (memory.ir4): Bank-aware 24-bit `memfill` and `memscan` (unpinned, single MMU4..5 window), plus `memcpy` and `memcmp` borrowing MMU6..7 as a dual data aperture
-- Graphics, Sprites, Sound, and Joystick (graphics.ir4, sprite.ir4, sound.ir4, joystick.ir4): Layer 2 256x192 8-bpp RGB332 graphics, 128 hardware 16x16 4-bpp sprites, TurboSound 9-channel AY-3-8910 audio, and Kempston/keyboard input
+- Graphics, Tiles, Sprites, Sound, and Joystick (graphics.ir4, tile.ir4, sprite.ir4, sound.ir4, joystick.ir4): Layer 2 256x192 8-bpp RGB332 graphics, native 40x32 4-bpp hardware tilemap (Bank 5 `$4000-$44FF` attribute-less map + reserved Bank 7 Page 14 256-slot tile definitions via `NEXTREG $6F = $80` and Tilemap Second Palette 9-bit RGB333), 128 hardware 16x16 4-bpp sprites, TurboSound 9-channel AY-3-8910 audio, and Kempston/keyboard input
 - System and Child Execution (system.ir4, sysexec.ir4): 50 Hz IM 2 monotonic clock, `"IR4A"` CLI arguments, cleanup-safe `sysexit`, and in-RAM `.nex` v1.2 child execution (`sysexec`) saving 16 low-RAM pages into high physical RAM and restoring the parent on child exit
 
 ## Running in ZEsarUX
@@ -67,7 +67,7 @@ python3 tools/run_emu.py zxnext --ide
 Manual ZEsarUX command line:
 
 ```sh
-zesarux --noconfigfile --machine tbblue --allowturbotbbluerom \
+zesarux --noconfigfile --machine tbblue --joystickemulated None --allowturbotbbluerom \
   --tbblue-autoconfigure-sd-already-asked --enable-divmmc-paging \
   --enable-esxdos-handler --nex-no-automount-esxdos \
   --esxdos-root-dir /path/to/dir out.nex

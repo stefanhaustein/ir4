@@ -1,0 +1,302 @@
+\ lib/zxnext/tile.ir4 - ZX Spectrum Next native 40x32 4-bpp hardware tilemap
+\ Map: 40x32 1-byte attribute-less cells at Bank 5 Page 10 (`$4000-$44FF`, 1,280 B) via
+\ `NEXTREG $6E = $00`, `NEXTREG $6C = $00`, leaving the 80x32 console ROM font (`$5400-$57FF`),
+\ 16-bit pinned system area (`$5800-$5FFF`), and `$6000-$7FFF` Bank 0 completely untouched.
+\ Tile definitions: 256 uniform 8x8 4-bpp tiles (`256 * 32 = 8,192 B`) in reserved Bank 7 Page 14
+\ (`NEXTREG $6F = $80`; slot 0 blank, slots 1..255 color 0/15 checkerboard), written by briefly
+\ mapping Page 14 into MMU7 (`$E000-$FFFF`) and restoring via `__zxn_l2_tail`.
+\
+\ Palette & transparency:
+\ - Uses Tilemap Second Palette (`NEXTREG $43 = $70`, `$6B = $B1` bit 4 = 1) so the 80x32 console's
+\   First Tilemap Palette (`$43 = $30`) stays intact for instant `tiledone`.
+\ - `NEXTREG $4C = 0` makes 4-bpp index 0 transparent into fallback color `NEXTREG $4A` (set to
+\   RGB332 of `pal[0]` by `tilepal`) with ULA disabled (`$68 = $80`), giving all 16 opaque colors
+\   (`1..15` in 9-bit RGB333, `0` in 8-bit RGB332) across the full 320x256 display surface.
+\ - `tileborder` is a no-op because the 320x256 tilemap already covers the border region.
+\ - Compatible with lib/zxnext/sprite.ir4 (128 hardware sprites over border & tilemap).
+
+require "graphics.ir4"
+require "stdio.ir4"
+
+fwd __zxn_l2_tail ( )
+
+var __zxn_tbuf :bytes 32
+
+\ Disable Layer 2 visibility in case graphics.ir4 was active.
+code zxnext __zxn_tile_l2_off ( )
+  $"FD E1"          \\   POP IY
+  $"01 3B 12"       \\   LD BC, 0x123B
+  $"AF"             \\   XOR A
+  $"ED 79"          \\   OUT (C), A
+  $"FD E9"          \\   JP (IY)
+end \\ 0d60
+
+\ Program Tilemap Second Palette (`$43 = $70`) entry *idx* (0..15) with 9-bit RGB333.
+code zxnext __zxn_tm_set_pal ( idx :i rgb332 :i b0 :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE                      ; E = b0
+  $"C1"             \\   POP BC                      ; C = rgb332
+  $"E1"             \\   POP HL                      ; L = idx
+  $"ED 91 43 70"    \\   DEFB 0xED, 0x91, 0x43, 0x70 ; NEXTREG 0x43, 0x70 (Tilemap pal 1)
+  $"7D"             \\   LD A, L
+  $"ED 92 40"       \\   DEFB 0xED, 0x92, 0x40       ; NEXTREG 0x40, A
+  $"79"             \\   LD A, C
+  $"ED 92 44"       \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A (RRRGGGBB)
+  $"7B"             \\   LD A, E
+  $"ED 92 44"       \\   DEFB 0xED, 0x92, 0x44       ; NEXTREG 0x44, A (0000000B)
+  $"FD E9"          \\   JP (IY)
+end \\ 96c3
+
+\ Initialize Bank 7 Page 14 (`$0000-$1FFF`): slot 0 blank (32 zeros), slots 1..255 checkerboard.
+pinned code zxnext __zxn_tile_init_defs ( )
+  $"FD E1"               \\   POP IY
+  $"ED 91 57 0E"         \\   DEFB 0xED, 0x91, 0x57, 0x0E ; NEXTREG 0x57, 14 (Bank 7 Page 14)
+  $"21 00 E0"            \\   LD HL, 0xE000
+  $"11 01 E0"            \\   LD DE, 0xE001
+  $"01 1F 00"            \\   LD BC, 31
+  $"36 00"               \\   LD (HL), 0
+  $"ED B0"               \\   LDIR
+  $"21 20 E0"            \\   LD HL, 0xE020
+  $"06 04"               \\   LD B, 4
+                         \\ cb_pair:
+  $"36 0F"               \\   LD (HL), 0x0F
+  $"23"                  \\   INC HL
+  $"36 0F"               \\   LD (HL), 0x0F
+  $"23"                  \\   INC HL
+  $"36 0F"               \\   LD (HL), 0x0F
+  $"23"                  \\   INC HL
+  $"36 0F"               \\   LD (HL), 0x0F
+  $"23"                  \\   INC HL
+  $"36 F0"               \\   LD (HL), 0xF0
+  $"23"                  \\   INC HL
+  $"36 F0"               \\   LD (HL), 0xF0
+  $"23"                  \\   INC HL
+  $"36 F0"               \\   LD (HL), 0xF0
+  $"23"                  \\   INC HL
+  $"36 F0"               \\   LD (HL), 0xF0
+  $"23"                  \\   INC HL
+  $"10 E6"               \\   DJNZ cb_pair
+  $"21 20 E0"            \\   LD HL, 0xE020
+  $"11 40 E0"            \\   LD DE, 0xE040
+  $"01 C0 1F"            \\   LD BC, 8128
+  $"ED B0"               \\   LDIR
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+end \\ a62f
+
+\ Upload 32-byte 4-bpp tile from 16-bit *src32* to Bank 7 Page 14 slot *id* (0..255).
+pinned code zxnext __zxn_tile_wr32 ( id :i src32 :a )
+  $"FD E1"               \\   POP IY
+  $"E1"                  \\   POP HL                      ; HL = src32
+  $"D1"                  \\   POP DE                      ; E = id
+  $"16 00"               \\   LD D, 0
+  $"EB"                  \\   EX DE, HL                   ; DE = src32, HL = id
+  $"29"                  \\   ADD HL, HL
+  $"29"                  \\   ADD HL, HL
+  $"29"                  \\   ADD HL, HL
+  $"29"                  \\   ADD HL, HL
+  $"29"                  \\   ADD HL, HL                  ; HL = id * 32
+  $"7C"                  \\   LD A, H
+  $"F6 E0"               \\   OR 0xE0
+  $"67"                  \\   LD H, A                     ; HL = 0xE000 + id * 32
+  $"EB"                  \\   EX DE, HL                   ; HL = src32, DE = dst
+  $"ED 91 57 0E"         \\   DEFB 0xED, 0x91, 0x57, 0x0E ; NEXTREG 0x57, 14
+  $"01 20 00"            \\   LD BC, 32
+  $"ED B0"               \\   LDIR
+  $"C3" & __zxn_l2_tail  \\   JP __zxn_l2_tail
+end \\ f733
+
+\ Write tile *id* at Bank 5 40x32 map offset *off* (0..1279 -> `$4000-$44FF`).
+code zxnext __zxn_tm40_put ( off :i id :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE                      ; E = id
+  $"E1"             \\   POP HL                      ; HL = off
+  $"7C"             \\   LD A, H
+  $"F6 40"          \\   OR 0x40
+  $"67"             \\   LD H, A
+  $"73"             \\   LD (HL), E
+  $"FD E9"          \\   JP (IY)
+end \\ f7b1
+
+\ Fill all 1,280 cells of Bank 5 40x32 tilemap (`$4000-$44FF`) with tile *id*.
+code zxnext __zxn_tm40_fill ( id :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE                      ; E = id
+  $"21 00 40"       \\   LD HL, 0x4000
+  $"73"             \\   LD (HL), E
+  $"11 01 40"       \\   LD DE, 0x4001
+  $"01 FF 04"       \\   LD BC, 1279
+  $"ED B0"          \\   LDIR
+  $"FD E9"          \\   JP (IY)
+end \\ c867
+
+\ Fast 40x32 tile draw directly into Bank 5 `$4000-$44FF` (zero MMU switching).
+code zxnext tiledraw ( col :i row :i id :i )
+  $"FD E1"          \\   POP IY
+  $"C1"             \\   POP BC                      ; BC = id
+  $"D1"             \\   POP DE                      ; DE = row
+  $"E1"             \\   POP HL                      ; HL = col
+  $"78"             \\   LD A, B
+  $"B2"             \\   OR D
+  $"B4"             \\   OR H
+  $"20 1D"          \\   JR NZ, td_done
+  $"7D"             \\   LD A, L
+  $"FE 28"          \\   CP 40
+  $"30 18"          \\   JR NC, td_done
+  $"7B"             \\   LD A, E
+  $"FE 20"          \\   CP 32
+  $"30 13"          \\   JR NC, td_done
+  $"45"             \\   LD B, L                     ; B = col
+  $"26 00"          \\   LD H, 0
+  $"6B"             \\   LD L, E                     ; HL = row
+  $"16 00"          \\   LD D, 0                     ; DE = row
+  $"29"             \\   ADD HL, HL
+  $"29"             \\   ADD HL, HL
+  $"19"             \\   ADD HL, DE                  ; 5 * row
+  $"29"             \\   ADD HL, HL
+  $"29"             \\   ADD HL, HL
+  $"29"             \\   ADD HL, HL                  ; 40 * row
+  $"58"             \\   LD E, B                     ; DE = col
+  $"19"             \\   ADD HL, DE                  ; 40 * row + col
+  $"7C"             \\   LD A, H
+  $"F6 40"          \\   OR 0x40
+  $"67"             \\   LD H, A                     ; 0x4000 + 40 * row + col
+  $"71"             \\   LD (HL), C
+                    \\ td_done:
+  $"FD E9"          \\   JP (IY)
+end \\ 8522
+
+\ Programs Tilemap Second Palette (`0..15`, 9-bit RGB333) and sets fallback `$4A` to RGB332 of pal[0].
+fn tilepal ( pal :a ncolors :i )
+  ncolors 0 <= if return then
+  ncolors 16 > if 16 -> ncolors then
+  0 -> var i :i
+  begin i ncolors < while
+    pal u8@ -> var r :i
+    pal 1 a+ u8@ -> var g :i
+    pal 2 a+ u8@ -> var b :i
+    r $E0 and g $E0 and 3 u>> or b 6 u>> or -> var rgb332 :i
+    i rgb332 b 5 u>> 1 and __zxn_tm_set_pal
+    i 0 = if
+      $4A rgb332 __zxn_nreg_wr
+    then
+    3 +-> pal
+    1 +-> i
+  repeat
+end
+
+\ No-op: 320x256 tilemap already extends into the border region and `$4A` provides pal[0].
+fn tileborder ( ci :i )
+  ci drop
+end
+
+fn tileinit ( )
+  __zxn_cur_hide
+  __zxn_tile_l2_off
+  $68 $80 __zxn_nreg_wr
+  $1C $08 __zxn_nreg_wr
+  $1B 0 __zxn_nreg_wr
+  $1B 159 __zxn_nreg_wr
+  $1B 0 __zxn_nreg_wr
+  $1B 255 __zxn_nreg_wr
+  $2F 0 __zxn_nreg_wr
+  $30 0 __zxn_nreg_wr
+  $31 0 __zxn_nreg_wr
+  $14 $E3 __zxn_nreg_wr
+  $4C 0 __zxn_nreg_wr
+  $6C 0 __zxn_nreg_wr
+  $6E $00 __zxn_nreg_wr
+  $6F $80 __zxn_nreg_wr
+  __zxn_tile_init_defs
+  __gfx_cga16_rgb 16 tilepal
+  0 __zxn_tm40_fill
+  $6B $B1 __zxn_nreg_wr
+end
+
+fn tiledone ( )
+  $4A 0 __zxn_nreg_wr
+  $4C $0F __zxn_nreg_wr
+  $6C 0 __zxn_nreg_wr
+  $6E $00 __zxn_nreg_wr
+  $6F $14 __zxn_nreg_wr
+  $68 $80 __zxn_nreg_wr
+  $4000 2560 32 $0E __zxn_tm_fill
+  $6B $C9 __zxn_nreg_wr
+  0 -> __zxn_tx
+  0 -> __zxn_ty
+  0 -> __zxn_cur_drawn
+  __zxn_cur_show
+end
+
+fn tilecols ( -> :i ) 40 end
+fn tilerows ( -> :i ) 32 end
+fn tilecount ( -> :i ) 256 end
+
+\ Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to Bank 7 Page 14.
+hot fn tiledef ( id :i data :a flags :i -> :i )
+  flags drop
+  id 0 < id 256 >= or if 0 return then
+  __zxn_tbuf -> var dst :a
+  32 -> var n :i
+  begin n 0 > while
+    data u8@ 15 and 4 << data 1 a+ u8@ 15 and or dst i8!
+    2 +-> data
+    1 +-> dst
+    -1 +-> n
+  repeat
+  id __zxn_tbuf __zxn_tile_wr32
+  1
+end
+
+\ Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to Bank 7 Page 14.
+hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  var ntab :bytes 4
+  id 0 < id 256 >= or if 0 return then
+  fg 15 and -> fg
+  0 ntab i8!
+  fg ntab 1 a+ i8!
+  fg 4 << ntab 2 a+ i8!
+  fg 4 << fg or ntab 3 a+ i8!
+  __zxn_tbuf -> var dst :a
+  8 -> var r :i
+  begin r 0 > while
+    bits8 u8@ -> var b :i
+    ntab b 6 u>> a+ u8@ dst i8!
+    ntab b 4 u>> 3 and a+ u8@ dst 1 a+ i8!
+    ntab b 2 u>> 3 and a+ u8@ dst 2 a+ i8!
+    ntab b 3 and a+ u8@ dst 3 a+ i8!
+    1 +-> bits8
+    4 +-> dst
+    -1 +-> r
+  repeat
+  id __zxn_tbuf __zxn_tile_wr32
+  1
+end
+
+\ No-op on ZX Spectrum Next pixel tile backend.
+fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
+  id drop c0 drop c1 drop fg drop bg drop
+end
+
+hot fn tilewrite ( col :i row :i data :a len :i )
+  row 0 < row 32 >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    data skip a+ -> data
+    len skip - -> len
+    0 -> col
+  then
+  col 40 >= len 0 <= or if return then
+  col len + 40 > if 40 col - -> len then
+  row 5 << row 3 << + col + -> var off :i
+  begin len 0 > while
+    off data u8@ __zxn_tm40_put
+    1 +-> off
+    1 +-> data
+    -1 +-> len
+  repeat
+end
+
+fn tileclear ( id :i )
+  id 0 < id 256 >= or if return then
+  id __zxn_tm40_fill
+end

@@ -231,6 +231,7 @@ def main() -> int:
             emu,
             "--noconfigfile",
             "--machine", "tbblue",
+            "--joystickemulated", "None",
             "--allowturbotbbluerom",
             "--tbblue-autoconfigure-sd-already-asked",
             "--enable-divmmc-paging",

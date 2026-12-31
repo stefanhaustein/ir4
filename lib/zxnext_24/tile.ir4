@@ -1,0 +1,28 @@
+\ lib/zxnext_24/tile.ir4 - ZX Spectrum Next 24-bit Bank 7 tile definition upload override
+
+fwd __rt_materialize ( )
+fwd __zxn_l2_tail ( )
+
+\ Upload 32-byte 4-bpp tile from 24-bit *src32* to Bank 7 Page 14 slot *id* (0..255).
+pinned code zxnext_24 __zxn_tile_wr32 ( id :i src32 :a )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL                      ; src32 lo16
+  $"D1"                     \\   POP DE                      ; E = src32 hi8
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize       ; HL = src32 in MMU4..5
+  $"D1"                     \\   POP DE                      ; E = id
+  $"16 00"                  \\   LD D, 0
+  $"EB"                     \\   EX DE, HL                   ; DE = src32, HL = id
+  $"29"                     \\   ADD HL, HL
+  $"29"                     \\   ADD HL, HL
+  $"29"                     \\   ADD HL, HL
+  $"29"                     \\   ADD HL, HL
+  $"29"                     \\   ADD HL, HL                  ; HL = id * 32
+  $"7C"                     \\   LD A, H
+  $"F6 E0"                  \\   OR 0xE0
+  $"67"                     \\   LD H, A                     ; HL = 0xE000 + id * 32
+  $"EB"                     \\   EX DE, HL                   ; HL = src32, DE = dst
+  $"ED 91 57 0E"            \\   DEFB 0xED, 0x91, 0x57, 0x0E ; NEXTREG 0x57, 14
+  $"01 20 00"               \\   LD BC, 32
+  $"ED B0"                  \\   LDIR
+  $"C3" & __zxn_l2_tail     \\   JP __zxn_l2_tail
+end \\ bdf4

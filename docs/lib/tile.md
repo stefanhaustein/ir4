@@ -38,6 +38,7 @@ Redefinition semantics:
 - **tileborder** ( ci :i )
 
   Set hardware border/overscan color to tilepal index *ci* (0..15; no-op if unsupported).
+  - *zxnext:* No-op: 320x256 tilemap already extends into the border region and `$4A` provides pal[0].
 
 - **tileclear** ( id :i )
 
@@ -54,6 +55,7 @@ Redefinition semantics:
   - *c64:* Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
   - *msx2:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *x16:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
+  - *zxnext:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to Bank 7 Page 14.
 
 - **tiledef1** ( id :i bits8 :a fg :i -> :i )
 
@@ -62,6 +64,7 @@ Redefinition semantics:
   - *msx2:* Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *spectrum:* Copies 8-byte 1-bpp glyph directly into `__spec_tbits` with INK = `pal[fg]` over PAPER = `pal[0]`.
   - *x16:* Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
+  - *zxnext:* Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to Bank 7 Page 14.
 
 - **tiledone** ( ) — Leave tile mode, release tile resources, and restore text mode.
 - **tiledraw** ( col :i row :i id :i )
@@ -70,6 +73,7 @@ Redefinition semantics:
   - *c64:* Fast 40x25 tile draw using row-offset table (writes Screen RAM `$CC00` and Color RAM `$D800`). Preserves X; uses ZP $02..$03.
   - *msx2:* Hardware-blits tile *id* from offscreen VRAM Page 1 to display cell (*col*, *row*) via HMMM.
   - *x16:* Writes tile *id* directly to Layer 0 map (`$00000`).
+  - *zxnext:* Fast 40x32 tile draw directly into Bank 5 `$4000-$44FF` (zero MMU switching).
 
 - **tileflag_hires** ( -> :i )
 
@@ -86,6 +90,7 @@ Redefinition semantics:
   - *msx2:* No-op on MSX2 pixel tile backend.
   - *spectrum:* No-op on Spectrum pixel tile backend.
   - *x16:* No-op on X16 / X16GS VERA pixel tile backend.
+  - *zxnext:* No-op on ZX Spectrum Next pixel tile backend.
 
 - **tileinit** ( )
 
@@ -97,6 +102,7 @@ Redefinition semantics:
   - *c64:* Maps up to 16 RGB triples to nearest VIC-II colors and updates `$D021/$D022/$D023` from slots 0..2.
   - *msx2:* Programs V9938 hardware palette entries 0..15 (9-bit RGB333) and mirrors RGB for sprite matching.
   - *x16:* Programs VERA hardware palette entries 0..15 (`$1FA00-$1FA1F`, 12-bit RGB444) from *pal*.
+  - *zxnext:* Programs Tilemap Second Palette (`0..15`, 9-bit RGB333) and sets fallback `$4A` to RGB332 of pal[0].
 
 - **tilerows** ( -> :i ) — Number of tile rows on screen (at least 24).
 - **tilewrite** ( col :i row :i data :a len :i )
@@ -178,3 +184,26 @@ Palette mapping:
 - tilepal programs VERA hardware palette entries 0..15 (`$1FA00-$1FA1F`, 12-bit RGB444) directly
   without modifying `__x16_pal_mod` or entries 16..231 used by lib/x16/sprite.ir4.
 - tileglyph is a no-op; undefined slots 1..255 display a 4-bpp color 0/15 checkerboard.
+
+### zxnext
+
+ZX Spectrum Next native 40x32 4-bpp hardware tilemap
+Map: 40x32 1-byte attribute-less cells at Bank 5 Page 10 (`$4000-$44FF`, 1,280 B) via
+`NEXTREG $6E = $00`, `NEXTREG $6C = $00`, leaving the 80x32 console ROM font (`$5400-$57FF`),
+16-bit pinned system area (`$5800-$5FFF`), and `$6000-$7FFF` Bank 0 completely untouched.
+Tile definitions: 256 uniform 8x8 4-bpp tiles (`256 * 32 = 8,192 B`) in reserved Bank 7 Page 14
+(`NEXTREG $6F = $80`; slot 0 blank, slots 1..255 color 0/15 checkerboard), written by briefly
+mapping Page 14 into MMU7 (`$E000-$FFFF`) and restoring via `__zxn_l2_tail`.
+
+Palette & transparency:
+- Uses Tilemap Second Palette (`NEXTREG $43 = $70`, `$6B = $B1` bit 4 = 1) so the 80x32 console's
+  First Tilemap Palette (`$43 = $30`) stays intact for instant `tiledone`.
+- `NEXTREG $4C = 0` makes 4-bpp index 0 transparent into fallback color `NEXTREG $4A` (set to
+  RGB332 of `pal[0]` by `tilepal`) with ULA disabled (`$68 = $80`), giving all 16 opaque colors
+  (`1..15` in 9-bit RGB333, `0` in 8-bit RGB332) across the full 320x256 display surface.
+- `tileborder` is a no-op because the 320x256 tilemap already covers the border region.
+- Compatible with lib/zxnext/sprite.ir4 (128 hardware sprites over border & tilemap).
+
+### zxnext_24
+
+ZX Spectrum Next 24-bit Bank 7 tile definition upload override

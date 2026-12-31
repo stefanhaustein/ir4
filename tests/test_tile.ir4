@@ -90,6 +90,11 @@ fn main ( -> :i )
     rows 26 <> if 71 return then
     cnt 256 <> if 72 return then
   then
+  target_zxnext if
+    cols 40 <> if 87 return then
+    rows 32 <> if 88 return then
+    cnt 256 <> if 89 return then
+  then
 
   test_pal 6 tilepal
   0 tileborder
@@ -269,6 +274,21 @@ fn main ( -> :i )
     1 tileclear
     $7C $64 gfxgetpx $03 <> if 85 return then
     $7D $64 gfxgetpx $33 <> if 86 return then
+  then
+  target_zxnext if
+    \ Bank 5 40x32 attribute-less map (`$4000-$44FF`): cell (0,0)='T'(84), (0,1)=0, (1,1)=1..(5,1)=5
+    $4000 i>a u8@ 84 <> if 90 return then
+    $4000 i>a 40 a+ u8@ 0 <> if 91 return then
+    $4000 i>a 41 a+ u8@ 1 <> if 92 return then
+    $4000 i>a 42 a+ u8@ 2 <> if 93 return then
+    $4000 i>a 43 a+ u8@ 3 <> if 94 return then
+    $4000 i>a 45 a+ u8@ 5 <> if 95 return then
+    \ Left-clipped "CLIP" at (-2,2) writes 'I'(73) at (0,2) and 'P'(80) at (1,2)
+    $4000 i>a 80 a+ u8@ 73 <> if 96 return then
+    $4000 i>a 81 a+ u8@ 80 <> if 97 return then
+    \ tileclear fills all 1,280 cells through bottom-right (39,31) at `$44FF`
+    1 tileclear
+    $44FF i>a u8@ 1 <> if 98 return then
   then
 
   \ Repeated draw loop (50x catches stack leaks)
