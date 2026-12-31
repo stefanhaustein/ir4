@@ -7,6 +7,7 @@ require "sprite.ir4"
 require "sound.ir4"
 
 var spr_buf  :bytes 256
+var squ_buf  :bytes 256
 var pal_buf  :bytes 9
 
 var bx  :bytes 64
@@ -14,6 +15,8 @@ var by8 :bytes 64
 var bvx :bytes 64
 var bvy :bytes 64
 var bbounce :bytes 64
+var bsquash :bytes 32
+var squash_cnt :i
 var max_balls :i
 var active    :i
 var rng_state :i
@@ -92,6 +95,18 @@ fn setup_sprites ( )
     sphere_tga 34 idx + a+ u8@ spr_buf idx a+ i8!
     1 +-> idx
   repeat
+  \ Build 16x12 bottom-aligned squashed sphere in squ_buf (rows 0..3 stay 0)
+  0 -> var dy :i
+  begin dy 12 < while
+    dy 15 * 5 + 11 / 4 << -> var src_off :i
+    dy 4 + 4 << -> var dst_off :i
+    0 -> var dx :i
+    begin dx 16 < while
+      spr_buf src_off dx + a+ u8@ squ_buf dst_off dx + a+ i8!
+      1 +-> dx
+    repeat
+    1 +-> dy
+  repeat
   0 -> var h :i
   begin h 12 < while
     h draw_h_step
@@ -116,6 +131,7 @@ fn setup_sprites ( )
       b 1 >> pal_buf 8 a+ i8!
     then
     i 16 16 spr_buf pal_buf 3 sprimg drop
+    i 8 + 16 16 squ_buf pal_buf 3 sprimg drop
     i 1 + 3 << -> var target_s :i
     begin s ncols * target_s < while
       s draw_grid_step
@@ -138,12 +154,34 @@ fn add_ball ( )
   rng_next 5 mod 7 + rng_next 1 and 0 = if 0 swap - then bvx off a+ i16!
   0 bvy off a+ i16!
   rng_next 12 mod 95 - bbounce off a+ i16!
+  0 bsquash i a+ i8!
   x8 4 >> -> var sx :i
   -672 5 >> -> var sy :i
   i i 7 and sprset
   i sx sy sprpos
   i 1 sprshow 0 = if return then
   1 +-> active
+end
+
+hot fn step_squash ( )
+  0 -> var i :i
+  bsquash -> var ps :a
+  begin i active < while
+    ps u8@ -> var t :i
+    t 0 <> if
+      t 1 - -> t
+      t ps i8!
+      t 0 = if
+        i i 7 and sprset
+        i 1 << -> var off :i
+        bbounce off a+ i16@ bvy off a+ i16!
+        -1 +-> squash_cnt
+        squash_cnt 0 = if return then
+      then
+    then
+    1 +-> ps
+    1 +-> i
+  repeat
 end
 
 hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
@@ -165,8 +203,14 @@ hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
     py i16@ vy + -> var y8 :i
     y8 floor8 >= if
       floor8 -> y8
-      bbounce i 1 << a+ i16@ -> vy
-      0 110 i 7 and 12 * + 10 2 65 sfxplay
+      0 -> vy
+      bsquash i a+ -> var ps :a
+      ps u8@ 0 = if
+        1 +-> squash_cnt
+        i i 7 and 8 + sprset
+        3 ps i8!
+        0 110 i 7 and 12 * + 10 2 65 sfxplay
+      then
     then
     vy pvy i16!
     y8 py i16!
@@ -183,6 +227,11 @@ end
 fn drop_ball ( )
   active 6 <= if return then
   -1 +-> active
+  bsquash active a+ -> var ps :a
+  ps u8@ 0 <> if
+    0 ps i8!
+    -1 +-> squash_cnt
+  then
   active 0 sprshow drop
 end
 
@@ -197,6 +246,7 @@ hot fn run_loop ( floor8 :i )
   0 -> var base_dt :i
 
   begin keyavail 0 = while
+    squash_cnt 0 <> if step_squash then
     floor8 min_x8 max_x8 step_balls
     gfxvsync
     gfxticks -> var now_t :i
