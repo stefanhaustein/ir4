@@ -218,9 +218,9 @@ def run_x16gs_selfhost(emu, rom):
     bas_path = os.path.join(stage_dir, "run_selfhost.bas")
     with open(bas_path, "w", encoding="ascii") as f:
         f.write(
-            'LOAD"IR4C.PRG"\nRUN\nEXAMPLES/HELLO.IR4\nHELLO.PRG\n'
+            'LOAD"IR4C.PRG"\nRUN\nEXAMPLES/IR4/HELLO.IR4\nHELLO.PRG\n'
             'LOAD"HELLO.PRG"\nRUN\n'
-            'LOAD"IR4C.PRG"\nRUN\nEXAMPLES/SPHERES.IR4\nSPHERES.PRG\n'
+            'LOAD"IR4C.PRG"\nRUN\nEXAMPLES/IR4/SPHERES.IR4\nSPHERES.PRG\n'
             'POWEROFF\n'
         )
 

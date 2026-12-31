@@ -30,6 +30,12 @@ Commander X16GS Bank-0 KERNAL trampolines and wrappers
 - **kernal_joy_get** ( port :i -> :i )
 
   Calls Bank-0 KERNAL JOYSTICK_GET ($FF56). Returns active-high (byte1 << 8) | byte0, or 0 if not present (Y == $FF).
+- **kernal_macptr** ( buf :a cnt :i -> :i )
+
+  Read up to cnt bytes (1..128) via MACPTR ($FF44, C=0) into buf (returns count or -1 on C=1). Capped at 128 bytes: X16 KERNAL MACPTR treats A=0 as "up to 512 bytes" (which would overflow the Bank-0 $00:0700 bounce buffer into $0800), while 128 aligns to 512 B SD sectors (4 x 128) and matches lib/x16/kernal.ir4.
+- **kernal_mciout** ( buf :a cnt :i -> :i )
+
+  Write up to cnt bytes (1..128) via MCIOUT ($FEB1, C=0) from buf (returns count or -1 on C=1). Capped at 128 bytes to match kernal_macptr (sector-aligned 4 x 128 = 512 B, fits in $00:0700).
 - **kernal_mouse_cfg** ( mode :i cols :i rows :i )
 
   Call Bank-0 KERNAL MOUSE_CONFIG ($FF68: A = mode, X = width_chars, Y = height_chars).

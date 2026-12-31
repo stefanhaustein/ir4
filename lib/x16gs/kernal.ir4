@@ -344,6 +344,27 @@ fn kernal_ckout ( lfn :i -> :i )
   0 swap -
 end
 
+\ Read up to cnt bytes (1..128) via MACPTR ($FF44, C=0) into buf (returns count or -1 on C=1).
+\ Capped at 128 bytes: X16 KERNAL MACPTR treats A=0 as "up to 512 bytes" (which would overflow
+\ the Bank-0 $00:0700 bounce buffer into $0800), while 128 aligns to 512 B SD sectors (4 x 128)
+\ and matches lib/x16/kernal.ir4.
+fn kernal_macptr ( buf :a cnt :i -> :i )
+  cnt 0 <= if 0 return then
+  cnt 128 > if 128 -> cnt then
+  cnt $FF44 kernal_block_io -> var got :i
+  got 0 > if buf $0700 i>a got memcpy then
+  got
+end
+
+\ Write up to cnt bytes (1..128) via MCIOUT ($FEB1, C=0) from buf (returns count or -1 on C=1).
+\ Capped at 128 bytes to match kernal_macptr (sector-aligned 4 x 128 = 512 B, fits in $00:0700).
+fn kernal_mciout ( buf :a cnt :i -> :i )
+  cnt 0 <= if 0 return then
+  cnt 128 > if 128 -> cnt then
+  $0700 i>a buf cnt memcpy
+  cnt $FEB1 kernal_block_io
+end
+
 \ RDTIM ($FFDE): returns 24-bit jiffy counter (A=LSB, X=mid, Y=MSB) as 4-byte :i32
 code x16gs kernal_rdtim32 ( -> :i32 )
   $"86 1E"          \\   STX $1E             ; save data stack X at $041E

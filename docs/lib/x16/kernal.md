@@ -15,6 +15,12 @@ Commander X16 KERNAL bindings ($FF5F..$FFF0)
 - **kernal_close** ( A :i ) — Address `$FFC3`
 - **kernal_clrchn** ( ) — Address `$FFCC`
 - **kernal_getin** ( -> A :i ) — Address `$FFE4`
+- **kernal_macptr** ( buf :a cnt :i -> :i )
+
+  MACPTR $FF44 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1 Capped at 128 bytes: X16 KERNAL MACPTR treats A=0 as "up to 512 bytes" (unlike MCIOUT where A=0 is 256), so 128 avoids the A=0 special case, prevents overflowing 128/256 B buffers, stays aligned to 512 B SD sectors (4 x 128), and matches x16gs's Bank-0 $0700 bounce buffer.
+- **kernal_mciout** ( buf :a cnt :i -> :i )
+
+  MCIOUT $FEB1 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1 Capped at 128 bytes to match kernal_macptr (sector-aligned 4 x 128 = 512 B, no A=0 special case).
 - **kernal_open** ( -> :i ) — -> OPEN $FFC0 (0 ok, -1 on C=1)
 - **kernal_plot** ( x :i y :i ) — PLOT $FFF0, C=0: X=row, Y=col
 - **kernal_plot_get** ( -> :i ) — PLOT $FFF0, C=1 -> X=row, Y=col -> (col<<8)|row

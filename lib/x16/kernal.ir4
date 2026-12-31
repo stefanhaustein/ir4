@@ -188,3 +188,199 @@ pinned code x16 kernal_plot_get ( -> :i )
   $"98"             \\   TYA
   $"9D" 1:as        \\   STA STACK+1,X
 end \\ 18ba
+
+\ kernal_macptr ( buf :a cnt :i -> :i )  MACPTR $FF44 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1
+\ Capped at 128 bytes: X16 KERNAL MACPTR treats A=0 as "up to 512 bytes" (unlike MCIOUT where A=0
+\ is 256), so 128 avoids the A=0 special case, prevents overflowing 128/256 B buffers, stays
+\ aligned to 512 B SD sectors (4 x 128), and matches x16gs's Bank-0 $0700 bounce buffer.
+pinned code x16 kernal_macptr ( buf :a cnt :i -> :i )
+  $"BD" 1:as        \\   LDA STACK+1,X
+  $"30 3D"          \\   BMI ret_zero
+  $"D0 09"          \\   BNE clamp_128
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"F0 36"          \\   BEQ ret_zero
+  $"C9 81"          \\   CMP #$81
+  $"90 02"          \\   BCC cnt_ok
+                    \\ clamp_128:
+  $"A9 80"          \\   LDA #$80
+                    \\ cnt_ok:
+  $"85 02"          \\   STA $02
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 03"          \\   STA $03
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"A8"             \\   TAY
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A5 02"          \\   LDA $02
+  $"A6 03"          \\   LDX $03
+  $"18"             \\   CLC
+  $"20 44 FF"       \\   JSR $FF44
+  $"86 02"          \\   STX $02
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"B0 0A"          \\   BCS err
+  $"A5 02"          \\   LDA $02
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"98"             \\   TYA
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ err:
+  $"A9 FF"          \\   LDA #$FF
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ ret_zero:
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"A9 00"          \\   LDA #$00
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ 8a04
+
+\ kernal_mciout ( buf :a cnt :i -> :i )  MCIOUT $FEB1 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1
+\ Capped at 128 bytes to match kernal_macptr (sector-aligned 4 x 128 = 512 B, no A=0 special case).
+pinned code x16 kernal_mciout ( buf :a cnt :i -> :i )
+  $"BD" 1:as        \\   LDA STACK+1,X
+  $"30 3D"          \\   BMI ret_zero
+  $"D0 09"          \\   BNE clamp_128
+  $"BD" 0:as        \\   LDA STACK+0,X
+  $"F0 36"          \\   BEQ ret_zero
+  $"C9 81"          \\   CMP #$81
+  $"90 02"          \\   BCC cnt_ok
+                    \\ clamp_128:
+  $"A9 80"          \\   LDA #$80
+                    \\ cnt_ok:
+  $"85 02"          \\   STA $02
+  $"BD" 2:as        \\   LDA STACK+2,X
+  $"85 03"          \\   STA $03
+  $"BD" 3:as        \\   LDA STACK+3,X
+  $"A8"             \\   TAY
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"8A"             \\   TXA
+  $"48"             \\   PHA
+  $"A5 02"          \\   LDA $02
+  $"A6 03"          \\   LDX $03
+  $"18"             \\   CLC
+  $"20 B1 FE"       \\   JSR $FEB1
+  $"86 02"          \\   STX $02
+  $"68"             \\   PLA
+  $"AA"             \\   TAX
+  $"B0 0A"          \\   BCS err
+  $"A5 02"          \\   LDA $02
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"98"             \\   TYA
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ err:
+  $"A9 FF"          \\   LDA #$FF
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+  $"60"             \\   RTS
+                    \\ ret_zero:
+  $"E8"             \\   INX
+  $"E8"             \\   INX
+  $"A9 00"          \\   LDA #$00
+  $"9D" 0:as        \\   STA STACK+0,X
+  $"9D" 1:as        \\   STA STACK+1,X
+end \\ 7217
+
+\ kernal_macptr ( buf :a cnt :i -> :i )  MACPTR $FF44 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1
+\ Capped at 128 bytes: X16 KERNAL MACPTR treats A=0 as "up to 512 bytes" (unlike MCIOUT where A=0
+\ is 256), so 128 avoids the A=0 special case, prevents overflowing 128/256 B buffers, stays
+\ aligned to 512 B SD sectors (4 x 128), and matches x16gs's Bank-0 $0700 bounce buffer.
+pinned code x16 kernal_macptr ( buf :a cnt :i -> :i )
+  $"00"             \\   LDA STACK+1,X
+  $"00"             \\   BMI ret_zero
+  $"00"             \\   BNE clamp_128
+  $"00"             \\   LDA STACK+0,X
+  $"00"             \\   BEQ ret_zero
+  $"00"             \\   CMP #$81
+  $"00"             \\   BCC cnt_ok
+                    \\ clamp_128:
+  $"00"             \\   LDA #$80
+                    \\ cnt_ok:
+  $"00"             \\   STA $02
+  $"00"             \\   LDA STACK+2,X
+  $"00"             \\   STA $03
+  $"00"             \\   LDA STACK+3,X
+  $"00"             \\   TAY
+  $"00"             \\   INX
+  $"00"             \\   INX
+  $"00"             \\   TXA
+  $"00"             \\   PHA
+  $"00"             \\   LDA $02
+  $"00"             \\   LDX $03
+  $"00"             \\   CLC
+  $"00"             \\   JSR $FF44
+  $"00"             \\   STX $02
+  $"00"             \\   PLA
+  $"00"             \\   TAX
+  $"00"             \\   BCS err
+  $"00"             \\   LDA $02
+  $"00"             \\   STA STACK+0,X
+  $"00"             \\   TYA
+  $"00"             \\   STA STACK+1,X
+  $"00"             \\   RTS
+                    \\ err:
+  $"00"             \\   LDA #$FF
+  $"00"             \\   STA STACK+0,X
+  $"00"             \\   STA STACK+1,X
+  $"00"             \\   RTS
+                    \\ ret_zero:
+  $"00"             \\   INX
+  $"00"             \\   INX
+  $"00"             \\   LDA #$00
+  $"00"             \\   STA STACK+0,X
+  $"00"             \\   STA STACK+1,X
+end \\ 0000
+
+\ kernal_mciout ( buf :a cnt :i -> :i )  MCIOUT $FEB1 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1
+\ Capped at 128 bytes to match kernal_macptr (sector-aligned 4 x 128 = 512 B, no A=0 special case).
+pinned code x16 kernal_mciout ( buf :a cnt :i -> :i )
+  $"00"             \\   LDA STACK+1,X
+  $"00"             \\   BMI ret_zero
+  $"00"             \\   BNE clamp_128
+  $"00"             \\   LDA STACK+0,X
+  $"00"             \\   BEQ ret_zero
+  $"00"             \\   CMP #$81
+  $"00"             \\   BCC cnt_ok
+                    \\ clamp_128:
+  $"00"             \\   LDA #$80
+                    \\ cnt_ok:
+  $"00"             \\   STA $02
+  $"00"             \\   LDA STACK+2,X
+  $"00"             \\   STA $03
+  $"00"             \\   LDA STACK+3,X
+  $"00"             \\   TAY
+  $"00"             \\   INX
+  $"00"             \\   INX
+  $"00"             \\   TXA
+  $"00"             \\   PHA
+  $"00"             \\   LDA $02
+  $"00"             \\   LDX $03
+  $"00"             \\   CLC
+  $"00"             \\   JSR $FEB1
+  $"00"             \\   STX $02
+  $"00"             \\   PLA
+  $"00"             \\   TAX
+  $"00"             \\   BCS err
+  $"00"             \\   LDA $02
+  $"00"             \\   STA STACK+0,X
+  $"00"             \\   TYA
+  $"00"             \\   STA STACK+1,X
+  $"00"             \\   RTS
+                    \\ err:
+  $"00"             \\   LDA #$FF
+  $"00"             \\   STA STACK+0,X
+  $"00"             \\   STA STACK+1,X
+  $"00"             \\   RTS
+                    \\ ret_zero:
+  $"00"             \\   INX
+  $"00"             \\   INX
+  $"00"             \\   LDA #$00
+  $"00"             \\   STA STACK+0,X
+  $"00"             \\   STA STACK+1,X
+end \\ 0000

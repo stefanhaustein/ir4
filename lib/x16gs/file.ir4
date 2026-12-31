@@ -1,7 +1,6 @@
 \ lib/x16gs/file.ir4 - Commander X16GS KERNAL / CMDR-DOS file & directory I/O
 
 require "memory.ir4"
-require "stdio.ir4"
 require "i32.ir4"
 require "x16gs/kernal.ir4"
 
@@ -9,11 +8,15 @@ require "x16gs/kernal.ir4"
 const fsgranularity 1:i
 
 \ 8 open file slots (LFNs 2..9, SA 2..9) + 1 directory slot (LFN 10, SA 0) + lookup/cwd (LFN 11)
-\ Shared 2 x 256 B buffers via lib/__fsbuf.ir4 (512 B BSS, matching MACPTR/MCIOUT 256 B blocks)
-const __X16GS_IO_BUF $0700:a
-const __fsbuf_sz     256:i
-var __fsbuf_rbuf    :bytes 256
-var __fsbuf_wbuf    :bytes 256
+\ Shared 2 x 128 B buffers via lib/__fsbuf.ir4 (256 B BSS).
+\ Buffer/chunk size is intentionally 128 B (do not raise to 256 B without updating MACPTR handling):
+\ - X16 KERNAL MACPTR ($FF44) treats A=0 as "up to 512 bytes" (unlike MCIOUT where A=0 is 256),
+\   so 128 avoids the A=0 special case and prevents overflowing 128/256 B buffers on both x16
+\   (Low RAM __fsbuf_rbuf) and x16gs (Bank-0 $00:0700 bounce buffer).
+\ - 128 B is sector-aligned (4 x 128 = 512 B SD sector) and keeps Low RAM BSS small on -t x16.
+const __fsbuf_sz     128:i
+var __fsbuf_rbuf    :bytes 128
+var __fsbuf_wbuf    :bytes 128
 var __x16_fmode     :bytes 8
 var __x16_feof      :bytes 8
 var __x16_fclosed   :bytes 8
@@ -415,8 +418,8 @@ fn __fs_raw_read ( fd :i buf :a len :i -> :i )
     total len < if __x16_feof fd a+ u8@ 0 = else 0 then
   while
     len total - -> var rem :i
-    rem 256 > if 256 else rem then -> var chunk :i
-    chunk 256 = if 0 else chunk then $FF44 kernal_block_io -> var got :i
+    rem 128 > if 128 else rem then -> var chunk :i
+    buf total a+ chunk kernal_macptr -> var got :i
     got 0 < if
       kernal_chrin -> var b :i
       kernal_readst -> var st :i
@@ -439,7 +442,6 @@ fn __fs_raw_read ( fd :i buf :a len :i -> :i )
     else
       kernal_readst -> var st2 :i
       got 0 > if
-        buf total a+ __X16GS_IO_BUF got memcpy
         got +-> total
       then
       st2 64 and 0 <> if 1 __x16_fclosed fd a+ i8! then
@@ -469,9 +471,8 @@ fn __fs_raw_write ( fd :i buf :a len :i -> :i )
   0 -> var total :i
   begin total len < while
     len total - -> var wrem :i
-    wrem 256 > if 256 else wrem then -> var wchunk :i
-    __X16GS_IO_BUF buf total a+ wchunk memcpy
-    wchunk 256 = if 0 else wchunk then $FEB1 kernal_block_io -> var wput :i
+    wrem 128 > if 128 else wrem then -> var wchunk :i
+    buf total a+ wchunk kernal_mciout -> var wput :i
     wput 0 < if
       buf total a+ u8@ kernal_chrout
       kernal_readst 131 and 0 <> if
