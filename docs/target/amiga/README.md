@@ -17,6 +17,7 @@
 - **Console & Terminal (`stdio.ir4`, `terminal.ir4`):** Amiga `dos.library` standard I/O and raw/ANSI console support.
 - **System & Heap (`system.ir4`, `heap.ir4`):** AmigaOS `sysargc` / `sysargv` CLI parsing, `sysexit`, and `exec.library` dynamic heap (`AllocMem` / `FreeMem` / `AvailMem`) with automatic cleanup on exit.
 - **File I/O (`file.ir4`):** `dos.library` file and directory operations (`fsopen`, `fsread`, `fswrite`, `fsseek`, `fspos`, `fssize`, `fsdelete`, `fsrename`, `fsdir*`, `fsmkdir`, `fsrmdir`).
+- **Graphics, Sprites & Tiles (`graphics.ir4`, `sprite.ir4`, `tile.ir4`):** Custom-chip Copper 4-bitplane display (`320×200`, `320×256`, `640×256`), 8 hardware sprites (`COLOR17..31`), and native 4-bitplane Chip RAM tilemap (40×32 on PAL / 40×25 on NTSC, auto-detected via `gfxhz`).
 
 ## Native APIs
 

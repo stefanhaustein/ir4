@@ -1,0 +1,228 @@
+\ lib/amiga/tile.ir4 - Amiga native 4-bitplane Chip RAM tilemap
+\ Uses lib/amiga/graphics.ir4 Copper display: Mode 1 (320x256, 40x32 tiles) on PAL (50 Hz)
+\ or Mode 0 (320x200, 40x25 tiles) on NTSC (60 Hz), auto-detected via gfxhz.
+\
+\ Memory & hardware layout:
+\ - 256 uniform 8x8 tile slots cached as 32 planar bytes each (4 planes x 8 row bytes = 8 KB BSS).
+\ - `tiledraw` and `tilewrite` copy 32 planar bytes directly into `__ami_planes` (stride 40 B/row);
+\   `tileclear` fills 40-byte scanlines via 32-bit longword stores.
+\ - `tilepal` programs hardware `COLOR00..COLOR15` (12-bit RGB444) via `gfxsetpal`; hardware
+\   sprites (`lib/amiga/sprite.ir4`) use disjoint `COLOR17..COLOR31` with zero palette contention.
+\ - `tileborder` is a no-op because OCS/ECS/AGA overscan shares `COLOR00` (global background).
+
+require "graphics.ir4"
+require "memory.ir4"
+
+var __ami_trows  :i
+var __ami_tplane :i
+var __ami_tbuf   :bytes 8192
+
+fn tilecols  ( -> :i ) 40 end
+fn tilerows  ( -> :i ) __ami_trows end
+fn tilecount ( -> :i ) 256 end
+
+\ No-op: Amiga overscan shares COLOR00 (tilepal[0] global background).
+fn tileborder ( ci :i ) ci drop end
+
+\ No-op on Amiga pixel tile backend.
+fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
+  id drop c0 drop c1 drop fg drop bg drop
+end
+
+\ Program hardware palette entries 0..15 (12-bit RGB444) via Copper + COLOR00..15.
+fn tilepal ( pal :a ncolors :i )
+  ncolors 0 <= if return then
+  ncolors 16 > if 16 -> ncolors then
+  0 -> var i :i
+  pal -> var p :a
+  begin i ncolors < while
+    i p u8@ p 1 a+ u8@ p 2 a+ u8@ gfxsetpal
+    3 +-> p
+    1 +-> i
+  repeat
+end
+
+\ Fill one 40-byte (320-pixel) bitplane scanline with repeated byte *b* via 32-bit stores.
+fn __ami_tfill40 ( dst :a b :i )
+  b 8 << b or -> var w :i
+  w 16 << w or -> var lw :i
+  lw dst !
+  lw dst 4 a+ !
+  lw dst 8 a+ !
+  lw dst 12 a+ !
+  lw dst 16 a+ !
+  lw dst 20 a+ !
+  lw dst 24 a+ !
+  lw dst 28 a+ !
+  lw dst 32 a+ !
+  lw dst 36 a+ !
+end
+
+fn tileinit ( )
+  gfxhz 55 < if 1 else 0 then gfxmode
+  __ami_gh 3 u>> -> __ami_trows
+  __ami_gh 40 * -> __ami_tplane
+  \ Slot 0: blank (all zeros = pal[0])
+  __ami_tbuf 32 0 memfill
+  \ Slot 1: checkerboard placeholder (pal[0] at even x+y, pal[15] at odd x+y)
+  __ami_tbuf 32 a+ -> var tpl :a
+  0 -> var p :i
+  begin p 4 < while
+    0 -> var r :i
+    begin r 8 < while
+      r 1 and 0 = if $55 else $AA then tpl i8!
+      1 +-> tpl
+      1 +-> r
+    repeat
+    1 +-> p
+  repeat
+  \ Copy checkerboard template into slots 2..255
+  __ami_tbuf 32 a+ -> var src :a
+  __ami_tbuf 64 a+ -> var dst :a
+  2 -> var id :i
+  begin id 256 < while
+    dst src 32 memcpy
+    32 +-> dst
+    1 +-> id
+  repeat
+end
+
+fn tiledone ( )
+  0 -> __ami_trows
+  0 -> __ami_tplane
+  gfxdone
+end
+
+\ Bake 64 palette-index bytes into 32 planar bytes (4 planes x 8 MSB-first row bytes).
+fn tiledef ( id :i data :a flags :i -> :i )
+  flags drop
+  id 0 < id 256 >= or if 0 return then
+  __ami_tbuf id 5 << a+ -> var dst :a
+  data -> var src :a
+  0 -> var r :i
+  begin r 8 < while
+    0 -> var p0 :i
+    0 -> var p1 :i
+    0 -> var p2 :i
+    0 -> var p3 :i
+    0 -> var c :i
+    begin c 8 < while
+      src u8@ -> var px :i
+      p0 1 << px 1 and or -> p0
+      p1 1 << px 1 >> 1 and or -> p1
+      p2 1 << px 2 >> 1 and or -> p2
+      p3 1 << px 3 >> 1 and or -> p3
+      1 +-> src
+      1 +-> c
+    repeat
+    p0 dst r a+ i8!
+    p1 dst r 8 + a+ i8!
+    p2 dst r 16 + a+ i8!
+    p3 dst r 24 + a+ i8!
+    1 +-> r
+  repeat
+  1
+end
+
+\ Expand 8-byte 1-bpp MSB-first glyph directly into 4 bitplanes (fg over pal[0]).
+fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+  id 0 < id 256 >= or if 0 return then
+  fg 15 and -> fg
+  __ami_tbuf id 5 << a+ -> var dst :a
+  0 -> var p :i
+  begin p 4 < while
+    fg p >> 1 and 0 <> if
+      dst bits8 8 memcpy
+    else
+      dst 8 0 memfill
+    then
+    8 +-> dst
+    1 +-> p
+  repeat
+  1
+end
+
+\ Copy 32 planar bytes of tile *id* directly into Chip RAM bitplanes at (*col*, *row*).
+hot fn tiledraw ( col :i row :i id :i )
+  __ami_planes 0 i>a a= if return then
+  col 0 < col 40 >= or row 0 < or row __ami_trows >= or id 0 < or id 256 >= or if return then
+  __ami_tbuf id 5 << a+ -> var src :a
+  __ami_planes row 8 << row 6 << + col + a+ -> var dst :a
+  __ami_tplane -> var psz :i
+  0 -> var p :i
+  begin p 4 < while
+    src u8@ dst i8!
+    src 1 a+ u8@ dst 40 a+ i8!
+    src 2 a+ u8@ dst 80 a+ i8!
+    src 3 a+ u8@ dst 120 a+ i8!
+    src 4 a+ u8@ dst 160 a+ i8!
+    src 5 a+ u8@ dst 200 a+ i8!
+    src 6 a+ u8@ dst 240 a+ i8!
+    src 7 a+ u8@ dst 280 a+ i8!
+    8 +-> src
+    psz +-> dst
+    1 +-> p
+  repeat
+end
+
+\ Copy a horizontal run of *len* tiles directly into Chip RAM bitplanes, clipping at screen edges.
+fn tilewrite ( col :i row :i data :a len :i )
+  __ami_planes 0 i>a a= if return then
+  row 0 < row __ami_trows >= or len 0 <= or if return then
+  col 0 < if
+    0 col - -> var skip :i
+    data skip a+ -> data
+    len skip - -> len
+    0 -> col
+  then
+  col 40 >= len 0 <= or if return then
+  col len + 40 > if 40 col - -> len then
+  __ami_planes row 8 << row 6 << + col + a+ -> var base :a
+  __ami_tplane -> var psz :i
+  begin len 0 > while
+    __ami_tbuf data u8@ 5 << a+ -> var src :a
+    base -> var dst :a
+    0 -> var p :i
+    begin p 4 < while
+      src u8@ dst i8!
+      src 1 a+ u8@ dst 40 a+ i8!
+      src 2 a+ u8@ dst 80 a+ i8!
+      src 3 a+ u8@ dst 120 a+ i8!
+      src 4 a+ u8@ dst 160 a+ i8!
+      src 5 a+ u8@ dst 200 a+ i8!
+      src 6 a+ u8@ dst 240 a+ i8!
+      src 7 a+ u8@ dst 280 a+ i8!
+      8 +-> src
+      psz +-> dst
+      1 +-> p
+    repeat
+    1 +-> base
+    1 +-> data
+    -1 +-> len
+  repeat
+end
+
+\ Fill all 4 bitplanes with repeated tile *id* using 32-bit scanline stores.
+fn tileclear ( id :i )
+  __ami_planes 0 i>a a= if return then
+  id 0 < id 256 >= or if return then
+  __ami_tbuf id 5 << a+ -> var src :a
+  __ami_planes -> var plane :a
+  0 -> var p :i
+  begin p 4 < while
+    plane -> var dst :a
+    0 -> var row :i
+    begin row __ami_trows < while
+      0 -> var r :i
+      begin r 8 < while
+        dst src r a+ u8@ __ami_tfill40
+        40 +-> dst
+        1 +-> r
+      repeat
+      1 +-> row
+    repeat
+    8 +-> src
+    __ami_tplane +-> plane
+    1 +-> p
+  repeat
+end

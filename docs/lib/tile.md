@@ -38,11 +38,13 @@ Redefinition semantics:
 - **tileborder** ( ci :i )
 
   Set hardware border/overscan color to tilepal index *ci* (0..15; no-op if unsupported).
+  - *amiga:* No-op: Amiga overscan shares COLOR00 (tilepal[0] global background).
   - *zxnext:* No-op: 320x256 tilemap already extends into the border region and `$4A` provides pal[0].
 
 - **tileclear** ( id :i )
 
   Fill the entire tile grid with tile *id* (no-op if *id* is out of range).
+  - *amiga:* Fill all 4 bitplanes with repeated tile *id* using 32-bit scanline stores.
 
 - **tilecols** ( -> :i ) — Number of tile columns on screen (at least 32).
 - **tilecount** ( -> :i )
@@ -52,6 +54,7 @@ Redefinition semantics:
 - **tiledef** ( id :i data :a flags :i -> :i )
 
   Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15) with *flags* (`0` = default, `tileflag_hires` = prefer full 8x8 resolution over extra colors). *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately. Only guaranteed to affect subsequent tiledraw/tilewrite/tileclear calls. Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
+  - *amiga:* Bake 64 palette-index bytes into 32 planar bytes (4 planes x 8 MSB-first row bytes).
   - *c64:* Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
   - *msx2:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *x16:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
@@ -60,6 +63,7 @@ Redefinition semantics:
 - **tiledef1** ( id :i bits8 :a fg :i -> :i )
 
   Define opaque 8x8 1-bpp tile *id* from 8 MSB-first row bytes at *bits8* (bit 7 = leftmost pixel): set bits use tilepal index *fg* (0..15), clear bits use pal[0]. Always preserves full 8x8 horizontal resolution (hires 8x8 on C64). *bits8* is copied on call and not retained. Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
+  - *amiga:* Expand 8-byte 1-bpp MSB-first glyph directly into 4 bitplanes (fg over pal[0]).
   - *c64:* Copies 8-byte 1-bpp glyph directly into `$E000 + id*8` as hires 8x8 (`pal[fg]` mapped to `0..7`).
   - *msx2:* Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *spectrum:* Copies 8-byte 1-bpp glyph directly into `__spec_tbits` with INK = `pal[fg]` over PAPER = `pal[0]`.
@@ -70,6 +74,7 @@ Redefinition semantics:
 - **tiledraw** ( col :i row :i id :i )
 
   Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
+  - *amiga:* Copy 32 planar bytes of tile *id* directly into Chip RAM bitplanes at (*col*, *row*).
   - *c64:* Fast 40x25 tile draw using row-offset table (writes Screen RAM `$CC00` and Color RAM `$D800`). Preserves X; uses ZP $02..$03.
   - *msx2:* Hardware-blits tile *id* from offscreen VRAM Page 1 to display cell (*col*, *row*) via HMMM.
   - *x16:* Writes tile *id* directly to Layer 0 map (`$00000`).
@@ -86,6 +91,7 @@ Redefinition semantics:
 - **tileglyph** ( id :i c0 :i c1 :i fg :i bg :i )
 
   Define text-terminal fallback glyph pair (*c0*, *c1*) for tile *id* using tilepal indices *fg* and *bg*. Uses (*c0*, *c1*) on 2-col terminals (80-col ANSI/CP/M) and *c0* on 1-col/ZX81 screens; no-op on pixel targets.
+  - *amiga:* No-op on Amiga pixel tile backend.
   - *c64:* No-op on C64 pixel tile backend.
   - *msx2:* No-op on MSX2 pixel tile backend.
   - *spectrum:* No-op on Spectrum pixel tile backend.
@@ -99,6 +105,7 @@ Redefinition semantics:
 - **tilepal** ( pal :a ncolors :i )
 
   Set up to 16 tile palette entries from *pal* (3 * *ncolors* unsigned RGB bytes: R, G, B in 0..255). Slot 0 is global background; slots 1 and 2 are C64 shared multicolor registers (`$D022`/`$D023`). Fixed-palette targets greedily map each RGB entry to its nearest hardware color once here. *pal* is copied/mapped on call and not retained; caller buffers may be reused or freed immediately.
+  - *amiga:* Program hardware palette entries 0..15 (12-bit RGB444) via Copper + COLOR00..15.
   - *c64:* Maps up to 16 RGB triples to nearest VIC-II colors and updates `$D021/$D022/$D023` from slots 0..2.
   - *msx2:* Programs V9938 hardware palette entries 0..15 (9-bit RGB333) and mirrors RGB for sprite matching.
   - *x16:* Programs VERA hardware palette entries 0..15 (`$1FA00-$1FA1F`, 12-bit RGB444) from *pal*.
@@ -108,6 +115,7 @@ Redefinition semantics:
 - **tilewrite** ( col :i row :i data :a len :i )
 
   Draw *len* unsigned-byte tile IDs from *data* horizontally starting at cell (*col*, *row*), clipping against screen edges.
+  - *amiga:* Copy a horizontal run of *len* tiles directly into Chip RAM bitplanes, clipping at screen edges.
   - *msx2:* Hardware-blits *len* tile IDs horizontally to display cells via HMMM.
   - *x16:* Burst-writes *len* tile IDs horizontally to Layer 0 map (`$00000`) with a single VERA address setup.
 
@@ -129,6 +137,20 @@ Performance & resource model:
 - Mode 8 provides all 64 RGB222 hardware colors simultaneously so `tilepal` and VDP sprites
   (`lib/agon/sprite.ir4`) share the display without palette contention.
 - `tiledone` frees all allocated VDP tile buffers before restoring text mode.
+
+### amiga
+
+Amiga native 4-bitplane Chip RAM tilemap
+Uses lib/amiga/graphics.ir4 Copper display: Mode 1 (320x256, 40x32 tiles) on PAL (50 Hz)
+or Mode 0 (320x200, 40x25 tiles) on NTSC (60 Hz), auto-detected via gfxhz.
+
+Memory & hardware layout:
+- 256 uniform 8x8 tile slots cached as 32 planar bytes each (4 planes x 8 row bytes = 8 KB BSS).
+- `tiledraw` and `tilewrite` copy 32 planar bytes directly into `__ami_planes` (stride 40 B/row);
+  `tileclear` fills 40-byte scanlines via 32-bit longword stores.
+- `tilepal` programs hardware `COLOR00..COLOR15` (12-bit RGB444) via `gfxsetpal`; hardware
+  sprites (`lib/amiga/sprite.ir4`) use disjoint `COLOR17..COLOR31` with zero palette contention.
+- `tileborder` is a no-op because OCS/ECS/AGA overscan shares `COLOR00` (global background).
 
 ### c64
 

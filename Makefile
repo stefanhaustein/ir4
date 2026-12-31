@@ -586,7 +586,7 @@ test-m68k: $(TARGET) tests/test_*.ir4
 		echo "qemu-system-m68k not found; skipping m68k execution"; \
 	fi
 
-test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_graphics.ir4 tests/test_sprite.ir4 tests/test_sound.ir4
+test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_graphics.ir4 tests/test_sprite.ir4 tests/test_tile.ir4 tests/test_sound.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/hello_amiga examples/hello.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/fnptr_amiga tests/test_fnptr.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/float_amiga tests/test_float.ir4
@@ -596,8 +596,9 @@ test-amiga: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.i
 	./$(TARGET) -t amiga -o $(BUILD)/file_amiga tests/test_file.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/graphics_amiga tests/test_graphics.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/sprite_amiga tests/test_sprite.ir4
+	./$(TARGET) -t amiga -o $(BUILD)/tile_amiga tests/test_tile.ir4
 	./$(TARGET) -t amiga -o $(BUILD)/sound_amiga tests/test_sound.ir4
-	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga $(BUILD)/graphics_amiga $(BUILD)/sprite_amiga $(BUILD)/sound_amiga
+	@python3 tools/m68k/check_hunk.py $(BUILD)/hello_amiga $(BUILD)/fnptr_amiga $(BUILD)/float_amiga $(BUILD)/stdio_amiga $(BUILD)/terminal_amiga $(BUILD)/system_amiga $(BUILD)/file_amiga $(BUILD)/graphics_amiga $(BUILD)/sprite_amiga $(BUILD)/tile_amiga $(BUILD)/sound_amiga
 
 test-atari: $(TARGET) examples/hello.ir4 tests/test_fnptr.ir4 tests/test_float.ir4 tests/test_stdio.ir4 tests/test_terminal.ir4 tests/test_system.ir4 tests/test_file.ir4 tests/test_sound.ir4 tests/test_joystick.ir4
 	./$(TARGET) -t atari -o $(BUILD)/hello_atari.tos examples/hello.ir4
