@@ -47,6 +47,7 @@ Pixel vs. text-terminal model:
 - **tiledraw** ( col :i row :i id :i )
 
   Draw tile *id* at cell (*col*, *row*) (no-op if out of bounds).
+  - *c64:* Fast 40x25 tile draw using row-offset table (writes Screen RAM `$CC00` and Color RAM `$D800`). Preserves X; uses ZP $02..$03.
 
 - **tileglyph** ( id :i c0 :i c1 :i fg :i bg :i )
 

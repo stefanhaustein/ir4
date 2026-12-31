@@ -1,0 +1,71 @@
+\ lib/zxnext_24/file.ir4 - ZX Spectrum Next 24-bit ESXDOS banking & materialization overrides
+
+fwd __rt_materialize ( )
+
+const __ZXN_ESX_BUF $7B00:i
+
+\ Materialize 24-bit pointer *ptr* into MMU4..5 ($8000..$BFFF) and return 16-bit Z80 address.
+pinned code zxnext_24 __zxn_fs_map_a ( ptr :a -> :i )
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E5"                     \\   PUSH HL
+  $"C5"                     \\   PUSH BC
+  $"C9"                     \\   RET
+end \\ b6ef
+
+\ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
+pinned code zxnext_24 __zxn_esx_tail ( )
+  $"FD E1"          \\   POP IY
+  $"E5"             \\   PUSH HL
+  $"3E FF"          \\   LD A, 0xFF
+  $"32 02 7E"       \\   LD (0x7E02), A
+  $"3A 0C 7E"       \\   LD A, (0x7E0C)
+  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56       ; NEXTREG 0x56, A
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"FD E9"          \\   JP (IY)
+end \\ 4c3f
+
+pinned code zxnext_24 __zxn_esx_read_a ( fh :i buf :a len :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E3"                     \\   EX (SP), HL
+  $"7D"                     \\   LD A, L
+  $"DD E1"                  \\   POP IX
+  $"FD E5"                  \\   PUSH IY
+  $"CF"                     \\   RST 0x08
+  $"9D"                     \\   DEFB 0x9D                   ; F_READ
+  $"30 06"                  \\   JR NC, rda_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+                            \\ rda_ok:
+  $"60"                     \\   LD H, B
+  $"69"                     \\   LD L, C
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+end \\ 42d4
+
+pinned code zxnext_24 __zxn_esx_write_a ( fh :i buf :a len :i -> :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"E3"                     \\   EX (SP), HL
+  $"7D"                     \\   LD A, L
+  $"DD E1"                  \\   POP IX
+  $"FD E5"                  \\   PUSH IY
+  $"CF"                     \\   RST 0x08
+  $"9E"                     \\   DEFB 0x9E                   ; F_WRITE
+  $"30 06"                  \\   JR NC, wra_ok
+  $"21 FF FF"               \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+                            \\ wra_ok:
+  $"60"                     \\   LD H, B
+  $"69"                     \\   LD L, C
+  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
+end \\ c031

@@ -47,7 +47,7 @@ System, CLI arguments, environment, CWD, and clock API
   - *msx2:* Return monotonic milliseconds since startup (50 Hz PAL -> * 20; 60 Hz NTSC -> * 50 / 3)
   - *spectrum:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $FF04 * 20)
   - *zx81:* Return monotonic milliseconds since startup (50 Hz FRAMES counter * 20)
-  - *zxnext:* Return monotonic milliseconds since startup (50 Hz IM2 counter at $7E04 * 20)
+  - *zxnext:* Return monotonic milliseconds since startup (50 Hz IM2 counter * 20)
 
 - **syspoll** ( ) — Invoke all registered cooperative poll callbacks
 - **sysrempoll** ( cb :a ) — Unregister cooperative poll callback *cb*
@@ -93,6 +93,10 @@ CP/M BDOS CLI arguments, sleep, and exit
 
 MSX2 / MSX-DOS 2 system hooks, JIFFY clock, CLI args, env vars, and sysexit
 
+### msx2_24
+
+MSX2 24-bit system exit, heap ceiling, and _GENV overrides
+
 ### sim65
 
 sim65 simulator system hooks
@@ -127,4 +131,8 @@ ZX81 system hooks (RAMTOP at $4004, 50 Hz FRAMES at $4034)
 
 ### zxnext
 
-ZX Spectrum Next 24-bit system hooks, IM2 50 Hz clock, CLI args, and sysexit
+ZX Spectrum Next system hooks, IM2 50 Hz clock, CLI args, and sysexit
+
+### zxnext_24
+
+ZX Spectrum Next 24-bit fixed-address and exit vector overrides

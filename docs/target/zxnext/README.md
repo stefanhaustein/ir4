@@ -1,18 +1,29 @@
-# ZX Spectrum Next (-t zxnext)
+# ZX Spectrum Next (-t zxnext, -t zxnext_24)
 
-24-bit banked Z80N platform targeting the Sinclair ZX Spectrum Next (`src/platform/zxnext.c`), emitting `.nex` v1.2 executables backed by the `z80_24` backend (`src/backend/z80.c`). For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [Self-Hosted PASTA/80 on ZX Spectrum Next](../../frontend/pasta80/zxnext.md).
+ZX Spectrum Next platforms (`src/platform/zxnext.c`) emitting `.nex` v1.2 executables:
+
+- `-t zxnext` (default 16-bit banked code): `be_z80` with Z80N hardware `MUL D,E`, 32 KB flat RAM at `$6000..$DFFF`, and an 8 KB code bank window at MMU7 (`$E000..$FFFF`, up to 127 banks / ~1 MB code). Works on 1 MB and 2 MB Nexts.
+- `-t zxnext_24` (24-bit banked data & self-hosting): `be_z80_24` with 16 KB sliding data window (MMU4..5) and 16 KB code bank window (MMU6..7) for >64 KB flat data/heap and on-device `ir4c` + PASTA/80 self-hosting. For the prebuilt self-hosted IDE package and downloads, see [Self-Hosted PASTA/80 on ZX Spectrum Next](../../frontend/pasta80/zxnext.md).
 
 ## Compiler Flags
 
 ```sh
-./build/ir4c -t zxnext -o out.nex input.ir4
+./build/ir4c -t zxnext -o out.nex input.ir4       # 16-bit flat data + 8 KB banked code (1 MB+ Next)
+./build/ir4c -t zxnext_24 -o out.nex input.ir4    # 24-bit banked data + 16 KB banked code (self-hosting)
 ```
 
-- Target and platform: `-t zxnext` (implies `-t z80_24`, platform name `"zxnext"`)
-- Output format: `.nex` v1.2 executable loaded at `$6000` (Bank 5 high), automatically requesting 2 MB RAM in the `.nex` header (`hdr[8] = 1`) when static code and data exceed 1 MB Next RAM, and probing 1 MB (768 KB usable) vs. 2 MB (1,792 KB usable) dynamically at startup
-- Fallback chain: lib/zxnext/ → lib/z80_24/ → lib/ (with lib/zxnext/rt.ir4 auto-loaded for pinned MMU and banking helpers)
+- Fallback chains:
+  - `-t zxnext`: lib/zxnext/ → lib/z80/ → lib/
+  - `-t zxnext_24`: lib/zxnext_24/ → lib/zxnext/ → lib/z80_24/ → lib/ (auto-loading lib/zxnext_24/rt.ir4)
 
-## Memory and MMU Layout
+## 16-Bit Memory and MMU Layout (-t zxnext)
+
+- MMU0..1 (`$0000..$3FFF`): 48K ROM / ESXDOS (`RST $08`)
+- MMU2 (`$4000..$5FFF`, Physical Page 10): 80x32 hardware tilemap (`$4000..$53FF`), 8x8 ROM font (`$5400..$57FF`), and pinned system area (`$5800..$5FFF`: 128-byte `code_tbl`, 96-entry `rstack`, `$5B00..$5BFF` ESXDOS scratch, `$5D00..$5E00` IM 2 vector table, 50 Hz frame counter `$5E04`, `__heap_end` `$5E08`, MMU7 shadow `$5E0D`, console cursor `$5E0E..$5E0F`, 230-byte `"IR4A"` mailbox `$5E1A..$5EFF`, exit vector `$5F76`, and 25-byte IM 2 ISR `$5F84`)
+- MMU3..6 (`$6000..$DFFF`, Physical Pages 11, 4, 5, 0): 32 KB contiguous flat RAM for Bank 0 stub, `pinned` code, Bank 0 `icall` veneers, `data`, `var` BSS, heap (`__heap_start`..`$D800`), and hardware `SP` (`$DFFE` downward)
+- MMU7 (`$E000..$FFFF`): 8 KB code bank window (`NEXTREG $57`, two 8 KB banks packed per 16 KB `.nex` bank)
+
+## 24-Bit Memory and MMU Layout (-t zxnext_24)
 
 The Z80N runs at 28 MHz with 8 KB MMU slots (`NEXTREG $50..$57`) arranged into contiguous windows:
 

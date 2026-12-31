@@ -1,0 +1,18 @@
+\ lib/zxnext_24/i32.ir4 - ZX Spectrum Next 24-bit pinned adiff32 override
+
+pinned code zxnext_24 adiff32 ( a0 :a b0 :a -> :i32 )
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E3"             \\   EX (SP), HL
+  $"B7"             \\   OR A
+  $"ED 42"          \\   SBC HL, BC
+  $"C1"             \\   POP BC
+  $"E3"             \\   EX (SP), HL
+  $"ED 52"          \\   SBC HL, DE
+  $"D1"             \\   POP DE
+  $"E5"             \\   PUSH HL
+  $"D5"             \\   PUSH DE
+  $"C5"             \\   PUSH BC
+  $"C9"             \\   RET
+end \\ 1a18

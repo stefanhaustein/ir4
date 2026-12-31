@@ -36,14 +36,14 @@ Atari ST GEMDOS synchronous child execution (Pexec $4B)
 
 Web VM synchronous child execution
 
-### msx2
+### msx2_24
 
-MSX2 / MSX-DOS 2 synchronous .COM child execution via _FORK/_DEFAB/_JOIN
+lib/msx2/sysexec.ir4 - MSX2 / MSX-DOS 2 synchronous .COM child execution via _FORK/_DEFAB/_JOIN
 
 ### x16gs
 
 Commander X16GS resident Bank $F0 child execution
 
-### zxnext
+### zxnext_24
 
-ZX Spectrum Next in-RAM .nex child execution with high-page parent snapshot
+lib/zxnext/sysexec.ir4 - ZX Spectrum Next in-RAM .nex child execution with high-page parent snapshot

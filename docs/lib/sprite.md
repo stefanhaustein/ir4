@@ -31,10 +31,12 @@ Hardware sprites
 - **sprset** ( id :i img :i )
 
   Bind image *img* to hardware sprite *id* (sprite 0 has highest priority / renders in front; if *id* is already visible and *img* needs more hardware slots than available, extra planes may be dropped; default: no-op).
+  - *c64:* Bind image *img* (0..47) to hardware sprite *id* (0..7). Preserves X; uses ZP $02.
 
 - **sprshow** ( id :i on :i -> :i )
 
   Show (*on* <> 0) or hide (*on* = 0) sprite *id* (returns 1 on success, 0 on failure or out of hardware slots; default: 0)
+  - *c64:* Show (*on* <> 0) or hide (*on* = 0) hardware sprite *id* (0..7); returns 1 on success, 0 if out of range.
 
 ## Platform Specifics
 
@@ -64,6 +66,10 @@ VRAM layout (page 3, R#14 = 3):
 Images with <= 1 color per scanline consume 1 hardware sprite slot; images with 2-3 colors on
 any scanline dynamically allocate 2 adjacent hardware slots (CC=0 for 2 colors, CC=1 OR for 3).
 
+### msx2_24
+
+MSX2 24-bit VRAM sprite buffer upload override
+
 ### x16
 
 Commander X16 VERA 8-bpp hardware sprites
@@ -74,4 +80,8 @@ Commander X16GS VERA 8-bpp hardware sprites
 
 ### zxnext
 
-ZX Spectrum Next 24-bit 128 hardware 16x16 4-bpp paletted sprites
+ZX Spectrum Next 128 hardware 16x16 4-bpp paletted sprites
+
+### zxnext_24
+
+ZX Spectrum Next 24-bit sprite buffer upload overrides

@@ -1161,8 +1161,13 @@ static void mark_live_functions(IrUnit *all_units, int num_units, int main_idx,
             u32 sec;
             if (FN_FLAG(csig, FN_FL_EXTERN))
                 continue;
-            if (!FN_FLAG(csig, FN_FL_DEFINED))
-                ir4_die("called 'fwd' function was never defined");
+            if (!FN_FLAG(csig, FN_FL_DEFINED)) {
+                char msg[200];
+                const char *fnm = csig->name_off ? (const char *)(cu->str_pool.data + csig->name_off) : "";
+                sprintf(msg, "called 'fwd' function '%.64s' was never defined for target '%.32s'",
+                        fnm, platform_name ? platform_name : be->name);
+                ir4_die(msg);
+            }
             sec = csig->sec_id;
             if (sec == CB_NO_SEC)
                 continue;

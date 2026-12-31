@@ -23,9 +23,15 @@ static const Platform *const platforms[] = {
     &plat_z80_spectrum,
 #endif
 #if IR4_TARGET_ZXNEXT
+    &plat_z80_zxnext,
+#endif
+#if IR4_TARGET_ZXNEXT_24
     &plat_z80_24_zxnext,
 #endif
 #if IR4_TARGET_MSX2
+    &plat_z80_msx2,
+#endif
+#if IR4_TARGET_MSX2_24
     &plat_z80_24_msx2,
 #endif
 #if IR4_TARGET_AGON
@@ -71,7 +77,7 @@ static const Platform *const platforms[] = {
     NULL};
 
 static void print_usage(void) {
-    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|65816|arm64|macos|linux|rv32|m68k|bc32|web|web-js|cpm|cpm-ovl|zx81|spectrum|zxnext|msx2|agon|sim65|x16gs|c64|x16|amiga|atari|virt|virt-m68k|obj] "
+    fprintf(stderr, "Usage: ir4c [-t z80|z80_24|ez80|6502|65816|arm64|macos|linux|rv32|m68k|bc32|web|web-js|cpm|cpm-ovl|zx81|spectrum|zxnext|zxnext_24|msx2|msx2_24|agon|sim65|x16gs|c64|x16|amiga|atari|virt|virt-m68k|obj] "
                     "[-b hex_addr] [-o out.bin] [-I dir] [-O0|-O1|-O<opts>|-O-<opts>] [--platform name] "
                     "[--zp hex_addr] [--stack-zp hex_addr] [--no-stack-zp] [--compact] [--rebuild] [--progress] <input.ir4>\n");
 }
@@ -461,6 +467,10 @@ int main(int argc, char **argv) {
     }
 
     cb_reset(base, be->big_endian);
+#if IR4_TARGET_Z80
+    be_z80_set_trampoline(0);
+    be_z80_set_z80n(0);
+#endif
 #if IR4_TARGET_Z80_24
     be_z80_24_configure(NULL);
 #endif
@@ -543,7 +553,7 @@ int main(int argc, char **argv) {
 #if IR4_TARGET_CPM
         cpm_ovl_set_out_path(out_path);
 #endif
-#if IR4_TARGET_MSX2
+#if IR4_TARGET_MSX2 || IR4_TARGET_MSX2_24
         msx2_set_out_path(out_path);
 #endif
         if (!plat->write(out_fp, base)) {

@@ -1,18 +1,29 @@
-# MSX2 / MSX-DOS 2 (-t msx2)
+# MSX2 / MSX-DOS 2 (-t msx2, -t msx2_24)
 
-24-bit banked Z80 platform targeting MSX2, MSX2+, and MSX turboR under MSX-DOS 2 (src/platform/msx2.c), emitting `.com` executables backed by the unified `z80_24` backend (src/backend/z80.c). For the prebuilt self-hosted PASTA/80 & IR4(th) IDE package and downloads, see [Self-Hosted PASTA/80 on MSX2 / MSX turboR](../../frontend/pasta80/msx2.md).
+MSX2, MSX2+, and MSX turboR platforms under MSX-DOS 2 (`src/platform/msx2.c`), emitting `.com` (or `.com` + `.bin` streaming) executables:
+
+- `-t msx2` (default 16-bit banked code): `be_z80` with permanently mapped Page 0 (`$0000..$3FFF`), ~31.75 KB flat RAM in Pages 0+1 (`$0100..$7FFF`), 16 KB code bank window in Page 2 (`$8000..$BFFF`), and dedicated hardware `SP` in Page 3 (`$C000..($0006)`). Works on ≥ 128 KB MSX2s and automatically enables R800 DRAM mode on MSX turboR.
+- `-t msx2_24` (24-bit banked data & self-hosting): `be_z80_24` with 32 KB sliding data window (Pages 1+2) and 16 KB Page 0 code banks for >64 KB flat data/heap and on-device `ir4c` + PASTA/80 self-hosting. For the prebuilt self-hosted IDE package and downloads, see [Self-Hosted PASTA/80 on MSX2 / MSX turboR](../../frontend/pasta80/msx2.md).
 
 ## Compiler Flags
 
 ```sh
-./build/ir4c -t msx2 -o out.com input.ir4
+./build/ir4c -t msx2 -o out.com input.ir4       # 16-bit flat data + 16 KB Page 2 banked code (128 KB+ MSX2)
+./build/ir4c -t msx2_24 -o out.com input.ir4    # 24-bit banked data + 16 KB Page 0 banked code (self-hosting)
 ```
 
-- Target and platform: `-t msx2` (implies `-t z80_24`, platform name `msx2`, `page_shift = 14`, `win_base_hi = 0x40`, `max_win_off = 16380`, `has_z80n_mul = 0`)
-- Output format: single self-contained MSX-DOS 2 `.com` executable when the packed payload fits within 42 KB; automatically emits a tiny `.com` streaming loader plus `<STEM>.BIN` sidecar for larger binaries (located via the MSX-DOS 2 `PROGRAM` environment variable with CWD fallback)
-- Fallback chain: lib/msx2/ → lib/z80_24/ → lib/ (with lib/msx2/rt.ir4 auto-loaded for pinned Bank 0 mapper and banking helpers)
+- Fallback chains:
+  - `-t msx2`: lib/msx2/ → lib/z80/ → lib/
+  - `-t msx2_24`: lib/msx2_24/ → lib/msx2/ → lib/z80_24/ → lib/ (auto-loading lib/msx2_24/rt.ir4)
 
-## Memory and Mapper Layout
+## 16-Bit Memory and Mapper Layout (-t msx2)
+
+- Page 0 (`$0000..$3FFF`): Permanently mapped MSX-DOS 2 TPA (direct BDOS `$0005`, `RDSLT` `$000C`, `CALSLT` `$001C`, IM 1 `$0038`, CLI tail `$0080`, and Bank 0 resident stub at `$0100`)
+- Pages 0+1 (`$0100..$7FFF`): ~31.75 KB contiguous flat RAM for Bank 0 stub, `pinned` code, `icall` veneers, `data`, `var` BSS, and heap (`__heap_start`..`$8000`)
+- Page 2 (`$8000..$BFFF`): 16 KB code bank window switched via `PUT_P2` (up to 127 banks via `ALL_SEG`/`FRE_SEG`; skipped completely when code fits in Bank 0)
+- Page 3 (`$C000..($0006)`): Dedicated hardware `SP` stack growing downward from `(($0006) & $FF00)`
+
+## 24-Bit Memory and Mapper Layout (-t msx2_24)
 
 MSX-DOS 2 extended BIOS memory mapper routines (`ALL_SEG`, `FRE_SEG`, `PUT_P0`, `PUT_P1`, `PUT_P2` queried via `$FFCA` `DE=$0402`) manage 16 KB segments across all four Z80 pages:
 

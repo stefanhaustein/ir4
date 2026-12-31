@@ -46,8 +46,10 @@ typedef signed long i32;
 #define IR4_TARGET_CPM      1
 #define IR4_TARGET_ZX81     1
 #define IR4_TARGET_SPECTRUM 1
-#define IR4_TARGET_ZXNEXT   1
-#define IR4_TARGET_MSX2     1
+#define IR4_TARGET_ZXNEXT    1
+#define IR4_TARGET_ZXNEXT_24 1
+#define IR4_TARGET_MSX2      1
+#define IR4_TARGET_MSX2_24   1
 #define IR4_TARGET_AGON     1
 #define IR4_TARGET_SIM65    1
 #define IR4_TARGET_X16GS    1
@@ -61,10 +63,10 @@ typedef signed long i32;
 #define IR4_TARGET_ATARI     1
 #endif
 
-#if (IR4_TARGET_CPM || IR4_TARGET_ZX81 || IR4_TARGET_SPECTRUM) && !IR4_TARGET_Z80
+#if (IR4_TARGET_CPM || IR4_TARGET_ZX81 || IR4_TARGET_SPECTRUM || IR4_TARGET_ZXNEXT || IR4_TARGET_MSX2) && !IR4_TARGET_Z80
 #define IR4_TARGET_Z80 1
 #endif
-#if (IR4_TARGET_ZXNEXT || IR4_TARGET_MSX2) && !IR4_TARGET_Z80_24
+#if (IR4_TARGET_ZXNEXT_24 || IR4_TARGET_MSX2_24) && !IR4_TARGET_Z80_24
 #define IR4_TARGET_Z80_24 1
 #endif
 #if IR4_TARGET_AGON && !IR4_TARGET_EZ80
@@ -401,9 +403,11 @@ void cpm_ovl_set_out_path(const char *path);
 #endif
 extern const Platform plat_z80_zx81;
 extern const Platform plat_z80_spectrum;
+extern const Platform plat_z80_zxnext;
 extern const Platform plat_z80_24_zxnext;
+extern const Platform plat_z80_msx2;
 extern const Platform plat_z80_24_msx2;
-#if IR4_TARGET_MSX2
+#if IR4_TARGET_MSX2 || IR4_TARGET_MSX2_24
 void msx2_set_out_path(const char *path);
 #endif
 extern const Platform plat_ez80_agon;
@@ -437,6 +441,7 @@ void be_6502_peep_fence(void);
 void be_6502_set_trampoline(u16 bank_call_addr);
 void be_6502_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_z80_set_trampoline(u16 bank_call_addr);
+void be_z80_set_z80n(int enable);
 void be_z80_ensure_helpers(int need_mul, int need_div, int need_icall, int need_fp);
 void be_rv32_set_obj(int obj);
 u32 ir4_hash_u8(u32 h, u8 b);

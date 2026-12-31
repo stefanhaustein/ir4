@@ -3,7 +3,7 @@
 \ via page-aligned vpage_to_seg[256] at $C100 without touching Page 0 code banks.
 \ All routines are unpinned (zero pinned Bank 0 footprint), preserve IX/IY/shadow regs, and use zero BSS.
 
-code msx2 __mem_map_p1 ( )
+code msx2_24 __mem_map_p1 ( )
   $"7C"             \\   LD A, H
   $"E6 C0"          \\   AND 0xC0
   $"B3"             \\   OR E
@@ -23,7 +23,7 @@ code msx2 __mem_map_p1 ( )
   $"C9"             \\   RET
 end \\ bab4
 
-code msx2 __mem_map_p2 ( )
+code msx2_24 __mem_map_p2 ( )
   $"7C"             \\   LD A, H
   $"E6 C0"          \\   AND 0xC0
   $"B3"             \\   OR E
@@ -43,7 +43,7 @@ code msx2 __mem_map_p2 ( )
   $"C9"             \\   RET
 end \\ 8ad2
 
-code msx2 memfill ( dst :a len :i val :i )
+code msx2_24 memfill ( dst :a len :i val :i )
   $"21 04 00"           \\   LD HL, 4
   $"39"                 \\   ADD HL, SP
   $"4E"                 \\   LD C, (HL)
@@ -136,7 +136,7 @@ code msx2 memfill ( dst :a len :i val :i )
   $"E9"                 \\   JP (HL)
 end \\ 60d3
 
-code msx2 memcpy ( dst :a src :a len :i )
+code msx2_24 memcpy ( dst :a src :a len :i )
   $"21 02 00"           \\   LD HL, 2
   $"39"                 \\   ADD HL, SP
   $"4E"                 \\   LD C, (HL)
@@ -409,7 +409,7 @@ code msx2 memcpy ( dst :a src :a len :i )
   $"E9"                 \\   JP (HL)
 end \\ c305
 
-code msx2 memcmp ( a :a b :a len :i -> :i )
+code msx2_24 memcmp ( a :a b :a len :i -> :i )
   $"21 02 00"           \\   LD HL, 2
   $"39"                 \\   ADD HL, SP
   $"4E"                 \\   LD C, (HL)
@@ -547,7 +547,7 @@ code msx2 memcmp ( a :a b :a len :i -> :i )
   $"E9"                 \\   JP (HL)
 end \\ cbd2
 
-code msx2 memscan ( ptr :a len :i val :i -> :i )
+code msx2_24 memscan ( ptr :a len :i val :i -> :i )
   $"21 04 00"           \\   LD HL, 4
   $"39"                 \\   ADD HL, SP
   $"4E"                 \\   LD C, (HL)

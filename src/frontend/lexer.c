@@ -675,25 +675,28 @@ void push_require_ex(const char *name, int flags) {
     int lib_only = (flags & REQ_LIB_ONLY) != 0;
     int plat_only = (flags & REQ_PLAT_ONLY) != 0;
     int optional = (flags & REQ_OPTIONAL) != 0;
-    const char *cands[3];
+    const char *cands[IR4_MAX_PLAT_CHAIN + 2];
     int n_cands = 0;
     FILE *found_fp0 = NULL;
-    const char *found_paths[3];
-    u8 found_ranks[3];
+    const char *found_paths[IR4_MAX_PLAT_CHAIN + 2];
+    u8 found_ranks[IR4_MAX_PLAT_CHAIN + 2];
     int found_cnt = 0;
     u16 seen_group = 0;
     int seen_cnt = 0;
+    int pi;
 
     if (plat_only) {
-        if (platform_name == NULL || platform_name[0] == '\0' ||
-            strcmp(platform_name, be->name) == 0)
+        for (pi = 0; pi < platform_chain_len; pi++) {
+            if (strcmp(platform_chain[pi], be->name) != 0)
+                cands[n_cands++] = path_join(platform_chain[pi], name);
+        }
+        if (n_cands == 0)
             return;
-        cands[n_cands++] = path_join(platform_name, name);
     } else {
         if (name[0] != '/') {
-            if (platform_name != NULL && platform_name[0] != '\0' &&
-                strcmp(platform_name, be->name) != 0) {
-                cands[n_cands++] = path_join(platform_name, name);
+            for (pi = 0; pi < platform_chain_len; pi++) {
+                if (strcmp(platform_chain[pi], be->name) != 0)
+                    cands[n_cands++] = path_join(platform_chain[pi], name);
             }
             cands[n_cands++] = path_join(be->name, name);
         }

@@ -1,0 +1,13 @@
+\ lib/zxnext_24/system.ir4 - ZX Spectrum Next 24-bit fixed-address and exit vector overrides
+
+const __ZXN_FRAMES_ADDR   $7E04:i
+const __ZXN_HEAP_END_ADDR $7E08:i
+const __ZXN_MAILBOX_ADDR  $7E1A:i
+const __ZXN_MAILBOX_END   $7F00:i
+
+\ Terminate immediately with exit status code in BC via pinned $7F76 exit vector
+code zxnext_24 __zxn_sysexit ( code :i )
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"C3 76 7F"       \\   JP 0x7F76
+end \\ cbcc

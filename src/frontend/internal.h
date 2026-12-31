@@ -179,8 +179,11 @@ typedef struct SrcFile {
 } SrcFile;
 
 /* Shared compiler state (defined in frontend.c) */
+#define IR4_MAX_PLAT_CHAIN 8
 extern const Backend *be;
 extern const char *platform_name;
+extern const char *platform_chain[IR4_MAX_PLAT_CHAIN];
+extern int platform_chain_len;
 extern IrUnit ir_unit;
 
 int alloc_fn(FnSig **sig_out, FnIR **w_out);

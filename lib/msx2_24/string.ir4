@@ -5,7 +5,7 @@
 fwd __rt_materialize ( )
 fwd __rt_mat_vp ( )
 
-code msx2 strlen0 ( s0 :a -> :i )
+code msx2_24 strlen0 ( s0 :a -> :i )
   $"C1"                     \\   POP BC
   $"E1"                     \\   POP HL
   $"D1"                     \\   POP DE
@@ -40,7 +40,7 @@ code msx2 strlen0 ( s0 :a -> :i )
   $"E9"                     \\   JP (HL)
 end \\ 1909
 
-code msx2 strcmp0 ( a0 :a b0 :a -> :i )
+code msx2_24 strcmp0 ( a0 :a b0 :a -> :i )
   $"21 06 00"       \\   LD HL, 6
   $"39"             \\   ADD HL, SP
   $"4E"             \\   LD C, (HL)

@@ -1,5 +1,5 @@
 \ lib/zxnext/i32.ir4 - ZX Spectrum Next pinned 32-bit integer primitives
-\ Hardware MUL D,E for i32*, 16-bit/8-bit fast path for u32/mod, pinned shifts and adiff32.
+\ Hardware MUL D,E for i32*, 16-bit/8-bit fast path for u32/mod, and pinned shifts.
 \ Preserves IX, IY, and shadow registers; zero BSS scratch.
 
 pinned code zxnext i32* ( a :i32 b :i32 -> :i32 )
@@ -373,20 +373,3 @@ pinned code zxnext i32>> ( a :i32 cnt :i -> :i32 )
                     \\ ashr_done:
   $"E9"             \\   JP (HL)
 end \\ 4a9c
-
-pinned code zxnext adiff32 ( a0 :a b0 :a -> :i32 )
-  $"E1"             \\   POP HL
-  $"C1"             \\   POP BC
-  $"D1"             \\   POP DE
-  $"E3"             \\   EX (SP), HL
-  $"B7"             \\   OR A
-  $"ED 42"          \\   SBC HL, BC
-  $"C1"             \\   POP BC
-  $"E3"             \\   EX (SP), HL
-  $"ED 52"          \\   SBC HL, DE
-  $"D1"             \\   POP DE
-  $"E5"             \\   PUSH HL
-  $"D5"             \\   PUSH DE
-  $"C5"             \\   PUSH BC
-  $"C9"             \\   RET
-end \\ 1a18

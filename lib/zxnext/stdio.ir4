@@ -214,10 +214,13 @@ fn __zxn_tm_init ( )
   $6B $C9 __zxn_nreg_wr
 end
 
+default const __ZXN_CON_TX $5E0E:i
+default const __ZXN_CON_TY $5E0F:i
+
 init
   __zxn_tm_init
-  $7E0E i>a u8@ -> var tx :i
-  $7E0F i>a u8@ -> var ty :i
+  __ZXN_CON_TX i>a u8@ -> var tx :i
+  __ZXN_CON_TY i>a u8@ -> var ty :i
   tx 80 >= if 0 -> tx then
   ty 32 >= if 0 -> ty then
   tx -> __zxn_tx
@@ -237,8 +240,8 @@ end
 
 cleanup
   __zxn_cur_hide
-  __zxn_tx $7E0E i>a i8!
-  __zxn_ty $7E0F i>a i8!
+  __zxn_tx __ZXN_CON_TX i>a i8!
+  __zxn_ty __ZXN_CON_TY i>a i8!
 end
 
 fn __zxn_cur_show ( )

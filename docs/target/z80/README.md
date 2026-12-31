@@ -1,6 +1,6 @@
 # Z80 and Z80-24 (-t z80, -t z80_24)
 
-16-bit integer Z80 backends in `src/backend/z80.c`: flat 16-bit addressing (`-t z80`, used by `-t cpm`, `-t cpm-ovl`, `-t spectrum`, and `-t zx81`) and 24-bit virtual data / 16 KB banked code (`-t z80_24`, used by `-t zxnext`).
+16-bit integer Z80 backends in `src/backend/z80.c`: flat 16-bit data addressing (`-t z80`, used by `-t cpm`, `-t cpm-ovl`, `-t spectrum`, `-t zx81`, `-t zxnext`, and `-t msx2`) and 24-bit virtual data / 16 KB banked code (`-t z80_24`, used by `-t zxnext_24` and `-t msx2_24`).
 
 ## Compiler Flags
 
@@ -27,5 +27,6 @@
 ## Platforms
 
 - [CP/M (-t cpm, -t cpm-ovl)](../cpm/README.md)
+- [MSX2 (-t msx2, -t msx2_24)](../msx2/README.md)
 - [Sinclair ZX81 (-t zx81)](../zx81/README.md)
-- [ZX Spectrum Next (-t zxnext)](../zxnext/README.md)
+- [ZX Spectrum Next (-t zxnext, -t zxnext_24)](../zxnext/README.md)

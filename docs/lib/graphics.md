@@ -157,6 +157,10 @@ CP/M VT52 ASCII brightness graphics (80x24, 8 shades)
 
 MSX2 V9938 SCREEN 8 (256x212 8-bpp GRB332) graphics
 
+### msx2_24
+
+MSX2 24-bit Page-0 RDSLT & PAL flag overrides
+
 ### spectrum
 
 ZX Spectrum 48K 256x192 bitmap + 32x24 attribute graphics
@@ -179,4 +183,8 @@ Sinclair ZX81 64x48 block-mosaic pixel graphics in D_FILE
 
 ### zxnext
 
-ZX Spectrum Next 24-bit Layer 2 256x192 8-bpp RGB332 graphics
+ZX Spectrum Next Layer 2 256x192 8-bpp RGB332 graphics
+
+### zxnext_24
+
+ZX Spectrum Next 24-bit Layer 2 MMU7 shadow overrides

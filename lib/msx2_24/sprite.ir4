@@ -1,0 +1,38 @@
+\ lib/msx2_24/sprite.ir4 - MSX2 24-bit VRAM sprite buffer upload override
+
+fwd __rt_materialize ( )
+
+\ Write *count* bytes from 24-bit *src* to VRAM bank 3 ($C000..$FFFF, *off16* = 0..$3FFF).
+code msx2_24 __msx_vram3_wr ( off16 :i src :a count :i )
+  $"FD E1"                  \\   POP IY
+  $"C1"                     \\   POP BC
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"D1"                     \\   POP DE
+  $"78"                     \\   LD A, B
+  $"B1"                     \\   OR C
+  $"28 1D"                  \\   JR Z, v3_done
+  $"F3"                     \\   DI
+  $"3E 03"                  \\   LD A, 3
+  $"D3 99"                  \\   OUT (0x99), A
+  $"3E 8E"                  \\   LD A, 0x8E
+  $"D3 99"                  \\   OUT (0x99), A
+  $"7B"                     \\   LD A, E
+  $"D3 99"                  \\   OUT (0x99), A
+  $"7A"                     \\   LD A, D
+  $"E6 3F"                  \\   AND 0x3F
+  $"F6 40"                  \\   OR 0x40
+  $"D3 99"                  \\   OUT (0x99), A
+                            \\ v3_lp:
+  $"7E"                     \\   LD A, (HL)
+  $"D3 98"                  \\   OUT (0x98), A
+  $"23"                     \\   INC HL
+  $"0B"                     \\   DEC BC
+  $"78"                     \\   LD A, B
+  $"B1"                     \\   OR C
+  $"20 F7"                  \\   JR NZ, v3_lp
+  $"FB"                     \\   EI
+                            \\ v3_done:
+  $"FD E9"                  \\   JP (IY)
+end \\ 617c

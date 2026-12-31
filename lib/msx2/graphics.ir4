@@ -3,8 +3,7 @@
 require "memory.ir4"
 require "stdio.ir4"
 
-fwd __rt_materialize ( )
-fwd __rt_map_code_bank ( )
+default const __MSX_GFX_PAL $0106:i
 
 data __msx_modes
   0:i16 256:i16 212:i16 8:i16
@@ -168,28 +167,18 @@ code msx2 __msx_s8_getpx ( x :i y :i -> :i )
   $"FD E9"          \\   JP (IY)
 end \\ d998
 
-\ Read 1 byte from Main ROM address *rom16* via pinned orig_p0 RDSLT ($000C).
+\ Read 1 byte from Main ROM address *rom16* via direct RDSLT ($000C).
 pinned code msx2 __msx_rom_u8 ( rom16 :i -> :i )
-  $"FD E1"                    \\   POP IY
-  $"E1"                       \\   POP HL
-  $"3A 0B C0"                 \\   LD A, (0xC00B)
-  $"CD 27 C0"                 \\   CALL 0xC027
-  $"3A C1 FC"                 \\   LD A, (0xFCC1)
-  $"CD 0C 00"                 \\   CALL 0x000C
-  $"FB"                       \\   EI
-  $"5F"                       \\   LD E, A
-  $"3A 0A C0"                 \\   LD A, (0xC00A)
-  $"B7"                       \\   OR A
-  $"28 05"                    \\   JR Z, rom_done
-  $"D5"                       \\   PUSH DE
-  $"CD" & __rt_map_code_bank  \\   CALL __rt_map_code_bank
-  $"D1"                       \\   POP DE
-                              \\ rom_done:
-  $"6B"                       \\   LD L, E
-  $"26 00"                    \\   LD H, 0
-  $"E5"                       \\   PUSH HL
-  $"FD E9"                    \\   JP (IY)
-end \\ 2019
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"3A C1 FC"       \\   LD A, (0xFCC1)
+  $"CD 0C 00"       \\   CALL 0x000C
+  $"FB"             \\   EI
+  $"6F"             \\   LD L, A
+  $"26 00"          \\   LD H, 0
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ 5330
 
 code msx2 __msx_gfx_halt ( )
   $"FD E1"          \\   POP IY
@@ -297,7 +286,7 @@ fn __gfxvsync ( )
 end
 
 fn gfxhz ( -> :i )
-  $C037 i>a u8@ 0 <> if 50 else 60 then
+  __MSX_GFX_PAL i>a u8@ 0 <> if 50 else 60 then
 end
 
 fn gfxticks ( -> :i )

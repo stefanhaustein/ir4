@@ -4,8 +4,7 @@ require "i32.ir4"
 require "memory.ir4"
 require "string.ir4"
 
-fwd __rt_materialize ( )
-fwd __msx_bdos ( )
+default const __MSX_PAL_ADDR $0106:i
 
 var __msx_jiffy_last :i
 var __msx_jiffy_hi   :i
@@ -24,12 +23,12 @@ code msx2 __msx_halt ( )
   $"FD E9"          \\   JP (IY)
 end \\ f058
 
-\ Terminate immediately with exit status code in BC via pinned $C021 exit vector
+\ Terminate immediately with exit status code in BC via $0103 exit vector
 code msx2 __msx_sysexit ( code :i )
   $"D1"             \\   POP DE
   $"C1"             \\   POP BC
-  $"C3 21 C0"       \\   JP 0xC021
-end \\ aa29
+  $"C3 03 01"       \\   JP 0x0103
+end \\ eb54
 
 fn sysexit ( code :i )
   __cleanup
@@ -49,7 +48,7 @@ end
 \ Return monotonic milliseconds since startup (50 Hz PAL -> * 20; 60 Hz NTSC -> * 50 / 3)
 fn sysmillis ( -> :i32 )
   __msx_ticks32 -> var t :i32
-  $C037 i>a u8@ 0 <> if
+  __MSX_PAL_ADDR i>a u8@ 0 <> if
     t 20 i>i32 i32*
   else
     t 50 i>i32 i32* 3 i>i32 i32/
@@ -67,33 +66,30 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
-\ Dynamic 24-bit heap limit probed from MSX-DOS 2 memory mapper at boot ($C011..$C014)
+\ 16-bit flat heap ceiling (top of Pages 0+1 below Page 2 code bank window)
 fn __heap_end ( -> :a )
-  $C011 i>a a@
+  $8000 i>a
 end
 
 \ Call MSX-DOS 2 _GENV ($6B): HL = NUL-terminated name, DE = dst buf (256B), B = 255.
-\ Both buffers live inside __msx_env_name (320B contiguous), materialized together in Pages 1+2.
 code msx2 __msx_dos_genv ( base :a -> :i )
-  $"FD E1"                  \\   POP IY
-  $"E1"                     \\   POP HL
-  $"D1"                     \\   POP DE
-  $"FD E5"                  \\   PUSH IY
-  $"CD" & __rt_materialize  \\   CALL __rt_materialize
-  $"11 40 00"               \\   LD DE, 64
-  $"E5"                     \\   PUSH HL
-  $"19"                     \\   ADD HL, DE
-  $"EB"                     \\   EX DE, HL
-  $"E1"                     \\   POP HL
-  $"06 FF"                  \\   LD B, 255
-  $"0E 6B"                  \\   LD C, 0x6B
-  $"CD" & __msx_bdos        \\   CALL __msx_bdos
-  $"6F"                     \\   LD L, A
-  $"26 00"                  \\   LD H, 0
-  $"FD E1"                  \\   POP IY
-  $"E5"                     \\   PUSH HL
-  $"FD E9"                  \\   JP (IY)
-end \\ 35ad
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"FD E5"          \\   PUSH IY
+  $"11 40 00"       \\   LD DE, 64
+  $"E5"             \\   PUSH HL
+  $"19"             \\   ADD HL, DE
+  $"EB"             \\   EX DE, HL
+  $"E1"             \\   POP HL
+  $"06 FF"          \\   LD B, 255
+  $"0E 6B"          \\   LD C, 0x6B
+  $"CD 05 00"       \\   CALL 0x0005
+  $"6F"             \\   LD L, A
+  $"26 00"          \\   LD H, 0
+  $"FD E1"          \\   POP IY
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ 844a
 
 \ Look up MSX-DOS 2 environment variable *name* (*nlen* bytes); copy up to *max* bytes into *buf*.
 fn sysenv ( name :a nlen :i buf :a max :i -> :i )

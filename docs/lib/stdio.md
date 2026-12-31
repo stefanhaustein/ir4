@@ -134,6 +134,10 @@ CP/M BDOS 6 direct console I/O & VT52/ANSI key decoder
 
 MSX2 direct V9938 SCREEN 0 WIDTH 80 (R#7 + solid R#12 via R#13=$F0) console & BIOS keyboard I/O
 
+### msx2_24
+
+MSX2 24-bit BIOS & VRAM scroll buffer overrides
+
 ### spectrum
 
 ZX Spectrum 48K direct 32x24 ROM-font text, software cursor & matrix keyboard I/O
@@ -153,3 +157,7 @@ Sinclair ZX81 console I/O (ROM RST `$10`)
 ### zxnext
 
 ZX Spectrum Next 80x32 hardware tilemap text, cursor & Next keyboard I/O
+
+### zxnext_24
+
+ZX Spectrum Next 24-bit console cursor address overrides

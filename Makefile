@@ -200,12 +200,18 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 	./$(TARGET) -t zxnext --rebuild -o $(BUILD)/i4o_e2e/zxn_m_c.nex tests/test_math.ir4 >/dev/null && \
 	./$(TARGET) -t zxnext -o $(BUILD)/i4o_e2e/zxn_m_w.nex tests/test_math.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/zxn_m_c.nex $(BUILD)/i4o_e2e/zxn_m_w.nex && \
+	./$(TARGET) -t zxnext_24 --rebuild -o $(BUILD)/i4o_e2e/zxn24_c.nex examples/spheres.ir4 >/dev/null && \
+	./$(TARGET) -t zxnext_24 -o $(BUILD)/i4o_e2e/zxn24_w.nex examples/spheres.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/zxn24_c.nex $(BUILD)/i4o_e2e/zxn24_w.nex && \
 	./$(TARGET) -t msx2 --rebuild -o $(BUILD)/i4o_e2e/msx_c.com examples/spheres.ir4 >/dev/null && \
 	./$(TARGET) -t msx2 -o $(BUILD)/i4o_e2e/msx_w.com examples/spheres.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/msx_c.com $(BUILD)/i4o_e2e/msx_w.com && \
 	./$(TARGET) -t msx2 --rebuild -o $(BUILD)/i4o_e2e/msx_m_c.com tests/test_math.ir4 >/dev/null && \
 	./$(TARGET) -t msx2 -o $(BUILD)/i4o_e2e/msx_m_w.com tests/test_math.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/msx_m_c.com $(BUILD)/i4o_e2e/msx_m_w.com && \
+	./$(TARGET) -t msx2_24 --rebuild -o $(BUILD)/i4o_e2e/msx24_c.com examples/spheres.ir4 >/dev/null && \
+	./$(TARGET) -t msx2_24 -o $(BUILD)/i4o_e2e/msx24_w.com examples/spheres.ir4 >/dev/null && \
+	cmp -s $(BUILD)/i4o_e2e/msx24_c.com $(BUILD)/i4o_e2e/msx24_w.com && \
 	./$(TARGET) -t x16 --rebuild -o $(BUILD)/i4o_e2e/x16_c.prg examples/hello.ir4 >/dev/null && \
 	./$(TARGET) -t x16 -o $(BUILD)/i4o_e2e/x16_w.prg examples/hello.ir4 >/dev/null && \
 	cmp -s $(BUILD)/i4o_e2e/x16_c.prg $(BUILD)/i4o_e2e/x16_w.prg && \
@@ -297,7 +303,9 @@ test-examples: $(TARGET)
 		./$(TARGET) -t cpm   -o $(BUILD)/ex_cpm.com   $$f >/dev/null; \
 		./$(TARGET) -t spectrum -o $(BUILD)/ex_spec.tap $$f >/dev/null; \
 		./$(TARGET) -t zxnext -o $(BUILD)/ex_zxnext.nex $$f >/dev/null; \
+		./$(TARGET) -t zxnext_24 -o $(BUILD)/ex_zxnext24.nex $$f >/dev/null; \
 		./$(TARGET) -t msx2 -o $(BUILD)/ex_msx2.com $$f >/dev/null; \
+		./$(TARGET) -t msx2_24 -o $(BUILD)/ex_msx24.com $$f >/dev/null; \
 		echo "OK (examples): $$f"; \
 	done
 
@@ -346,8 +354,18 @@ test-err: $(TARGET)
 	printf 'var g_z24 :i\ncode z80 bad_data ( ) $$"2A" & g_z24 end\nfn main ( ) bad_data end\n' > $(BUILD)/inc_err/z80_data.ir4 && \
 	msg=$$(./$(TARGET) -t z80_24 -o $(BUILD)/err.bin $(BUILD)/inc_err/z80_data.ir4 2>&1 || true) && \
 	echo "$$msg" | grep -q "cannot reference 'var' or 'data' with '&'" || { echo "FAIL: expected z80_24 & data error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	mkdir -p $(BUILD)/inc_err/msx2 $(BUILD)/inc_err/msx2_24 && \
+	printf 'code msx2 need_ovr ( p :a -> :i ) $$"E1 E5" end\n' > $(BUILD)/inc_err/msx2/m_ovr.ir4 && \
+	printf 'require "m_ovr.ir4"\nfn main ( -> :i ) 0 i>a need_ovr end\n' > $(BUILD)/inc_err/use_ovr.ir4 && \
+	msg=$$(./$(TARGET) -t msx2_24 -I $(BUILD)/inc_err -o $(BUILD)/err.com $(BUILD)/inc_err/use_ovr.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "missing 'msx2_24' override" || { echo "FAIL: expected missing msx2_24 override error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
+	printf 'code msx2_24 need_ovr ( p :a -> :i ) $$"E1 D1 E5" end\n' > $(BUILD)/inc_err/msx2_24/m_ovr.ir4 && \
+	./$(TARGET) -t msx2_24 --rebuild -I $(BUILD)/inc_err -o $(BUILD)/inc_err/ok_ovr.com $(BUILD)/inc_err/use_ovr.ir4 >/dev/null && \
+	printf 'fwd missing_hook_sym ( )\nfn main ( ) missing_hook_sym end\n' > $(BUILD)/inc_err/fwd_miss.ir4 && \
+	msg=$$(./$(TARGET) -t msx2_24 -o $(BUILD)/err.com $(BUILD)/inc_err/fwd_miss.ir4 2>&1 || true) && \
+	echo "$$msg" | grep -q "missing_hook_sym" || { echo "FAIL: expected fwd symbol name in error, got: $$msg"; rm -rf $(BUILD)/inc_err; exit 1; }; \
 	rm -rf $(BUILD)/inc_err && \
-	echo "OK (rejected): include ordering/cycle/duplicate and code z80 on z80_24 guards"
+	echo "OK (rejected): include ordering/cycle/duplicate and z80/ancestor-override guards"
 
 test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t cpm -o build/fib.com      tests/test_fib.ir4
@@ -401,7 +419,7 @@ test-z80: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 test-msx2: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	@for f in tests/test_*.ir4; do \
 		b=$$(basename "$$f" .ir4); \
-		./$(TARGET) -t msx2 -o "$(BUILD)/msx_$${b}.com" "$$f" >/dev/null || exit 1; \
+		./$(TARGET) -t $(or $(MSX2_TARGET),msx2) -o "$(BUILD)/msx_$${b}.com" "$$f" >/dev/null || exit 1; \
 	done
 	python3 tools/run_msx2.py --emu "$(OPENMSX)" --dos-dir "$(MSXDOS2_DIR)" --turbor-dos-dir "$(MSXDOS2_TURBOR_DIR)" --quiet-vram --machine "$(or $(MSX2_MACHINE),both)" $(MSX2_TESTS)
 
@@ -765,12 +783,12 @@ ZXNEXT_SRCS = src/collections.c src/path.c src/codebuf.c \
 
 ZXNEXT_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
                    -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_ZXNEXT -DIR4_TARGETED \
-                   -DIR4_TARGET_ZXNEXT=1
+                   -DIR4_TARGET_ZXNEXT_24=1
 
 zxnext: $(BUILD)/zxnext/ir4c.nex
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/zxnext/dolce.nex; fi
 
-$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+$(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4 lib/zxnext_24/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
@@ -791,12 +809,12 @@ $(BUILD)/zxnext/ir4c.nex: $(BUILD)/.asm_sync $(TARGET) $(ZXNEXT_SRCS) src/ir4.h 
 		echo "require \"m$$i.i4g\"" >> $(BUILD)/zxnext-build/ir4c_all.i4g; \
 		i=$$((i + 1)); \
 	done
-	./$(TARGET) -t zxnext -I lcc/lib -I $(BUILD)/zxnext-build -o $(BUILD)/zxnext/ir4c.nex $(BUILD)/zxnext-build/ir4c_all.i4g
+	./$(TARGET) -t zxnext_24 -I lcc/lib -I $(BUILD)/zxnext-build -o $(BUILD)/zxnext/ir4c.nex $(BUILD)/zxnext-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/zxnext/ir4c.nex"
 
-$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4
+$(BUILD)/zxnext/dolce.nex: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/zxnext/*.ir4 lib/zxnext_24/*.ir4
 	@mkdir -p $(BUILD)/zxnext
-	./$(TARGET) -t zxnext -I lib -o $(BUILD)/zxnext/dolce.nex pasta84/ide/dolce.ir4
+	./$(TARGET) -t zxnext_24 -I lib -o $(BUILD)/zxnext/dolce.nex pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/zxnext/dolce.nex"
 
 zxnext-pkg: zxnext
@@ -809,12 +827,12 @@ MSX2_SRCS = src/collections.c src/path.c src/codebuf.c \
 
 MSX2_CPP_FLAGS = -E -P -nostdinc -U__APPLE__ -Ilcc/include/ir4 -Isrc -Isrc/frontend \
                  -D__IR4_16__ -D__IR4_16X24__ -DIR4_HOST_MSX2 -DIR4_TARGETED \
-                 -DIR4_TARGET_MSX2=1
+                 -DIR4_TARGET_MSX2_24=1
 
 msx2: $(BUILD)/msx2/ir4c.com
 	@if [ -f pasta84/ide/dolce.ir4 ]; then $(MAKE) $(BUILD)/msx2/dolce.com; fi
 
-$(BUILD)/msx2/ir4c.com: $(BUILD)/.asm_sync $(TARGET) $(MSX2_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/msx2/*.ir4
+$(BUILD)/msx2/ir4c.com: $(BUILD)/.asm_sync $(TARGET) $(MSX2_SRCS) src/ir4.h src/codebuf.h src/frontend.h src/frontend/internal.h src/backend/z80.h src/backend/z80_24.h lcc/lib/libc.c lcc/lib/c.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/msx2/*.ir4 lib/msx2_24/*.ir4
 	@if [ ! -x "$(LCC_RCC)" ]; then \
 		if [ -d lcc ]; then \
 			mkdir -p lcc/build && $(MAKE) -C lcc CC="$(CC) -std=gnu89 -Wno-implicit-function-declaration" BUILDDIR="$$(pwd)/lcc/build" rcc; \
@@ -835,12 +853,12 @@ $(BUILD)/msx2/ir4c.com: $(BUILD)/.asm_sync $(TARGET) $(MSX2_SRCS) src/ir4.h src/
 		echo "require \"m$$i.i4g\"" >> $(BUILD)/msx2-build/ir4c_all.i4g; \
 		i=$$((i + 1)); \
 	done
-	./$(TARGET) -t msx2 -I lcc/lib -I $(BUILD)/msx2-build -o $(BUILD)/msx2/ir4c.com $(BUILD)/msx2-build/ir4c_all.i4g
+	./$(TARGET) -t msx2_24 -I lcc/lib -I $(BUILD)/msx2-build -o $(BUILD)/msx2/ir4c.com $(BUILD)/msx2-build/ir4c_all.i4g
 	@echo "Built $(BUILD)/msx2/ir4c.com"
 
-$(BUILD)/msx2/dolce.com: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/msx2/*.ir4
+$(BUILD)/msx2/dolce.com: $(BUILD)/.asm_sync $(TARGET) pasta84/ide/dolce.ir4 lib/*.ir4 lib/z80/fp32.ir4 lib/z80/i32.ir4 lib/z80_24/*.ir4 lib/msx2/*.ir4 lib/msx2_24/*.ir4
 	@mkdir -p $(BUILD)/msx2
-	./$(TARGET) -t msx2 -I lib -o $(BUILD)/msx2/dolce.com pasta84/ide/dolce.ir4
+	./$(TARGET) -t msx2_24 -I lib -o $(BUILD)/msx2/dolce.com pasta84/ide/dolce.ir4
 	@echo "Built $(BUILD)/msx2/dolce.com"
 
 msx2-pkg: msx2

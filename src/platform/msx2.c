@@ -1,8 +1,85 @@
-/* msx2.c - MSX2 / MSX-DOS 2 (.com / .com+.bin) 24-bit banked platform writer */
+/* msx2.c - MSX2 / MSX-DOS 2 (.com / .com+.bin) 16-bit banked & 24-bit virtual platform writers */
 #include "codebuf.h"
 #include "frontend.h"
+#include "backend/z80.h"
+#if IR4_TARGET_MSX2_24
 #include "backend/z80_24.h"
+#endif
 #include <ctype.h>
+
+#define MSX_BDOS          0x0005U
+#define MSX_RDSLT         0x000CU
+#define MSX_CALSLT        0x001CU
+#define MSX_EXTBIO        0xFFCAU
+#define MSX_EXPTBL        0xFCC1U
+#define MSX_CHGCPU        0x0180U
+#define MSX_GETCPU        0x0183U
+
+#if IR4_TARGET_MSX2 || IR4_TARGET_MSX2_24
+static const char *msx2_out_path = NULL;
+
+void msx2_set_out_path(const char *path) { msx2_out_path = path; }
+
+static void msx_ld_mnn_sp(u16 addr) {
+    cb_emit8_8(Z80_PFX_ED, 0x73);
+    cb_emit16(addr);
+}
+
+static void msx_ld_ix_nn(u16 val) {
+    cb_emit8_8(0xDD, 0x21);
+    cb_emit16(val);
+}
+
+static void msx_ld_iy_mnn(u16 addr) {
+    cb_emit8_8(0xFD, 0x2A);
+    cb_emit16(addr);
+}
+
+static void msx2_build_bin_paths(const char *com_path, char *full_buf, size_t full_cap,
+                                 char *base_buf, size_t base_cap) {
+    const char *slash = NULL;
+    const char *stem;
+    const char *dot = NULL;
+    const char *p;
+    size_t dir_len = 0;
+    size_t stem_len;
+    size_t i;
+
+    if (!com_path || !*com_path) {
+        strcpy(full_buf, "OUT.BIN");
+        strcpy(base_buf, "OUT.BIN");
+        return;
+    }
+    for (p = com_path; *p; p++) {
+        if (*p == '/' || *p == '\\')
+            slash = p;
+    }
+    stem = slash ? (slash + 1) : com_path;
+    dir_len = (size_t)(stem - com_path);
+    for (p = stem; *p; p++) {
+        if (*p == '.')
+            dot = p;
+    }
+    stem_len = dot ? (size_t)(dot - stem) : strlen(stem);
+    if (stem_len == 0)
+        stem_len = strlen(stem);
+    if (stem_len > 8)
+        stem_len = 8;
+    if (stem_len + 5 > base_cap)
+        stem_len = base_cap - 5;
+
+    for (i = 0; i < stem_len; i++)
+        base_buf[i] = (char)toupper((unsigned char)stem[i]);
+    memcpy(base_buf + stem_len, ".BIN", 5);
+
+    if (dir_len + strlen(base_buf) + 1 > full_cap)
+        ir4_die("msx2 sidecar path too long");
+    memcpy(full_buf, com_path, dir_len);
+    strcpy(full_buf + dir_len, base_buf);
+}
+#endif
+
+#if IR4_TARGET_MSX2_24
 
 /* Pinned Bank 0 layout packed upward from $C000 in Page 3 (SP grows downward from ($0006)) */
 #define MSX_BASE          0xC000U
@@ -50,16 +127,6 @@
 #define MSX_RSTACK_DEPTH   96
 #define MSX_INLINE_MAX     42000UL /* Max payload bytes embedded directly in .COM */
 
-#define MSX_BDOS          0x0005U
-#define MSX_RDSLT         0x000CU
-#define MSX_CALSLT        0x001CU
-#define MSX_EXTBIO        0xFFCAU
-#define MSX_EXPTBL        0xFCC1U
-#define MSX_CHGCPU        0x0180U
-#define MSX_GETCPU        0x0183U
-
-static const char *msx2_out_path = NULL;
-
 static u16 msx_jp_off = 0;
 static u16 msx_map_bank_call_pc = 0;
 static u16 msx_isr_map_call_pc = 0;
@@ -79,23 +146,6 @@ static u16 msx_main_call_pc = 0;
 static u16 msx_after_main_jp_pc = 0;
 static u16 msx_no_out_exit_addr = 0;
 static u16 msx_pop_exit_addr = 0;
-
-void msx2_set_out_path(const char *path) { msx2_out_path = path; }
-
-static void msx_ld_mnn_sp(u16 addr) {
-    cb_emit8_8(Z80_PFX_ED, 0x73);
-    cb_emit16(addr);
-}
-
-static void msx_ld_ix_nn(u16 val) {
-    cb_emit8_8(0xDD, 0x21);
-    cb_emit16(val);
-}
-
-static void msx_ld_iy_mnn(u16 addr) {
-    cb_emit8_8(0xFD, 0x2A);
-    cb_emit16(addr);
-}
 
 static void msx2_begin(size_t base) {
     static const char oom_str[] = "Out of memory\r\n$";
@@ -799,12 +849,12 @@ static void msx2_end(int main_idx) {
     int map_idx;
     if (sig->in_cnt != 0 || sig->out_cnt > 1 ||
         (sig->out_cnt == 1 && FN_OUT_TYPE(sig, 0) != TY_W)) {
-        fprintf(stderr, "-t msx2 requires 'main' with 0 inputs and at most 1 ':i' output\n");
+        fprintf(stderr, "-t msx2_24 requires 'main' with 0 inputs and at most 1 ':i' output\n");
         exit(1);
     }
     map_idx = ir4_find_fn("__rt_map_code_bank");
     if (map_idx < 0 || ir4_fn_addr(map_idx) == 0)
-        ir4_die("-t msx2 requires lib/msx2/rt.ir4 (__rt_map_code_bank)");
+        ir4_die("-t msx2_24 requires lib/msx2_24/rt.ir4 (__rt_map_code_bank)");
     cb_patch_globally16(msx_map_bank_call_pc, (u16)ir4_fn_addr(map_idx));
     cb_patch_globally16(msx_isr_map_call_pc, (u16)ir4_fn_addr(map_idx));
     cb_patch_globally8(msx_main_bank_pc, (u8)sig->bank);
@@ -888,49 +938,6 @@ static void s1_emit_checks(Stg1 *s, u16 b0_len, size_t *p_err_dos, size_t *p_err
     s1_u8(s, Z80_JP_Z);
     *p_err_map = s->len;
     s1_u16(s, 0);
-}
-
-static void msx2_build_bin_paths(const char *com_path, char *full_buf, size_t full_cap,
-                                 char *base_buf, size_t base_cap) {
-    const char *slash = NULL;
-    const char *stem;
-    const char *dot = NULL;
-    const char *p;
-    size_t dir_len = 0;
-    size_t stem_len;
-    size_t i;
-
-    if (!com_path || !*com_path) {
-        strcpy(full_buf, "OUT.BIN");
-        strcpy(base_buf, "OUT.BIN");
-        return;
-    }
-    for (p = com_path; *p; p++) {
-        if (*p == '/' || *p == '\\')
-            slash = p;
-    }
-    stem = slash ? (slash + 1) : com_path;
-    dir_len = (size_t)(stem - com_path);
-    for (p = stem; *p; p++) {
-        if (*p == '.')
-            dot = p;
-    }
-    stem_len = dot ? (size_t)(dot - stem) : strlen(stem);
-    if (stem_len == 0)
-        stem_len = strlen(stem);
-    if (stem_len > 8)
-        stem_len = 8;
-    if (stem_len + 5 > base_cap)
-        stem_len = base_cap - 5;
-
-    for (i = 0; i < stem_len; i++)
-        base_buf[i] = (char)toupper((unsigned char)stem[i]);
-    memcpy(base_buf + stem_len, ".BIN", 5);
-
-    if (dir_len + strlen(base_buf) + 1 > full_cap)
-        ir4_die("msx2 sidecar path too long");
-    memcpy(full_buf, com_path, dir_len);
-    strcpy(full_buf + dir_len, base_buf);
 }
 
 static int msx2_write_payload(FILE *fp, const BankDesc *b0, size_t num_banks, const u8 *init_ptr,
@@ -1288,5 +1295,712 @@ static int msx2_write(FILE *fp, size_t base) {
     return msx2_write_streaming(fp, &b0, num_banks, init_ptr, init_sz);
 }
 
-const Platform plat_z80_24_msx2 = {"--msx2",   &be_z80_24, MSX_BASE,   "msx2", 1,
-                                   msx2_begin, msx2_end,   msx2_write, "com"};
+const Platform plat_z80_24_msx2 = {"--msx2_24", &be_z80_24, MSX_BASE,   "msx2_24,msx2", 1,
+                                   msx2_begin,  msx2_end,   msx2_write, "com"};
+#endif /* IR4_TARGET_MSX2_24 */
+
+#if IR4_TARGET_MSX2
+
+/* 16-bit banked-code MSX2 / MSX-DOS 2 layout:
+ * - Page 0 ($0000..$3FFF): permanently mapped (MSX-DOS 2 $0005/$000C/$001C/$0038/$0080 + Bank 0)
+ * - Pages 0+1 ($0100..$7FFF): ~31.75 KB flat RAM (Bank 0, pinned code, veneers, data, BSS, heap)
+ * - Page 2 ($8000..$BFFF): 16 KB code bank window (switched via PUT_P2)
+ * - Page 3 ($C000..($0006)): ~4-8 KB dedicated hardware SP stack */
+#define MSX16_BASE          0x0100U
+#define MSX16_WIN_CODE      0x8000U
+#define MSX16_WIN_SIZE      16384U
+#define MSX16_FLAT_TOP      0x8000U
+#define MSX16_MAX_CBANKS    128
+
+#define MSX16_EXIT_VEC      0x0103U /* 3B: JP msx16_exit (used by lib/msx2/system.ir4) */
+#define MSX16_VDP_IS_PAL    0x0106U /* u8: bit 7 of Main ROM $002B (0x80 = 50 Hz PAL) */
+#define MSX16_MAIN_SP       0x0107U /* u16: (($0006) & $FF00) stack top */
+#define MSX16_OLD_CPU       0x0109U /* u8: saved turboR CPU mode (0xFF = unchanged) */
+#define MSX16_ORIG_P2       0x010AU /* u8: MSX-DOS 2 original Page 2 segment */
+#define MSX16_MAP_SLOT      0x010BU /* u8: primary mapper slot ID */
+#define MSX16_CUR_BANK      0x010CU /* u8: active IR4 code bank in Page 2 (0 = orig_p2) */
+#define MSX16_NUM_ALLOC     0x010DU /* u8: number of ALL_SEG-allocated code segments */
+#define MSX16_RSP           0x010EU /* u16: return-bank stack pointer */
+#define MSX16_RET_TMP       0x0110U /* u16: bank_ret return PC scratch */
+#define MSX16_TARGET_TMP    0x0112U /* u16: bank_call target PC scratch */
+#define MSX16_PUT_P2        0x0114U /* 3B: JP PUT_P2 */
+#define MSX16_ALL_SEG       0x0117U /* 3B: JP ALL_SEG */
+#define MSX16_FRE_SEG       0x011AU /* 3B: JP FRE_SEG */
+#define MSX16_LOADER_MODE   0x011DU /* u8: 0 = inline TPA, 1 = streaming .BIN */
+#define MSX16_LOADER_FH     0x011EU /* u8: streaming .BIN MSX-DOS 2 handle */
+#define MSX16_TPA_PTR       0x011FU /* u16: inline packed code-bank cursor */
+#define MSX16_TMP16         0x0121U /* u16: loader scratch */
+#define MSX16_PROG_STR      0x0123U /* 8B: "PROGRAM\0" */
+#define MSX16_BIN_NAME      0x012BU /* 16B: "<STEM>.BIN\0" fallback name */
+#define MSX16_ERR_DOS       0x013BU /* 21B: "MSX-DOS 2 required\r\n$" */
+#define MSX16_ERR_MAP       0x0150U /* 19B: "No memory mapper\r\n$" */
+#define MSX16_ERR_OOM       0x0163U /* 16B: "Out of memory\r\n$" */
+#define MSX16_ERR_BIN       0x0173U /* 15B: "Missing .BIN\r\n$" */
+#define MSX16_CODE_TBL      0x0182U /* 128B: code bank (1..127) -> mapper segment */
+#define MSX16_RSTACK        0x0202U /* 96 * 3-byte return-bank stack ($0202..$0321) */
+
+static u16 msx16_num_cbanks_pc = 0;
+static u16 msx16_mode_pc = 0;
+static u16 msx16_tpa_start_pc = 0;
+static u16 msx16_bss_addr_pc = 0;
+static u16 msx16_bss_sz_pc = 0;
+static u16 msx16_main_bank_pc = 0;
+static u16 msx16_main_call_pc = 0;
+static u16 msx16_after_main_jp_pc = 0;
+static u16 msx16_no_out_exit_addr = 0;
+static u16 msx16_pop_exit_addr = 0;
+
+static void msx16_ed(u8 op) {
+    cb_emit8_8(Z80_PFX_ED, op);
+}
+
+static void msx16_emit_str_pad(const char *s, size_t total) {
+    size_t i = 0;
+    while (s[i] != '\0' && i < total) {
+        cb_emit8((u8)s[i]);
+        i++;
+    }
+    while (i < total) {
+        cb_emit8(0);
+        i++;
+    }
+}
+
+static void msx16_begin(size_t base) {
+    u16 jp_entry_off, jp_hl_addr, zero_hl_bc_addr, read_stream_addr;
+    u16 map_bank_addr, bank_ret_addr, bank_call_addr;
+    u16 exit_addr, err_dos_addr, err_map_addr, err_oom_addr, err_bin_addr, err_print_addr, entry_addr;
+    size_t p_rs_file, p_ret1, p_ret2, p_call_same;
+    size_t p_ex_skip_p2, p_ex_cb_done, p_ex_cb_loop, p_ex_cpu1, p_ex_cpu2;
+    size_t p_ex_zero, p_ex_have_b, p_ex_term, p_err_noclose;
+    size_t p_no_cbanks, p_inline_mode, p_try_fb, p_scan_lp, p_scan_dot, p_open_ok;
+    size_t p_cb_loop, p_no_close, p_not_tr, p_skip_chgcpu, p_skip_main, i;
+    (void)base;
+
+    cb_set_bank_config(MSX16_WIN_CODE, MSX16_WIN_SIZE);
+
+    /* $0100: JP entry */
+    jp_entry_off = (u16)(cb_pc() + 1);
+    cb_emit8_16(Z80_JP, 0x0000);
+    /* $0103: JP msx16_exit */
+    cb_emit8_16(Z80_JP, 0x0000);
+    /* $0106..$0122: fixed resident state */
+    cb_emit8(0);              /* $0106: MSX16_VDP_IS_PAL */
+    cb_emit16(0);             /* $0107: MSX16_MAIN_SP */
+    cb_emit8(0xFF);           /* $0109: MSX16_OLD_CPU */
+    cb_emit8(0);              /* $010A: MSX16_ORIG_P2 */
+    cb_emit8(0);              /* $010B: MSX16_MAP_SLOT */
+    cb_emit8(0);              /* $010C: MSX16_CUR_BANK */
+    cb_emit8(0);              /* $010D: MSX16_NUM_ALLOC */
+    cb_emit16(MSX16_RSTACK);  /* $010E: MSX16_RSP */
+    cb_emit16(0);             /* $0110: MSX16_RET_TMP */
+    cb_emit16(0);             /* $0112: MSX16_TARGET_TMP */
+    for (i = 0; i < 9; i++)
+        cb_emit8(0);          /* $0114..$011C: PUT_P2, ALL_SEG, FRE_SEG */
+    cb_emit8(0);              /* $011D: MSX16_LOADER_MODE */
+    cb_emit8(0);              /* $011E: MSX16_LOADER_FH */
+    cb_emit16(0);             /* $011F: MSX16_TPA_PTR */
+    cb_emit16(0);             /* $0121: MSX16_TMP16 */
+    if (cb_cur_addr() != MSX16_PROG_STR)
+        ir4_die("msx16 resident layout mismatch (PROG_STR)");
+    msx16_emit_str_pad("PROGRAM", 8);
+    msx16_emit_str_pad("", 16);
+    msx16_emit_str_pad("MSX-DOS 2 required\r\n$", 21);
+    msx16_emit_str_pad("No memory mapper\r\n$", 19);
+    msx16_emit_str_pad("Out of memory\r\n$", 16);
+    msx16_emit_str_pad("Missing .BIN\r\n$", 15);
+    if (cb_cur_addr() != MSX16_CODE_TBL)
+        ir4_die("msx16 resident layout mismatch (CODE_TBL)");
+    for (i = 0; i < MSX16_MAX_CBANKS; i++)
+        cb_emit8(0);
+    if (cb_cur_addr() != MSX16_RSTACK)
+        ir4_die("msx16 resident layout mismatch (RSTACK)");
+    for (i = 0; i < 96 * 3; i++)
+        cb_emit8(0);
+
+    jp_hl_addr = (u16)cb_cur_addr();
+    cb_emit8(Z80_JP_HL);
+
+    zero_hl_bc_addr = (u16)cb_cur_addr();
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8(Z80_OR_C);
+    cb_emit8(Z80_RET_Z);
+    cb_emit8_8(Z80_LD_MHL_N, 0x00);
+    cb_emit8(Z80_DEC_BC);
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8(Z80_OR_C);
+    cb_emit8(Z80_RET_Z);
+    cb_emit8(Z80_LD_D_H);
+    cb_emit8(Z80_LD_E_L);
+    cb_emit8(Z80_INC_DE);
+    cb_emit8_8(Z80_PFX_ED, Z80_ED_LDIR);
+    cb_emit8(Z80_RET);
+
+    /* read_stream(DE = dst, BC = len): inline LDIR from MSX16_TPA_PTR or BDOS _READ; CF=1 on err */
+    read_stream_addr = (u16)cb_cur_addr();
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8(Z80_OR_C);
+    cb_emit8(Z80_RET_Z);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_LOADER_MODE);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_NZ);
+    p_rs_file = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_HL_MNN, MSX16_TPA_PTR);
+    cb_emit8_8(Z80_PFX_ED, Z80_ED_LDIR);
+    cb_emit8_16(Z80_LD_NN_HL, MSX16_TPA_PTR);
+    cb_emit8(Z80_OR_A); /* clear CF */
+    cb_emit8(Z80_RET);
+    cb_patch_locally8(p_rs_file, (u8)(cb_pc() - (p_rs_file + 1)));
+    cb_emit8(Z80_LD_H_B);
+    cb_emit8(Z80_LD_L_C);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_LOADER_FH);
+    cb_emit8(Z80_LD_B_A);
+    cb_emit8_8(Z80_LD_C_N, 0x48); /* _READ */
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_RET_Z);
+    cb_emit8(0x37); /* SCF */
+    cb_emit8(Z80_RET);
+
+    /* map_bank(A = bank 1..127): maps 16 KB code segment into Page 2 ($8000..$BFFF) */
+    map_bank_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_NN_A, MSX16_CUR_BANK);
+    cb_emit8(Z80_LD_E_A);
+    cb_emit8_8(Z80_LD_D_N, 0);
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_CODE_TBL);
+    cb_emit8(Z80_ADD_HL_DE);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8_16(Z80_JP, MSX16_PUT_P2);
+
+    /* bank_ret: pop (prev_bank, caller_ret) from MSX16_RSTACK, restore Page 2 if needed */
+    bank_ret_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_HL_MNN, MSX16_RSP);
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_LD_D_MHL);
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_LD_E_MHL);
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8_16(Z80_LD_NN_HL, MSX16_RSP);
+    msx16_ed(0x53); /* LD (MSX16_RET_TMP), DE */
+    cb_emit16(MSX16_RET_TMP);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_ret1 = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_CUR_BANK);
+    cb_emit8(Z80_CP_MHL);
+    cb_emit8(Z80_JR_Z);
+    p_ret2 = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_CALL, map_bank_addr);
+    cb_patch_locally8(p_ret1, (u8)(cb_pc() - (p_ret1 + 1)));
+    cb_patch_locally8(p_ret2, (u8)(cb_pc() - (p_ret2 + 1)));
+    cb_emit8_16(Z80_LD_HL_MNN, MSX16_RET_TMP);
+    cb_emit8(Z80_JP_HL);
+
+    /* bank_call: entered via 6-byte veneer (CALL bank_call; .db target_bank; .dw target_addr) */
+    bank_call_addr = (u16)cb_cur_addr();
+    cb_emit8(Z80_POP_HL);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_LD_E_MHL);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_LD_D_MHL);
+    msx16_ed(0x53); /* LD (MSX16_TARGET_TMP), DE */
+    cb_emit16(MSX16_TARGET_TMP);
+    cb_emit8(Z80_POP_HL); /* caller_ret */
+    msx16_ed(0x5B); /* LD DE, (MSX16_RSP) */
+    cb_emit16(MSX16_RSP);
+    cb_emit8(Z80_LD_C_A);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_CUR_BANK);
+    cb_emit8(Z80_LD_MDE_A);
+    cb_emit8(Z80_INC_DE);
+    cb_emit8(Z80_LD_A_L);
+    cb_emit8(Z80_LD_MDE_A);
+    cb_emit8(Z80_INC_DE);
+    cb_emit8(Z80_LD_A_H);
+    cb_emit8(Z80_LD_MDE_A);
+    cb_emit8(Z80_INC_DE);
+    msx16_ed(0x53); /* LD (MSX16_RSP), DE */
+    cb_emit16(MSX16_RSP);
+    cb_emit8(Z80_LD_A_C);
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_CUR_BANK);
+    cb_emit8(Z80_CP_MHL);
+    cb_emit8(Z80_JR_Z);
+    p_call_same = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_CALL, map_bank_addr);
+    cb_patch_locally8(p_call_same, (u8)(cb_pc() - (p_call_same + 1)));
+    cb_emit8_16(Z80_LD_HL_NN, bank_ret_addr);
+    cb_emit8(Z80_PUSH_HL);
+    cb_emit8_16(Z80_LD_HL_MNN, MSX16_TARGET_TMP);
+    cb_emit8(Z80_JP_HL);
+
+    /* Clean exit handler (BC = 16-bit exit status) */
+    exit_addr = (u16)cb_cur_addr();
+    cb_patch_globally16(MSX16_EXIT_VEC - MSX16_BASE + 1, exit_addr);
+    cb_emit8_16(Z80_LD_HL_MNN, MSX16_MAIN_SP);
+    cb_emit8(Z80_LD_SP_HL);
+    cb_emit8(Z80_PUSH_BC);
+
+    /* Restore original Page 2 and free code bank segments if any were allocated */
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_NUM_ALLOC);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_ex_skip_p2 = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_ORIG_P2);
+    cb_emit8_16(Z80_CALL, MSX16_PUT_P2);
+    cb_emit8(Z80_XOR_A);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_CUR_BANK);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_NUM_ALLOC);
+    cb_emit8(Z80_LD_C_A);
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_CODE_TBL + 1);
+    p_ex_cb_loop = cb_pc();
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_MAP_SLOT);
+    cb_emit8(Z80_LD_B_A);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_PUSH_HL);
+    cb_emit8(Z80_PUSH_BC);
+    cb_emit8_16(Z80_CALL, MSX16_FRE_SEG);
+    cb_emit8(Z80_POP_BC);
+    cb_emit8(Z80_POP_HL);
+    cb_emit8(Z80_DEC_C);
+    cb_emit8_8(Z80_JR_NZ, (u8)(p_ex_cb_loop - (cb_pc() + 2)));
+    cb_patch_locally8(p_ex_skip_p2, (u8)(cb_pc() - (p_ex_skip_p2 + 1)));
+    (void)p_ex_cb_done;
+
+    /* Restore turboR CPU mode if we switched it */
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_OLD_CPU);
+    cb_emit8_8(Z80_CP_N, 0xFF);
+    cb_emit8(Z80_JR_Z);
+    p_ex_cpu1 = cb_pc();
+    cb_emit8(0);
+    cb_emit8_8(Z80_CP_N, 0x02);
+    cb_emit8(Z80_JR_Z);
+    p_ex_cpu2 = cb_pc();
+    cb_emit8(0);
+    cb_emit8_8(Z80_OR_N, 0x80);
+    msx_ld_iy_mnn(MSX_EXPTBL - 1);
+    msx_ld_ix_nn(MSX_CHGCPU);
+    cb_emit8_16(Z80_CALL, MSX_CALSLT);
+    cb_emit8(Z80_EI);
+    cb_patch_locally8(p_ex_cpu1, (u8)(cb_pc() - (p_ex_cpu1 + 1)));
+    cb_patch_locally8(p_ex_cpu2, (u8)(cb_pc() - (p_ex_cpu2 + 1)));
+
+    /* Terminate via MSX-DOS 2 _TERM ($62) with B = 8-bit exit status */
+    cb_emit8(Z80_POP_BC);
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8(Z80_OR_C);
+    cb_emit8(Z80_JR_Z);
+    p_ex_zero = cb_pc();
+    cb_emit8(0);
+    cb_emit8(Z80_LD_A_C);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_NZ);
+    p_ex_have_b = cb_pc();
+    cb_emit8(0);
+    cb_emit8_8(Z80_LD_A_N, 1);
+    cb_patch_locally8(p_ex_have_b, (u8)(cb_pc() - (p_ex_have_b + 1)));
+    cb_emit8(Z80_LD_B_A);
+    cb_emit8(Z80_JR);
+    p_ex_term = cb_pc();
+    cb_emit8(0);
+    cb_patch_locally8(p_ex_zero, (u8)(cb_pc() - (p_ex_zero + 1)));
+    cb_emit8_8(Z80_LD_B_N, 0);
+    cb_patch_locally8(p_ex_term, (u8)(cb_pc() - (p_ex_term + 1)));
+    cb_emit8_8(Z80_LD_C_N, 0x62);
+    cb_emit8_16(Z80_JP, MSX_BDOS);
+
+    /* Boot error paths */
+    err_dos_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_ERR_DOS);
+    cb_emit8_16(Z80_JP, 0x0000);
+    err_map_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_ERR_MAP);
+    cb_emit8_16(Z80_JP, 0x0000);
+    err_oom_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_ERR_OOM);
+    cb_emit8_16(Z80_JP, 0x0000);
+    err_bin_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_ERR_BIN);
+
+    err_print_addr = (u16)cb_cur_addr();
+    cb_patch_globally16((size_t)(err_dos_addr - MSX16_BASE + 4), err_print_addr);
+    cb_patch_globally16((size_t)(err_map_addr - MSX16_BASE + 4), err_print_addr);
+    cb_patch_globally16((size_t)(err_oom_addr - MSX16_BASE + 4), err_print_addr);
+    cb_emit8(Z80_PUSH_DE);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_LOADER_MODE);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_err_noclose = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_LOADER_FH);
+    cb_emit8(Z80_LD_B_A);
+    cb_emit8_8(Z80_LD_C_N, 0x45);
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_patch_locally8(p_err_noclose, (u8)(cb_pc() - (p_err_noclose + 1)));
+    cb_emit8(Z80_POP_DE);
+    cb_emit8_8(Z80_LD_C_N, 9);
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8_16(Z80_LD_BC_NN, 1);
+    cb_emit8_16(Z80_JP, MSX16_EXIT_VEC);
+
+    /* Boot entry */
+    entry_addr = (u16)cb_cur_addr();
+    cb_patch_globally16(jp_entry_off, entry_addr);
+
+    /* Set SP = (($0006) & $FF00) in Page 3 */
+    cb_emit8_16(Z80_LD_HL_MNN, 0x0006);
+    cb_emit8_8(Z80_LD_L_N, 0x00);
+    cb_emit8_16(Z80_LD_NN_HL, MSX16_MAIN_SP);
+    cb_emit8(Z80_LD_SP_HL);
+
+    /* Verify MSX-DOS 2 (>= 2.0) */
+    cb_emit8_8(Z80_LD_C_N, 0x6F);
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_16(Z80_JP_NZ, err_dos_addr);
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8_8(Z80_CP_N, 2);
+    cb_emit8_16(Z80_JP_C, err_dos_addr);
+
+    /* Load Page 2 code banks if num_cbanks > 0 */
+    cb_emit8(Z80_LD_A_N);
+    msx16_num_cbanks_pc = (u16)cb_pc();
+    cb_emit8(0);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_16(Z80_JP_Z, 0x0000);
+    p_no_cbanks = cb_pc() - 2;
+
+    cb_emit8(Z80_PUSH_AF); /* save num_cbanks */
+    /* Query Extended BIOS mapper ($FFCA, DE = $0402) */
+    cb_emit8_16(Z80_LD_DE_NN, 0x0402);
+    cb_emit8(Z80_XOR_A);
+    cb_emit8_16(Z80_CALL, MSX_EXTBIO);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_16(Z80_JP_Z, err_map_addr);
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_MAP_SLOT);
+
+    /* Copy ALL_SEG (+0), FRE_SEG (+3), PUT_P2 (+0x24) and call GET_P2 (+0x27) */
+    cb_emit8(Z80_PUSH_HL);
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_ALL_SEG);
+    cb_emit8_16(Z80_LD_BC_NN, 6);
+    cb_emit8_8(Z80_PFX_ED, Z80_ED_LDIR);
+    cb_emit8(Z80_POP_HL);
+    cb_emit8_16(Z80_LD_DE_NN, 0x0024);
+    cb_emit8(Z80_ADD_HL_DE);
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_PUT_P2);
+    cb_emit8_16(Z80_LD_BC_NN, 3);
+    cb_emit8_8(Z80_PFX_ED, Z80_ED_LDIR); /* HL now at GET_P2 (+0x27) */
+    cb_emit8_16(Z80_CALL, jp_hl_addr);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_ORIG_P2);
+
+    /* Inline vs. streaming .BIN mode (patched by msx16_write) */
+    cb_emit8(Z80_LD_A_N);
+    msx16_mode_pc = (u16)cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_LOADER_MODE);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_16(Z80_JP_Z, 0x0000);
+    p_inline_mode = cb_pc() - 2;
+
+    /* Streaming mode: locate <dir>\<stem>.BIN via PROGRAM env var using 128B stack buffer */
+    cb_emit8_16(Z80_LD_HL_NN, (u16)-128);
+    cb_emit8(Z80_ADD_HL_SP);
+    cb_emit8(Z80_LD_SP_HL);
+    cb_emit8(Z80_EX_DE_HL); /* DE = path_buf */
+    cb_emit8(Z80_PUSH_DE);
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_PROG_STR);
+    cb_emit8_8(Z80_LD_B_N, 124);
+    cb_emit8_8(Z80_LD_C_N, 0x6B); /* _GENV */
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8(Z80_POP_HL); /* HL = path_buf */
+    cb_emit8(Z80_PUSH_HL);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_try_fb = cb_pc();
+    cb_emit8(0);
+    p_scan_lp = cb_pc();
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_8(Z80_JR_Z, 3);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8_8(Z80_JR, (u8)(p_scan_lp - (cb_pc() + 2)));
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_DEC_HL);
+    cb_emit8(Z80_LD_A_MHL);
+    cb_emit8_8(Z80_CP_N, '.');
+    cb_emit8(Z80_JR_NZ);
+    p_scan_dot = cb_pc();
+    cb_emit8(0);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8_8(Z80_LD_MHL_N, 'B');
+    cb_emit8(Z80_INC_HL);
+    cb_emit8_8(Z80_LD_MHL_N, 'I');
+    cb_emit8(Z80_INC_HL);
+    cb_emit8_8(Z80_LD_MHL_N, 'N');
+    cb_emit8(Z80_POP_DE); /* DE = path_buf */
+    cb_emit8_8(Z80_LD_A_N, 1); /* read-only */
+    cb_emit8_8(Z80_LD_C_N, 0x43); /* _OPEN */
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_open_ok = cb_pc();
+    cb_emit8(0);
+    cb_emit8(Z80_PUSH_DE); /* balance stack for fallback path */
+    cb_patch_locally8(p_try_fb, (u8)(cb_pc() - (p_try_fb + 1)));
+    cb_patch_locally8(p_scan_dot, (u8)(cb_pc() - (p_scan_dot + 1)));
+    cb_emit8(Z80_POP_DE);
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_BIN_NAME);
+    cb_emit8_8(Z80_LD_A_N, 1);
+    cb_emit8_8(Z80_LD_C_N, 0x43);
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8(Z80_OR_A);
+    cb_emit8_16(Z80_JP_NZ, err_bin_addr);
+    cb_patch_locally8(p_open_ok, (u8)(cb_pc() - (p_open_ok + 1)));
+    cb_emit8(Z80_LD_A_B);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_LOADER_FH);
+    cb_emit8_16(Z80_LD_HL_NN, 128);
+    cb_emit8(Z80_ADD_HL_SP);
+    cb_emit8(Z80_LD_SP_HL);
+    cb_emit8(Z80_JR);
+    {
+        size_t p_after_inline = cb_pc();
+        cb_emit8(0);
+        cb_patch_globally16(p_inline_mode, (u16)cb_cur_addr());
+        cb_emit8(Z80_LD_HL_NN);
+        msx16_tpa_start_pc = (u16)cb_pc();
+        cb_emit16(0x0000);
+        cb_emit8_16(Z80_LD_NN_HL, MSX16_TPA_PTR);
+        cb_patch_locally8(p_after_inline, (u8)(cb_pc() - (p_after_inline + 1)));
+    }
+
+    /* Allocate and load each 16 KB code bank into Page 2 ($8000..$BFFF) */
+    cb_emit8(Z80_POP_AF); /* num_cbanks */
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_CODE_TBL + 1);
+    p_cb_loop = cb_pc();
+    cb_emit8(Z80_PUSH_AF);
+    cb_emit8(Z80_PUSH_HL);
+    cb_emit8(Z80_XOR_A);
+    cb_emit8(Z80_LD_B_A);
+    cb_emit8_16(Z80_CALL, MSX16_ALL_SEG);
+    cb_emit8_16(Z80_JP_C, err_oom_addr);
+    cb_emit8(Z80_POP_HL);
+    cb_emit8(Z80_LD_MHL_A);
+    cb_emit8(Z80_INC_HL);
+    cb_emit8(Z80_PUSH_HL);
+    cb_emit8_16(Z80_LD_HL_NN, MSX16_NUM_ALLOC);
+    cb_emit8(Z80_INC_MHL);
+    cb_emit8_16(Z80_CALL, MSX16_PUT_P2);
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_TMP16);
+    cb_emit8_16(Z80_LD_BC_NN, 2);
+    cb_emit8_16(Z80_CALL, read_stream_addr);
+    cb_emit8_16(Z80_JP_C, err_bin_addr);
+    cb_emit8_16(Z80_LD_HL_MNN, MSX16_TMP16);
+    cb_emit8(Z80_LD_B_H);
+    cb_emit8(Z80_LD_C_L);
+    cb_emit8_16(Z80_LD_DE_NN, MSX16_WIN_CODE);
+    cb_emit8_16(Z80_CALL, read_stream_addr);
+    cb_emit8_16(Z80_JP_C, err_bin_addr);
+    cb_emit8(Z80_POP_HL);
+    cb_emit8(Z80_POP_AF);
+    cb_emit8(Z80_DEC_A);
+    cb_emit8_8(Z80_JR_NZ, (u8)(p_cb_loop - (cb_pc() + 2)));
+
+    /* Close .BIN handle if streaming */
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_LOADER_MODE);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_no_close = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_LD_A_MNN, MSX16_LOADER_FH);
+    cb_emit8(Z80_LD_B_A);
+    cb_emit8_8(Z80_LD_C_N, 0x45);
+    cb_emit8_16(Z80_CALL, MSX_BDOS);
+    cb_emit8(Z80_XOR_A);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_LOADER_MODE);
+    cb_patch_locally8(p_no_close, (u8)(cb_pc() - (p_no_close + 1)));
+
+    cb_patch_globally16(p_no_cbanks, (u16)cb_cur_addr());
+
+    /* Zero BSS (reclaims inline packed code banks if any) */
+    cb_emit8(Z80_LD_HL_NN);
+    msx16_bss_addr_pc = (u16)cb_pc();
+    cb_emit16(0x0000);
+    cb_emit8(Z80_LD_BC_NN);
+    msx16_bss_sz_pc = (u16)cb_pc();
+    cb_emit16(0x0000);
+    cb_emit8_16(Z80_CALL, zero_hl_bc_addr);
+
+    /* Read Main ROM $002B (PAL 50 Hz) and $002D (turboR R800 DRAM) */
+    cb_emit8_16(Z80_LD_A_MNN, MSX_EXPTBL);
+    cb_emit8_16(Z80_LD_HL_NN, 0x002B);
+    cb_emit8_16(Z80_CALL, MSX_RDSLT);
+    cb_emit8(Z80_EI);
+    cb_emit8_8(Z80_AND_N, 0x80);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_VDP_IS_PAL);
+
+    cb_emit8_16(Z80_LD_A_MNN, MSX_EXPTBL);
+    cb_emit8_16(Z80_LD_HL_NN, 0x002D);
+    cb_emit8_16(Z80_CALL, MSX_RDSLT);
+    cb_emit8(Z80_EI);
+    cb_emit8_8(Z80_CP_N, 3);
+    cb_emit8(Z80_JR_C);
+    p_not_tr = cb_pc();
+    cb_emit8(0);
+    msx_ld_iy_mnn(MSX_EXPTBL - 1);
+    msx_ld_ix_nn(MSX_GETCPU);
+    cb_emit8_16(Z80_CALL, MSX_CALSLT);
+    cb_emit8(Z80_EI);
+    cb_emit8_16(Z80_LD_NN_A, MSX16_OLD_CPU);
+    cb_emit8_8(Z80_CP_N, 2);
+    cb_emit8(Z80_JR_Z);
+    p_skip_chgcpu = cb_pc();
+    cb_emit8(0);
+    cb_emit8_8(Z80_LD_A_N, 0x82); /* R800 DRAM mode */
+    msx_ld_iy_mnn(MSX_EXPTBL - 1);
+    msx_ld_ix_nn(MSX_CHGCPU);
+    cb_emit8_16(Z80_CALL, MSX_CALSLT);
+    cb_emit8(Z80_EI);
+    cb_patch_locally8(p_not_tr, (u8)(cb_pc() - (p_not_tr + 1)));
+    cb_patch_locally8(p_skip_chgcpu, (u8)(cb_pc() - (p_skip_chgcpu + 1)));
+
+    /* Map main's code bank if banked, then CALL main */
+    cb_emit8(Z80_LD_A_N);
+    msx16_main_bank_pc = (u16)cb_pc();
+    cb_emit8(0x00);
+    cb_emit8(Z80_OR_A);
+    cb_emit8(Z80_JR_Z);
+    p_skip_main = cb_pc();
+    cb_emit8(0);
+    cb_emit8_16(Z80_CALL, map_bank_addr);
+    cb_patch_locally8(p_skip_main, (u8)(cb_pc() - (p_skip_main + 1)));
+
+    cb_emit8(Z80_CALL);
+    msx16_main_call_pc = (u16)cb_pc();
+    cb_emit16(0x0000);
+    cb_emit8(Z80_JP);
+    msx16_after_main_jp_pc = (u16)cb_pc();
+    cb_emit16(0x0000);
+
+    msx16_no_out_exit_addr = (u16)cb_cur_addr();
+    cb_emit8_16(Z80_LD_BC_NN, 0x0000);
+    cb_emit8_16(Z80_JP, MSX16_EXIT_VEC);
+
+    msx16_pop_exit_addr = (u16)cb_cur_addr();
+    cb_emit8(Z80_POP_BC);
+    cb_emit8_16(Z80_JP, MSX16_EXIT_VEC);
+
+    be_z80_set_trampoline(bank_call_addr);
+}
+
+static void msx16_end(int main_idx) {
+    const FnSig *sig = ir4_fn_sig(main_idx);
+    if (sig->in_cnt != 0 || sig->out_cnt > 1 ||
+        (sig->out_cnt == 1 && FN_OUT_TYPE(sig, 0) != TY_W)) {
+        fprintf(stderr, "-t msx2 requires 'main' with 0 inputs and at most 1 ':i' output\n");
+        exit(1);
+    }
+    cb_patch_globally8(msx16_main_bank_pc, (u8)sig->bank);
+    cb_patch_globally16(msx16_main_call_pc, (u16)sig->addr);
+    cb_patch_globally16(msx16_after_main_jp_pc,
+                        (sig->out_cnt == 1) ? msx16_pop_exit_addr : msx16_no_out_exit_addr);
+}
+
+static int msx16_write_cbanks(FILE *fp, size_t num_banks) {
+    static u8 chunk_buf[16384];
+    size_t b;
+    u8 len_b[2];
+    for (b = 1; b < num_banks; b++) {
+        BankDesc bd = cb_get_bank((u16)b);
+        if (bd.len > MSX16_WIN_SIZE)
+            ir4_die("MSX2 16-bit code bank exceeds 16 KB Page 2 window");
+        cb_put_le16(len_b, (u16)bd.len);
+        if (fwrite(len_b, 1, 2, fp) != 2)
+            return 0;
+        if (bd.len > 0) {
+            cb_read_code(chunk_buf, bd.start_pc, bd.len);
+            if (fwrite(chunk_buf, 1, bd.len, fp) != bd.len)
+                return 0;
+        }
+    }
+    return 1;
+}
+
+static int msx16_write(FILE *fp, size_t base) {
+    static u8 b0_buf[32768];
+    BankDesc b0 = cb_get_bank(0);
+    size_t init_sz = cb_init_data_size();
+    size_t total_data_sz = cb_data_size();
+    size_t bss_sz = (total_data_sz > init_sz) ? (total_data_sz - init_sz) : 0;
+    size_t flat_len = b0.len + init_sz;
+    size_t total_flat = flat_len + bss_sz;
+    size_t num_banks = cb_bank_count();
+    const u8 *init_ptr = cb_init_data();
+    size_t cbanks_sz = 0;
+    int streaming = 0;
+    size_t b;
+
+    if (base != MSX16_BASE)
+        ir4_die("msx2 requires base address 0x0100");
+    if (MSX16_BASE + total_flat > MSX16_FLAT_TOP) {
+        char err[160];
+        sprintf(err, "MSX2 16-bit Bank 0 + data + BSS (%lu bytes) exceeds 0x%04X Pages 0+1 limit",
+                (unsigned long)total_flat, (unsigned)(MSX16_FLAT_TOP - MSX16_BASE));
+        ir4_die(err);
+    }
+    if (num_banks > MSX16_MAX_CBANKS)
+        ir4_die("MSX2 16-bit banked code exceeds 127 x 16 KB code bank limit");
+
+    for (b = 1; b < num_banks; b++)
+        cbanks_sz += 2 + cb_get_bank((u16)b).len;
+    if (num_banks > 1 && MSX16_BASE + flat_len + cbanks_sz > MSX16_FLAT_TOP)
+        streaming = 1;
+
+    cb_patch_globally8(msx16_num_cbanks_pc, (u8)(num_banks > 0 ? num_banks - 1 : 0));
+    cb_patch_globally8(msx16_mode_pc, (u8)streaming);
+    cb_patch_globally16(msx16_tpa_start_pc, (u16)(MSX16_BASE + flat_len));
+    cb_patch_globally16(msx16_bss_addr_pc, (u16)(MSX16_BASE + flat_len));
+    cb_patch_globally16(msx16_bss_sz_pc, (u16)bss_sz);
+
+    if (streaming) {
+        char bin_path[512];
+        char bin_name[32];
+        FILE *bin_fp;
+        size_t i;
+        msx2_build_bin_paths(msx2_out_path, bin_path, sizeof(bin_path), bin_name, sizeof(bin_name));
+        for (i = 0; i < 15 && bin_name[i] != '\0'; i++)
+            cb_patch_globally8((size_t)(MSX16_BIN_NAME - MSX16_BASE + i), (u8)bin_name[i]);
+        cb_patch_globally8((size_t)(MSX16_BIN_NAME - MSX16_BASE + i), 0);
+        bin_fp = fopen(bin_path, "wb");
+        if (!bin_fp)
+            return 0;
+        if (!msx16_write_cbanks(bin_fp, num_banks) || fclose(bin_fp) != 0)
+            return 0;
+    }
+
+    if (b0.len > 0) {
+        cb_read_code(b0_buf, b0.start_pc, b0.len);
+        if (fwrite(b0_buf, 1, b0.len, fp) != b0.len)
+            return 0;
+    }
+    if (init_sz > 0 && init_ptr && fwrite(init_ptr, 1, init_sz, fp) != init_sz)
+        return 0;
+    if (!streaming && num_banks > 1) {
+        if (!msx16_write_cbanks(fp, num_banks))
+            return 0;
+    }
+    return 1;
+}
+
+const Platform plat_z80_msx2 = {"--msx2", &be_z80, MSX16_BASE, "msx2", 1,
+                                msx16_begin, msx16_end, msx16_write, "com"};
+#endif /* IR4_TARGET_MSX2 */

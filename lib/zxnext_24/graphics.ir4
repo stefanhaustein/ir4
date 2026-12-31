@@ -1,0 +1,36 @@
+\ lib/zxnext_24/graphics.ir4 - ZX Spectrum Next 24-bit Layer 2 MMU7 shadow overrides
+
+const __ZXN_GFX_FRAMES $7E04:i
+
+\ Shared Layer 2 epilogue: restore MMU7 ($57) from ($7E0D) and return via IY
+pinned code zxnext_24 __zxn_l2_tail ( )
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"FD E9"          \\   JP (IY)
+end \\ fb65
+
+\ Read RGB332 pixel at (x, y) in Layer 2 via MMU7 ($E000..$FFFF)
+pinned code zxnext_24 __zxn_l2_getpx ( x :i y :i -> :i )
+  $"FD E1"          \\   POP IY
+  $"D1"             \\   POP DE                      ; E = y
+  $"E1"             \\   POP HL                      ; L = x
+  $"7B"             \\   LD A, E
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"0F"             \\   RRCA
+  $"E6 07"          \\   AND 7
+  $"C6 12"          \\   ADD A, 18                   ; 8K page = 18 + (y >> 5)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"7B"             \\   LD A, E
+  $"E6 1F"          \\   AND 0x1F
+  $"F6 E0"          \\   OR 0xE0
+  $"67"             \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
+  $"6E"             \\   LD L, (HL)
+  $"26 00"          \\   LD H, 0
+  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
+  $"E5"             \\   PUSH HL
+  $"FD E9"          \\   JP (IY)
+end \\ 04cf

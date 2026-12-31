@@ -2,9 +2,6 @@
 
 require "system.ir4"
 
-fwd __rt_materialize ( )
-fwd __msx_bios ( )
-
 var __msx_tx        :i
 var __msx_ty        :i
 var __msx_base_col    :i
@@ -39,14 +36,17 @@ code msx2 __msx_vdp_reg ( reg :i val :i )
   $"FD E9"          \\   JP (IY)
 end \\ 1b02
 
-\ Call Main ROM BIOS INITXT ($006C) to enter SCREEN 0 WIDTH 80 and load 6x8 ROM font to $1000.
-code msx2 __msx_bios_initxt ( )
-  $"E1"               \\   POP HL
-  $"E5"               \\   PUSH HL
-  $"DD 21 6C 00"      \\   LD IX, 0x006C
-  $"CD" & __msx_bios  \\   CALL __msx_bios
-  $"C9"               \\   RET
-end \\ 32df
+\ Call Main ROM BIOS INITXT ($006C) via direct CALSLT ($001C).
+pinned code msx2 __msx_bios_initxt ( )
+  $"FD E1"          \\   POP IY
+  $"FD E5"          \\   PUSH IY
+  $"DD 21 6C 00"    \\   LD IX, 0x006C
+  $"FD 2A C0 FC"    \\   LD IY, (0xFCC0)
+  $"CD 1C 00"       \\   CALL 0x001C
+  $"FB"             \\   EI
+  $"FD E1"          \\   POP IY
+  $"FD E9"          \\   JP (IY)
+end \\ 1138
 
 \ Fill *count* bytes at VRAM *addr16* ($0000..$3FFF, R#14=0) with *val* (R800-safe loop).
 code msx2 __msx_vram_fill ( addr16 :i count :i val :i )
@@ -82,78 +82,76 @@ code msx2 __msx_vram_fill ( addr16 :i count :i val :i )
   $"FD E9"          \\   JP (IY)
 end \\ 9185
 
-\ Copy *count* (1..240) bytes from VRAM *src16* to VRAM *dst16* (both < $4000) via 24-bit *buf*.
+\ Copy *count* (1..240) bytes from VRAM *src16* to VRAM *dst16* (both < $4000) via 16-bit *buf*.
 code msx2 __msx_vram_move ( src16 :i dst16 :i count :i buf :a )
-  $"FD E1"                  \\   POP IY
-  $"E1"                     \\   POP HL
-  $"D1"                     \\   POP DE
-  $"CD" & __rt_materialize  \\   CALL __rt_materialize
-  $"C1"                     \\   POP BC
-  $"D1"                     \\   POP DE
-  $"E3"                     \\   EX (SP), HL
-  $"FD E5"                  \\   PUSH IY
-  $"78"                     \\   LD A, B
-  $"B1"                     \\   OR C
-  $"28 49"                  \\   JR Z, vm_done
-  $"D5"                     \\   PUSH DE
-  $"C5"                     \\   PUSH BC
-  $"F3"                     \\   DI
-  $"AF"                     \\   XOR A
-  $"D3 99"                  \\   OUT (0x99), A
-  $"3E 8E"                  \\   LD A, 0x8E
-  $"D3 99"                  \\   OUT (0x99), A
-  $"7D"                     \\   LD A, L
-  $"D3 99"                  \\   OUT (0x99), A
-  $"7C"                     \\   LD A, H
-  $"E6 3F"                  \\   AND 0x3F
-  $"D3 99"                  \\   OUT (0x99), A
-  $"C1"                     \\   POP BC
-  $"D1"                     \\   POP DE
-  $"FD E1"                  \\   POP IY
-  $"E1"                     \\   POP HL
-  $"E5"                     \\   PUSH HL
-  $"FD E5"                  \\   PUSH IY
-  $"D5"                     \\   PUSH DE
-  $"C5"                     \\   PUSH BC
-  $"E3"                     \\   EX (SP), HL
-  $"E3"                     \\   EX (SP), HL
-                            \\ vm_rd:
-  $"DB 98"                  \\   IN A, (0x98)
-  $"77"                     \\   LD (HL), A
-  $"23"                     \\   INC HL
-  $"0B"                     \\   DEC BC
-  $"78"                     \\   LD A, B
-  $"B1"                     \\   OR C
-  $"20 F7"                  \\   JR NZ, vm_rd
-  $"C1"                     \\   POP BC
-  $"D1"                     \\   POP DE
-  $"AF"                     \\   XOR A
-  $"D3 99"                  \\   OUT (0x99), A
-  $"3E 8E"                  \\   LD A, 0x8E
-  $"D3 99"                  \\   OUT (0x99), A
-  $"7B"                     \\   LD A, E
-  $"D3 99"                  \\   OUT (0x99), A
-  $"7A"                     \\   LD A, D
-  $"E6 3F"                  \\   AND 0x3F
-  $"F6 40"                  \\   OR 0x40
-  $"D3 99"                  \\   OUT (0x99), A
-  $"FD E1"                  \\   POP IY
-  $"E1"                     \\   POP HL
-                            \\ vm_wr:
-  $"7E"                     \\   LD A, (HL)
-  $"D3 98"                  \\   OUT (0x98), A
-  $"23"                     \\   INC HL
-  $"0B"                     \\   DEC BC
-  $"78"                     \\   LD A, B
-  $"B1"                     \\   OR C
-  $"20 F7"                  \\   JR NZ, vm_wr
-  $"FB"                     \\   EI
-  $"FD E9"                  \\   JP (IY)
-                            \\ vm_done:
-  $"FD E1"                  \\   POP IY
-  $"E1"                     \\   POP HL
-  $"FD E9"                  \\   JP (IY)
-end \\ ad06
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"E3"             \\   EX (SP), HL
+  $"FD E5"          \\   PUSH IY
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"28 49"          \\   JR Z, vm_done
+  $"D5"             \\   PUSH DE
+  $"C5"             \\   PUSH BC
+  $"F3"             \\   DI
+  $"AF"             \\   XOR A
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7D"             \\   LD A, L
+  $"D3 99"          \\   OUT (0x99), A
+  $"7C"             \\   LD A, H
+  $"E6 3F"          \\   AND 0x3F
+  $"D3 99"          \\   OUT (0x99), A
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"E5"             \\   PUSH HL
+  $"FD E5"          \\   PUSH IY
+  $"D5"             \\   PUSH DE
+  $"C5"             \\   PUSH BC
+  $"E3"             \\   EX (SP), HL
+  $"E3"             \\   EX (SP), HL
+                    \\ vm_rd:
+  $"DB 98"          \\   IN A, (0x98)
+  $"77"             \\   LD (HL), A
+  $"23"             \\   INC HL
+  $"0B"             \\   DEC BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"20 F7"          \\   JR NZ, vm_rd
+  $"C1"             \\   POP BC
+  $"D1"             \\   POP DE
+  $"AF"             \\   XOR A
+  $"D3 99"          \\   OUT (0x99), A
+  $"3E 8E"          \\   LD A, 0x8E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7B"             \\   LD A, E
+  $"D3 99"          \\   OUT (0x99), A
+  $"7A"             \\   LD A, D
+  $"E6 3F"          \\   AND 0x3F
+  $"F6 40"          \\   OR 0x40
+  $"D3 99"          \\   OUT (0x99), A
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+                    \\ vm_wr:
+  $"7E"             \\   LD A, (HL)
+  $"D3 98"          \\   OUT (0x98), A
+  $"23"             \\   INC HL
+  $"0B"             \\   DEC BC
+  $"78"             \\   LD A, B
+  $"B1"             \\   OR C
+  $"20 F7"          \\   JR NZ, vm_wr
+  $"FB"             \\   EI
+  $"FD E9"          \\   JP (IY)
+                    \\ vm_done:
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL
+  $"FD E9"          \\   JP (IY)
+end \\ a59c
 
 \ Write glyph *ch* at SCREEN 0 WIDTH 80 cell (*col*, *row*) and set/clear its blink bit (*alt*).
 code msx2 __msx_draw_cell ( col :i row :i ch :i alt :i )

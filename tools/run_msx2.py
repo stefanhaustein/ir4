@@ -137,7 +137,7 @@ set idx 0
 set names [list {tcl_labels}]
 set failed 0
 
-debug set_bp 0x0005 {{[reg C] == 0x62 && [peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038]) && ([peek 0x0006] != 0 || [peek [expr {{[peek 0x0007]*256 + 0xFC}}]] != 0x49 || [peek [expr {{[peek 0x0007]*256 + 0xFD}}]] != 0x34)}} {{
+debug set_bp 0x0005 {{[reg C] == 0x62 && (([peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038])) || ([peek 0x0100] == 0xC3 && [peek 0x0103] == 0xC3 && [reg SP] == ([peek 0x0108]*256 + [peek 0x0107]))) && ([peek 0x0006] != 0 || [peek [expr {{[peek 0x0007]*256 + 0xFC}}]] != 0x49 || [peek [expr {{[peek 0x0007]*256 + 0xFD}}]] != 0x34)}} {{
     set nm [lindex $::names $::idx]
     set code [reg B]
     incr ::idx
@@ -264,18 +264,20 @@ def run_selfhost(emu, machine, dos_dir, build_dir, work_dir, timeout_s):
         ("lib/z80/i32.ir4", "LIB/Z80/I32.IR4"),
         ("lib/z80_24/fp32.ir4", "LIB/Z80_24/FP32.IR4"),
         ("lib/z80_24/i32.ir4", "LIB/Z80_24/I32.IR4"),
-        ("lib/msx2/memory.ir4", "LIB/MSX2/MEMORY.IR4"),
-        ("lib/msx2/rt.ir4", "LIB/MSX2/RT.IR4"),
         ("lib/msx2/stdio.ir4", "LIB/MSX2/STDIO.IR4"),
         ("lib/msx2/system.ir4", "LIB/MSX2/SYSTEM.IR4"),
-        ("lib/msx2/string.ir4", "LIB/MSX2/STRING.IR4"),
+        ("lib/msx2_24/memory.ir4", "LIB/MSX2_24/MEMORY.IR4"),
+        ("lib/msx2_24/rt.ir4", "LIB/MSX2_24/RT.IR4"),
+        ("lib/msx2_24/stdio.ir4", "LIB/MSX2_24/STDIO.IR4"),
+        ("lib/msx2_24/system.ir4", "LIB/MSX2_24/SYSTEM.IR4"),
+        ("lib/msx2_24/string.ir4", "LIB/MSX2_24/STRING.IR4"),
     ]
     stage_extra(disk_dir, lib_files, [])
 
     is_tr = is_turbor_machine(machine)
     bat_lines = [
         "MODE 80",
-        "IR4C -t msx2 -I LIB -o HELLO.COM HELLO.IR4",
+        "IR4C -t msx2_24 -I LIB -o HELLO.COM HELLO.IR4",
     ]
     if is_tr:
         # Force Z80 before running HELLO to verify auto-R800 DRAM switch + Z80 restore
@@ -303,7 +305,7 @@ debug set_bp 0xC021 {{$::idx == 1 && [peek 0xC021] == 0xC3}} {{
     debug cont
 }}
 
-debug set_bp 0x0005 {{[reg C] == 0x62 && [peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038]) && ([peek 0x0006] != 0 || [peek [expr {{[peek 0x0007]*256 + 0xFC}}]] != 0x49 || [peek [expr {{[peek 0x0007]*256 + 0xFD}}]] != 0x34)}} {{
+debug set_bp 0x0005 {{[reg C] == 0x62 && (([peek 0xC021] == 0xC3 && [reg SP] == ([peek 0xC039]*256 + [peek 0xC038])) || ([peek 0x0100] == 0xC3 && [peek 0x0103] == 0xC3 && [reg SP] == ([peek 0x0108]*256 + [peek 0x0107]))) && ([peek 0x0006] != 0 || [peek [expr {{[peek 0x0007]*256 + 0xFC}}]] != 0x49 || [peek [expr {{[peek 0x0007]*256 + 0xFD}}]] != 0x34)}} {{
     set nm [lindex $::names $::idx]
     set code [reg B]
     incr ::idx
@@ -550,7 +552,7 @@ def run_sysexec_test(emu, machine, dos_dir, build_dir, work_dir, timeout_s):
     c2_bin = os.path.join(sx_dir, "CHILD2.BIN")
     p_com = os.path.join(sx_dir, "PARENT.COM")
     for src, out in ((child1_src, c1_com), (child2_src, c2_com), (parent_src, p_com)):
-        subprocess.run([ir4c, "-t", "msx2", "-o", out, src], check=True)
+        subprocess.run([ir4c, "-t", "msx2_24", "-o", out, src], check=True)
     if not os.path.isfile(c2_bin):
         print(f"Expected streaming sidecar {c2_bin}", file=sys.stderr)
         return False

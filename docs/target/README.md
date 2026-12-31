@@ -21,15 +21,17 @@ Targets are grouped into three support tiers that set the bar for verification a
 | 0 | [Amiga](amiga/README.md) | `-t amiga` | m68k (32/32) | AmigaOS HUNK | `make amiga`, `make test-amiga-selfhost`, `selftest.py -t amiga` |
 | 0 | ARM64 | `-t macos` / `-t linux` | AArch64 (64/64) | Mach-O / ELF64 | `make test`, `selftest.py -t arm64` |
 | 0 | Atari ST | `-t atari` | m68k (32/32) | GEMDOS `.tos` | `make atari`, `make test-atari`, `selftest.py -t atari` |
-| 0 | [MSX2](msx2/README.md) | `-t msx2` | Z80-24 (16/24) | MSX-DOS 2 `.com` (banked) | `make msx2`, `make test-msx2`, `make test-msx2-selfhost` |
+| 0 | [MSX2-24](msx2/README.md) | `-t msx2_24` | Z80-24 (16/24) | MSX-DOS 2 `.com` (banked) | `make msx2`, `make test-msx2 MSX2_TARGET=msx2_24`, `make test-msx2-selfhost` |
 | 0 | Web VM | `-t web` / `-t bc32` | Bytecode (32/32) | `.bc` / JS bundle | `make web`, `make test-web`, `selftest.py -t web` |
 | 0 | [X16GS](x16gs/README.md) | `-t x16gs` | W65C816 (16/24) | `.prg` (SuperRAM) | `make x16gs`, `make test-x16gs`, `selftest.py -t x16gs` |
-| 0 | [ZX Next](zxnext/README.md) | `-t zxnext` | Z80N-24 (16/24) | `.nex` (banked) | `make zxnext`, `selftest.py -t zxnext` |
+| 0 | [ZX Next-24](zxnext/README.md) | `-t zxnext_24` | Z80N-24 (16/24) | `.nex` (banked) | `make zxnext`, `selftest.py -t zxnext_24` |
 | 1 | [C64](c64/README.md) | `-t c64` | 6502 (16/16) | `.prg` (64 KB) | `make test`, `selftest.py -t c64` |
 | 1 | [CP/M](cpm/README.md) | `-t cpm` / `-t cpm-ovl` | Z80 (16/16) | `.com` (+ `.ovl`) | `make test-z80`, `selftest.py -t cpm` |
+| 1 | [MSX2](msx2/README.md) | `-t msx2` | Z80 (16/16) | MSX-DOS 2 `.com` (Page 2 banked) | `make test-msx2`, `selftest.py -t msx2` |
 | 1 | RV32 virt | `-t virt` | RV32IM (32/32) | ELF32 (QEMU virt) | `make test-rv32`, `selftest.py -t virt` |
 | 1 | Spectrum | `-t spectrum` | Z80 (16/16) | `.tap` (48 KB) | `make test-examples`, `selftest.py -t spectrum` |
 | 1 | [X16](x16/README.md) | `-t x16` | 65C02 (16/16) | `.prg` (High RAM banked) | `make test-x16`, `selftest.py -t x16` |
+| 1 | [ZX Next](zxnext/README.md) | `-t zxnext` | Z80N (16/16) | `.nex` (MMU7 banked) | `make test`, `selftest.py -t zxnext` |
 | 2 | sim65 | `-t sim65` | 6502 (16/16) | cc65 simulator binary | `make test-6502` |
 | 2 | [ZX81](zx81/README.md) | `-t zx81` | Z80 (16/16) | `.p` (16 KB / 48 KB) | `tests/test_*.ir4` in ZEsarUX |
 
@@ -60,7 +62,8 @@ Conventions and bounds:
 | --- | --- | --- | --- | --- |
 | `-t x16` | `$0500..$05FF` (Golden RAM) | 256 B | 251 B (`$0505..$05FF`) | lib/x16/system.ir4 |
 | `-t x16gs` | `$00:0500..$00:05FF` (Bank 0 Golden RAM) | 256 B | 251 B (`$00:0505..$00:05FF`) | lib/x16gs/system.ir4, lib/x16gs/sysexec.ir4, src/ir4c.c (`IR4_HOST_X16GS`) |
-| `-t zxnext` | `$7E1A..$7EFF` (Pinned Bank 0 / MMU3) | 230 B | 225 B (`$7E1F..$7EFF`) | lib/zxnext/system.ir4, lib/zxnext/sysexec.ir4 |
+| `-t zxnext` | `$5E1A..$5EFF` (Pinned MMU2 tail) | 230 B | 225 B (`$5E1F..$5EFF`) | lib/zxnext/system.ir4 |
+| `-t zxnext_24` | `$7E1A..$7EFF` (Pinned Bank 0 / MMU3) | 230 B | 225 B (`$7E1F..$7EFF`) | lib/zxnext_24/system.ir4, lib/zxnext_24/sysexec.ir4 |
 
 ### Example Payload
 

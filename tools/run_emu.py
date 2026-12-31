@@ -29,7 +29,7 @@ import emulators as emu_mod
 ROOT = emu_mod.ROOT
 BUILD = ROOT / "build"
 
-TARGETS = ("agon", "amiga", "atari", "c64", "msx2", "spectrum", "x16", "x16gs", "zx81", "zxnext")
+TARGETS = ("agon", "amiga", "atari", "c64", "msx2", "msx2_24", "spectrum", "x16", "x16gs", "zx81", "zxnext", "zxnext_24")
 
 
 def run_checked(cmd: list[str], cwd: Path = ROOT, env: dict | None = None) -> None:
@@ -191,7 +191,7 @@ def main() -> int:
         cmd += ["--sdcard", str(sd_dir), *extra]
         return launch(cmd, cwd=Path(os.path.realpath(emu)).parent, dry_run=args.dry_run)
 
-    if t == "zxnext":
+    if t in ("zxnext", "zxnext_24"):
         emu, patched = emu_mod.find_zesarux(ROOT)
         if not emu:
             sys.exit(f"zesarux not found (build {emu_mod.ZESARUX_FORK_URL} branch {emu_mod.ZESARUX_FORK_BRANCH})")
@@ -219,12 +219,12 @@ def main() -> int:
             esx_dir = fs_dir
         else:
             if not args.file:
-                ap.error("zxnext requires a file or --ide")
+                ap.error(f"{t} requires a file or --ide")
             src = Path(args.file)
-            esx_dir = BUILD / "zxnext-run"
+            esx_dir = BUILD / f"{t}-run"
             nex_path = esx_dir / (src.stem + ".nex")
             if not args.no_build:
-                compile_source("zxnext", src, nex_path)
+                compile_source(t, src, nex_path)
             elif not nex_path.is_file():
                 sys.exit(f"Missing {nex_path}")
         cmd = [
@@ -405,25 +405,25 @@ def main() -> int:
         ]
         return launch(cmd, dry_run=args.dry_run)
 
-    if t == "msx2":
+    if t in ("msx2", "msx2_24"):
         emu = emu_mod.find_openmsx()
         if not emu:
             sys.exit("openmsx not found")
         if args.ide:
             if args.file:
-                ap.error("msx2 --ide does not accept a file argument (open files inside the IDE)")
+                ap.error(f"{t} --ide does not accept a file argument (open files inside the IDE)")
             dsk = BUILD / "msx2" / "pasta84-msx2.dsk"
             if not dsk.is_file():
                 sys.exit(f"Missing {dsk}; run `make msx2-pkg` and `python3 tools/run_msx2.py --make-hd {dsk}` first.")
             cmd = [emu, "-machine", "Boosted_MSXturboR_with_IDE", "-hda", str(dsk), *extra]
         else:
             if not args.file:
-                ap.error("msx2 requires a file or --ide")
+                ap.error(f"{t} requires a file or --ide")
             dos_dir = emu_mod.find_msxdos2(False)
             if not dos_dir:
                 sys.exit("MSX-DOS 2 files (MSXDOS2.SYS, COMMAND2.COM) not found; set MSXDOS2_DIR")
             src = Path(args.file)
-            run_dir = BUILD / "msx2-run"
+            run_dir = BUILD / f"{t}-run"
             if src.suffix.lower() == ".com":
                 if len(src.stem) > 8:
                     sys.exit(f"Prebuilt MSX-DOS .COM stem exceeds 8 characters: {src.name}")
@@ -435,7 +435,7 @@ def main() -> int:
                 stale_bin = com.with_suffix(".BIN")
                 if stale_bin.exists():
                     stale_bin.unlink()
-                compile_source("msx2", src, com)
+                compile_source(t, src, com)
             elif not com.is_file():
                 sys.exit(f"Missing {com}")
             for sysfile in ("MSXDOS2.SYS", "COMMAND2.COM"):

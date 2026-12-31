@@ -1,7 +1,9 @@
-\ lib/zxnext/graphics.ir4 - ZX Spectrum Next 24-bit Layer 2 256x192 8-bpp RGB332 graphics
+\ lib/zxnext/graphics.ir4 - ZX Spectrum Next Layer 2 256x192 8-bpp RGB332 graphics
 
 require "memory.ir4"
 require "stdio.ir4"
+
+default const __ZXN_GFX_FRAMES $5E04:i
 
 data __zxn_modes
   0:i16 256:i16 192:i16 8:i16
@@ -15,12 +17,12 @@ init
   $FF -> __zxn_gcol
 end
 
-\ Shared Layer 2 epilogue: restore MMU7 ($57) from ($7E0D) and return via IY
+\ Shared Layer 2 epilogue: restore MMU7 ($57) from ($5E0D) and return via IY
 pinned code zxnext __zxn_l2_tail ( )
-  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"3A 0D 5E"       \\   LD A, (0x5E0D)
   $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
   $"FD E9"          \\   JP (IY)
-end \\ fb65
+end \\ 2116
 
 \ Enable Layer 2 (256x192x8 RGB332 at banks 9..11 = 8K pages 18..23)
 code zxnext __zxn_l2_on ( )
@@ -127,11 +129,11 @@ pinned code zxnext __zxn_l2_getpx ( x :i y :i -> :i )
   $"67"             \\   LD H, A                     ; HL = $E000 + (y & 31)*256 + x
   $"6E"             \\   LD L, (HL)
   $"26 00"          \\   LD H, 0
-  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"3A 0D 5E"       \\   LD A, (0x5E0D)
   $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
   $"E5"             \\   PUSH HL
   $"FD E9"          \\   JP (IY)
-end \\ 04cf
+end \\ 81d1
 
 \ Draw clipped Layer 2 Bresenham line from (x1, y1) to (x2, y2) in RGB332 color col
 pinned code zxnext __zxn_l2_line ( x1 :i y1 :i x2 :i y2 :i col :i )
@@ -330,7 +332,7 @@ fn gfxhz ( -> :i )
 end
 
 fn gfxticks ( -> :i )
-  $7E04 i>a @
+  __ZXN_GFX_FRAMES i>a @
 end
 
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )

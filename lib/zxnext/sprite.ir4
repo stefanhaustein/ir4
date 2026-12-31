@@ -1,4 +1,4 @@
-\ lib/zxnext/sprite.ir4 - ZX Spectrum Next 24-bit 128 hardware 16x16 4-bpp paletted sprites
+\ lib/zxnext/sprite.ir4 - ZX Spectrum Next 128 hardware 16x16 4-bpp paletted sprites
 
 require "graphics.ir4"
 
@@ -15,29 +15,6 @@ var __zxn_img_pal  :bytes 128
 var __zxn_pal_len  :bytes 16
 var __zxn_pal_data :bytes 240
 var __zxn_pal_cnt  :i
-
-\ Internal helper: map 24-bit E:HL into MMU4..5 ($8000..$BFFF), returning HL in $8000..$9FFF.
-code zxnext __zxn_spr_map ( )
-  $"7C"             \\   LD A, H
-  $"E6 E0"          \\   AND 0xE0
-  $"B3"             \\   OR E
-  $"07"             \\   RLCA
-  $"07"             \\   RLCA
-  $"07"             \\   RLCA
-  $"32 02 7E"       \\   LD (0x7E02), A
-  $"16 7C"          \\   LD D, 0x7C
-  $"5F"             \\   LD E, A
-  $"1A"             \\   LD A, (DE)
-  $"ED 92 54"       \\   DEFB 0xED, 0x92, 0x54       ; NEXTREG 0x54, A
-  $"1C"             \\   INC E
-  $"1A"             \\   LD A, (DE)
-  $"ED 92 55"       \\   DEFB 0xED, 0x92, 0x55       ; NEXTREG 0x55, A
-  $"7C"             \\   LD A, H
-  $"E6 1F"          \\   AND 0x1F
-  $"F6 80"          \\   OR 0x80
-  $"67"             \\   LD H, A
-  $"C9"             \\   RET
-end \\ f2c2
 
 \ Enable sprites over border & Layer 2, with 4-bpp palette index 0 transparent
 code zxnext __zxn_spr_hw_init ( )
@@ -60,36 +37,32 @@ code zxnext __zxn_spr_set_pal ( idx :i col :i )
   $"FD E9"          \\   JP (IY)
 end \\ 3a87
 
-\ Upload 128-byte 16x16 4-bpp pattern from 24-bit *buf* to slot byte ((img >> 1) | ((img & 1) << 7))
+\ Upload 128-byte 16x16 4-bpp pattern from 16-bit *buf* to slot byte ((img >> 1) | ((img & 1) << 7))
 code zxnext __zxn_spr_upload ( slot :i buf :a )
-  $"FD E1"               \\   POP IY
-  $"E1"                  \\   POP HL                      ; buf lo16
-  $"D1"                  \\   POP DE                      ; E = buf hi8
-  $"CD" & __zxn_spr_map  \\   CALL __zxn_spr_map
-  $"C1"                  \\   POP BC                      ; C = slot
-  $"79"                  \\   LD A, C
-  $"01 3B 30"            \\   LD BC, 0x303B
-  $"ED 79"               \\   OUT (C), A
-  $"06 80"               \\   LD B, 128
-  $"0E 5B"               \\   LD C, 0x5B
-  $"ED B3"               \\   OTIR
-  $"FD E9"               \\   JP (IY)
-end \\ 9152
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL                      ; buf
+  $"C1"             \\   POP BC                      ; C = slot
+  $"79"             \\   LD A, C
+  $"01 3B 30"       \\   LD BC, 0x303B
+  $"ED 79"          \\   OUT (C), A
+  $"06 80"          \\   LD B, 128
+  $"0E 5B"          \\   LD C, 0x5B
+  $"ED B3"          \\   OTIR
+  $"FD E9"          \\   JP (IY)
+end \\ cfcf
 
-\ Write 5 sprite attribute bytes for sprite *id* from 24-bit *attr_ptr*
+\ Write 5 sprite attribute bytes for sprite *id* from 16-bit *attr_ptr*
 code zxnext __zxn_spr_write_attr ( id :i attr_ptr :a )
-  $"FD E1"               \\   POP IY
-  $"E1"                  \\   POP HL                      ; attr_ptr lo16
-  $"D1"                  \\   POP DE                      ; E = attr_ptr hi8
-  $"CD" & __zxn_spr_map  \\   CALL __zxn_spr_map
-  $"C1"                  \\   POP BC                      ; C = id
-  $"79"                  \\   LD A, C
-  $"01 3B 30"            \\   LD BC, 0x303B
-  $"ED 79"               \\   OUT (C), A
-  $"01 57 05"            \\   LD BC, 0x0557
-  $"ED B3"               \\   OTIR
-  $"FD E9"               \\   JP (IY)
-end \\ 7fb3
+  $"FD E1"          \\   POP IY
+  $"E1"             \\   POP HL                      ; attr_ptr
+  $"C1"             \\   POP BC                      ; C = id
+  $"79"             \\   LD A, C
+  $"01 3B 30"       \\   LD BC, 0x303B
+  $"ED 79"          \\   OUT (C), A
+  $"01 57 05"       \\   LD BC, 0x0557
+  $"ED B3"          \\   OTIR
+  $"FD E9"          \\   JP (IY)
+end \\ f791
 
 fn __zxn_ensure_spr ( )
   __zxn_spr_init 0 = if

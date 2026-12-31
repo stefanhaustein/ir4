@@ -1,0 +1,40 @@
+\ lib/msx2_24/system.ir4 - MSX2 24-bit system exit, heap ceiling, and _GENV overrides
+
+fwd __rt_materialize ( )
+fwd __msx_bdos ( )
+
+const __MSX_PAL_ADDR $C037:i
+
+\ Terminate immediately with exit status code in BC via pinned $C021 exit vector
+code msx2_24 __msx_sysexit ( code :i )
+  $"D1"             \\   POP DE
+  $"C1"             \\   POP BC
+  $"C3 21 C0"       \\   JP 0xC021
+end \\ aa29
+
+\ Dynamic 24-bit heap limit probed from MSX-DOS 2 memory mapper at boot ($C011..$C014)
+fn __heap_end ( -> :a )
+  $C011 i>a a@
+end
+
+\ Call MSX-DOS 2 _GENV ($6B): HL = NUL-terminated name, DE = dst buf (256B), B = 255.
+code msx2_24 __msx_dos_genv ( base :a -> :i )
+  $"FD E1"                  \\   POP IY
+  $"E1"                     \\   POP HL
+  $"D1"                     \\   POP DE
+  $"FD E5"                  \\   PUSH IY
+  $"CD" & __rt_materialize  \\   CALL __rt_materialize
+  $"11 40 00"               \\   LD DE, 64
+  $"E5"                     \\   PUSH HL
+  $"19"                     \\   ADD HL, DE
+  $"EB"                     \\   EX DE, HL
+  $"E1"                     \\   POP HL
+  $"06 FF"                  \\   LD B, 255
+  $"0E 6B"                  \\   LD C, 0x6B
+  $"CD" & __msx_bdos        \\   CALL __msx_bdos
+  $"6F"                     \\   LD L, A
+  $"26 00"                  \\   LD H, 0
+  $"FD E1"                  \\   POP IY
+  $"E5"                     \\   PUSH HL
+  $"FD E9"                  \\   JP (IY)
+end \\ 35ad

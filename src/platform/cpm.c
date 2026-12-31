@@ -8,14 +8,6 @@
 #define CPM_OVL_SIZE 0x3400
 #define CPM_OVL_MAX_BANKS 128
 
-#define Z80_INC_A 0x3C
-#define Z80_LD_C_A 0x4F
-#define Z80_LD_MDE_A 0x12
-#define Z80_INC_DE 0x13
-#define Z80_DEC_BC 0x0B
-#define Z80_CP_MHL 0xBE
-#define Z80_RET_Z 0xC8
-
 static void cpm_emit_ed(u8 op) {
     cb_emit8(0xED);
     cb_emit8(op);

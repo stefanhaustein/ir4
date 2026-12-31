@@ -1,8 +1,9 @@
-\ lib/zxnext/file.ir4 - ZX Spectrum Next 24-bit ESXDOS / NextZXOS (RST $08) file & directory I/O
+\ lib/zxnext/file.ir4 - ZX Spectrum Next ESXDOS / NextZXOS (RST $08) file & directory I/O
 
 require "i32.ir4"
 require "memory.ir4"
 
+default const __ZXN_ESX_BUF $5B00:i
 const __fsbuf_sz 512:i
 
 var __zxn_drv     :i
@@ -18,29 +19,19 @@ init
   0 -> __zxn_drv
 end
 
-\ Materialize 24-bit pointer *ptr* into MMU4..5 ($8000..$BFFF) and return 16-bit Z80 address.
+\ 16-bit flat pointer is already a direct Z80 address.
 pinned code zxnext __zxn_fs_map_a ( ptr :a -> :i )
-  $"C1"                     \\   POP BC
-  $"E1"                     \\   POP HL
-  $"D1"                     \\   POP DE
-  $"CD" & __rt_materialize  \\   CALL __rt_materialize
-  $"E5"                     \\   PUSH HL
-  $"C5"                     \\   PUSH BC
-  $"C9"                     \\   RET
-end \\ b6ef
+  $"C9"             \\   RET
+end \\ 99b2
 
-\ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
+\ Shared RST $08 epilogue: restore IY, push HL result, restore MMU7 code window.
 pinned code zxnext __zxn_esx_tail ( )
   $"FD E1"          \\   POP IY
   $"E5"             \\   PUSH HL
-  $"3E FF"          \\   LD A, 0xFF
-  $"32 02 7E"       \\   LD (0x7E02), A
-  $"3A 0C 7E"       \\   LD A, (0x7E0C)
-  $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56       ; NEXTREG 0x56, A
-  $"3A 0D 7E"       \\   LD A, (0x7E0D)
+  $"3A 0D 5E"       \\   LD A, (0x5E0D)
   $"ED 92 57"       \\   DEFB 0xED, 0x92, 0x57       ; NEXTREG 0x57, A
   $"FD E9"          \\   JP (IY)
-end \\ 4c3f
+end \\ af4a
 
 pinned code zxnext __zxn_esx_getdrv ( -> :i )
   $"FD E1"                \\   POP IY
@@ -129,46 +120,40 @@ pinned code zxnext __zxn_esx_read ( fh :i buf16 :i len :i -> :i )
 end \\ 27f4
 
 pinned code zxnext __zxn_esx_read_a ( fh :i buf :a len :i -> :i )
-  $"FD E1"                  \\   POP IY
-  $"C1"                     \\   POP BC
-  $"E1"                     \\   POP HL
-  $"D1"                     \\   POP DE
-  $"CD" & __rt_materialize  \\   CALL __rt_materialize
-  $"E3"                     \\   EX (SP), HL
-  $"7D"                     \\   LD A, L
-  $"DD E1"                  \\   POP IX
-  $"FD E5"                  \\   PUSH IY
-  $"CF"                     \\   RST 0x08
-  $"9D"                     \\   DEFB 0x9D                   ; F_READ
-  $"30 06"                  \\   JR NC, rda_ok
-  $"21 FF FF"               \\   LD HL, 0xFFFF
-  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
-                            \\ rda_ok:
-  $"60"                     \\   LD H, B
-  $"69"                     \\   LD L, C
-  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
-end \\ 42d4
+  $"FD E1"                \\   POP IY
+  $"C1"                   \\   POP BC
+  $"DD E1"                \\   POP IX
+  $"E1"                   \\   POP HL
+  $"7D"                   \\   LD A, L
+  $"FD E5"                \\   PUSH IY
+  $"CF"                   \\   RST 0x08
+  $"9D"                   \\   DEFB 0x9D                   ; F_READ
+  $"30 06"                \\   JR NC, rda_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ rda_ok:
+  $"60"                   \\   LD H, B
+  $"69"                   \\   LD L, C
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ f146
 
 pinned code zxnext __zxn_esx_write_a ( fh :i buf :a len :i -> :i )
-  $"FD E1"                  \\   POP IY
-  $"C1"                     \\   POP BC
-  $"E1"                     \\   POP HL
-  $"D1"                     \\   POP DE
-  $"CD" & __rt_materialize  \\   CALL __rt_materialize
-  $"E3"                     \\   EX (SP), HL
-  $"7D"                     \\   LD A, L
-  $"DD E1"                  \\   POP IX
-  $"FD E5"                  \\   PUSH IY
-  $"CF"                     \\   RST 0x08
-  $"9E"                     \\   DEFB 0x9E                   ; F_WRITE
-  $"30 06"                  \\   JR NC, wra_ok
-  $"21 FF FF"               \\   LD HL, 0xFFFF
-  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
-                            \\ wra_ok:
-  $"60"                     \\   LD H, B
-  $"69"                     \\   LD L, C
-  $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
-end \\ c031
+  $"FD E1"                \\   POP IY
+  $"C1"                   \\   POP BC
+  $"DD E1"                \\   POP IX
+  $"E1"                   \\   POP HL
+  $"7D"                   \\   LD A, L
+  $"FD E5"                \\   PUSH IY
+  $"CF"                   \\   RST 0x08
+  $"9E"                   \\   DEFB 0x9E                   ; F_WRITE
+  $"30 06"                \\   JR NC, wra_ok
+  $"21 FF FF"             \\   LD HL, 0xFFFF
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+                          \\ wra_ok:
+  $"60"                   \\   LD H, B
+  $"69"                   \\   LD L, C
+  $"C3" & __zxn_esx_tail  \\   JP __zxn_esx_tail
+end \\ 8387
 
 pinned code zxnext __zxn_esx_seek ( fh :i mode :i lo :i hi :i -> :i )
   $"FD E1"                \\   POP IY
@@ -437,8 +422,8 @@ fn __fs_raw_write ( fd :i buf :a len :i -> :i )
 end
 
 fn __fs_raw_seek ( fd :i pos :i32 -> :i )
-  pos $7B00 i>a i32!
-  fd __zxn_get_fh 0 $7B00 i>a u16@ $7B02 i>a u16@ __zxn_esx_seek
+  pos __ZXN_ESX_BUF i>a i32!
+  fd __zxn_get_fh 0 __ZXN_ESX_BUF i>a u16@ __ZXN_ESX_BUF 2 + i>a u16@ __zxn_esx_seek
 end
 
 fn __fs_raw_rewind ( fd :i n :i -> :i )
@@ -446,15 +431,15 @@ fn __fs_raw_rewind ( fd :i n :i -> :i )
 end
 
 fn __fs_raw_pos ( fd :i -> :i32 :i )
-  fd __zxn_get_fh $7B00 __zxn_esx_getpos 0 <> if 0 i>i32 -1 return then
-  $7B00 i>a i32@ 0
+  fd __zxn_get_fh __ZXN_ESX_BUF __zxn_esx_getpos 0 <> if 0 i>i32 -1 return then
+  __ZXN_ESX_BUF i>a i32@ 0
 end
 
 fn __fs_raw_size ( fd :i -> :i32 :i )
   fd __zxn_get_fh -> var fh :i
   fh __zxn_esx_sync drop
-  fh $7B00 __zxn_esx_fstat 0 <> if 0 i>i32 -1 return then
-  $7B07 i>a i32@ 0
+  fh __ZXN_ESX_BUF __zxn_esx_fstat 0 <> if 0 i>i32 -1 return then
+  __ZXN_ESX_BUF 7 + i>a i32@ 0
 end
 
 fn __fs_raw_sync ( fd :i -> :i )
@@ -471,19 +456,19 @@ include "__fsbuf.ir4"
 
 fn fsopen ( path :a len :i mode :i -> :i :i )
   mode 0 < mode 3 > or if -1 -1 return then
-  path len $7B00 i>a __zxn_copy_path 0 <> if -1 -1 return then
+  path len __ZXN_ESX_BUF i>a __zxn_copy_path 0 <> if -1 -1 return then
   $01 -> var emode :i
   mode 1 = if $0F -> emode then
   mode 2 = if $0A -> emode then
   mode 3 = if $03 -> emode then
-  __zxn_ensure_drv $7B00 emode __zxn_esx_open -> var fh :i
+  __zxn_ensure_drv __ZXN_ESX_BUF emode __zxn_esx_open -> var fh :i
   fh 0 < if -1 -1 return then
   mode 2 = if
-    fh $7B00 __zxn_esx_fstat 0 <> if
+    fh __ZXN_ESX_BUF __zxn_esx_fstat 0 <> if
       fh __zxn_esx_close drop
       -1 -1 return
     then
-    fh 0 $7B07 i>a u16@ $7B09 i>a u16@ __zxn_esx_seek 0 <> if
+    fh 0 __ZXN_ESX_BUF 7 + i>a u16@ __ZXN_ESX_BUF 9 + i>a u16@ __zxn_esx_seek 0 <> if
       fh __zxn_esx_close drop
       -1 -1 return
     then
@@ -501,26 +486,26 @@ fn fsopen ( path :a len :i mode :i -> :i :i )
 end
 
 fn fsdelete ( path :a len :i -> :i )
-  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  __zxn_ensure_drv $7B00 __zxn_esx_unlink
+  path len __ZXN_ESX_BUF i>a __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __ZXN_ESX_BUF __zxn_esx_unlink
 end
 
 fn fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   oldp oldlen __zxn_fs_bufs __zxn_copy_path 0 <> if -1 return then
   newp newlen __zxn_fs_bufs 256 a+ __zxn_copy_path 0 <> if -1 return then
   __zxn_ensure_drv -> var drv :i
-  drv __zxn_fs_bufs __zxn_fs_map_a 256 + $7B00 __zxn_esx_stat 0 = if -1 return then
+  drv __zxn_fs_bufs __zxn_fs_map_a 256 + __ZXN_ESX_BUF __zxn_esx_stat 0 = if -1 return then
   drv __zxn_fs_bufs __zxn_fs_map_a dup 256 + __zxn_esx_rename
 end
 
 fn fsdiropen ( path :a len :i -> :i :i )
   len 0 = if
-    46 $7B00 i>a i8!
-    0 $7B01 i>a i8!
+    46 __ZXN_ESX_BUF i>a i8!
+    0 __ZXN_ESX_BUF 1 + i>a i8!
   else
-    path len $7B00 i>a __zxn_copy_path 0 <> if -1 -1 return then
+    path len __ZXN_ESX_BUF i>a __zxn_copy_path 0 <> if -1 -1 return then
   then
-  __zxn_ensure_drv $7B00 __zxn_esx_opendir -> var dh :i
+  __zxn_ensure_drv __ZXN_ESX_BUF __zxn_esx_opendir -> var dh :i
   dh 0 < if -1 -1 return then
   0 -> var i :i
   begin i 8 < while
@@ -577,26 +562,26 @@ fn fsdirclose ( dd :i -> :i )
 end
 
 fn fsmkdir ( path :a len :i -> :i )
-  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  __zxn_ensure_drv $7B00 __zxn_esx_mkdir
+  path len __ZXN_ESX_BUF i>a __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __ZXN_ESX_BUF __zxn_esx_mkdir
 end
 
 fn fsrmdir ( path :a len :i -> :i )
-  path len $7B00 i>a __zxn_copy_path 0 <> if -1 return then
-  __zxn_ensure_drv $7B00 __zxn_esx_rmdir
+  path len __ZXN_ESX_BUF i>a __zxn_copy_path 0 <> if -1 return then
+  __zxn_ensure_drv __ZXN_ESX_BUF __zxn_esx_rmdir
 end
 
 fn fsstat ( path :a len :i -> :i32 :i32 :i )
   path len __zxn_fs_bufs __zxn_copy_path 0 <> if 0 i>i32 0 i>i32 -1 return then
-  __zxn_ensure_drv __zxn_fs_bufs __zxn_fs_map_a $7B00 __zxn_esx_stat 0 <> if
+  __zxn_ensure_drv __zxn_fs_bufs __zxn_fs_map_a __ZXN_ESX_BUF __zxn_esx_stat 0 <> if
     0 i>i32 0 i>i32 -1 return
   then
-  $7B02 i>a u8@ $10 and 0 <> if
+  __ZXN_ESX_BUF 2 + i>a u8@ $10 and 0 <> if
     0 i>i32 -> var sz :i32
   else
-    $7B07 i>a i32@ -> sz
+    __ZXN_ESX_BUF 7 + i>a i32@ -> sz
   then
-  $7B03 i>a i32@ -> var mtime :i32
+  __ZXN_ESX_BUF 3 + i>a i32@ -> var mtime :i32
   sz mtime 0
 end
 

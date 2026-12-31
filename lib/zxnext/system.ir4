@@ -1,7 +1,12 @@
-\ lib/zxnext/system.ir4 - ZX Spectrum Next 24-bit system hooks, IM2 50 Hz clock, CLI args, and sysexit
+\ lib/zxnext/system.ir4 - ZX Spectrum Next system hooks, IM2 50 Hz clock, CLI args, and sysexit
 
 require "i32.ir4"
 require "memory.ir4"
+
+default const __ZXN_FRAMES_ADDR   $5E04:i
+default const __ZXN_HEAP_END_ADDR $5E08:i
+default const __ZXN_MAILBOX_ADDR  $5E1A:i
+default const __ZXN_MAILBOX_END   $5F00:i
 
 \ Halt CPU until next 50 Hz IM2 frame interrupt
 code zxnext __zxn_halt ( )
@@ -10,21 +15,21 @@ code zxnext __zxn_halt ( )
   $"FD E9"          \\   JP (IY)
 end \\ f058
 
-\ Terminate immediately with exit status code in BC via pinned $7F76 exit vector
+\ Terminate immediately with exit status code in BC via pinned exit vector
 code zxnext __zxn_sysexit ( code :i )
   $"D1"             \\   POP DE
   $"C1"             \\   POP BC
-  $"C3 76 7F"       \\   JP 0x7F76
-end \\ cbcc
+  $"C3 76 5F"       \\   JP 0x5F76
+end \\ ffaf
 
 fn sysexit ( code :i )
   __cleanup
   code __zxn_sysexit
 end
 
-\ Return monotonic milliseconds since startup (50 Hz IM2 counter at $7E04 * 20)
+\ Return monotonic milliseconds since startup (50 Hz IM2 counter * 20)
 fn sysmillis ( -> :i32 )
-  $7E04 i>a i32@ 20 i>i32 i32*
+  __ZXN_FRAMES_ADDR i>a i32@ 20 i>i32 i32*
 end
 
 \ Sleep for approximately *ms* milliseconds using HALT (20 ms per frame)
@@ -38,38 +43,35 @@ fn __syssleep ( ms :i )
   while repeat
 end
 
-\ Dynamic 24-bit heap limit probed at boot ($7E08..$7E0B)
+\ Dynamic heap limit probed at boot
 fn __heap_end ( -> :a )
-  $7E08 i>a a@
+  __ZXN_HEAP_END_ADDR i>a a@
 end
 
-\ Pinned $53 argument mailbox at $7E1A..$7EFF:
-\   $7E1A..$7E1D = "IR4A" (0x49, 0x52, 0x34, 0x41)
-\   $7E1E        = argc (u8, 0..31)
-\   $7E1F..$7EFF = NUL-terminated argument strings
+\ Pinned argument mailbox ("IR4A", argc, NUL-terminated argument strings)
 fn __zxn_args_valid ( -> :i )
-  $7E1A i>a u8@ $49 <> if 0 return then
-  $7E1B i>a u8@ $52 <> if 0 return then
-  $7E1C i>a u8@ $34 <> if 0 return then
-  $7E1D i>a u8@ $41 <> if 0 return then
+  __ZXN_MAILBOX_ADDR i>a u8@ $49 <> if 0 return then
+  __ZXN_MAILBOX_ADDR 1 + i>a u8@ $52 <> if 0 return then
+  __ZXN_MAILBOX_ADDR 2 + i>a u8@ $34 <> if 0 return then
+  __ZXN_MAILBOX_ADDR 3 + i>a u8@ $41 <> if 0 return then
   1
 end
 
 fn sysargc ( -> :i )
   __zxn_args_valid 0 = if 0 return then
-  $7E1E i>a u8@
+  __ZXN_MAILBOX_ADDR 4 + i>a u8@
 end
 
 fn sysargv ( idx :i buf :a max :i -> :i )
   idx 0 < max 0 < or if -1 return then
   __zxn_args_valid 0 = if -1 return then
-  $7E1E i>a u8@ -> var argc :i
+  __ZXN_MAILBOX_ADDR 4 + i>a u8@ -> var argc :i
   idx argc >= if -1 return then
-  $7E1F -> var addr :i
+  __ZXN_MAILBOX_ADDR 5 + -> var addr :i
   0 -> var cur :i
   begin cur idx < while
     begin
-      addr $7F00 >= if -1 return then
+      addr __ZXN_MAILBOX_END >= if -1 return then
       addr i>a u8@ -> var ch :i
       1 +-> addr
       ch 0 <>
@@ -78,7 +80,7 @@ fn sysargv ( idx :i buf :a max :i -> :i )
   repeat
   0 -> var n :i
   begin
-    addr $7F00 < if addr i>a u8@ else 0 then -> var c :i
+    addr __ZXN_MAILBOX_END < if addr i>a u8@ else 0 then -> var c :i
     c 0 <>
   while
     n max < if c buf n a+ i8! 1 +-> n then

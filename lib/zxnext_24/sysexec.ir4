@@ -5,7 +5,7 @@ require "string.ir4"
 require "stdio.ir4"
 require "file.ir4"
 
-code zxnext __zxn_probe_ram ( -> :i )
+code zxnext_24 __zxn_probe_ram ( -> :i )
   $"FD E1"          \\   POP IY
   $"F3"             \\   DI
   $"ED 91 54 5F"    \\   DEFB 0xED, 0x91, 0x54, 0x5F ; NEXTREG 0x54, 0x5F
@@ -70,7 +70,7 @@ code zxnext __zxn_probe_ram ( -> :i )
   $"FD E9"          \\   JP (IY)
 end \\ 7b40
 
-pinned code zxnext __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
+pinned code zxnext_24 __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
   $"FD E1"          \\   POP IY
   $"C1"             \\   POP BC ; BC = len
   $"E1"             \\   POP HL ; HL = src lo16
@@ -113,7 +113,7 @@ pinned code zxnext __zxn_write_ret_page ( page :i dst_off :i src :a len :i )
   $"FD E9"          \\   JP (IY)
 end \\ f6c8
 
-pinned code zxnext __zxn_exec_enter ( ret_page :i -> :i )
+pinned code zxnext_24 __zxn_exec_enter ( ret_page :i -> :i )
   $"FD E1"          \\   POP IY
   $"E1"             \\   POP HL ; L = ret_page
   $"FD E5"          \\   PUSH IY

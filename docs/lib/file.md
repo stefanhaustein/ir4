@@ -178,6 +178,10 @@ CP/M BDOS random/sequential file I/O (4 static FCB + 128-byte slots)
 
 MSX-DOS 2 native file handle & directory I/O (BDOS $40..$59)
 
+### msx2_24
+
+MSX2 24-bit MSX-DOS 2 BDOS file-handle & directory overrides
+
 ### x16
 
 Commander X16 KERNAL / CMDR-DOS file & directory I/O
@@ -188,4 +192,8 @@ Commander X16GS KERNAL / CMDR-DOS file & directory I/O
 
 ### zxnext
 
-ZX Spectrum Next 24-bit ESXDOS / NextZXOS (RST $08) file & directory I/O
+ZX Spectrum Next ESXDOS / NextZXOS (RST $08) file & directory I/O
+
+### zxnext_24
+
+ZX Spectrum Next 24-bit ESXDOS banking & materialization overrides

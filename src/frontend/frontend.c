@@ -24,6 +24,8 @@ VEC_OF(BlockVec, BlockInfo);
 
 const Backend *be;
 const char *platform_name = NULL;
+const char *platform_chain[IR4_MAX_PLAT_CHAIN];
+int platform_chain_len = 0;
 SrcFile cur_src;
 IrUnit ir_unit;
 const u8 *ir4_type_pool = NULL;
@@ -108,7 +110,42 @@ static PendingDataRelocVec pending_data_relocs;
 
 static const char *const known_targets[] = {
     "z80", "z80_24", "ez80", "6502", "65816", "arm64", "rv32", "m68k", "bc32",
-    "cpm", "zx81", "spectrum", "zxnext", "msx2", "agon", "sim65", "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
+    "cpm", "zx81", "spectrum", "zxnext", "zxnext_24", "msx2", "msx2_24", "agon", "sim65",
+    "x16gs", "c64", "x16", "virt", "obj", "jit", "web", "amiga", "atari"};
+
+static int target_in_platform_chain(const char *tok) {
+    int i;
+    if (!tok)
+        return -1;
+    for (i = 0; i < platform_chain_len; i++) {
+        if (strcmp(platform_chain[i], tok) == 0)
+            return i;
+    }
+    return -1;
+}
+
+static void parse_platform_chain(const char *platform) {
+    const char *p;
+    platform_chain_len = 0;
+    platform_name = NULL;
+    if (!platform || !platform[0])
+        return;
+    p = platform;
+    while (*p && platform_chain_len < IR4_MAX_PLAT_CHAIN) {
+        const char *start = p;
+        size_t len = 0;
+        while (*p && *p != ',') {
+            p++;
+            len++;
+        }
+        if (len > 0)
+            platform_chain[platform_chain_len++] = intern_str_n(start, len);
+        if (*p == ',')
+            p++;
+    }
+    if (platform_chain_len > 0)
+        platform_name = platform_chain[0];
+}
 
 static int is_known_raw_target(const char *tok) {
     size_t i;
@@ -121,19 +158,21 @@ static int is_known_raw_target(const char *tok) {
     return 0;
 }
 
-static int expect_raw_target(const char *kw) {
+static int expect_raw_target(const char *kw, const char **targ_out) {
     const char *targ = next_tok();
+    int ci;
     int matches;
     int isa_compat = 0;
+    int is_z80_24 = (strcmp(be->name, "z80_24") == 0);
     char msg[160];
 
     if (!targ || !is_known_raw_target(targ)) {
         sprintf(msg, "expected target name after '%s'", kw);
         ir4_die(msg);
     }
-    matches = (strcmp(be->name, targ) == 0) ||
-              (platform_name && strcmp(platform_name, targ) == 0);
-    if (!matches && strcmp(be->name, "z80_24") == 0 && strcmp(targ, "z80") == 0) {
+    ci = target_in_platform_chain(targ);
+    matches = (strcmp(be->name, targ) == 0) || (ci == 0) || (ci > 0 && !is_z80_24);
+    if (!matches && is_z80_24 && (strcmp(targ, "z80") == 0 || ci > 0)) {
         matches = 1;
         isa_compat = 1;
     }
@@ -147,6 +186,8 @@ static int expect_raw_target(const char *kw) {
         }
         ir4_die(msg);
     }
+    if (targ_out)
+        *targ_out = intern_str(targ);
     return isa_compat;
 }
 
@@ -1785,7 +1826,8 @@ static int split_typed_lit(const char *tok, char *num_buf, const char **out_suff
 }
 
 static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_reloc_start,
-                                size_t *out_reloc_cnt, int raw_isa_compat) {
+                                size_t *out_reloc_cnt, int raw_isa_compat,
+                                const char *raw_targ, const char *fn_name, int discard_body) {
     const char *tok;
     i32 num_val;
     char num_buf[IR4_MAX_TOK];
@@ -1838,10 +1880,19 @@ static void parse_raw_code_body(size_t *out_start, size_t *out_len, size_t *out_
             sym = intern_find_n(tok, lex_tok_len());
             bs = find_buffer_sym(sym, &bunit);
             if (bs) {
-                if (raw_isa_compat)
-                    ir4_die("'code z80' on z80_24 cannot reference 'var' or 'data' with '&'");
-                if (be->flags & BE_FL_CODE16)
-                    ir4_die("24-bit 'var' or 'data' cannot be addressed with 16-bit '&' in raw code");
+                if (!discard_body) {
+                    if (raw_isa_compat) {
+                        char msg[220];
+                        sprintf(msg,
+                                "'code %.24s' word '%.48s' on %.24s (%s) cannot reference 'var' or 'data' with '&' (missing '%.24s' override)",
+                                raw_targ ? raw_targ : "z80", fn_name ? fn_name : "",
+                                platform_name ? platform_name : be->name, be->name,
+                                platform_name ? platform_name : be->name);
+                        ir4_die(msg);
+                    }
+                    if (be->flags & BE_FL_CODE16)
+                        ir4_die("24-bit 'var' or 'data' cannot be addressed with 16-bit '&' in raw code");
+                }
                 rel = VEC_ADD(ir_unit.code_relocs);
                 rel->ir_off = *out_len;
                 rel->addend = bs->offset;
@@ -1921,10 +1972,11 @@ static void compile_code(int is_hot, int is_pinned) {
 
     int existing;
     int raw_isa_compat;
+    const char *raw_targ = NULL;
     u16 cur_grp = cur_src.req_group;
     u8 cur_rank = cur_src.req_rank;
 
-    raw_isa_compat = expect_raw_target("code");
+    raw_isa_compat = expect_raw_target("code", &raw_targ);
     name = next_tok_intern();
     if (!name)
         ir4_die("expected word name after 'code'");
@@ -1988,30 +2040,44 @@ static void compile_code(int is_hot, int is_pinned) {
         parse_sig_body(sig, NULL, 0);
     }
 
-    if (raw_isa_compat) {
-        int i;
-        for (i = 0; i < sig->in_cnt; i++) {
-            if (FN_IN_TYPE(sig, i) == TY_A)
-                ir4_die("'code z80' on z80_24 cannot use ':a' in signature");
-        }
-        for (i = 0; i < sig->out_cnt; i++) {
-            if (FN_OUT_TYPE(sig, i) == TY_A)
-                ir4_die("'code z80' on z80_24 cannot use ':a' in signature");
-        }
-    }
-
     if (discard_body) {
         size_t saved_raw = ir_unit.raw_code_buf.len;
         int saved_rel = ir_unit.code_relocs.len;
         parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt,
-                            raw_isa_compat);
+                            raw_isa_compat, raw_targ, name, 1);
         ir_unit.raw_code_buf.len = saved_raw;
         ir_unit.code_relocs.len = saved_rel;
         return;
     }
 
+    if (raw_isa_compat) {
+        int i;
+        char msg[220];
+        for (i = 0; i < sig->in_cnt; i++) {
+            if (FN_IN_TYPE(sig, i) == TY_A) {
+                sprintf(msg,
+                        "'code %.24s' word '%.48s' on %.24s (%s) cannot use ':a' in signature (missing '%.24s' override)",
+                        raw_targ ? raw_targ : "z80", name,
+                        platform_name ? platform_name : be->name, be->name,
+                        platform_name ? platform_name : be->name);
+                ir4_die(msg);
+            }
+        }
+        for (i = 0; i < sig->out_cnt; i++) {
+            if (FN_OUT_TYPE(sig, i) == TY_A) {
+                sprintf(msg,
+                        "'code %.24s' word '%.48s' on %.24s (%s) cannot use ':a' in signature (missing '%.24s' override)",
+                        raw_targ ? raw_targ : "z80", name,
+                        platform_name ? platform_name : be->name, be->name,
+                        platform_name ? platform_name : be->name);
+                ir4_die(msg);
+            }
+        }
+    }
+
     w->is_code = 1;
-    parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt, raw_isa_compat);
+    parse_raw_code_body(&w->raw_start, &w->raw_len, &w->reloc_start, &w->reloc_cnt,
+                        raw_isa_compat, raw_targ, name, 0);
 }
 
 static void compile_lifecycle_fn(const char *prefix, u16 flag, UnitFnRefVec *list) {
@@ -3202,7 +3268,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
     lex_init(in, path);
 
     be = target_be;
-    platform_name = platform;
+    parse_platform_chain(platform);
     ir_unit.fn_sigs.len = 0;
     ir_unit.fn_irs.len = 0;
     ir_unit.buffers.len = 0;
@@ -3248,8 +3314,7 @@ static void init_frontend(FILE *in, const char *path, const Backend *target_be,
         for (ti = 0; ti < sizeof(known_targets) / sizeof(known_targets[0]); ti++) {
             const char *t = known_targets[ti];
             char cname[32];
-            int active = (strcmp(be->name, t) == 0) ||
-                         (platform_name && strcmp(platform_name, t) == 0);
+            int active = (strcmp(be->name, t) == 0) || (target_in_platform_chain(t) >= 0);
             strcpy(cname, "target_");
             strcat(cname, t);
             {

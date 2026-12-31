@@ -21,7 +21,7 @@ var __msx_exec_env    :bytes 320
 data __msx_exec_pvar "PROGRAM" 0:i8 end
 
 \ BDOS _OPEN ($43): open NUL-terminated path read-only -> raw DOS handle (0..63) or -1.
-code msx2 __msx_exec_open ( path :a -> :i )
+code msx2_24 __msx_exec_open ( path :a -> :i )
   $"FD E1"                  \\   POP IY
   $"E1"                     \\   POP HL
   $"D1"                     \\   POP DE
@@ -45,7 +45,7 @@ code msx2 __msx_exec_open ( path :a -> :i )
 end \\ 1a58
 
 \ BDOS _SENV ($6C): base = __msx_exec_env (+0 name, +64 value) -> 0 ok or DOS error code.
-code msx2 __msx_exec_senv ( base :a -> :i )
+code msx2_24 __msx_exec_senv ( base :a -> :i )
   $"FD E1"                  \\   POP IY
   $"E1"                     \\   POP HL
   $"D1"                     \\   POP DE
@@ -70,7 +70,7 @@ end \\ 5618
 \ ($C000..MSX_MAIN_SP) into a mapper segment, lowers ($0006) by 256 bytes to host
 \ a BDOS-chain + _DEFAB trampoline, runs child via _FORK / JP $0100, restores parent
 \ Page 3 and re-acquires heap segments on _TERM, and returns child exit code (0..255) or -1.
-pinned code msx2 __msx_exec_run ( fh :i keep_vp :i -> :i )
+pinned code msx2_24 __msx_exec_run ( fh :i keep_vp :i -> :i )
   $"FD E1"                    \\   POP IY
   $"C1"                       \\   POP BC
   $"D1"                       \\   POP DE

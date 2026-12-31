@@ -1,0 +1,4 @@
+\ lib/zxnext_24/stdio.ir4 - ZX Spectrum Next 24-bit console cursor address overrides
+
+const __ZXN_CON_TX $7E0E:i
+const __ZXN_CON_TY $7E0F:i

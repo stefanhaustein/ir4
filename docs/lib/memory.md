@@ -32,9 +32,9 @@ Native W65C816 16-bit word memory operations
 Uses 24-bit [dp],Y addressing (hardware bank-carry safe across 64 KB banks).
 Preserves D, DBR, M=0, X=0; uses scratch DP $04/$08.
 
-### msx2
+### msx2_24
 
-MSX2 24-bit unpinned 1-page src/dst memory primitives
+lib/msx2/memory.ir4 - MSX2 24-bit unpinned 1-page src/dst memory primitives
 Maps src/a (1 page) into Page 1 ($4000..$7FFF) and dst/b (1 page) into Page 2 ($8000..$BFFF)
 via page-aligned vpage_to_seg[256] at $C100 without touching Page 0 code banks.
 All routines are unpinned (zero pinned Bank 0 footprint), preserve IX/IY/shadow regs, and use zero BSS.
@@ -44,7 +44,7 @@ All routines are unpinned (zero pinned Bank 0 footprint), preserve IX/IY/shadow 
 Z80 memory primitives for IR4th.
 Preserves IX, IY, and shadow registers (required by ZX81 SLOW mode); zero relocations.
 
-### zxnext
+### zxnext_24
 
 ZX Spectrum Next 24-bit banked memory primitives for IR4th (ZX Spectrum Next).
 Maps src/a into MMU4..5 ($8000..$BFFF) and dst/b into MMU6..7 ($C000..$FFFF)

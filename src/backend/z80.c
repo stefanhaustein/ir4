@@ -56,7 +56,12 @@ static size_t rt_scratch_off = 0;
 static u8 rt_scratch_inited = 0;
 static size_t rt_bstack_off = 0;
 static u8 rt_bstack_inited = 0;
+static u8 z80_has_z80n_mul = 0;
 static BeZ80_24Config z24_cfg = {0, 0, 0, 0, 0, 0x7FFF, 0, 0, 0};
+
+void be_z80_set_z80n(int enable) {
+    z80_has_z80n_mul = (u8)(enable != 0);
+}
 
 static void z80_alloc_rt_bss_common(void) {
     if (!(Z80_IS24() && z24_cfg.ret_scratch_addr != 0) && !rt_scratch_inited) {
@@ -1397,7 +1402,7 @@ static void z80_patch_call(size_t call_pc, size_t call_addr, size_t target_addr)
 
 static void z80_emit_mul_helper(void) {
     rt_mul_addr = (u16)cb_cur_addr();
-    if (Z80_IS24() && z24_cfg.has_z80n_mul) {
+    if ((Z80_IS24() && z24_cfg.has_z80n_mul) || (!Z80_IS24() && z80_has_z80n_mul)) {
         cb_emit8(Z80_LD_B_H);
         cb_emit8(Z80_LD_C_L);
         cb_emit8(Z80_LD_H_D);
