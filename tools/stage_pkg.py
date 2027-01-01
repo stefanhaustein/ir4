@@ -10,7 +10,7 @@ import sys
 import zipfile
 
 
-EXCLUDED_EXAMPLE_DIRS = {"platform"}
+EXCLUDED_EXAMPLE_DIRS = {"platform", "games/ants"}
 
 TARGETS = {
     "agon": {
@@ -460,7 +460,12 @@ def main():
             if os.path.isdir(p):
                 dst_sub = os.path.join(dst_ex, f)
                 for cur, dirs, files in os.walk(p):
-                    dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__")
+                    rel_cur = os.path.relpath(cur, pas_ex_src).replace("\\", "/")
+                    dirs[:] = sorted(
+                        d for d in dirs
+                        if not d.startswith(".") and d != "__pycache__"
+                        and f"{rel_cur}/{d}" not in EXCLUDED_EXAMPLE_DIRS
+                    )
                     rel_dir = os.path.relpath(cur, p)
                     out_sub = dst_sub if rel_dir == "." else os.path.join(dst_sub, rel_dir)
                     for fn in sorted(files):

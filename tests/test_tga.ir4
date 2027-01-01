@@ -110,53 +110,62 @@ fn main ( -> :i )
   \ 1-3: Invalid TGA rejected and state reset
   tga_bad tgaopen 0 <> if 1 return then
   tgawidth 0 <> tgaheight 0 <> or tgaframes 0 <> or tgacolors 0 <> or if 2 return then
-  tgatrans -1 <> frame_buf tganext 0 <> or pal_buf tgapal 0 <> or if 3 return then
+  $5A frame_buf i8!
+  frame_buf tgaread
+  tgatrans -1 <> frame_buf u8@ $5A <> or pal_buf tgapal 0 <> or if 3 return then
 
-  \ 4-9: Type 1 top-down 24-bit BGR
+  \ 4-11: Type 1 top-down 24-bit BGR
   tga_raw_td tgaopen 1 <> if 4 return then
   tgawidth 2 <> tgaheight 2 <> or tgaframes 1 <> or tgacolors 3 <> or if 5 return then
   tgatrans -1 <> if 6 return then
   pal_buf tgapal 3 <> if 7 return then
   pal_buf exp_pal_3 9 memcmp 0 <> if 8 return then
-  frame_buf tganext 1 <> if 9 return then
+  frame_buf tgaread
   frame_buf exp_td_px 4 memcmp 0 <> if 10 return then
-  frame_buf tganext 0 <> if 11 return then
+  $A5 frame_buf i8!
+  frame_buf tgaread
+  frame_buf u8@ $A5 <> if 11 return then
 
-  \ 12-15: Type 1 bottom-up 32-bit BGRA
+  \ 12-17: Type 1 bottom-up 32-bit BGRA
   tga_raw_bu tgaopen 1 <> if 12 return then
   pal_buf tgapal 2 <> if 13 return then
   pal_buf u8@ 1 <> pal_buf 1 a+ u8@ 2 <> or pal_buf 2 a+ u8@ 3 <> or if 14 return then
   pal_buf 3 a+ u8@ 4 <> pal_buf 4 a+ u8@ 5 <> or pal_buf 5 a+ u8@ 6 <> or if 15 return then
-  frame_buf tganext 1 <> if 16 return then
+  frame_buf tgaread
   frame_buf exp_bu_px 4 memcmp 0 <> if 17 return then
 
-  \ 18-28: RLE Type 9 multi-frame with TELA tag + cross-frame RLE packets + skip/rewind
+  \ 18-31: RLE Type 9 multi-frame with TELA tag + cross-frame RLE packets + skip/rewind
   tga_rle_multi tgaopen 1 <> if 18 return then
   tgawidth 2 <> tgaheight 2 <> or tgaframes 3 <> or tgacolors 4 <> or if 19 return then
   tgatrans 2 <> if 20 return then
-  frame_buf tganext 1 <> if 21 return then
+  frame_buf tgaread
   frame_buf exp_rle_f0 4 memcmp 0 <> if 22 return then
-  frame_buf tganext 1 <> if 23 return then
+  frame_buf tgaread
   frame_buf exp_rle_f1 4 memcmp 0 <> if 24 return then
-  frame_buf tganext 1 <> if 25 return then
+  frame_buf tgaread
   frame_buf exp_rle_f2 4 memcmp 0 <> if 26 return then
-  frame_buf tganext 0 <> if 27 return then
+  $C3 frame_buf i8!
+  frame_buf tgaread
+  frame_buf u8@ $C3 <> if 27 return then
 
   tgarewind
-  2 tgaskip 2 <> if 28 return then
-  frame_buf tganext 1 <> if 29 return then
+  2 tgaskip
+  frame_buf tgaread
   frame_buf exp_rle_f2 4 memcmp 0 <> if 30 return then
-  5 tgaskip 0 <> if 31 return then
+  5 tgaskip
+  $3C frame_buf i8!
+  frame_buf tgaread
+  frame_buf u8@ $3C <> if 31 return then
 
   \ 32-34: RLE Type 9 bottom-up
   tga_rle_bu tgaopen 1 <> if 32 return then
-  frame_buf tganext 1 <> if 33 return then
+  frame_buf tgaread
   frame_buf exp_rle_bu_px 4 memcmp 0 <> if 34 return then
 
   \ 35-38: Real examples/sphere.tga
   real_sphere tgaopen 1 <> if 35 return then
   tgawidth 16 <> tgaheight 16 <> or tgaframes 1 <> or tgacolors 4 <> or if 36 return then
-  frame_buf tganext 1 <> if 37 return then
+  frame_buf tgaread
   frame_buf real_sphere 34 a+ 256 memcmp 0 <> if 38 return then
 
   0

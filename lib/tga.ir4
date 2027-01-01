@@ -173,9 +173,9 @@ fn tgapal ( dst :a -> :i )
 end
 
 \ Decode the next frame (tgawidth x tgaheight bytes, top-down) into *dst* and advance the cursor.
-\ Returns 1 on success, 0 if no frames remain or no TGA is open.
-fn tganext ( dst :a -> :i )
-  __tga_frame __tga_frames >= if 0 return then
+\ No-op when no frames remain or no TGA is open.
+fn tgaread ( dst :a )
+  __tga_frame __tga_frames >= if return then
   __tga_w -> var w :i
   __tga_h -> var h :i
   var rowp :a
@@ -206,15 +206,13 @@ fn tganext ( dst :a -> :i )
   then
 
   1 +-> __tga_frame
-  1
 end
 
 \ Advance the frame cursor past up to *n* frames without writing pixels.
-\ Returns the number of frames actually skipped.
-fn tgaskip ( n :i -> :i )
-  n 0 <= if 0 return then
+fn tgaskip ( n :i )
+  n 0 <= if return then
   __tga_frames __tga_frame - -> var avail :i
-  avail 0 <= if 0 return then
+  avail 0 <= if return then
   n avail > if avail -> n then
 
   __tga_w -> var w :i
@@ -238,5 +236,4 @@ fn tgaskip ( n :i -> :i )
   repeat
 
   n +-> __tga_frame
-  n
 end

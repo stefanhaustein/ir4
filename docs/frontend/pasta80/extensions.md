@@ -7,6 +7,7 @@ This page documents only the Pascal RTL includes and cross-target extensions add
 ## Built-in Differences
 
 - **Target-neutral compilation**: pasta80 emits target-independent .i4g IR4(th) output rather than target-specific Z80/eZ80 assembly; SYS_* compile-time conditionals are not used for portable code (use HasSystemTarget in sysutils.pas when runtime target checks are needed).
+- **Binary embedding (`{$incbin Name path}`)**: Directive that emits an IR4(th) `data` block with `incbin "<path>"` and a trailing `0` byte, and defines *Name* as a global read-only `Pointer` constant pointing to the embedded bytes (usable as `TgaOpen(Name^)`, `Move(Name^, Dst, N)`, or assigned directly to a typed pointer). Path may optionally be quoted or separated by a comma.
 - **Color constants**: Built-in color constants registered by pasta80 use ANSI 0..15 (Black=0, Red=1, Green=2, Yellow=3, Blue=4, Magenta=5, Cyan=6, White=7, plus DarkGray=8..BrightWhite=15), matching TextColor/TextBackground (termfg/termbg) on all IR4(th) targets. Graphics routines (SetColor, SetFillStyle, PutPixel, GetPixel, Border) take target-native palette indices 0..GetMaxColor directly with no hidden RGB translation — use RGBToColor for portable RGB colors in graphics mode. DefineSprite and SetTilePalette take portable 3-byte RGB triples.
 - **SetGraphMode(Mode: Integer)**: On all targets, 0 exits graphics back to text mode (gfxdone), 2 requests `(320, 240, 6 bpp)`, and any other non-zero value (or lazy auto-init on Plot/Draw/Circle/SetColor) requests `(256, 176, 4 bpp)` via gfxinit.
 - **Border(Color: Integer)**: Sets overscan/border color where supported (e.g. ZX Spectrum, C64); no-op on targets without a border.
@@ -143,11 +144,11 @@ Portable 8-bit indexed TGA decoder (uncompressed Type 1 and RLE Type 9, 24/32-bi
 - **TgaColors**: Integer — Return the number of palette entries in the active TGA (`0` if none open).
 - **TgaFrames**: Integer — Return the number of frames in the active TGA (`0` if none open).
 - **TgaHeight**: Integer — Return the single-frame height in pixels (`0` if none open).
-- **TgaNext**(var Dst): Boolean — Decode the next frame (`TgaWidth * TgaHeight` bytes, top-down) into *Dst* and advance the cursor; returns False when no frames remain.
 - **TgaOpen**(const Data): Boolean — Parse an 8-bit indexed TGA in memory at *Data* and reset the frame cursor to 0; returns True on success.
 - **TgaPal**(var Dst): Integer — Unpack the BGR/BGRA color map into `3 * TgaColors` RGB bytes at *Dst* and return the number of colors written.
+- **TgaRead**(var Dst) — Decode the next frame (`TgaWidth * TgaHeight` bytes, top-down) into *Dst* and advance the cursor (no-op when no frames remain).
 - **TgaRewind** — Reset the frame cursor back to frame 0.
-- **TgaSkip**(N: Integer): Integer — Advance the cursor past up to *N* frames without writing pixels and return the number of frames skipped.
+- **TgaSkip**(N: Integer) — Advance the cursor past up to *N* frames without writing pixels.
 - **TgaTrans**: Integer — Return the transparent palette index from the TELA ID tag (`0..255`), or `-1` if none.
 - **TgaWidth**: Integer — Return the frame width in pixels (`0` if none open).
 
