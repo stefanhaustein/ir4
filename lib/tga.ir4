@@ -1,0 +1,242 @@
+\ lib/tga.ir4 - 8-bit indexed TGA decoder (uncompressed Type 1 and RLE Type 9)
+\ Uses module-global decoder state (~24 bytes BSS) to stream frames from in-memory TGA data
+\ (e.g. incbin or a loaded file buffer) with zero file.ir4 dependency. Supports 24-bit BGR and
+\ 32-bit BGRA color maps, top-down and bottom-up rows, and the TELA multi-frame / transparency tag.
+
+require "memory.ir4"
+
+var __tga_cmap      :a
+var __tga_px        :a
+var __tga_cur       :a
+var __tga_w         :i
+var __tga_h         :i
+var __tga_frames    :i
+var __tga_frame     :i
+var __tga_ncolors   :i
+var __tga_cmap_bpp  :i
+var __tga_trans     :i
+var __tga_topdown   :i
+var __tga_rle       :i
+var __tga_rle_rem   :i
+var __tga_rle_isrun :i
+var __tga_rle_val   :i
+
+fn __tga_reset_state ( )
+  0 -> __tga_w
+  0 -> __tga_h
+  0 -> __tga_frames
+  0 -> __tga_frame
+  0 -> __tga_ncolors
+  0 -> __tga_cmap_bpp
+  -1 -> __tga_trans
+  0 -> __tga_topdown
+  0 -> __tga_rle
+  0 -> __tga_rle_rem
+  0 -> __tga_rle_isrun
+  0 -> __tga_rle_val
+end
+
+\ Decode (or skip when *write* = 0) *cnt* pixels from the active RLE stream into *dst*
+fn __tga_rle_step ( dst :a cnt :i write :i )
+  begin cnt 0 > while
+    __tga_rle_rem 0 = if
+      __tga_cur u8@ -> var hdr :i
+      1 +-> __tga_cur
+      hdr 127 and 1 + -> __tga_rle_rem
+      hdr 128 and 0 <> if
+        1 -> __tga_rle_isrun
+        __tga_cur u8@ -> __tga_rle_val
+        1 +-> __tga_cur
+      else
+        0 -> __tga_rle_isrun
+      then
+    then
+    cnt __tga_rle_rem < if cnt else __tga_rle_rem then -> var take :i
+    __tga_rle_isrun 0 <> if
+      write 0 <> if
+        dst take __tga_rle_val memfill
+        take +-> dst
+      then
+    else
+      write 0 <> if
+        dst __tga_cur take memcpy
+        take +-> dst
+      then
+      take +-> __tga_cur
+    then
+    __tga_rle_rem take - -> __tga_rle_rem
+    cnt take - -> cnt
+  repeat
+end
+
+\ Reset the active TGA frame cursor back to frame 0
+fn tgarewind ( )
+  __tga_px -> __tga_cur
+  0 -> __tga_frame
+  0 -> __tga_rle_rem
+  0 -> __tga_rle_isrun
+  0 -> __tga_rle_val
+end
+
+\ Open an 8-bit indexed TGA (Type 1 uncompressed or Type 9 RLE) in memory at *data*.
+\ Parses header, 24/32-bit colormap, and optional TELA multi-frame/transparency ID tag,
+\ and resets the frame cursor to 0. Returns 1 on success, 0 if unsupported or invalid.
+fn tgaopen ( data :a -> :i )
+  __tga_reset_state
+  data 1 a+ u8@ 1 <> if 0 return then
+  data 2 a+ u8@ -> var img_type :i
+  img_type 1 <> img_type 9 <> and if 0 return then
+  data 16 a+ u8@ 8 <> if 0 return then
+
+  data u8@ -> var id_len :i
+  data 5 a+ u8@ data 6 a+ u8@ 8 << or -> var cmap_len :i
+  data 7 a+ u8@ -> var cmap_depth :i
+  cmap_depth 24 <> cmap_depth 32 <> and if 0 return then
+  cmap_depth 3 u>> -> var cmap_bpp :i
+  data 12 a+ u8@ data 13 a+ u8@ 8 << or -> var w :i
+  data 14 a+ u8@ data 15 a+ u8@ 8 << or -> var total_h :i
+  data 17 a+ u8@ 32 and 0 <> -> var topdown :i
+
+  w 0 <= total_h 0 <= or cmap_len 1 < or cmap_len 256 > or if 0 return then
+
+  total_h -> var fh :i
+  1 -> var nframes :i
+  -1 -> var trans :i
+  id_len 6 >= if
+    data 18 a+ -> var idp :a
+    idp u8@ 84 =
+    idp 1 a+ u8@ 69 = and
+    idp 2 a+ u8@ 76 = and
+    idp 3 a+ u8@ 65 = and if
+      idp 4 a+ u8@ idp 5 a+ u8@ 8 << or -> var tf :i
+      tf 0 > if
+        total_h tf mod 0 = if
+          total_h tf / -> var divh :i
+          divh 0 > if
+            tf -> nframes
+            divh -> fh
+          then
+        then
+      then
+      id_len 7 >= if
+        idp 6 a+ u8@ -> trans
+      then
+    then
+  then
+
+  data 18 id_len + a+ -> __tga_cmap
+  __tga_cmap cmap_len cmap_bpp * a+ -> __tga_px
+  w -> __tga_w
+  fh -> __tga_h
+  nframes -> __tga_frames
+  cmap_len -> __tga_ncolors
+  cmap_bpp -> __tga_cmap_bpp
+  trans -> __tga_trans
+  topdown -> __tga_topdown
+  img_type 9 = -> __tga_rle
+  tgarewind
+  1
+end
+
+\ Width of one frame in pixels (0 if no TGA is open)
+fn tgawidth ( -> :i ) __tga_w end
+
+\ Height of one frame in pixels (0 if no TGA is open)
+fn tgaheight ( -> :i ) __tga_h end
+
+\ Number of frames in the active TGA (0 if no TGA is open)
+fn tgaframes ( -> :i ) __tga_frames end
+
+\ Number of palette entries in the active TGA (0 if no TGA is open)
+fn tgacolors ( -> :i ) __tga_ncolors end
+
+\ Transparent palette index from the TELA ID tag (0..255), or -1 if none
+fn tgatrans ( -> :i ) __tga_trans end
+
+\ Unpack the color map into 3 * tgacolors RGB bytes (R, G, B in 0..255) at *dst*.
+\ Returns the number of colors written (0 if no TGA is open).
+fn tgapal ( dst :a -> :i )
+  __tga_ncolors -> var n :i
+  n 0 <= if 0 return then
+  __tga_cmap -> var p :a
+  __tga_cmap_bpp -> var step :i
+  0 -> var i :i
+  begin i n < while
+    p 2 a+ u8@ dst i8!
+    p 1 a+ u8@ dst 1 a+ i8!
+    p u8@      dst 2 a+ i8!
+    step +-> p
+    3 +-> dst
+    1 +-> i
+  repeat
+  n
+end
+
+\ Decode the next frame (tgawidth x tgaheight bytes, top-down) into *dst* and advance the cursor.
+\ Returns 1 on success, 0 if no frames remain or no TGA is open.
+fn tganext ( dst :a -> :i )
+  __tga_frame __tga_frames >= if 0 return then
+  __tga_w -> var w :i
+  __tga_h -> var h :i
+  var rowp :a
+  var row_step :i
+  __tga_topdown 0 <> if
+    dst -> rowp
+    w -> row_step
+  else
+    dst h 1 - w * a+ -> rowp
+    0 w - -> row_step
+  then
+
+  __tga_rle 0 <> if
+    0 -> var y :i
+    begin y h < while
+      rowp w 1 __tga_rle_step
+      row_step +-> rowp
+      1 +-> y
+    repeat
+  else
+    0 -> var y2 :i
+    begin y2 h < while
+      rowp __tga_cur w memcpy
+      w +-> __tga_cur
+      row_step +-> rowp
+      1 +-> y2
+    repeat
+  then
+
+  1 +-> __tga_frame
+  1
+end
+
+\ Advance the frame cursor past up to *n* frames without writing pixels.
+\ Returns the number of frames actually skipped.
+fn tgaskip ( n :i -> :i )
+  n 0 <= if 0 return then
+  __tga_frames __tga_frame - -> var avail :i
+  avail 0 <= if 0 return then
+  n avail > if avail -> n then
+
+  __tga_w -> var w :i
+  __tga_h -> var h :i
+  0 -> var f :i
+  begin f n < while
+    __tga_rle 0 <> if
+      0 -> var y :i
+      begin y h < while
+        __tga_cur w 0 __tga_rle_step
+        1 +-> y
+      repeat
+    else
+      0 -> var y2 :i
+      begin y2 h < while
+        w +-> __tga_cur
+        1 +-> y2
+      repeat
+    then
+    1 +-> f
+  repeat
+
+  n +-> __tga_frame
+  n
+end

@@ -14,6 +14,14 @@ PLATFORMS = sorted(
     d.name for d in LIB_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")
 )
 
+SYSTEM_MODS = {
+    "file", "fp32", "heap", "i32", "memory",
+    "stdio", "string", "sysexec", "system", "terminal",
+}
+HAL_MODS = {
+    "graphics", "joystick", "mouse", "sound", "sprite", "tile",
+}
+
 FN_RE = re.compile(r"^((?:(?:default|hot|pinned)\s+)*)fn\s+(\S+)\s*\(([^)]*)\)")
 CODE_RE = re.compile(r"^(?:(?:default|hot|pinned)\s+)*code\s+\S+\s+(\S+)\s*\(([^)]*)\)")
 EXTERN_RE = re.compile(r"^extern\s+(\S+)\s+(\S+)\s*\(([^)]*)\)")
@@ -134,8 +142,6 @@ def main():
         "- **Internal library symbols:** Prefixed with `__` (`__gfx_w`, `__c64_modes`, `__heap_ptr`).",
         "- **Frontend symbols:** Language frontends targeting IR4(th) are expected to mangle or prefix user-defined names to avoid colliding with built-in keywords, companion library words, or `__` internals.",
         "",
-        "## Modules",
-        "",
     ]
 
     parsed = [(p, *parse_lib(p)) for p in files]
@@ -145,10 +151,20 @@ def main():
         if stale.stem not in expected_docs:
             stale.unlink()
 
+    sys_links = []
+    hal_links = []
+    util_links = []
+
     for p, header, entries in parsed:
         mod_stem = p.stem
         summary = strip_mod_prefix(header[0], p.name) if header else ""
-        index_out.append(f"- [{mod_stem}]({mod_stem}.md) — {summary}")
+        link = f"- [{mod_stem}]({mod_stem}.md) — {summary}"
+        if mod_stem in SYSTEM_MODS:
+            sys_links.append(link)
+        elif mod_stem in HAL_MODS:
+            hal_links.append(link)
+        else:
+            util_links.append(link)
 
         mod_out = [
             f"# {mod_stem}",
@@ -189,6 +205,19 @@ def main():
         if mod_out and mod_out[-1] != "":
             mod_out.append("")
         (DOCS_DIR / f"{mod_stem}.md").write_text("\n".join(mod_out), encoding="utf-8")
+
+    for heading, links in (
+        ("System & Core Runtime", sys_links),
+        ("Optional HAL", hal_links),
+        ("Utilities (Pure IR4th)", util_links),
+    ):
+        if links:
+            index_out.append(f"## {heading}")
+            index_out.append("")
+            index_out.extend(links)
+            index_out.append("")
+    if index_out and index_out[-1] == "":
+        index_out.pop()
 
     top_names = {p.name for p in files}
     native_mods: list[tuple[str, Path, list[str], list[tuple[str, str, str]]]] = []

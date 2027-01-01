@@ -5,6 +5,7 @@
 require "stdio.ir4"
 require "sprite.ir4"
 require "sound.ir4"
+require "tga.ir4"
 
 var spr_buf  :bytes 256
 var squ_buf  :bytes 256
@@ -33,7 +34,7 @@ data sphere_rgb
 end
 
 \ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=body, 3=shadow)
-\ loaded from an uncompressed 8-bit indexed TGA (18-byte header + 4x4 BGRA palette).
+\ decoded via lib/tga.ir4 from an 8-bit indexed TGA.
 data sphere_tga incbin "sphere.tga" end
 
 fn rng_next ( -> :i )
@@ -90,11 +91,8 @@ end
 fn setup_sprites ( )
   sprcount -> max_balls
   max_balls 32 > if 32 -> max_balls then
-  0 -> var idx :i
-  begin idx 256 < while
-    sphere_tga 34 idx + a+ u8@ spr_buf idx a+ i8!
-    1 +-> idx
-  repeat
+  sphere_tga tgaopen drop
+  spr_buf tganext drop
   \ Build 16x12 bottom-aligned squashed sphere in squ_buf (rows 0..3 stay 0)
   0 -> var dy :i
   begin dy 12 < while

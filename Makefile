@@ -102,6 +102,12 @@ test: $(BUILD)/.asm_sync $(TARGET) tests/test_*.ir4
 	./$(TARGET) -t z80   -o $(BUILD)/math_z80.bin     tests/test_math.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/math_6502.bin    tests/test_math.ir4
 	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/math_host tests/test_math.ir4 && ./$(BUILD)/math_host
+	./$(TARGET) -t z80   -o $(BUILD)/pix8_z80.bin     tests/test_pix8.ir4
+	./$(TARGET) -t 6502  -o $(BUILD)/pix8_6502.bin    tests/test_pix8.ir4
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/pix8_host tests/test_pix8.ir4 && ./$(BUILD)/pix8_host
+	./$(TARGET) -t z80   -o $(BUILD)/tga_z80.bin      tests/test_tga.ir4
+	./$(TARGET) -t 6502  -o $(BUILD)/tga_6502.bin     tests/test_tga.ir4
+	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/tga_host tests/test_tga.ir4 && ./$(BUILD)/tga_host
 	./$(TARGET) -t z80   -o $(BUILD)/i32_z80.bin      tests/test_i32.ir4
 	./$(TARGET) -t 6502  -o $(BUILD)/i32_6502.bin     tests/test_i32.ir4
 	./$(TARGET) -t $(HOST_TARGET) -o $(BUILD)/i32_host tests/test_i32.ir4 && ./$(BUILD)/i32_host

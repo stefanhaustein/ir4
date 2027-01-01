@@ -1,0 +1,199 @@
+\ test_pix8.ir4 - Unit tests for lib/pix8.ir4
+\ Expected main() return value: 0
+
+require "memory.ir4"
+require "pix8.ir4"
+
+var buf :bytes 64
+var big :bytes 600
+var lut :bytes 16
+
+data rect3x2
+  1:i8 2:i8 3:i8
+  4:i8 5:i8 6:i8
+end
+
+data exp_3x2_rot90
+  4:i8 1:i8
+  5:i8 2:i8
+  6:i8 3:i8
+end
+
+data exp_3x2_rot180
+  6:i8 5:i8 4:i8
+  3:i8 2:i8 1:i8
+end
+
+data exp_3x2_rot270
+  3:i8 6:i8
+  2:i8 5:i8
+  1:i8 4:i8
+end
+
+data exp_3x2_flipx
+  3:i8 2:i8 1:i8
+  6:i8 5:i8 4:i8
+end
+
+data exp_3x2_trans
+  1:i8 4:i8
+  2:i8 5:i8
+  3:i8 6:i8
+end
+
+data exp_3x2_flipy
+  4:i8 5:i8 6:i8
+  1:i8 2:i8 3:i8
+end
+
+data exp_3x2_anti
+  6:i8 3:i8
+  5:i8 2:i8
+  4:i8 1:i8
+end
+
+data sq3x3
+  1:i8 2:i8 3:i8
+  4:i8 5:i8 6:i8
+  7:i8 8:i8 9:i8
+end
+
+data exp_3x3_rot90
+  7:i8 4:i8 1:i8
+  8:i8 5:i8 2:i8
+  9:i8 6:i8 3:i8
+end
+
+data exp_3x3_rot270
+  3:i8 6:i8 9:i8
+  2:i8 5:i8 8:i8
+  1:i8 4:i8 7:i8
+end
+
+data exp_3x2_roll
+  6:i8 4:i8 5:i8
+  3:i8 1:i8 2:i8
+end
+
+fn check_buf ( a :a b :a len :i code :i -> :i )
+  a b len memcmp 0 = if 0 else code then
+end
+
+fn main ( -> :i )
+  \ 1-8: all 8 dihedral modes (0..7) on non-square 3x2
+  buf rect3x2 6 memcpy
+  buf 3 2 0 pix8transform
+  buf rect3x2 6 1 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_rot90 pix8transform
+  buf exp_3x2_rot90 6 2 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_rot180 pix8transform
+  buf exp_3x2_rot180 6 3 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_rot270 pix8transform
+  buf exp_3x2_rot270 6 4 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_flipx pix8transform
+  buf exp_3x2_flipx 6 5 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_transpose pix8transform
+  buf exp_3x2_trans 6 6 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_flipy pix8transform
+  buf exp_3x2_flipy 6 7 check_buf
+  dup 0 <> if return then drop
+
+  buf rect3x2 6 memcpy
+  buf 3 2 7 pix8transform
+  buf exp_3x2_anti 6 8 check_buf
+  dup 0 <> if return then drop
+
+  \ 9: 4x rot90 round-trip on non-square 3x2
+  buf rect3x2 6 memcpy
+  buf 3 2 pix8transform_rot90 pix8transform
+  buf 2 3 pix8transform_rot90 pix8transform
+  buf 3 2 pix8transform_rot90 pix8transform
+  buf 2 3 pix8transform_rot90 pix8transform
+  buf rect3x2 6 9 check_buf
+  dup 0 <> if return then drop
+
+  \ 10-11: square 3x3 rot90 and rot270 (fast square path)
+  buf sq3x3 9 memcpy
+  buf 3 3 pix8transform_rot90 pix8transform
+  buf exp_3x3_rot90 9 10 check_buf
+  dup 0 <> if return then drop
+
+  buf sq3x3 9 memcpy
+  buf 3 3 pix8transform_rot270 pix8transform
+  buf exp_3x3_rot270 9 11 check_buf
+  dup 0 <> if return then drop
+
+  \ 12-13: larger non-square 32x17 (= 544 bytes) transpose & round-trip
+  0 -> var y :i
+  begin y 17 < while
+    0 -> var x :i
+    begin x 32 < while
+      y 5 << x + 255 and big y 5 << x + a+ i8!
+      1 +-> x
+    repeat
+    1 +-> y
+  repeat
+  big 32 17 pix8transform_transpose pix8transform
+  0 -> y
+  begin y 32 < while
+    0 -> var x2 :i
+    begin x2 17 < while
+      big y 17 * x2 + a+ u8@ x2 5 << y + 255 and <> if 12 return then
+      1 +-> x2
+    repeat
+    1 +-> y
+  repeat
+  big 17 32 pix8transform_transpose pix8transform
+  0 -> y
+  begin y 17 < while
+    0 -> var x3 :i
+    begin x3 32 < while
+      big y 5 << x3 + a+ u8@ y 5 << x3 + 255 and <> if 13 return then
+      1 +-> x3
+    repeat
+    1 +-> y
+  repeat
+
+  \ 14: pix8remap
+  0 -> var i :i
+  begin i 16 < while
+    15 i - lut i a+ i8!
+    1 +-> i
+  repeat
+  buf rect3x2 6 memcpy
+  buf 6 lut pix8remap
+  0 -> i
+  begin i 6 < while
+    buf i a+ u8@ 15 rect3x2 i a+ u8@ - <> if 14 return then
+    1 +-> i
+  repeat
+
+  \ 15-16: pix8roll (+1, +1) and negative roll back (-1, -1)
+  buf rect3x2 6 memcpy
+  buf 3 2 1 1 pix8roll
+  buf exp_3x2_roll 6 15 check_buf
+  dup 0 <> if return then drop
+  buf 3 2 -1 -1 pix8roll
+  buf rect3x2 6 16 check_buf
+  dup 0 <> if return then drop
+
+  0
+end

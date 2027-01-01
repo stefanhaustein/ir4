@@ -87,6 +87,17 @@ Free Pascal Mouse unit subset ([FP1]; GetMouseState from [FP2] ptcMouse).
 - **InitMouse** [FP1] — Initialize mouse tracking state.
 - **PollMouseEvent**(var MouseEvent: TMouseEvent): Boolean [FP1] — Non-blocking check for button or position changes; populates *MouseEvent* and returns True if changed.
 
+## pix8.pas
+
+Source: pasta84/rtl/pix8.pas · Backed by [lib/pix8.ir4](../../lib/pix8.md)
+
+Portable in-place 8-bit indexed pixel-buffer utilities (1 byte per pixel/cell for tiles, sprites, and level maps).
+
+- **Constants**: Pix8TransformRot90 (1), Pix8TransformRot180 (2), Pix8TransformRot270 (3), Pix8TransformFlipX (4), Pix8TransformTranspose (5), Pix8TransformFlipY (6).
+- **Pix8Remap**(var Buf; Len: Integer; const Lut) — Remap *Len* bytes in *Buf* in-place through byte lookup table *Lut*.
+- **Pix8Roll**(var Buf; W, H, DX, DY: Integer) — Cyclic-shift *W* × *H* buffer *Buf* in-place by (*DX*, *DY*) pixels (positive = right/down).
+- **Pix8Transform**(var Buf; W, H, Mode: Integer) — Apply dihedral transform *Mode* (`0..7`: bits `0..1` = 0/90/180/270° CW rotation, bit `2` = post-flip horizontal) to *W* × *H* buffer *Buf* in-place; odd modes transpose dimensions to *H* × *W*.
+
 ## sound.pas
 
 Source: pasta84/rtl/sound.pas · Backed by sound_p.ir4 and [lib/sound.ir4](../../lib/sound.md)
@@ -122,6 +133,23 @@ Source: pasta84/rtl/sysutils.pas · Backed by sysutils_p.ir4 and [lib/system.ir4
 - **GetTickCount**: Real [D1] — Return monotonic milliseconds since start as Real (Delphi/FPC return DWORD/Cardinal; stored in Real to avoid 16-bit Integer wraparound).
 - **HasSystemTarget**(T: TSystemTarget): Boolean — Return True when compiled/running on target *T*.
 - **IncludeTrailingPathDelimiter**(Path: String): String [D6] — Append `'/'` to *Path* unless it already ends with `'/'`, `'\'`, or `':'`.
+
+## tga.pas
+
+Source: pasta84/rtl/tga.pas · Backed by [lib/tga.ir4](../../lib/tga.md)
+
+Portable 8-bit indexed TGA decoder (uncompressed Type 1 and RLE Type 9, 24/32-bit color maps, top-down and bottom-up rows, and TELA multi-frame/transparency ID tags) operating on in-memory TGA data with module-global cursor state.
+
+- **TgaColors**: Integer — Return the number of palette entries in the active TGA (`0` if none open).
+- **TgaFrames**: Integer — Return the number of frames in the active TGA (`0` if none open).
+- **TgaHeight**: Integer — Return the single-frame height in pixels (`0` if none open).
+- **TgaNext**(var Dst): Boolean — Decode the next frame (`TgaWidth * TgaHeight` bytes, top-down) into *Dst* and advance the cursor; returns False when no frames remain.
+- **TgaOpen**(const Data): Boolean — Parse an 8-bit indexed TGA in memory at *Data* and reset the frame cursor to 0; returns True on success.
+- **TgaPal**(var Dst): Integer — Unpack the BGR/BGRA color map into `3 * TgaColors` RGB bytes at *Dst* and return the number of colors written.
+- **TgaRewind** — Reset the frame cursor back to frame 0.
+- **TgaSkip**(N: Integer): Integer — Advance the cursor past up to *N* frames without writing pixels and return the number of frames skipped.
+- **TgaTrans**: Integer — Return the transparent palette index from the TELA ID tag (`0..255`), or `-1` if none.
+- **TgaWidth**: Integer — Return the frame width in pixels (`0` if none open).
 
 ## tiles.pas
 
