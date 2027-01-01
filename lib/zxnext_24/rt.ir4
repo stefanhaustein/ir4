@@ -8,7 +8,7 @@
 \   $7E0C  cur_p0 (MMU6)        $7E0D  cur_p1 (MMU7)
 
 \ Map 16 KB IR4 code bank A (1..107) into MMU6..7 ($C000..$FFFF).
-pinned code zxnext_24 __rt_map_code_bank ( )
+@pinned code zxnext_24 __rt_map_code_bank ( )
   $"32 03 7E"       \\   LD (0x7E03), A
   $"6F"             \\   LD L, A
   $"26 00"          \\   LD H, 0
@@ -24,7 +24,7 @@ pinned code zxnext_24 __rt_map_code_bank ( )
 end \\ 1cce
 
 \ Pop (prev_bank, caller_ret_addr) from rstack, restore MMU6..7 if needed, and return.
-pinned code zxnext_24 __rt_bank_ret ( )
+@pinned code zxnext_24 __rt_bank_ret ( )
   $"2A 0A 60"                 \\   LD HL, (0x600A)
   $"2B"                       \\   DEC HL
   $"56"                       \\   LD D, (HL)
@@ -46,7 +46,7 @@ pinned code zxnext_24 __rt_bank_ret ( )
 end \\ 4150
 
 \ Enter banked callee: C = target_bank (>=1), DE = target_addr, [SP] = caller_ret_addr.
-pinned code zxnext_24 __rt_far_enter ( )
+@pinned code zxnext_24 __rt_far_enter ( )
   $"E1"                       \\   POP HL
   $"ED 53 08 60"              \\ LD (0x6008), DE
   $"ED 5B 0A 60"              \\ LD DE, (0x600A)
@@ -73,7 +73,7 @@ pinned code zxnext_24 __rt_far_enter ( )
 end \\ e39d
 
 \ Cross-bank 6-byte veneer trampoline (CALL __rt_bank_call; .db bank; .dw addr).
-pinned code zxnext_24 __rt_bank_call ( )
+@pinned code zxnext_24 __rt_bank_call ( )
   $"E1"                   \\   POP HL
   $"4E"                   \\   LD C, (HL)
   $"23"                   \\   INC HL
@@ -84,7 +84,7 @@ pinned code zxnext_24 __rt_bank_call ( )
 end \\ 7fec
 
 \ 24-bit indirect call trampoline: E = target_bank, HL = target_addr16, [SP] = caller_ret_addr.
-pinned code zxnext_24 __rt_icall ( )
+@pinned code zxnext_24 __rt_icall ( )
   $"7B"                   \\   LD A, E
   $"B7"                   \\   OR A
   $"28 0B"                \\   JR Z, ic_direct
@@ -100,7 +100,7 @@ end \\ b87d
 
 \ Materialize 24-bit virtual address E:HL into MMU4..5 ($8000..$BFFF).
 \ Assumes E < $20 (< 2 MB). Output: HL = $8000 | (addr & $1FFF). Preserves BC, AF'.
-pinned code zxnext_24 __rt_materialize ( )
+@pinned code zxnext_24 __rt_materialize ( )
   $"7C"             \\   LD A, H
   $"E6 E0"          \\   AND 0xE0
   $"B3"             \\   OR E
@@ -131,7 +131,7 @@ end \\ 159c
 
 \ Materialize 8 KB virtual page A into MMU4..5 ($8000..$BFFF).
 \ Preserves BC, DE, IX, IY. Clobbers A, F, HL.
-pinned code zxnext_24 __rt_mat_vp ( )
+@pinned code zxnext_24 __rt_mat_vp ( )
   $"21 02 7E"       \\   LD HL, 0x7E02
   $"BE"             \\   CP (HL)
   $"C8"             \\   RET Z
@@ -148,7 +148,7 @@ end \\ 5208
 
 \ MMU6..7-borrowing 24-bit OP_BCOPY helper.
 \ Stack: [ret:2][rem:2][src_lo:2, src_hi:2][dst_lo:2, dst_hi:2]
-pinned code zxnext_24 __rt_bcopy ( )
+@pinned code zxnext_24 __rt_bcopy ( )
   $"21 02 00"               \\   LD HL, 2
   $"39"                     \\   ADD HL, SP
   $"4E"                     \\   LD C, (HL)

@@ -242,7 +242,7 @@ fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
   id drop c0 drop c1 drop fg drop bg drop
 end
 
-hot fn tiledraw ( col :i row :i id :i )
+@hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 32 >= or row 0 < or row 24 >= or id 0 < or id 256 >= or if return then
   col row __spec_tbits id 3 << a+ __spec_tattr id a+ u8@ __spec_tile_blit
 end

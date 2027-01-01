@@ -221,7 +221,7 @@ fn tiledef1 ( id :i bits8 :a fg :i -> :i )
   1
 end
 
-hot fn tiledraw ( col :i row :i id :i )
+@hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 40 >= or row 0 < or row 30 >= or id 0 < or id 256 >= or if return then
   id __agon_tile_bid -> var bid :i
   col 3 << -> var x :i

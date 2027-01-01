@@ -4,7 +4,7 @@ fwd __rt_materialize ( )
 fwd __zxn_l2_tail ( )
 
 \ Upload 32-byte 4-bpp tile from 24-bit *src32* to Bank 7 Page 14 slot *id* (0..255).
-pinned code zxnext_24 __zxn_tile_wr32 ( id :i src32 :a )
+@pinned code zxnext_24 __zxn_tile_wr32 ( id :i src32 :a )
   $"FD E1"                  \\   POP IY
   $"E1"                     \\   POP HL                      ; src32 lo16
   $"D1"                     \\   POP DE                      ; E = src32 hi8

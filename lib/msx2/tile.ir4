@@ -227,7 +227,7 @@ fn tilerows ( -> :i ) 26 end
 fn tilecount ( -> :i ) 256 end
 
 \ Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
-hot fn tiledef ( id :i data :a flags :i -> :i )
+@hot fn tiledef ( id :i data :a flags :i -> :i )
   flags drop
   id 0 < id 256 >= or if 0 return then
   data u8@ 15 and -> var c0 :i
@@ -250,7 +250,7 @@ hot fn tiledef ( id :i data :a flags :i -> :i )
 end
 
 \ Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
-hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+@hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
   var ntab :bytes 4
   id 0 < id 256 >= or if 0 return then
   fg 15 and -> fg
@@ -286,13 +286,13 @@ fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
 end
 
 \ Hardware-blits tile *id* from offscreen VRAM Page 1 to display cell (*col*, *row*) via HMMM.
-hot fn tiledraw ( col :i row :i id :i )
+@hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 32 >= or row 0 < or row 26 >= or id 0 < or id 256 >= or if return then
   id 31 and 3 <<  id 5 u>> 3 << 256 +  col 3 <<  row 3 <<  8  8  __msx_hmmm
 end
 
 \ Hardware-blits *len* tile IDs horizontally to display cells via HMMM.
-hot fn tilewrite ( col :i row :i data :a len :i )
+@hot fn tilewrite ( col :i row :i data :a len :i )
   row 0 < row 26 >= or len 0 <= or if return then
   col 0 < if
     0 col - -> var skip :i

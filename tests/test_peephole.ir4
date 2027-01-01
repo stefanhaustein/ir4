@@ -5,7 +5,7 @@ data d_b $55:i8 $66:i8 $77:i8 $88:i8 end
 var gbuf :bytes 8
 
 \ 1. local_add_imm: if <imm> else <imm> then +-> local (hot & cold)
-hot fn hot_ladd ( x :i c :i -> :i )
+@hot fn hot_ladd ( x :i c :i -> :i )
   c 0 <> if 313 else 1 then +-> x
   x
 end
@@ -15,47 +15,47 @@ fn cold_ladd ( x :i c :i -> :i )
   x
 end
 
-hot fn hot_aadd ( p :a c :i -> :a )
+@hot fn hot_aadd ( p :a c :i -> :a )
   c 0 <> if 313 else 1 then +-> p
   p
 end
 
 \ 2. add_imm / sub_imm / aadd / asub across branch target
-hot fn test_add_imm ( x :i c :i -> :i )
+@hot fn test_add_imm ( x :i c :i -> :i )
   x c 0 <> if 10 else 20 then +
 end
 
-hot fn test_sub_imm ( x :i c :i -> :i )
+@hot fn test_sub_imm ( x :i c :i -> :i )
   x c 0 <> if 10 else 20 then -
 end
 
-hot fn test_aadd_imm ( c :i -> :i )
+@hot fn test_aadd_imm ( c :i -> :i )
   d_a c 0 <> if 2 else 1 then a+ u8@
 end
 
-hot fn test_asub_imm ( c :i -> :i )
+@hot fn test_asub_imm ( c :i -> :i )
   d_a 3 a+ c 0 <> if 2 else 1 then a- u8@
 end
 
 \ 3. cmp_imm, shift_imm, bit_imm across branch target
-hot fn test_cmp_imm ( x :i c :i -> :i )
+@hot fn test_cmp_imm ( x :i c :i -> :i )
   x c 0 <> if 5 else 3 then = if 1 else 0 then
 end
 
-hot fn test_shift_imm ( x :i c :i -> :i )
+@hot fn test_shift_imm ( x :i c :i -> :i )
   x c 0 <> if 2 else 1 then <<
 end
 
-hot fn test_ushift_imm ( x :i c :i -> :i )
+@hot fn test_ushift_imm ( x :i c :i -> :i )
   x c 0 <> if 2 else 1 then u>>
 end
 
-hot fn test_bit_imm ( x :i c :i -> :i )
+@hot fn test_bit_imm ( x :i c :i -> :i )
   x c 0 <> if $05 else $03 then and
 end
 
 \ 4. mem_imm (store & fetch) across branch target
-hot fn test_mem_imm ( c :i -> :i )
+@hot fn test_mem_imm ( c :i -> :i )
   $AA gbuf 1 a+ i8!
   $BB gbuf 3 a+ i8!
   $CC gbuf c 0 <> if 3 else 1 then a+ i8!
@@ -63,12 +63,12 @@ hot fn test_mem_imm ( c :i -> :i )
 end
 
 \ 5. data_mem (IR_PUSH_DATA + u8@) across branch target
-hot fn test_data_mem ( c :i -> :i )
+@hot fn test_data_mem ( c :i -> :i )
   c 0 <> if d_a else d_b then u8@
 end
 
 \ 6. local_mem (LOCAL_ADDR + u8@ / a+ u8@) across branch target
-hot fn test_local_mem ( c :i -> :i )
+@hot fn test_local_mem ( c :i -> :i )
   var loc_a :bytes 4
   var loc_b :bytes 4
   $42 loc_a i8!
@@ -80,7 +80,7 @@ hot fn test_local_mem ( c :i -> :i )
 end
 
 \ 7. Backend peep_fence: push before branch, consume (dup/drop/swap/+) after then
-hot fn test_peep_fence_hot ( c :i -> :i )
+@hot fn test_peep_fence_hot ( c :i -> :i )
   10
   c 0 <> if 20 else 30 then
   swap drop

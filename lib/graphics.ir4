@@ -38,7 +38,7 @@ default fn gfxhz ( -> :i ) 0 end
 default fn __gfxvsync ( ) end
 
 \ Wait for vertical blank / next frame sync and run cooperative poll hooks
-hot fn gfxvsync ( )
+@hot fn gfxvsync ( )
   __gfxvsync
   syspoll
 end
@@ -123,7 +123,7 @@ fn __gfx_cube6 ( v :i -> :i )
   v 35 - 40 /
 end
 
-hot fn __gfx_match_pal ( r :i g :i b :i n :i -> :i )
+@hot fn __gfx_match_pal ( r :i g :i b :i n :i -> :i )
   0 -> var best :i
   32767 -> var bdist :i
   0 -> var i :i
@@ -190,7 +190,7 @@ default fn __gfxfillrect ( x :i y :i w :i h :i )
 end
 
 \ Draw a filled rectangle at (*x*, *y*) with size *w* x *h*
-default hot fn gfxfillrect ( x :i y :i w :i h :i )
+@hot default fn gfxfillrect ( x :i y :i w :i h :i )
   w 0 <= h 0 <= or if return then
   gfxwidth -> var sw :i
   gfxheight -> var sh :i
@@ -213,7 +213,7 @@ default hot fn gfxfillrect ( x :i y :i w :i h :i )
 end
 
 \ Draw a clipped, diagonal line from (*x1*, *y1*) to (*x2*, *y2*) (default: Bresenham via __gfxfillrect/gfxpx)
-default hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
+@hot default fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x2 x1 - -> var dx :i
   dx 0 < if 0 dx - -> dx then
   y2 y1 - -> var dy :i
@@ -315,7 +315,7 @@ fn __gfx_clip_line ( x1 :i y1 :i x2 :i y2 :i sw :i sh :i )
 end
 
 \ Draw a line from (*x1*, *y1*) to (*x2*, *y2*)
-default hot fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
+@hot default fn gfxline ( x1 :i y1 :i x2 :i y2 :i )
   y1 y2 = if
     x1 x2 > if x2 y1 x1 x2 - 1 + else x1 y1 x2 x1 - 1 + then 1 gfxfillrect return
   then

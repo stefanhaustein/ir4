@@ -3386,18 +3386,41 @@ static void parse_toplevel(void) {
             compile_fn(0, 0, 0);
         } else if (strcmp(tok, "const") == 0) {
             compile_const(0);
-        } else if (strcmp(tok, "default") == 0 || strcmp(tok, "hot") == 0 ||
-                   strcmp(tok, "pinned") == 0) {
+        } else if (strcmp(tok, "default") == 0 || tok[0] == '@') {
             int is_default = 0;
             int is_hot = 0;
             int is_pinned = 0;
             for (;;) {
-                if (strcmp(tok, "default") == 0 && !is_default) {
+                if (strcmp(tok, "default") == 0) {
+                    if (is_default)
+                        ir4_die("duplicate 'default' modifier");
                     is_default = 1;
-                } else if (strcmp(tok, "hot") == 0 && !is_hot) {
-                    is_hot = 1;
-                } else if (strcmp(tok, "pinned") == 0 && !is_pinned) {
-                    is_pinned = 1;
+                } else if (tok[0] == '@') {
+                    const char *key = tok + 1;
+                    const char *eq = strchr(key, '=');
+                    size_t klen = eq ? (size_t)(eq - key) : strlen(key);
+                    const char *val = eq ? (eq + 1) : NULL;
+                    char msg[128];
+                    if (klen == 0 || (eq && val[0] == '\0')) {
+                        sprintf(msg, "invalid annotation '%.64s'", tok);
+                        ir4_die(msg);
+                    }
+                    if (klen == 3 && memcmp(key, "hot", 3) == 0) {
+                        if (val)
+                            ir4_die("annotation '@hot' does not take a value");
+                        if (is_hot)
+                            ir4_die("duplicate '@hot' annotation");
+                        is_hot = 1;
+                    } else if (klen == 6 && memcmp(key, "pinned", 6) == 0) {
+                        if (val)
+                            ir4_die("annotation '@pinned' does not take a value");
+                        if (is_pinned)
+                            ir4_die("duplicate '@pinned' annotation");
+                        is_pinned = 1;
+                    } else {
+                        sprintf(msg, "unknown annotation '%.64s'", tok);
+                        ir4_die(msg);
+                    }
                 } else {
                     break;
                 }
@@ -3411,13 +3434,13 @@ static void parse_toplevel(void) {
                 compile_code(is_hot, is_pinned);
             } else if (tok && strcmp(tok, "const") == 0) {
                 if (is_hot)
-                    ir4_die("'hot' is not supported on 'const'");
+                    ir4_die("'@hot' is not supported on 'const'");
                 if (is_pinned)
-                    ir4_die("'pinned' is not supported on 'const'");
+                    ir4_die("'@pinned' is not supported on 'const'");
                 compile_const(is_default);
             } else {
                 if (!tok || strcmp(tok, "fn") != 0) {
-                    ir4_die("expected 'fn', 'const', or 'code' after function modifier");
+                    ir4_die("expected 'fn', 'const', or 'code' after declaration modifier");
                 }
                 compile_fn(is_default, is_hot, is_pinned);
             }

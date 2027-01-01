@@ -3,7 +3,7 @@
 \ via page-aligned vpage_to_phys[256] at $7C00, restoring ($7E0C, $7E0D) on exit.
 \ Preserves IX, IY, and shadow registers; zero BSS scratch.
 
-pinned code zxnext_24 __mem_map_a ( )
+@pinned code zxnext_24 __mem_map_a ( )
   $"7C"             \\   LD A, H
   $"E6 E0"          \\   AND 0xE0
   $"B3"             \\   OR E
@@ -32,7 +32,7 @@ pinned code zxnext_24 __mem_map_a ( )
   $"C9"             \\   RET
 end \\ 8dc1
 
-pinned code zxnext_24 __mem_map_b ( )
+@pinned code zxnext_24 __mem_map_b ( )
   $"7C"             \\   LD A, H
   $"E6 E0"          \\   AND 0xE0
   $"B3"             \\   OR E
@@ -57,7 +57,7 @@ pinned code zxnext_24 __mem_map_b ( )
   $"C9"             \\   RET
 end \\ 4120
 
-pinned code zxnext_24 __mem_restore_code ( )
+@pinned code zxnext_24 __mem_restore_code ( )
   $"3A 0C 7E"       \\   LD A, (0x7E0C)
   $"ED 92 56"       \\   DEFB 0xED, 0x92, 0x56
   $"3A 0D 7E"       \\   LD A, (0x7E0D)
@@ -146,7 +146,7 @@ code zxnext_24 memfill ( dst :a len :i val :i )
   $"E9"                \\   JP (HL)
 end \\ 4eb3
 
-pinned code zxnext_24 memcpy ( dst :a src :a len :i )
+@pinned code zxnext_24 memcpy ( dst :a src :a len :i )
   $"21 02 00"                 \\   LD HL, 2
   $"39"                       \\   ADD HL, SP
   $"4E"                       \\   LD C, (HL)
@@ -368,7 +368,7 @@ pinned code zxnext_24 memcpy ( dst :a src :a len :i )
   $"E9"                       \\   JP (HL)
 end \\ b79d
 
-pinned code zxnext_24 memcmp ( a :a b :a len :i -> :i )
+@pinned code zxnext_24 memcmp ( a :a b :a len :i -> :i )
   $"21 02 00"                 \\   LD HL, 2
   $"39"                       \\   ADD HL, SP
   $"4E"                       \\   LD C, (HL)

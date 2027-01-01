@@ -171,7 +171,7 @@ code msx2 __msx_s8_getpx ( x :i y :i -> :i )
 end \\ d998
 
 \ Read 1 byte from Main ROM address *rom16* via direct RDSLT ($000C).
-pinned code msx2 __msx_rom_u8 ( rom16 :i -> :i )
+@pinned code msx2 __msx_rom_u8 ( rom16 :i -> :i )
   $"FD E1"          \\   POP IY
   $"E1"             \\   POP HL
   $"3A C1 FC"       \\   LD A, (0xFCC1)

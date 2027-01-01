@@ -163,7 +163,7 @@ fn add_ball ( )
   1 +-> active
 end
 
-hot fn step_squash ( )
+@hot fn step_squash ( )
   0 -> var i :i
   bsquash -> var ps :a
   begin i active < while
@@ -184,7 +184,7 @@ hot fn step_squash ( )
   repeat
 end
 
-hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
+@hot fn step_balls ( floor8 :i min_x8 :i max_x8 :i )
   0 -> var i :i
   bx -> var px :a
   bvx -> var pv :a
@@ -235,7 +235,7 @@ fn drop_ball ( )
   active 0 sprshow drop
 end
 
-hot fn run_loop ( floor8 :i )
+@hot fn run_loop ( floor8 :i )
   gfxwidth 3 u>> -> var xl :i
   xl 16 - 4 << -> var min_x8 :i
   gfxwidth xl - 8 - 4 << -> var max_x8 :i

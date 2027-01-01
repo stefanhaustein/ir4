@@ -1,0 +1,5 @@
+hot fn f ( )
+end
+fn main ( -> :i )
+  0
+end

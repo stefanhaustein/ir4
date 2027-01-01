@@ -1,6 +1,6 @@
 \ lib/zxnext_24/i32.ir4 - ZX Spectrum Next 24-bit pinned adiff32 override
 
-pinned code zxnext_24 adiff32 ( a0 :a b0 :a -> :i32 )
+@pinned code zxnext_24 adiff32 ( a0 :a b0 :a -> :i32 )
   $"E1"             \\   POP HL
   $"C1"             \\   POP BC
   $"D1"             \\   POP DE

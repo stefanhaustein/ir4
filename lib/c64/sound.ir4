@@ -65,7 +65,7 @@ fn sfxstop ( ch :i )
   then
 end
 
-hot fn __c64_sfx_poll ( )
+@hot fn __c64_sfx_poll ( )
   __c64_sfx_active 0 = if return then
   __c64_jiffies -> var now :i
   0 -> var ch :i

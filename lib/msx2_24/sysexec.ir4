@@ -70,7 +70,7 @@ end \\ 5618
 \ ($C000..MSX_MAIN_SP) into a mapper segment, lowers ($0006) by 256 bytes to host
 \ a BDOS-chain + _DEFAB trampoline, runs child via _FORK / JP $0100, restores parent
 \ Page 3 and re-acquires heap segments on _TERM, and returns child exit code (0..255) or -1.
-pinned code msx2_24 __msx_exec_run ( fh :i keep_vp :i -> :i )
+@pinned code msx2_24 __msx_exec_run ( fh :i keep_vp :i -> :i )
   $"FD E1"                    \\   POP IY
   $"C1"                       \\   POP BC
   $"D1"                       \\   POP DE

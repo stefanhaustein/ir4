@@ -86,7 +86,7 @@ fn sysrempoll ( cb :a )
 end
 
 \ Invoke all registered cooperative poll callbacks
-hot fn syspoll ( )
+@hot fn syspoll ( )
   __sys_poll_bytes 0 = if return then
   __sys_poll_fns __sys_poll_bytes a+ -> var p :a
   begin p __sys_poll_fns a<> while

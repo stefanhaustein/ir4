@@ -11,7 +11,7 @@ extern kernal_rdtim       $FFDE ( -> A :i )
 extern kernal_getin       $FFE4 ( -> A :i )
 
 \ kernal_setlfs ( lfn :i dev :i sa :i ) -> SETLFS $FFBA (A=lfn, X=dev, Y=sa)
-pinned code x16 kernal_setlfs ( lfn :i dev :i sa :i )
+@pinned code x16 kernal_setlfs ( lfn :i dev :i sa :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"A8"             \\   TAY
   $"BD" 2:as        \\   LDA STACK+2,X
@@ -34,7 +34,7 @@ pinned code x16 kernal_setlfs ( lfn :i dev :i sa :i )
 end \\ 4146
 
 \ kernal_setnam ( addr :a len :i ) -> SETNAM $FFBD (A=len, X=lo, Y=hi)
-pinned code x16 kernal_setnam ( addr :a len :i )
+@pinned code x16 kernal_setnam ( addr :a len :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"85 02"          \\   STA $02
   $"BD" 2:as        \\   LDA STACK+2,X
@@ -55,7 +55,7 @@ pinned code x16 kernal_setnam ( addr :a len :i )
 end \\ 8c7d
 
 \ kernal_open ( -> :i ) -> OPEN $FFC0 (0 ok, -1 on C=1)
-pinned code x16 kernal_open ( -> :i )
+@pinned code x16 kernal_open ( -> :i )
   $"8A"             \\   TXA
   $"48"             \\   PHA
   $"20 C0 FF"       \\   JSR $FFC0
@@ -72,7 +72,7 @@ pinned code x16 kernal_open ( -> :i )
 end \\ 97ee
 
 \ kernal_chkin ( lfn :i -> :i ) -> CHKIN $FFC6 (0 ok, -1 on C=1)
-pinned code x16 kernal_chkin ( lfn :i -> :i )
+@pinned code x16 kernal_chkin ( lfn :i -> :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"85 02"          \\   STA $02
   $"8A"             \\   TXA
@@ -93,7 +93,7 @@ pinned code x16 kernal_chkin ( lfn :i -> :i )
 end \\ a692
 
 \ kernal_ckout ( lfn :i -> :i ) -> CKOUT $FFC9 (0 ok, -1 on C=1)
-pinned code x16 kernal_ckout ( lfn :i -> :i )
+@pinned code x16 kernal_ckout ( lfn :i -> :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"85 02"          \\   STA $02
   $"8A"             \\   TXA
@@ -114,7 +114,7 @@ pinned code x16 kernal_ckout ( lfn :i -> :i )
 end \\ 37c6
 
 \ kernal_rdtim32 ( -> :i32 )  RDTIM $FFDE: A=LSB, X=mid, Y=MSB -> 4-byte :i32
-pinned code x16 kernal_rdtim32 ( -> :i32 )
+@pinned code x16 kernal_rdtim32 ( -> :i32 )
   $"8A"             \\   TXA
   $"48"             \\   PHA
   $"20 DE FF"       \\   JSR $FFDE
@@ -137,7 +137,7 @@ pinned code x16 kernal_rdtim32 ( -> :i32 )
 end \\ 579c
 
 \ kernal_screen ( -> :i )  SCREEN $FFED: X=cols, Y=rows -> (rows<<8)|cols
-pinned code x16 kernal_screen ( -> :i )
+@pinned code x16 kernal_screen ( -> :i )
   $"8A"             \\   TXA
   $"48"             \\   PHA
   $"20 ED FF"       \\   JSR $FFED
@@ -154,7 +154,7 @@ pinned code x16 kernal_screen ( -> :i )
 end \\ 5fe9
 
 \ kernal_plot ( x :i y :i )  PLOT $FFF0, C=0: X=row, Y=col
-pinned code x16 kernal_plot ( x :i y :i )
+@pinned code x16 kernal_plot ( x :i y :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"85 02"          \\   STA $02
   $"BD" 2:as        \\   LDA STACK+2,X
@@ -173,7 +173,7 @@ pinned code x16 kernal_plot ( x :i y :i )
 end \\ 3945
 
 \ kernal_plot_get ( -> :i )  PLOT $FFF0, C=1 -> X=row, Y=col -> (col<<8)|row
-pinned code x16 kernal_plot_get ( -> :i )
+@pinned code x16 kernal_plot_get ( -> :i )
   $"8A"             \\   TXA
   $"48"             \\   PHA
   $"38"             \\   SEC
@@ -194,7 +194,7 @@ end \\ 18ba
 \ Capped at 128 bytes: X16 KERNAL MACPTR treats A=0 as "up to 512 bytes" (unlike MCIOUT where A=0
 \ is 256), so 128 avoids the A=0 special case, prevents overflowing 128/256 B buffers, stays
 \ aligned to 512 B SD sectors (4 x 128), and matches x16gs's Bank-0 $0700 bounce buffer.
-pinned code x16 kernal_macptr ( buf :a cnt :i -> :i )
+@pinned code x16 kernal_macptr ( buf :a cnt :i -> :i )
   $"BD" 1:as        \\   LDA STACK+1,X
   $"30 3D"          \\   BMI ret_zero
   $"D0 09"          \\   BNE clamp_128
@@ -242,7 +242,7 @@ end \\ 8a04
 
 \ kernal_mciout ( buf :a cnt :i -> :i )  MCIOUT $FEB1 (C=0, A=cnt 1..128, X/Y=buf) -> count or -1
 \ Capped at 128 bytes to match kernal_macptr (sector-aligned 4 x 128 = 512 B, no A=0 special case).
-pinned code x16 kernal_mciout ( buf :a cnt :i -> :i )
+@pinned code x16 kernal_mciout ( buf :a cnt :i -> :i )
   $"BD" 1:as        \\   LDA STACK+1,X
   $"30 3D"          \\   BMI ret_zero
   $"D0 09"          \\   BNE clamp_128
@@ -289,7 +289,7 @@ pinned code x16 kernal_mciout ( buf :a cnt :i -> :i )
 end \\ 7217
 
 \ kernal_screen_mode ( mode :i )  SCREEN_MODE $FF5F (C=0, A=mode)
-pinned code x16 kernal_screen_mode ( mode :i )
+@pinned code x16 kernal_screen_mode ( mode :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"E8"             \\   INX
   $"E8"             \\   INX
@@ -304,7 +304,7 @@ pinned code x16 kernal_screen_mode ( mode :i )
 end \\ 2943
 
 \ kernal_mouse_cfg ( mode :i cols :i rows :i )  MOUSE_CONFIG $FF68 (A=mode, X=cols, Y=rows)
-pinned code x16 kernal_mouse_cfg ( mode :i cols :i rows :i )
+@pinned code x16 kernal_mouse_cfg ( mode :i cols :i rows :i )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"85 04"          \\   STA $04
   $"BD" 2:as        \\   LDA STACK+2,X
@@ -328,7 +328,7 @@ pinned code x16 kernal_mouse_cfg ( mode :i cols :i rows :i )
 end \\ 05dc
 
 \ kernal_mouse_get ( -> :i :i :i )  MOUSE_GET $FF6B (X=$02 -> ZP $02..$05 = x,y; A = buttons)
-pinned code x16 kernal_mouse_get ( -> :i :i :i )
+@pinned code x16 kernal_mouse_get ( -> :i :i :i )
   $"8A"             \\   TXA
   $"48"             \\   PHA
   $"A2 02"          \\   LDX #$02
@@ -357,7 +357,7 @@ pinned code x16 kernal_mouse_get ( -> :i :i :i )
 end \\ 1c4e
 
 \ kernal_joy_get ( port :i -> :i )  JOYSTICK_GET $FF56 -> active-high (byte1<<8)|byte0 or 0
-pinned code x16 kernal_joy_get ( port :i -> :i )
+@pinned code x16 kernal_joy_get ( port :i -> :i )
   $"8A"             \\   TXA
   $"48"             \\   PHA                 ; save data stack pointer on HW stack
   $"BD" 0:as        \\   LDA STACK+0,X       ; port

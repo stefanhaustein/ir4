@@ -32,10 +32,11 @@ CPU_FAMILY = {
     "agon": "ez80",
 }
 
-CODE_HDR_RE = re.compile(r"^(\s*(?:(?:default|hot|pinned)\s+)*code\s+(\S+)\s+(\S+)\s*\(([^)]*)\))(.*)$")
+MOD_PREFIX = r"(?:(?:default|@\S+)\s+)*"
+CODE_HDR_RE = re.compile(rf"^(\s*{MOD_PREFIX}code\s+(\S+)\s+(\S+)\s*\(([^)]*)\))(.*)$")
 VAR_DATA_RE = re.compile(r"^\s*(?:var|data)\s+(\S+)(?:\s|$)")
 FN_DECL_RE = re.compile(
-    r"^\s*(?:(?:default|hot|pinned)\s+)*(?:fn\s+(\S+)|fwd\s+(\S+)|extern\s+\S+\s+(\S+))(?:\s|\(|$)"
+    rf"^\s*{MOD_PREFIX}(?:fn\s+(\S+)|fwd\s+(\S+)|extern\s+\S+\s+(\S+))(?:\s|\(|$)"
 )
 ASM_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ASM_RESERVED = {

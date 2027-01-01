@@ -247,7 +247,7 @@ test-i4o: $(TARGET) $(BUILD)/frontend/i4o.o $(BUILD)/codebuf.o $(BUILD)/collecti
 		out=$$(cd $(BUILD)/i4o_e2e && tnylpo multi.com | tr -d '\r\n'); \
 		test "$$out" = "0" || exit 1; \
 	fi && \
-	printf 'var g_cv :i\nfwd c_fwd ( )\nfn ir4_add3 ( ) 3 +-> g_cv end\ncode z80 c_back ( ) $$"2A" & g_cv $$"23 22" & g_cv end\nhot code z80 c_hot ( ) $$"CD" & c_back end\ncode z80 c_chain ( ) $$"CD" & c_back $$"CD" & c_fwd $$"C3" & ir4_add3 end\ncode z80 c_fwd ( ) $$"2A" & g_cv $$"23 23 22" & g_cv end\ncode z80 c_dead_b ( ) end\ncode z80 c_dead_a ( ) $$"CD" & c_dead_b end\nfn main ( -> :i ) 35 -> g_cv c_chain c_hot g_cv 42 - end\n' > $(BUILD)/i4o_e2e/crel_z80.ir4 && \
+	printf 'var g_cv :i\nfwd c_fwd ( )\nfn ir4_add3 ( ) 3 +-> g_cv end\ncode z80 c_back ( ) $$"2A" & g_cv $$"23 22" & g_cv end\n@hot code z80 c_hot ( ) $$"CD" & c_back end\ncode z80 c_chain ( ) $$"CD" & c_back $$"CD" & c_fwd $$"C3" & ir4_add3 end\ncode z80 c_fwd ( ) $$"2A" & g_cv $$"23 23 22" & g_cv end\ncode z80 c_dead_b ( ) end\ncode z80 c_dead_a ( ) $$"CD" & c_dead_b end\nfn main ( -> :i ) 35 -> g_cv c_chain c_hot g_cv 42 - end\n' > $(BUILD)/i4o_e2e/crel_z80.ir4 && \
 	./$(TARGET) -t cpm-ovl --rebuild -o $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_z80.ir4 >/dev/null && \
 	mv $(BUILD)/i4o_e2e/crel.com $(BUILD)/i4o_e2e/crel_c.com && \
 	mv $(BUILD)/i4o_e2e/crel.ovl $(BUILD)/i4o_e2e/crel_c.ovl && \
@@ -336,7 +336,7 @@ test-err: $(TARGET)
 	echo "$$msg" | grep -q "expected 'var', 'data', or function identifier" || { echo "FAIL: expected raw code '&' error, got: $$msg"; rm -f $(BUILD)/code_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/code_rel_err.ir4 $(BUILD)/code_rel_err.i4o; \
 	echo "OK (rejected): raw code unknown '&' symbol"
-	@printf 'fn unpinned ( ) end\npinned code zxnext bad_pin ( ) $$"CD" & unpinned end\nfn main ( ) bad_pin end\n' > $(BUILD)/pin_rel_err.ir4; \
+	@printf 'fn unpinned ( ) end\n@pinned code zxnext bad_pin ( ) $$"CD" & unpinned end\nfn main ( ) bad_pin end\n' > $(BUILD)/pin_rel_err.ir4; \
 	msg=$$(./$(TARGET) -t zxnext -o $(BUILD)/err.bin $(BUILD)/pin_rel_err.ir4 2>&1 || true); \
 	echo "$$msg" | grep -q "pinned 'code' block cannot reference non-pinned function" || { echo "FAIL: expected pinned raw code '&' error, got: $$msg"; rm -f $(BUILD)/pin_rel_err.ir4; exit 1; }; \
 	rm -f $(BUILD)/pin_rel_err.ir4 $(BUILD)/pin_rel_err.i4o; \

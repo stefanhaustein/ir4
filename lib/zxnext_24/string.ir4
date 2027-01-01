@@ -2,7 +2,7 @@
 \ Uses MMU4..5 ($8000..$BFFF) via __rt_materialize (and MMU6..7 for b0 in strcmp0),
 \ restoring ($7E0C, $7E0D) on exit. Preserves IX, IY, and shadow registers; zero BSS scratch.
 
-pinned code zxnext_24 strlen0 ( s0 :a -> :i )
+@pinned code zxnext_24 strlen0 ( s0 :a -> :i )
   $"C1"                     \\   POP BC
   $"E1"                     \\   POP HL
   $"D1"                     \\   POP DE
@@ -46,7 +46,7 @@ pinned code zxnext_24 strlen0 ( s0 :a -> :i )
   $"E9"                     \\   JP (HL)
 end \\ 1487
 
-pinned code zxnext_24 strcmp0 ( a0 :a b0 :a -> :i )
+@pinned code zxnext_24 strcmp0 ( a0 :a b0 :a -> :i )
   $"21 06 00"               \\   LD HL, 6
   $"39"                     \\   ADD HL, SP
   $"4E"                     \\   LD C, (HL)

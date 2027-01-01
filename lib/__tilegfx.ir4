@@ -238,7 +238,7 @@ fn __tile_gfx_glyph ( id :i c0 :i c1 :i fg :i bg :i )
   bg 15 and g 3 a+ i8!
 end
 
-hot fn __tile_gfx_draw ( col :i row :i id :i )
+@hot fn __tile_gfx_draw ( col :i row :i id :i )
   var rpx :bytes 8
   col 0 < col __tile_cols >= or row 0 < or row __tile_rows >= or
   id 0 < or id 256 >= or __tile_buf 0 i>a a= or if return then

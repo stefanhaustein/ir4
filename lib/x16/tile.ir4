@@ -27,7 +27,7 @@ var __x16_t_sv_bor :i
 var __x16_t_sv_pal :bytes 32
 
 \ Fill 64x32 tilemap (2048 cells = 4096 bytes) at VRAM `$00000 + (map_hi << 8)` with (lo, hi).
-hot fn __x16_tile_fill_map ( map_hi :i lo :i hi :i )
+@hot fn __x16_tile_fill_map ( map_hi :i lo :i hi :i )
   0 __VERA_CTRL i8!
   0 __VERA_ADDR_L i8!
   map_hi __VERA_ADDR_M i8!
@@ -167,7 +167,7 @@ fn tilerows ( -> :i ) 30 end
 fn tilecount ( -> :i ) 256 end
 
 \ Packs 64 palette indices (`0..15`) into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
-hot fn tiledef ( id :i data :a flags :i -> :i )
+@hot fn tiledef ( id :i data :a flags :i -> :i )
   flags drop
   id 0 < id 256 >= or if 0 return then
   0 __VERA_CTRL i8!
@@ -185,7 +185,7 @@ hot fn tiledef ( id :i data :a flags :i -> :i )
 end
 
 \ Expands 8-byte 1-bpp MSB-first glyph into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
-hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
+@hot fn tiledef1 ( id :i bits8 :a fg :i -> :i )
   var ntab :bytes 4
   id 0 < id 256 >= or if 0 return then
   fg 15 and -> fg
@@ -217,7 +217,7 @@ fn tileglyph ( id :i c0 :i c1 :i fg :i bg :i )
 end
 
 \ Writes tile *id* directly to Layer 0 map (`$00000`).
-hot fn tiledraw ( col :i row :i id :i )
+@hot fn tiledraw ( col :i row :i id :i )
   col 0 < col 40 >= or row 0 < or row 30 >= or id 0 < or id 256 >= or if return then
   0 __VERA_CTRL i8!
   row 1 and 7 << col 1 << or __VERA_ADDR_L i8!
@@ -228,7 +228,7 @@ hot fn tiledraw ( col :i row :i id :i )
 end
 
 \ Burst-writes *len* tile IDs horizontally to Layer 0 map (`$00000`) with a single VERA address setup.
-hot fn tilewrite ( col :i row :i data :a len :i )
+@hot fn tilewrite ( col :i row :i data :a len :i )
   row 0 < row 30 >= or len 0 <= or if return then
   col 0 < if
     0 col - -> var skip :i
@@ -251,7 +251,7 @@ hot fn tilewrite ( col :i row :i data :a len :i )
   repeat
 end
 
-hot fn tileclear ( id :i )
+@hot fn tileclear ( id :i )
   id 0 < id 256 >= or if return then
   $00 id 0 __x16_tile_fill_map
 end

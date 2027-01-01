@@ -37,7 +37,7 @@ code msx2 __msx_vdp_reg ( reg :i val :i )
 end \\ 1b02
 
 \ Call Main ROM BIOS INITXT ($006C) via direct CALSLT ($001C).
-pinned code msx2 __msx_bios_initxt ( )
+@pinned code msx2 __msx_bios_initxt ( )
   $"FD E1"          \\   POP IY
   $"FD E5"          \\   PUSH IY
   $"DD 21 6C 00"    \\   LD IX, 0x006C

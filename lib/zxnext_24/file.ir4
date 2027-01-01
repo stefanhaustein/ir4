@@ -5,7 +5,7 @@ fwd __rt_materialize ( )
 const __ZXN_ESX_BUF $7B00:i
 
 \ Materialize 24-bit pointer *ptr* into MMU4..5 ($8000..$BFFF) and return 16-bit Z80 address.
-pinned code zxnext_24 __zxn_fs_map_a ( ptr :a -> :i )
+@pinned code zxnext_24 __zxn_fs_map_a ( ptr :a -> :i )
   $"C1"                     \\   POP BC
   $"E1"                     \\   POP HL
   $"D1"                     \\   POP DE
@@ -16,7 +16,7 @@ pinned code zxnext_24 __zxn_fs_map_a ( ptr :a -> :i )
 end \\ b6ef
 
 \ Shared RST $08 epilogue: restore IY, push HL result, restore MMU6..7 code window, invalidate $7E02.
-pinned code zxnext_24 __zxn_esx_tail ( )
+@pinned code zxnext_24 __zxn_esx_tail ( )
   $"FD E1"          \\   POP IY
   $"E5"             \\   PUSH HL
   $"3E FF"          \\   LD A, 0xFF
@@ -28,7 +28,7 @@ pinned code zxnext_24 __zxn_esx_tail ( )
   $"FD E9"          \\   JP (IY)
 end \\ 4c3f
 
-pinned code zxnext_24 __zxn_esx_read_a ( fh :i buf :a len :i -> :i )
+@pinned code zxnext_24 __zxn_esx_read_a ( fh :i buf :a len :i -> :i )
   $"FD E1"                  \\   POP IY
   $"C1"                     \\   POP BC
   $"E1"                     \\   POP HL
@@ -49,7 +49,7 @@ pinned code zxnext_24 __zxn_esx_read_a ( fh :i buf :a len :i -> :i )
   $"C3" & __zxn_esx_tail    \\   JP __zxn_esx_tail
 end \\ 42d4
 
-pinned code zxnext_24 __zxn_esx_write_a ( fh :i buf :a len :i -> :i )
+@pinned code zxnext_24 __zxn_esx_write_a ( fh :i buf :a len :i -> :i )
   $"FD E1"                  \\   POP IY
   $"C1"                     \\   POP BC
   $"E1"                     \\   POP HL

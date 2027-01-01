@@ -54,20 +54,20 @@ init
 end
 
 \ Map RAM underneath KERNAL ROM ($E000-$FFFF) with IRQs disabled
-hot code c64 __c64_ram_on ( )
+@hot code c64 __c64_ram_on ( )
   $"78"             \\   SEI
   $"A9 35"          \\   LDA #$35
   $"85 01"          \\   STA $01
 end \\ 2404
 
-hot code c64 __c64_ram_off ( )
+@hot code c64 __c64_ram_off ( )
   $"A9 36"          \\   LDA #$36
   $"85 01"          \\   STA $01
   $"58"             \\   CLI
 end \\ ef14
 
 \ Map Character ROM at $D000-$DFFF with IRQs disabled
-hot code c64 __c64_char_on ( )
+@hot code c64 __c64_char_on ( )
   $"78"             \\   SEI
   $"A9 32"          \\   LDA #$32
   $"85 01"          \\   STA $01
@@ -109,7 +109,7 @@ fn gfxdone ( )
   then
 end
 
-hot code c64 __gfxvsync ( )
+@hot code c64 __gfxvsync ( )
                     \\ wait_hi:
   $"2C 11 D0"       \\   BIT $D011
   $"30 FB"          \\   BMI wait_hi
@@ -122,14 +122,14 @@ fn gfxhz ( -> :i )
   $02A6 i>a u8@ 0 <> if 50 else 60 then
 end
 
-hot fn gfxticks ( -> :i )
+@hot fn gfxticks ( -> :i )
   $A1 i>a u8@ 8 << $A2 i>a u8@ or
 end
 
 fwd __gfx_match_pal ( r :i g :i b :i n :i -> :i )
 
 \ Return VIC-II RGB (*r*, *g*, *b* in 0..255) for native C64 color index *idx* (0..15).
-hot fn gfxgetpal ( idx :i -> :i :i :i )
+@hot fn gfxgetpal ( idx :i -> :i :i :i )
   idx 15 and -> var i :i
   i 1 << i + -> var off :i
   __c64_pal_rgb off a+ u8@
@@ -142,7 +142,7 @@ fn gfxrgb ( r :i g :i b :i -> :i )
   r g b 16 __gfx_match_pal
 end
 
-hot fn gfxcolor ( c :i )
+@hot fn gfxcolor ( c :i )
   c 15 and -> __c64_col
 end
 
@@ -755,7 +755,7 @@ code c64 __c64_line_y ( p :a cell :a dy :i dx :i mask_dir :i fgnib_set :i )
                     \\ ly_d_done:
 end \\ 159d
 
-hot fn gfxpx ( x :i y :i )
+@hot fn gfxpx ( x :i y :i )
   x 0 < x 320 >= or y 0 < y 200 >= or or if return then
   y 3 u>> -> var row :i
   x 3 u>> -> var col :i
@@ -773,7 +773,7 @@ hot fn gfxpx ( x :i y :i )
 end
 
 \ Read color index at (*x*, *y*): foreground nibble when bitmap bit is set, cell background nibble when clear; -1 if out of bounds.
-hot fn gfxgetpx ( x :i y :i -> :i )
+@hot fn gfxgetpx ( x :i y :i -> :i )
   x 0 < x 320 >= or y 0 < y 200 >= or or if -1 return then
   y 3 u>> -> var row :i
   x 3 u>> -> var col :i
@@ -786,7 +786,7 @@ hot fn gfxgetpx ( x :i y :i -> :i )
   on 0 <> if attr 4 u>> else attr 15 and then
 end
 
-hot fn __gfxfillrect ( x :i y :i w :i h :i )
+@hot fn __gfxfillrect ( x :i y :i w :i h :i )
   x w + 1 - -> var x2 :i
   y h + 1 - -> var y2 :i
   x 3 u>> -> var c0 :i
@@ -812,7 +812,7 @@ hot fn __gfxfillrect ( x :i y :i w :i h :i )
   __c64_ram_off
 end
 
-hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
+@hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x2 x1 - -> var dx :i
   dx 0 < if 0 dx - -> dx then
   y2 y1 - -> var dy :i
@@ -845,7 +845,7 @@ hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
 end
 
 \ Render 8 horizontal pixels (bits MSB..LSB) at arbitrary (x, y) in current gfxcolor
-hot fn __c64_put8 ( x :i y :i bits :i )
+@hot fn __c64_put8 ( x :i y :i bits :i )
   y 0 < y 200 >= or x -7 < or x 320 >= or bits 0 = or if return then
   y 3 u>> -> var row :i
   x 3 >> -> var col :i

@@ -136,11 +136,11 @@ fn gfxborder ( c :i )
   c __VERA_BORDER i8!
 end
 
-hot fn gfxcolor ( c :i )
+@hot fn gfxcolor ( c :i )
   c 255 and -> __x16_col
 end
 
-hot fn __x16_set_addr ( x :i y :i inc :i )
+@hot fn __x16_set_addr ( x :i y :i inc :i )
   0 __VERA_CTRL i8!
   x 255 and y 3 and 6 << + -> var lo :i
   x 8 u>> y + y 2 u>> + -> var mid :i
@@ -153,19 +153,19 @@ hot fn __x16_set_addr ( x :i y :i inc :i )
   mid 8 u>> inc or __VERA_ADDR_H i8!
 end
 
-hot fn gfxpx ( x :i y :i )
+@hot fn gfxpx ( x :i y :i )
   x 0 < x __x16_w >= or y 0 < y __x16_h >= or or if return then
   x y 0 __x16_set_addr
   __x16_col __VERA_DATA0 i8!
 end
 
-hot fn gfxgetpx ( x :i y :i -> :i )
+@hot fn gfxgetpx ( x :i y :i -> :i )
   x 0 < x __x16_w >= or y 0 < y __x16_h >= or or if -1 return then
   x y 0 __x16_set_addr
   __VERA_DATA0 u8@
 end
 
-hot fn __gfxfillrect ( x :i y :i w :i h :i )
+@hot fn __gfxfillrect ( x :i y :i w :i h :i )
   w 1 = if
     x y $E0 __x16_set_addr
     begin h 0 > while
@@ -353,7 +353,7 @@ code x16 __x16_line_y ( addr_lo16 :i addr_hi_inc :i dy :i dx :i col_dir :i )
   $"D0 DC"          \\   BNE ly_l
 end \\ 3368
 
-hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
+@hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   x2 x1 - -> var dx :i
   dx 0 < if 0 dx - -> dx then
   y2 y1 - -> var dy :i
@@ -385,7 +385,7 @@ hot fn __gfxline ( x1 :i y1 :i x2 :i y2 :i )
   then
 end
 
-hot fn gfxclear ( )
+@hot fn gfxclear ( )
   0 0 $10 __x16_set_addr
   __VERA_DATA0 -> var d0 :a
   __x16_col -> var c :i

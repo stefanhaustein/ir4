@@ -47,7 +47,7 @@ fn tilepal ( pal :a ncolors :i )
 end
 
 \ Copy 8 rows x 4 interleaved bitplane bytes into 320-wide 4-bpp framebuffer at *dst*.
-hot fn __tos_tblit4 ( src :a dst :a )
+@hot fn __tos_tblit4 ( src :a dst :a )
   src u8@ dst i8!          src 1 a+ u8@ dst 2 a+ i8!     src 2 a+ u8@ dst 4 a+ i8!     src 3 a+ u8@ dst 6 a+ i8!
   src 4 a+ u8@ dst 160 a+ i8!  src 5 a+ u8@ dst 162 a+ i8!  src 6 a+ u8@ dst 164 a+ i8!  src 7 a+ u8@ dst 166 a+ i8!
   src 8 a+ u8@ dst 320 a+ i8!  src 9 a+ u8@ dst 322 a+ i8!  src 10 a+ u8@ dst 324 a+ i8! src 11 a+ u8@ dst 326 a+ i8!
@@ -192,7 +192,7 @@ fn tiledef1 ( id :i bits8 :a fg :i -> :i )
 end
 
 \ Copy 32 planar bytes of tile *id* directly into interleaved Atari framebuffer at (*col*, *row*).
-hot fn tiledraw ( col :i row :i id :i )
+@hot fn tiledraw ( col :i row :i id :i )
   var dst :a
   __tos_fb 0 i>a a= if return then
   col 0 < col __tos_tcols >= or row 0 < or row __tos_trows >= or id 0 < or id 256 >= or if return then

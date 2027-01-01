@@ -57,7 +57,7 @@ fn sfxstop ( ch :i )
   then
 end
 
-hot fn __x16_sfx_poll ( )
+@hot fn __x16_sfx_poll ( )
   __x16_sfx_active 0 = if return then
   sysmillis -> var now :i32
   0 -> var ch :i

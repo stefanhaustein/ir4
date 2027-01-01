@@ -9,7 +9,7 @@
 \   $C080  code_tbl[128]     $C100  vpage_to_seg[256] $C200  rstack[96*3]
 
 \ Map 16 KB IR4 code bank A (1..127) into Page 0 ($0000..$3FFF). Preserves BC, DE, IX, IY.
-pinned code msx2_24 __rt_map_code_bank ( )
+@pinned code msx2_24 __rt_map_code_bank ( )
   $"32 0A C0"       \\   LD (0xC00A), A
   $"F6 80"          \\   OR 0x80
   $"6F"             \\   LD L, A
@@ -19,7 +19,7 @@ pinned code msx2_24 __rt_map_code_bank ( )
 end \\ 52a2
 
 \ Pop (prev_bank, caller_ret_addr) from rstack, restore Page 0 code bank if needed, and return.
-pinned code msx2_24 __rt_bank_ret ( )
+@pinned code msx2_24 __rt_bank_ret ( )
   $"2A 07 C0"                 \\   LD HL, (0xC007)
   $"2B"                       \\   DEC HL
   $"56"                       \\   LD D, (HL)
@@ -41,7 +41,7 @@ pinned code msx2_24 __rt_bank_ret ( )
 end \\ bcba
 
 \ Enter banked callee: C = target_bank (>=1), DE = target_addr, [SP] = caller_ret_addr.
-pinned code msx2_24 __rt_far_enter ( )
+@pinned code msx2_24 __rt_far_enter ( )
   $"E1"                       \\   POP HL
   $"ED 53 05 C0"              \\   LD (0xC005), DE
   $"ED 5B 07 C0"              \\   LD DE, (0xC007)
@@ -68,7 +68,7 @@ pinned code msx2_24 __rt_far_enter ( )
 end \\ 3904
 
 \ Cross-bank 6-byte veneer trampoline (CALL __rt_bank_call; .db bank; .dw addr).
-pinned code msx2_24 __rt_bank_call ( )
+@pinned code msx2_24 __rt_bank_call ( )
   $"E1"                   \\   POP HL
   $"4E"                   \\   LD C, (HL)
   $"23"                   \\   INC HL
@@ -79,7 +79,7 @@ pinned code msx2_24 __rt_bank_call ( )
 end \\ 7fec
 
 \ 24-bit indirect call trampoline: E = target_bank, HL = target_addr16, [SP] = caller_ret_addr.
-pinned code msx2_24 __rt_icall ( )
+@pinned code msx2_24 __rt_icall ( )
   $"7B"                   \\   LD A, E
   $"B7"                   \\   OR A
   $"28 0B"                \\   JR Z, ic_direct
@@ -95,7 +95,7 @@ end \\ 1d79
 
 \ Materialize 24-bit virtual address E:HL into Pages 1+2 ($4000..$BFFF).
 \ Assumes E < $40 (< 4 MB). Output: HL = $4000 | (addr & $3FFF). Preserves BC, AF'.
-pinned code msx2_24 __rt_materialize ( )
+@pinned code msx2_24 __rt_materialize ( )
   $"7C"             \\   LD A, H
   $"E6 C0"          \\   AND 0xC0
   $"B3"             \\   OR E
@@ -125,7 +125,7 @@ end \\ 2329
 
 \ Materialize 16 KB virtual page A into Pages 1+2 ($4000..$BFFF).
 \ Preserves BC, DE, IX, IY. Clobbers A, F, HL.
-pinned code msx2_24 __rt_mat_vp ( )
+@pinned code msx2_24 __rt_mat_vp ( )
   $"21 09 C0"       \\   LD HL, 0xC009
   $"BE"             \\   CP (HL)
   $"C8"             \\   RET Z
@@ -142,7 +142,7 @@ end \\ 1821
 
 \ 1-page src (Page 1 $4000..$7FFF) / 1-page dst (Page 2 $8000..$BFFF) OP_BCOPY helper.
 \ Stack: [ret:2][rem:2][src_lo:2, src_hi:2][dst_lo:2, dst_hi:2]
-pinned code msx2_24 __rt_bcopy ( )
+@pinned code msx2_24 __rt_bcopy ( )
   $"21 02 00"       \\   LD HL, 2
   $"39"             \\   ADD HL, SP
   $"4E"             \\   LD C, (HL)
@@ -285,7 +285,7 @@ end \\ af3c
 
 \ Pinned MSX-DOS 2 BDOS trampoline: maps orig_p0 into Page 0, calls $0005, restores cur_bank.
 \ Preserves all BDOS return registers (AF, BC, DE, HL, IX, IY).
-pinned code msx2_24 __msx_bdos ( )
+@pinned code msx2_24 __msx_bdos ( )
   $"F5"                       \\   PUSH AF
   $"3A 0B C0"                 \\   LD A, (0xC00B)
   $"CD 27 C0"                 \\   CALL 0xC027
@@ -307,7 +307,7 @@ end \\ a520
 
 \ Pinned Main ROM BIOS trampoline: maps orig_p0 into Page 0, calls CALSLT ($001C) for IX, restores cur_bank.
 \ Preserves all BIOS return registers (AF, BC, DE, HL). Clobbers IY.
-pinned code msx2_24 __msx_bios ( )
+@pinned code msx2_24 __msx_bios ( )
   $"F5"                       \\   PUSH AF
   $"3A 0B C0"                 \\   LD A, (0xC00B)
   $"CD 27 C0"                 \\   CALL 0xC027

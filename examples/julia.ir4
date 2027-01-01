@@ -70,7 +70,7 @@ fn init_pal ( )
   repeat
 end
 
-hot fn julia_px ( zr :i zi :i -> :i )
+@hot fn julia_px ( zr :i zi :i -> :i )
   0 -> var it :i
   0 -> var idx :i
   begin it 60 < while

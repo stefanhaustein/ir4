@@ -143,7 +143,7 @@ fn tiledef1 ( id :i bits8 :a fg :i -> :i )
 end
 
 \ Copy 32 planar bytes of tile *id* directly into Chip RAM bitplanes at (*col*, *row*).
-hot fn tiledraw ( col :i row :i id :i )
+@hot fn tiledraw ( col :i row :i id :i )
   __ami_planes 0 i>a a= if return then
   col 0 < col 40 >= or row 0 < or row __ami_trows >= or id 0 < or id 256 >= or if return then
   __ami_tbuf id 5 << a+ -> var src :a

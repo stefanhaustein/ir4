@@ -27,7 +27,7 @@ fn __x16_spr_attr_addr ( id :i off :i )
   $11 __VERA_ADDR_H i8!
 end
 
-hot fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
+@hot fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   var cpal :bytes 256
   img 0 < img 63 > or w 0 <= or h 0 <= or w 64 > or h 64 > or ncolors 0 <= or ncolors 255 > or if 0 return then
   __x16_spr_u -> var spr_u :i

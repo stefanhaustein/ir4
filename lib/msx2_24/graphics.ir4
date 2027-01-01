@@ -5,7 +5,7 @@ fwd __rt_map_code_bank ( )
 const __MSX_GFX_PAL $C037:i
 
 \ Read 1 byte from Main ROM address *rom16* via pinned orig_p0 RDSLT ($000C).
-pinned code msx2_24 __msx_rom_u8 ( rom16 :i -> :i )
+@pinned code msx2_24 __msx_rom_u8 ( rom16 :i -> :i )
   $"FD E1"                    \\   POP IY
   $"E1"                       \\   POP HL
   $"3A 0B C0"                 \\   LD A, (0xC00B)
