@@ -113,7 +113,7 @@ Source: pasta84/rtl/sprites.pas · Backed by graph_p.ir4 and [lib/sprite.ir4](..
 
 Hardware sprite API for targets with sprite support (Agon, Amiga, C64, Commander X16/X16GS, ZX Spectrum Next).
 
-- **DefineSprite**(Img, W, H: Integer; var Data, Pal; NColors: Integer): Boolean — Define sprite image slot *Img* of size *W* × *H* from indexed pixel *Data* and an *NColors*-entry RGB byte-triple *Pal* array (3 × *NColors* bytes: R, G, B in 0..255).
+- **DefineSprite**(Img, W, H: Integer; var Data, Pal; NColors: Integer): Boolean — Define sprite image slot *Img* of size *W* × *H* from indexed pixel *Data* (`0` = transparent, `1..NColors` = 1-based palette index) and an *NColors*-entry RGB byte-triple *Pal* array (3 × *NColors* bytes: R, G, B in 0..255). On C64 multicolor sprites, `1..2` map to global shared colors (`$D025`/`$D026`) and `3` to the per-sprite color (`$D027`+id; pragmatically `1` = shared, `2` = per-sprite when `NColors = 2`), with horizontal pairs picking the higher logical index (`max`).
 - **MoveSprite**(Id, X, Y: Integer) — Move hardware sprite *Id* to screen coordinates (*X*, *Y*).
 - **SetSprite**(Id, Img: Integer) — Assign image slot *Img* to hardware sprite *Id*.
 - **ShowSprite**(Id: Integer; Visible: Boolean) — Show or hide hardware sprite *Id*.

@@ -1,4 +1,14 @@
 \ lib/c64/sprite.ir4 - Commodore 64 VIC-II hardware sprites (hires 24x21 or multicolor 12x21, 1x scale)
+\
+\ Multicolor palette mapping (matching lib/c64/tile.ir4's 0=bg/trans, 1..2=shared, 3=per-object scheme):
+\ - ncolors = 1: hires 24x21, color 1 -> per-sprite (`$D027`+id).
+\ - ncolors = 2: pragmatic multicolor 12x21, color 1 -> shared `$D025`, color 2 -> per-sprite (`$D027`+id).
+\ - ncolors >= 3: multicolor 12x21, color 1 -> shared `$D025`, color 2 -> shared `$D026`,
+\   color 3 -> per-sprite (`$D027`+id); logical indices 2 and 3 are swapped into VIC-II bit patterns
+\   (`11` and `10`) after pairing so logical index order matches tiles.
+\ - In multicolor 2:1 horizontal pairs `(2x, 2x+1)`, the higher logical index wins (`max(left, right)`):
+\   transparent `0` always loses to foreground, and the per-sprite color (`3`, or `2` for 2-color sprites)
+\   symmetrically wins over shared colors (`1`, `2`).
 
 require "graphics.ir4"
 require "memory.ir4"
@@ -89,24 +99,29 @@ code c64 __c64_spr_pack_hires ( data :a dst :a w :i h :i )
   $"D0 B4"          \\   BNE row_loop
 end \\ f702
 
-\ Pack w x h indexed pixels at *data* into zeroed 64-byte VIC-II multicolor sprite at *dst*
-\ (2:1 horizontal pairing preferring non-zero pixel, clamped to 0..3). Preserves X; uses ZP $02..$0B.
-code c64 __c64_spr_pack_mc ( data :a dst :a w :i h :i )
+\ Pack w x h indexed pixels at *data* into zeroed 64-byte VIC-II multicolor sprite at *dst*.
+\ *max_c* is 2 (ncolors=2: 1->$D025, 2->$D027) or 3 (ncolors>=3: 1->$D025, 2->$D026, 3->$D027).
+\ Each horizontal pair `(2x, 2x+1)` picks `max(left, right)` after clamping to `0..max_c`; when
+\ *max_c* = 3, logical 2 and 3 are then swapped into VIC-II bit patterns `11` (`$D026`) and `10` (`$D027`).
+\ Preserves X; uses ZP $02..$0D.
+code c64 __c64_spr_pack_mc ( data :a dst :a w :i h :i max_c :i )
   $"BD" 0:as        \\   LDA STACK+0,X
-  $"85 07"          \\   STA $07
+  $"85 0C"          \\   STA $0C
   $"BD" 2:as        \\   LDA STACK+2,X
-  $"85 06"          \\   STA $06
+  $"85 07"          \\   STA $07
   $"BD" 4:as        \\   LDA STACK+4,X
-  $"85 04"          \\   STA $04
-  $"BD" 5:as        \\   LDA STACK+5,X
-  $"85 05"          \\   STA $05
+  $"85 06"          \\   STA $06
   $"BD" 6:as        \\   LDA STACK+6,X
-  $"85 02"          \\   STA $02
+  $"85 04"          \\   STA $04
   $"BD" 7:as        \\   LDA STACK+7,X
+  $"85 05"          \\   STA $05
+  $"BD" 8:as        \\   LDA STACK+8,X
+  $"85 02"          \\   STA $02
+  $"BD" 9:as        \\   LDA STACK+9,X
   $"85 03"          \\   STA $03
   $"8A"             \\   TXA
   $"18"             \\   CLC
-  $"69 08"          \\   ADC #8
+  $"69 0A"          \\   ADC #10
   $"AA"             \\   TAX
                     \\ row_loop:
   $"A9 00"          \\   LDA #0
@@ -120,18 +135,32 @@ code c64 __c64_spr_pack_mc ( data :a dst :a w :i h :i )
                     \\ pair_loop:
   $"A4 08"          \\   LDY $08
   $"C4 06"          \\   CPY $06
-  $"B0 15"          \\   BCS zero_code
+  $"B0 2B"          \\   BCS zero_code
   $"B1 02"          \\   LDA ($02),Y
-  $"D0 09"          \\   BNE have_c
+  $"C5 0C"          \\   CMP $0C
+  $"90 02"          \\   BCC left_ok
+  $"A5 0C"          \\   LDA $0C
+                    \\ left_ok:
+  $"85 0D"          \\   STA $0D
   $"C8"             \\   INY
   $"C4 06"          \\   CPY $06
-  $"B0 0C"          \\   BCS zero_code
+  $"B0 0C"          \\   BCS use_left
   $"B1 02"          \\   LDA ($02),Y
-  $"F0 08"          \\   BEQ zero_code
-                    \\ have_c:
-  $"C9 03"          \\   CMP #3
+  $"C5 0C"          \\   CMP $0C
+  $"90 02"          \\   BCC right_ok
+  $"A5 0C"          \\   LDA $0C
+                    \\ right_ok:
+  $"C5 0D"          \\   CMP $0D
+  $"B0 02"          \\   BCS have_code
+                    \\ use_left:
+  $"A5 0D"          \\   LDA $0D
+                    \\ have_code:
+  $"A4 0C"          \\   LDY $0C
+  $"C0 03"          \\   CPY #3
+  $"D0 0A"          \\   BNE code_ok
+  $"C9 02"          \\   CMP #2
   $"90 06"          \\   BCC code_ok
-  $"A9 03"          \\   LDA #3
+  $"49 01"          \\   EOR #1
   $"D0 02"          \\   BNE code_ok
                     \\ zero_code:
   $"A9 00"          \\   LDA #0
@@ -143,14 +172,14 @@ code c64 __c64_spr_pack_mc ( data :a dst :a w :i h :i )
   $"E6 08"          \\   INC $08
   $"E6 08"          \\   INC $08
   $"C6 0B"          \\   DEC $0B
-  $"D0 D3"          \\   BNE pair_loop
+  $"D0 BD"          \\   BNE pair_loop
   $"A4 09"          \\   LDY $09
   $"A5 0A"          \\   LDA $0A
   $"91 04"          \\   STA ($04),Y
   $"E6 09"          \\   INC $09
   $"A5 08"          \\   LDA $08
   $"C5 06"          \\   CMP $06
-  $"90 BD"          \\   BCC byte_loop
+  $"90 A7"          \\   BCC byte_loop
   $"A5 02"          \\   LDA $02
   $"18"             \\   CLC
   $"65 06"          \\   ADC $06
@@ -166,11 +195,14 @@ code c64 __c64_spr_pack_mc ( data :a dst :a w :i h :i )
   $"E6 05"          \\   INC $05
                     \\ dst_nc:
   $"C6 07"          \\   DEC $07
-  $"D0 9D"          \\   BNE row_loop
-end \\ 0fc1
+  $"D0 87"          \\   BNE row_loop
+end \\ d7d6
 
 \ Define sprite image img (0..47) in VIC Bank 3 (`$C000 + img*64`).
-\ ncolors = 1 uses hires (24x21); ncolors >= 2 uses multicolor (12x21, 1->`$D025`, 2->`$D027`+hw, 3->`$D026`).
+\ ncolors = 1 uses hires (24x21, 1->`$D027`+id).
+\ ncolors = 2 uses multicolor (12x21, 1->shared `$D025`, 2->per-sprite `$D027`+id).
+\ ncolors >= 3 uses multicolor (12x21, 1->shared `$D025`, 2->shared `$D026`, 3->per-sprite `$D027`+id).
+\ Multicolor pairs `(2x, 2x+1)` take `max(left, right)` symmetrically before VIC-II bit packing.
 \ Pads any w < 24 or h < 21 with transparent pixels (0).
 fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
   img 0 < img 47 > or w 0 <= or h 0 <= or w 24 > or h 21 > or ncolors 0 <= or if 0 return then
@@ -180,13 +212,18 @@ fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i )
     0 __c64_img_mc img a+ i8!
     pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb __c64_img_col img a+ i8!
     data dst w h __c64_spr_pack_hires
-  else
+  else ncolors 2 = if
     1 __c64_img_mc img a+ i8!
     pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb $D025 i>a i8!
     pal 3 a+ u8@ pal 4 a+ u8@ pal 5 a+ u8@ gfxrgb __c64_img_col img a+ i8!
-    ncolors 3 >= if pal 6 a+ u8@ pal 7 a+ u8@ pal 8 a+ u8@ gfxrgb $D026 i>a i8! then
-    data dst w h __c64_spr_pack_mc
-  then
+    data dst w h 2 __c64_spr_pack_mc
+  else
+    1 __c64_img_mc img a+ i8!
+    pal u8@ pal 1 a+ u8@ pal 2 a+ u8@ gfxrgb $D025 i>a i8!
+    pal 3 a+ u8@ pal 4 a+ u8@ pal 5 a+ u8@ gfxrgb $D026 i>a i8!
+    pal 6 a+ u8@ pal 7 a+ u8@ pal 8 a+ u8@ gfxrgb __c64_img_col img a+ i8!
+    data dst w h 3 __c64_spr_pack_mc
+  then then
   1
 end
 

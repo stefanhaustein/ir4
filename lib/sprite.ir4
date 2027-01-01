@@ -20,6 +20,9 @@ default const sprmaxh 0:i
 \ Define sprite image/frame *img* of screen size *w* x *h*.
 \ *data* holds *w* * *h* unsigned bytes (0 = transparent, 1..*ncolors* = 1-based palette index).
 \ *pal* holds *ncolors* 3-byte RGB triples (3 * *ncolors* unsigned bytes: R, G, B in 0..255).
+\ Palette convention for portable multi-target sprites (matching lib/tile.ir4): place global shared
+\ colors in low indices (`1`, `2`) and per-sprite hero/body colors in the highest slot (`3`, or `2`
+\ for 2-color sprites); on 2:1 multicolor targets (C64), the higher logical index wins each pair.
 \ Both *data* and *pal* are copied/baked on call and not retained; caller buffers may be reused or freed immediately.
 \ Returns 1 on success, 0 if unsupported or out of sprite resources.
 default fn sprimg ( img :i w :i h :i data :a pal :a ncolors :i -> :i ) 0 end

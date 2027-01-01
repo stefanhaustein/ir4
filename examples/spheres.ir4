@@ -1,5 +1,5 @@
 \ Bouncing Spheres demo using portable graphics.ir4 + sprite.ir4 (C64, Amiga, X16, X16GS, Agon, Web)
-\ Draws 16x16 3-color spheres (1 = white specular highlight, 2 = ball color, 3 = dark shadow)
+\ Draws 16x16 3-color spheres (1 = white specular highlight, 2 = dark shadow, 3 = ball color)
 \ using 1 hardware sprite per ball.
 
 require "stdio.ir4"
@@ -33,7 +33,7 @@ data sphere_rgb
     0:i8 200:i8   0:i8   \ green
 end
 
-\ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=body, 3=shadow)
+\ Hand-tuned 16x16 3-color sphere (0=transparent, 1=white spec, 2=shadow, 3=body)
 \ decoded via lib/tga.ir4 from an 8-bit indexed TGA.
 data sphere_tga incbin "sphere.tga" end
 
@@ -111,7 +111,7 @@ fn setup_sprites ( )
     1 +-> h
   repeat
   255 pal_buf i8!  255 pal_buf 1 a+ i8!  255 pal_buf 2 a+ i8!
-  85 pal_buf 6 a+ i8!  85 pal_buf 7 a+ i8!  85 pal_buf 8 a+ i8!
+  85 pal_buf 3 a+ i8!  85 pal_buf 4 a+ i8!  85 pal_buf 5 a+ i8!
   max_balls 8 < if max_balls else 8 then -> var ncols :i
   0 -> var s :i
   0 -> var i :i
@@ -120,13 +120,13 @@ fn setup_sprites ( )
     p u8@ -> var r :i
     p 1 a+ u8@ -> var g :i
     p 2 a+ u8@ -> var b :i
-    r pal_buf 3 a+ i8!
-    g pal_buf 4 a+ i8!
-    b pal_buf 5 a+ i8!
+    r pal_buf 6 a+ i8!
+    g pal_buf 7 a+ i8!
+    b pal_buf 8 a+ i8!
     sprdepth 2 > if
-      r 1 >> pal_buf 6 a+ i8!
-      g 1 >> pal_buf 7 a+ i8!
-      b 1 >> pal_buf 8 a+ i8!
+      r 1 >> pal_buf 3 a+ i8!
+      g 1 >> pal_buf 4 a+ i8!
+      b 1 >> pal_buf 5 a+ i8!
     then
     i 16 16 spr_buf pal_buf 3 sprimg drop
     i 8 + 16 16 squ_buf pal_buf 3 sprimg drop

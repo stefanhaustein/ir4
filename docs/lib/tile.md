@@ -17,7 +17,9 @@ Palette semantics (tilepal, indices 0..15):
 - 1, 2: global shared multicolor slots (C64 `$D022`, `$D023`; regular colors on 4/8-bpp targets).
   On C64, place colors that map to VIC-II 8..15 (greys, brown, orange, light tints) in 0..2
   because per-cell accents are limited to VIC-II 0..7.
-- 3..15: additional palette entries (16 guaranteed across all targets).
+- 3..15: per-tile accent/foreground entries (16 guaranteed across all targets). On C64 multicolor
+  4x8 tiles, horizontal pairs `(2p, 2p+1)` pick the higher code (`3` accent > `2` > `1` > `0` bg),
+  matching lib/sprite.ir4's palette priority convention.
 - tileinit preloads the standard 16-color ANSI/CGA palette (0 = black, 7 = light grey, 15 = white).
 
 Pixel vs. text-terminal model:
@@ -58,7 +60,7 @@ Redefinition semantics:
   Define opaque 8x8 tile *id* from 64 bytes at *data* indexing tilepal (0..15) with *flags* (`0` = default, `tileflag_hires` = prefer full 8x8 resolution over extra colors). *data* is copied/baked on call and not retained; caller buffers may be reused or freed immediately. Only guaranteed to affect subsequent tiledraw/tilewrite/tileclear calls. Returns 1 on success, 0 if *id* is out of range. No-op returning 1 on text terminals.
   - *amiga:* Bake 64 palette-index bytes into 32 planar bytes (4 planes x 8 MSB-first row bytes).
   - *atari:* Bake 64 palette-index bytes into 32 row-major planar bytes (8 rows x 4 bitplane bytes).
-  - *c64:* Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with `{bg, c1, c2, accent 0..7}`.
+  - *c64:* Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 taking `max(left, right)` on `(2p, 2p+1)` with codes `0=bg`, `1=c1`, `2=c2`, `3=accent (0..7)`.
   - *msx2:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to offscreen VRAM Page 1.
   - *x16:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes directly in VERA VRAM (`$01000 + id*32`).
   - *zxnext:* Packs 64 palette indices (`0..15`) into 32 4-bpp bytes and uploads to Bank 7 Page 14.
@@ -189,10 +191,10 @@ Color mapping:
   distance and programs `$D021 = pal[0]` (bg), `$D022 = pal[1]` (c1), `$D023 = pal[2]` (c2).
 - tiledef selects hires 8x8 (`$D800` bit 3 = 0) when `tileflag_hires` is set (picking the dominant
   low-8 non-bg color as fg) or when all 64 pixels fit `{pal[0], fg}` with `fg` in VIC-II `0..7`;
-  otherwise multicolor 4x8 (`$D800` bit 3 = 1, 2:1 horizontal pairing preferring non-bg), greedily
-  picking the most frequent non-shared color in VIC-II `0..7` (falling back to nearest `0..7` of
-  the most frequent `8..15` color) as per-cell accent and quantizing any extra colors to the
-  nearest of `{bg, c1, c2, accent}`.
+  otherwise multicolor 4x8 (`$D800` bit 3 = 1, symmetric `max(left, right)` on 2-bit codes `0..3`
+  so accent `3` > shared `2` > shared `1` > bg `0`), greedily picking the most frequent non-shared
+  color in VIC-II `0..7` (falling back to nearest `0..7` of the most frequent `8..15` color) as
+  per-cell accent and quantizing any extra colors to the nearest of `{bg, c1, c2, accent}`.
 - tiledef1 writes 8-byte 1-bpp glyphs directly to `$E000 + id*8` and maps `pal[fg]` to nearest
   VIC-II `0..7` so 1-bpp tiles and loaded fonts always render in crisp hires 8x8.
 - tileglyph is a no-op; undefined slots 1..255 display a crisp 8x8 checkerboard.

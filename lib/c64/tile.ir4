@@ -8,10 +8,10 @@
 \   distance and programs `$D021 = pal[0]` (bg), `$D022 = pal[1]` (c1), `$D023 = pal[2]` (c2).
 \ - tiledef selects hires 8x8 (`$D800` bit 3 = 0) when `tileflag_hires` is set (picking the dominant
 \   low-8 non-bg color as fg) or when all 64 pixels fit `{pal[0], fg}` with `fg` in VIC-II `0..7`;
-\   otherwise multicolor 4x8 (`$D800` bit 3 = 1, 2:1 horizontal pairing preferring non-bg), greedily
-\   picking the most frequent non-shared color in VIC-II `0..7` (falling back to nearest `0..7` of
-\   the most frequent `8..15` color) as per-cell accent and quantizing any extra colors to the
-\   nearest of `{bg, c1, c2, accent}`.
+\   otherwise multicolor 4x8 (`$D800` bit 3 = 1, symmetric `max(left, right)` on 2-bit codes `0..3`
+\   so accent `3` > shared `2` > shared `1` > bg `0`), greedily picking the most frequent non-shared
+\   color in VIC-II `0..7` (falling back to nearest `0..7` of the most frequent `8..15` color) as
+\   per-cell accent and quantizing any extra colors to the nearest of `{bg, c1, c2, accent}`.
 \ - tiledef1 writes 8-byte 1-bpp glyphs directly to `$E000 + id*8` and maps `pal[fg]` to nearest
 \   VIC-II `0..7` so 1-bpp tiles and loaded fonts always render in crisp hires 8x8.
 \ - tileglyph is a no-op; undefined slots 1..255 display a crisp 8x8 checkerboard.
@@ -159,7 +159,8 @@ code c64 __c64_tile_pack_hires ( px :a dst :a bg :i )
 end \\ 943c
 
 \ Pack 64-byte C64 color buffer *px* via 16-byte 2-bit table *cmap* into 8-byte multicolor glyph at *dst*.
-\ Preserves X; uses ZP $02..$0A.
+\ Each horizontal pair `(2p, 2p+1)` picks `max(left, right)` on the 2-bit code (`3 > 2 > 1 > 0`).
+\ Preserves X; uses ZP $02..$0B.
 code c64 __c64_tile_pack_mc ( px :a cmap :a dst :a )
   $"BD" 0:as        \\   LDA STACK+0,X
   $"85 06"          \\   STA $06
@@ -198,12 +199,8 @@ code c64 __c64_tile_pack_mc ( px :a cmap :a dst :a )
   $"B1 04"          \\   LDA ($04),Y
   $"85 0B"          \\   STA $0B
   $"68"             \\   PLA
-  $"F0 08"          \\   BEQ use_k1
-  $"A4 0B"          \\   LDY $0B
-  $"F0 06"          \\   BEQ use_k0
-  $"C0 03"          \\   CPY #3
-  $"D0 02"          \\   BNE use_k0
-                    \\ use_k1:
+  $"C5 0B"          \\   CMP $0B
+  $"B0 02"          \\   BCS use_k0
   $"A5 0B"          \\   LDA $0B
                     \\ use_k0:
   $"06 09"          \\   ASL $09
@@ -214,7 +211,7 @@ code c64 __c64_tile_pack_mc ( px :a cmap :a dst :a )
   $"E6 0A"          \\   INC $0A
   $"A5 0A"          \\   LDA $0A
   $"C9 08"          \\   CMP #8
-  $"D0 CF"          \\   BNE pair_loop
+  $"D0 D5"          \\   BNE pair_loop
   $"A4 08"          \\   LDY $08
   $"A5 09"          \\   LDA $09
   $"91 06"          \\   STA ($06),Y
@@ -228,8 +225,8 @@ code c64 __c64_tile_pack_mc ( px :a cmap :a dst :a )
   $"E6 08"          \\   INC $08
   $"A5 08"          \\   LDA $08
   $"C9 08"          \\   CMP #8
-  $"D0 B0"          \\   BNE row_loop
-end \\ c06a
+  $"D0 B6"          \\   BNE row_loop
+end \\ 0aae
 
 fn __c64_rgb_dist ( c1 :i c2 :i -> :i )
   c1 gfxgetpal -> var b1 :i -> var g1 :i -> var r1 :i
@@ -334,8 +331,8 @@ fn tilerows ( -> :i ) 25 end
 fn tilecount ( -> :i ) 256 end
 
 \ Bakes into `$E000 + id*8` using tilepal as hires 8x8 if `tileflag_hires` is set or all pixels
-\ fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 pairing `(2p, 2p+1)` horizontally with
-\ `{bg, c1, c2, accent 0..7}`.
+\ fit `{bg, fg}` with `fg` in `0..7`, else multicolor 4x8 taking `max(left, right)` on `(2p, 2p+1)`
+\ with codes `0=bg`, `1=c1`, `2=c2`, `3=accent (0..7)`.
 fn tiledef ( id :i data :a flags :i -> :i )
   var px   :bytes 64
   var cnt  :bytes 16

@@ -13,7 +13,9 @@
 \ - 1, 2: global shared multicolor slots (C64 `$D022`, `$D023`; regular colors on 4/8-bpp targets).
 \   On C64, place colors that map to VIC-II 8..15 (greys, brown, orange, light tints) in 0..2
 \   because per-cell accents are limited to VIC-II 0..7.
-\ - 3..15: additional palette entries (16 guaranteed across all targets).
+\ - 3..15: per-tile accent/foreground entries (16 guaranteed across all targets). On C64 multicolor
+\   4x8 tiles, horizontal pairs `(2p, 2p+1)` pick the higher code (`3` accent > `2` > `1` > `0` bg),
+\   matching lib/sprite.ir4's palette priority convention.
 \ - tileinit preloads the standard 16-color ANSI/CGA palette (0 = black, 7 = light grey, 15 = white).
 \
 \ Pixel vs. text-terminal model:
