@@ -18,6 +18,8 @@ fn joycount ( -> :i ) 2 end
 fn joystate ( port :i -> :i )
   port 0 = port 1 = or if
     port 0 = if $1F else $37 then __zxn_joy_in -> var k :i
+    \ Reject floating-bus / absent-Kempston readings (e.g. $FF -> $1F has L+R and U+D set)
+    k 3 and 3 = k 12 and 12 = or if 0 return then
     0 -> var m :i
     k 8 and 0 <> if m 1 or -> m then
     k 4 and 0 <> if m 2 or -> m then
