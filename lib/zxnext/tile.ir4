@@ -190,6 +190,7 @@ fn tileborder ( ci :i )
 end
 
 fn tileinit ( )
+  0 -> __zxn_spr_off
   __zxn_cur_hide
   __zxn_tile_l2_off
   $68 $80 __zxn_nreg_wr
@@ -213,6 +214,7 @@ fn tileinit ( )
 end
 
 fn tiledone ( )
+  32 -> __zxn_spr_off
   $4A 0 __zxn_nreg_wr
   $4C $0F __zxn_nreg_wr
   $6C 0 __zxn_nreg_wr

@@ -12,9 +12,11 @@ end
 var __zxn_gcol :i
 var __zxn_pal_mod :i
 var __zxn_pal :bytes 768
+var __zxn_spr_off :i
 
 init
   $FF -> __zxn_gcol
+  32 -> __zxn_spr_off
 end
 
 \ Shared Layer 2 epilogue: restore MMU7 ($57) from ($5E0D) and return via IY
@@ -308,6 +310,7 @@ end
 
 fn gfxmode ( mode :i )
   mode drop
+  32 -> __zxn_spr_off
   0 -> __zxn_gcol
   gfxclear
   __zxn_l2_on

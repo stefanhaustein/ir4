@@ -67,6 +67,11 @@ end \\ f791
 fn __zxn_ensure_spr ( )
   __zxn_spr_init 0 = if
     __zxn_spr_hw_init
+    $1C $02 __zxn_nreg_wr
+    $19 0 __zxn_nreg_wr
+    $19 159 __zxn_nreg_wr
+    $19 0 __zxn_nreg_wr
+    $19 255 __zxn_nreg_wr
     1 -> __zxn_spr_init
   then
 end
@@ -150,8 +155,8 @@ end
 fn sprpos ( id :i x :i y :i )
   __zxn_ensure_spr
   id 0 < id 128 >= or if return then
-  x 32 + -> var sx :i
-  y 32 + -> var sy :i
+  x __zxn_spr_off + -> var sx :i
+  y __zxn_spr_off + -> var sy :i
   __zxn_spr_attr id 5 * a+ -> var p :a
   sx 255 and p i8!
   sy 255 and p 1 a+ i8!

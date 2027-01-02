@@ -10,7 +10,7 @@ import sys
 import zipfile
 
 
-EXCLUDED_EXAMPLE_DIRS = {"platform", "games/ants"}
+EXCLUDED_EXAMPLE_DIRS = {"platform", "games/rwl"}
 
 TARGETS = {
     "agon": {
