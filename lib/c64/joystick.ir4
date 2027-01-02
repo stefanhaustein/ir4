@@ -1,8 +1,8 @@
 \ lib/c64/joystick.ir4 - Commodore 64 joystick ports (port 0 = CIA1 Port 2 `$DC00`, port 1 = Port 1 `$DC01`, port -1 = keyboard)
 
-fn joycount ( -> :i ) 2 end
+@hot fn joycount ( -> :i ) 2 end
 
-fn joystate ( port :i -> :i )
+@hot fn joystate ( port :i -> :i )
   port 0 = if $DC00 i>a u8@ $1F and $1F xor return then
   port 1 = if $DC01 i>a u8@ $1F and $1F xor return then
   port -1 = if

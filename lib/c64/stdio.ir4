@@ -6,7 +6,7 @@ extern rawemit $FFD2 ( A :i )
 
 var __c64_keybuf :i
 
-fn keyavail ( -> :i )
+@hot fn keyavail ( -> :i )
   __c64_keybuf 0 <> if 1 return then
   kernal_getin -> __c64_keybuf
   __c64_keybuf 0 <> if 1 else 0 then
