@@ -237,22 +237,18 @@ fn __c64_rgb_dist ( c1 :i c2 :i -> :i )
   sum
 end
 
+\ Perceptual fallback map from VIC-II high-8 (8..15) to low-8 (0..7) for Color RAM `$D800`:
+\ 8=Orange->2(Red), 9=Brown->2(Red), 10=LtRed->2(Red), 11=DkGrey->0(Black),
+\ 12=MidGrey->1(White), 13=LtGreen->5(Green), 14=LtBlue->6(Blue), 15=LtGrey->1(White).
+data __c64_low8_lut
+  2:i8 2:i8 2:i8 0:i8 1:i8 5:i8 6:i8 1:i8
+end
+
 \ Map VIC-II color 0..15 to nearest low-8 color 0..7 (valid for `$D800` bits 0..2).
 fn __c64_near_low8 ( c :i -> :i )
   c 15 and -> c
   c 8 < if c return then
-  0 -> var best :i
-  32767 -> var bdist :i
-  0 -> var i :i
-  begin i 8 < while
-    c i __c64_rgb_dist -> var d :i
-    d bdist < if
-      d -> bdist
-      i -> best
-    then
-    1 +-> i
-  repeat
-  best
+  __c64_low8_lut c 8 - a+ u8@
 end
 
 \ Maps up to 16 RGB triples to nearest VIC-II colors and updates `$D021/$D022/$D023` from slots 0..2.
@@ -421,8 +417,11 @@ fn tiledef ( id :i data :a flags :i -> :i )
       i __c64_tbg <> i __c64_tc1 <> and i __c64_tc2 <> and if
         cnt i a+ u8@ -> n
         n best_cnt > if
-          n -> best_cnt
-          i __c64_near_low8 -> acc
+          i __c64_near_low8 -> var cand :i
+          cand __c64_tbg <> cand __c64_tc1 <> and cand __c64_tc2 <> and if
+            n -> best_cnt
+            cand -> acc
+          then
         then
       then
       1 +-> i
